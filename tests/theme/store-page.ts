@@ -38,8 +38,9 @@ export async function storePage(browser: Browser, script: string, { width = 1280
 }
 
 /** The store in theme `id`, in the space in front. `features`: what the app offers besides. `kept`: the packages the app
- *  keeps of the themes people added, by id (JSON), as it gives them (`themePackage`). */
-export async function mountStore(page: Page, id: string, features: Record<string, unknown> = {}, kept: Record<string, string> | null = null) {
+ *  keeps of the themes people added, by id (JSON), as it gives them (`themePackage`). `theme`: the one the library says
+ *  the space has, where that isn't the one drawn. */
+export async function mountStore(page: Page, id: string, features: Record<string, unknown> = {}, kept: Record<string, string> | null = null, theme = id) {
   const loaded = await page.evaluate(([pkg, name]) => T.loadBuiltin(pkg, name), [themeForPage(themeDir(id)), id] as const);
   if (!loaded.ok) throw new Error(`${id} didn't load`);
   await page.evaluate(([given, theme, packages]) => {
@@ -47,6 +48,6 @@ export async function mountStore(page: Page, id: string, features: Record<string
       platform: { browser: 'safari', os: 'mac', app: true, features: { spaceThemes: true, importThemes: true, ...given } } } as any);
     if (packages) { const w = window as any; w.__asked = []; w.__rt.host.themePackage = async (one: string) => { w.__asked.push(one); return packages[one]; }; }
     T.rtSetUi({ themesPage: true } as any);
-  }, [features, id, kept] as const);
+  }, [features, theme, kept] as const);
   await page.locator('[data-theme-store] .cap').first().waitFor();
 }

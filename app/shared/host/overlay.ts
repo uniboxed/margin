@@ -451,6 +451,8 @@ function reportWant() {
   // (Each as it is with the sidebar on its side: ui/sidebar-side.ts.)
   const edges = runtime?.view.marked('m-peek').map((el) => runtime?.view.behaviorOf(el)?.attrs?.['m-peek']).filter((e) => typeof e === 'string')
     .map((e) => edgeOn(e, runtime?.themeInfo?.layout, vm.window.side)) ?? [];
+  // (The page alone: the display's top edge brings the sidebar out too, the window's buttons with it: ui/behaviors/peek.ts.)
+  if (runtime?.ui.fullPage) edges.push('top');
   const mode = vm.window.sidebar === 'peek' ? 'all' : vm.window.sidebar === 'hidden' && edges.length ? 'edges' : 'none';
   const want = { mode, edges: [...new Set(edges)].sort(), zone: REVEAL_ZONE_MAX };
   const key = JSON.stringify(want);
@@ -710,6 +712,8 @@ function dropEarly() {
 const KEPT_THEMES = 4;
 const keptThemes = new Map<string, { text: string, theme: LoadedTheme }>(); // (the one used last, last)
 const keptAsked = new Set<string>(); // asked of the app now, or never given (Margin for Windows)
+const keptReads = new Map<string, Promise<void>>();
+let worn: LoadedTheme | null = null; // the one a page of the theme store has on (`wearTheme`)
 const packageText = new WeakMap<object, string>();
 function textOf(pkg: object) {
   let text = packageText.get(pkg);
@@ -728,14 +732,14 @@ function keepTheme(pkg: any, loaded: LoadedTheme) {
   if (was && was.theme !== loaded) letGoTheme(was.theme);
   for (const [id, k] of keptThemes) {
     if (keptThemes.size <= KEPT_THEMES) break;
-    if (k.theme === theme || nextSpaces?.uses(k.theme)) continue;
+    if (k.theme === theme || k.theme === worn || nextSpaces?.uses(k.theme)) continue;
     keptThemes.delete(id);
     letGoTheme(k.theme);
   }
 }
 /** A theme no longer drawn: its fonts go, unless it's kept (or still drawn beside the page's own). */
 function letGoTheme(loaded: any) {
-  if (!loaded?.unload || loaded === theme || nextSpaces?.uses(loaded) || [...keptThemes.values()].some((k) => k.theme === loaded)) return;
+  if (!loaded?.unload || loaded === theme || loaded === worn || nextSpaces?.uses(loaded) || [...keptThemes.values()].some((k) => k.theme === loaded)) return;
   loaded.unload();
 }
 /** The class rules the page's own marks stand in for, once a sheet (ui/control-rules.ts). */
@@ -758,8 +762,22 @@ function prepareSheets(sheets: Iterable<CSSStyleSheet>, hints: boolean) {
 function themeFor(id: string): LoadedTheme | null {
   const kept = keptThemes.get(id);
   if (kept) return kept.theme;
-  if (!keptAsked.has(id)) { keptAsked.add(id); void readAhead(id).catch(() => {}); }
+  if (!keptAsked.has(id)) { keptAsked.add(id); keptReads.set(id, readAhead(id).catch(() => {}).finally(() => { keptReads.delete(id); })); }
   return null;
+}
+/** A theme for its page in the theme store (ui/host.ts `wearTheme`): kept as the spaces' are, so that it's drawn at once
+ *  if it's used from there. */
+function wearTheme(id: string | null): LoadedTheme | null | Promise<LoadedTheme | null> {
+  const wear = (next: LoadedTheme | null) => {
+    const was = worn;
+    worn = next;
+    if (was !== next) letGoTheme(was);
+    return next;
+  };
+  if (!id || (theme?.id === id && !drawn?.fallback)) return wear(id ? theme : null);
+  const kept = themeFor(id);
+  if (kept) return wear(kept);
+  return (keptReads.get(id) ?? Promise.resolve()).then(() => { const read = keptThemes.get(id)?.theme ?? null; return read && wear(read); });
 }
 async function readAhead(id: string) {
   // (Its text, or, one of Margin's own, its text and what the build made of it.)
@@ -827,6 +845,8 @@ function makeNextSpaces() {
     pointer: () => (Number.isNaN(hoverX) ? null : [hoverX, hoverY]),
     press: (name, arg) => { runtime?.dispatch(name, arg, 'behavior'); },
     cameIn: (over) => { drawnOver = over; sayTopGround(); },
+    begun: () => queueMicrotask(() => runtime?.pageGoes()),
+    ownPage: () => !!runtime?.ownPageUp(),
     ahead: () => runtime?.prepareAhead(),
     log: (text) => log('note', text),
   });
@@ -838,6 +858,8 @@ function makeNextSpaces() {
   });
   return nextSpaces;
 }
+// (A theme's way in for one of Margin's own pages is over by then, however long: played again as the mark goes, else.)
+const ARRIVED_MS = 1000;
 /**
  * @param pkg the theme package (background/theme-package.ts ThemeMessage)
  * @param options `fallback`: it's Arcadia standing in (never falls back again)
@@ -912,6 +934,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   // (The space in front drawn in this theme already, over the page: this one takes its place under it, its page area
   // the page's own again.)
   nextSpaces?.taking(id);
+  const again = !!runtime;
   runtime?.destroy();
   const before = theme;
   theme = loaded;
@@ -954,6 +977,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   const root = runtime.view.rootElement();
   // The pointer over the page slot is the page's (the app lets it through); what the theme draws there keeps it.
   root?.setAttribute('m-passthrough', '');
+  if (again && root) { root.setAttribute('m-arrived', ''); setTimeout(() => root.removeAttribute('m-arrived'), ARRIVED_MS); }
   followOutside();
   if (root) watcher.observe(root, { subtree: true, childList: true, attributes: true, characterData: false });
   lastHits = '';
@@ -1180,6 +1204,8 @@ function hostedCover(): Box | null {
 // The outgoing window may disappear after a theme has started waiting for a frame. Once Settings owns
 // the page, there is no replacement frame. While leaving Settings, pageHosted takes precedence as usual.
 const localSettings = () => !!host?.appWindow && (host.settingsAsked || host.themesAsked);
+/** Whether the page area is all Margin's own now: no window of an app's in it, nor on its way there. */
+const ownCard = () => !!host?.appWindow && !(host as { pageHosted?: boolean }).pageHosted && !hostedBoxes.length && !host.layout?.panes;
 /** Wait for a hosted window (covering the new slot when given), or the local page taking its place. */
 function waitForHostedFrame(pkg: unknown, slot?: Box): Promise<boolean> {
   return new Promise((resolve) => {
@@ -1299,6 +1325,10 @@ async function swapLanded(pkg: any): Promise<unknown> {
   // drawn whole: the card moves, what's in it laid out with it each frame. Before, a page of Margin's own took the
   // circle alone, the new one drawn at its card from the start: its part past the old card hidden until the picture
   // had gone, 2026-12-09, Tirth. A split's panes, or a card's window too: the circle alone.)
+  // (No window of an app's there, one of Margin's own pages or nothing: nothing shows through the card, so the theme before
+  // goes as one picture, the page in it too. Its card kept out of that, the page was the new theme's in one frame while
+  // the sidebar alone went over into it: a flicker as a theme was chosen in the theme store, 2026-12-28.)
+  if (ownCard() && coverAsked()) return heldSwap(pkg, true);
   const card = (hostedBox != null || !!host?.appWindow) && !hostedBoxes.length && !host?.layout?.panes && page instanceof HTMLElement;
   return card ? movingSwap(pkg, page) : heldSwap(pkg, true);
 }
@@ -1317,6 +1347,7 @@ async function comesIn(pkg: any): Promise<boolean> {
   }
   return pkg === pendingTheme && shownSpace() === space && !swipeComing() && next.come(space);
 }
+const PICTURES_MAX_MS = 600;
 /** The swap to the theme that comes in over the page: once it's whole, drawn under it, which then goes. Nothing moves then. */
 async function swapUnder(pkg: any) {
   const asked = performance.now(), next = nextSpaces!;
@@ -1325,6 +1356,8 @@ async function swapUnder(pkg: any) {
   const from = performance.now();
   const result = await mount(pkg);
   recordSwap({ id: String(pkg?.id ?? ''), ms: Math.round(performance.now() - from), waitedMs: Math.round(from - asked), covered: true, motion: 'blend', picture: 'none' }, null);
+  // (One of Margin's own pages: with its pictures, as the drawing over it has them.)
+  await Promise.race([runtime?.themeStoreDrawn(), new Promise((resolve) => setTimeout(resolve, PICTURES_MAX_MS))]);
   await nextFrame();
   next.release();
   return result;
@@ -1391,7 +1424,7 @@ async function heldSwap(pkg: any, circle: boolean) {
             const centre = { left: viewport.width / 2, top: viewport.height / 2, width: 0, height: 0 };
             // (The old picture cut out where both themes draw the card: the circle grows around the card, never over it,
             // as when the card moves. Before, the circle went over the card too: 2026-12-09, Tirth.)
-            const hole = before && to ? sharedCard(before, to) : null;
+            const hole = before && to && !ownCard() ? sharedCard(before, to) : null;
             if (hole) appCover.cut(hole);
             const style = appCover.pick!();
             const reveal = appCover.reveal(revealCircle(before ?? to ?? centre, to ?? centre, viewport), revealDuration(style), style);
@@ -1861,6 +1894,8 @@ function onMessage(msg: any) {
         if (runtime?.paletteOpen) runtime.closePalette();
         else if (runtime) openPaletteTimed(runtime.paletteKeyOptions(), 'the app\'s key');
       } else if (msg.name === 'toggle-sidebar') runtime?.sidebar.toggle();
+      // ⌃⌘F, in an app Margin holds too, and the View menu's Full Page: as the window's third button.
+      else if (msg.name === 'full-page') runtime?.dispatch('window.fullscreen', undefined, 'behavior');
       else if (msg.name === 'next-tab' || msg.name === 'prev-tab') navTab(msg.name);
       // Margin's own window: the next or previous space (the copy picks it over a browser: background/navigation.ts).
       else if ((msg.name === 'next-space' || msg.name === 'prev-space') && host?.appWindow) {
@@ -2268,6 +2303,7 @@ async function start() {
   if (!hello) return log('warn', 'no window for this overlay');
   saidText = hello.host === 'app-window' && hello.saidText === true;
   host = createAppHost({ hello, post, onMessage, onNotice: (arg) => notices.run(arg), warn: (...args) => log('warn', ...args), note: (...args) => log('note', ...args) });
+  if (host.appWindow) (host as { wearTheme?: typeof wearTheme }).wearTheme = wearTheme;
   if (host.windowHover) trackWindowHover();
   hostedFrameSaid(hello?.hostedFrame);
   // (Several visible as it starts: the preview card, a split's panes. `hostedFrames` pushes keep it as they change.)

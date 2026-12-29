@@ -7,13 +7,15 @@
 // pictures and all, when it leaves. What a person was doing in it is kept by the window (`Kept`), over a change of theme
 // too: the theme chosen here is drawn round the page, which comes back at the same place, its pictures still decoded.
 import type { Rt } from '../runtime.ts';
+import type { LoadedTheme } from '../theme-loader.ts';
 import type { ViewModel } from '../view-model.ts';
 import { panelAt, panelRoot } from '../panel-root.ts';
 import { arranged } from '../own-layout.ts';
 import { panelTheme } from '../easel-style.ts';
 import { REMOVE_PREFIX, STORE_REPORT, STORE_TRY, THEME_EXPORT, THEME_SHARE, themeText, UNLINK_PREFIX } from '../settings-form.ts';
 import { NEW_SPACE_THEME, newSpaceTheme, spaceThemeId } from '../space-theme.ts';
-import { pageAccent } from '../theme-options.ts';
+import { pageAccent, schemeOf } from '../theme-options.ts';
+import { wearAgain, wornRoot, type Worn } from './worn.ts';
 import { themeActs } from './acts.ts';
 import { STORE_STYLE, TRY_STYLE } from './style.ts';
 import { createDrawings } from './drawings.ts';
@@ -27,6 +29,10 @@ import { FROM_WORDS, peopleWords, shownThemes, sidesWords, spacesByTheme, STORE_
  *  passing over, to a card further on, never turns it. */
 const STILL_MS = 110;
 const ON_IT_MS = 420;
+/** A theme's page waits this long for that theme to be read, to come up in its look; it takes about 0.1 s. */
+const READ_MS = 500;
+/** ...and is read ahead once its card has turned over. */
+const TURNED_MS = 600;
 const SHOTS: readonly [PictureShot, string][] = [['window', 'Window'], ['sidebar', 'Sidebar'], ['palette', 'Command bar'], ['split', 'Split'], ['settings', 'Settings']];
 /** …and of a theme Margin has no pictures of, drawn here (./drawing.ts). */
 const DRAWN = SHOTS.slice(0, 3) as readonly [DrawnShot, string][];
@@ -49,6 +55,9 @@ type Kept = {
 };
 const windows = new WeakMap<object, Kept>();
 const keptOf = (host: object): Kept => {
+  // (A still drawing, on its way in over the page: as the window has it, its own from there. A picture's element is in one place alone.)
+  const window = (host as { stillOf?: object }).stillOf;
+  if (window && !windows.has(host)) { const kept = keptOf(window); windows.set(host, { ...kept, focus: null, trying: new Map(kept.trying), images: new Map() }); }
   if (!windows.has(host)) windows.set(host, { space: null, open: null, shot: 'window', mode: null, group: 'all', find: '', sort: 'margin', top: 0, pageTop: 0, turned: null, focus: null, trying: new Map(), every: null, images: new Map() });
   return windows.get(host)!;
 };
@@ -60,6 +69,9 @@ export function installThemeStore(rt: Rt) {
   const kept = keptOf(rt.host);
   let mount: HTMLElement | null = null;
   let root: ShadowRoot | null = null;
+  // The look a theme's page has on, when that isn't the window's (./worn.ts), and the page before it, fading away.
+  let worn: Worn | null = null, wornFor = '';
+  let leaving: { el: HTMLElement, store: HTMLElement } | null = null;
   let store: HTMLElement;
   let body: HTMLElement;
   let live: HTMLOutputElement;
@@ -106,7 +118,9 @@ export function installThemeStore(rt: Rt) {
     // (The page's own, never the system's: a theme given a light or dark is drawn in it, and Margin.app's web view with it.)
     return win.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   };
-  const mode = () => kept.mode ?? appearance();
+  /** The light or dark a theme is drawn in: the one its owner chose for it, else the window's. */
+  const modeOf = (id: string | null): PictureMode => schemeOf(rt.state?.settings, id) ?? appearance();
+  const mode = () => kept.mode ?? (kept.open ? modeOf(kept.open) : appearance());
   const say = (text: string) => { live.textContent = text; };
 
   function picture(t: StoreTheme, shot: PictureShot, alt: string, eager = false): HTMLImageElement {
@@ -249,6 +263,8 @@ export function installThemeStore(rt: Rt) {
       const r = c.pic.getBoundingClientRect();
       c.el.style.setProperty('--m-way', at < r.left + r.width / 2 ? '-1' : '1');
     }
+    // (Its page likely next: its look read once the card has turned.)
+    if (c.theme.here && c.theme.id !== rt.themeInfo.id) rt.later(() => { if (turned === c && mount && !kept.open) void rt.host.wearTheme?.(c.theme.id); }, TURNED_MS);
     c.el.classList.add('live');
     void c.flip.offsetWidth; // (its front as it stands first: the turn starts from it)
     c.el.classList.add('turned');
@@ -445,24 +461,93 @@ export function installThemeStore(rt: Rt) {
       if (tab != null) rt.dispatch('tab.close', tab, 'behavior');
     } }, 'Done');
   }
-  const modeSwitch = () => h('div', { class: 'seg', role: 'group', 'aria-label': 'Pictures in' }, (['light', 'dark'] as const).map((m) =>
-    h('button', { 'data-mode': m, 'data-key': `mode:${m}`, click: () => { kept.mode = m === appearance() ? null : m; refresh(); } }, m === 'light' ? 'Light' : 'Dark')));
+  const modeSwitch = (label = 'Pictures in') => h('div', { class: 'seg', role: 'group', 'aria-label': label }, (['light', 'dark'] as const).map((m) =>
+    h('button', { 'data-mode': m, 'data-key': `mode:${m}`, click: () => { kept.mode = m === (kept.open ? modeOf(kept.open) : appearance()) ? null : m; if (!wear('over')) refresh(); } }, m === 'light' ? 'Light' : 'Dark')));
   const drawMode = (el: HTMLElement) => { for (const b of el.children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.mode === mode())); };
 
   // ---- one theme's own page --------------------------------------------------------------------------------------
   function open(id: string | null) {
-    const from = id && !kept.open ? cards.get(id)?.pic.getBoundingClientRect() ?? null : null;
-    const back = kept.open;
+    const back = kept.open, card = id && !back ? cards.get(id)?.pic : null;
     kept.open = id;
     kept.shot = 'window';
     kept.pageTop = 0;
-    turn(null);
-    draw();
-    if (id) {
-      grow(from);
-      store.querySelector<HTMLElement>('.one h1')?.focus({ preventScroll: true });
-    } else if (back) cards.get(back)?.cap.focus({ preventScroll: true });
+    const then = () => {
+      if (id) {
+        grow(from);
+        store.querySelector<HTMLElement>('.one h1')?.focus({ preventScroll: true });
+      } else if (back) cards.get(back)?.cap.focus({ preventScroll: true });
+    };
+    let from: DOMRect | null = null;
+    const now = () => { from = card?.isConnected ? card.getBoundingClientRect() : null; turn(null); };
+    if (!wear(id ? 'in' : 'out', then, now)) { now(); draw(); then(); }
   }
+
+  // A theme's page is drawn in that theme's own look (./worn.ts), whatever the window is in: it comes in over the list as
+  // its picture grows out of its card, and goes from over it. The window's own look stays all round it.
+  let asking = 0, asks = '';
+  /** The look the page should have, when that isn't the window's. */
+  function wanted(): { id: string, mode: PictureMode } | null {
+    const id = kept.open;
+    if (!id || !rt.host.wearTheme || !storeThemes(features()).some((t) => t.id === id && t.here)) return null;
+    return id === rt.themeInfo.id && mode() === appearance() ? null : { id, mode: mode() };
+  }
+  /** That look put on, now or as soon as the theme is read; false: the page has the look it should have. `now`: just before
+   *  it's drawn; `then`: once it is. */
+  function wear(way: 'in' | 'out' | 'over', then: () => void = () => {}, now: () => void = () => {}): boolean {
+    const want = wanted(), key = want ? `${want.id}:${want.mode}` : '';
+    if (key === (worn ? `${worn.theme.id}:${worn.mode}` : '')) { asking++; asks = ''; return false; }
+    if (key && key === asks) return true;
+    const mine = ++asking;
+    asks = key;
+    const go = (theme: LoadedTheme | null) => {
+      if (mine !== asking || !mount) return;
+      asks = '';
+      now();
+      if (!theme && !worn) draw(); else change(theme && want ? { theme, mode: want.mode } : null, way);
+      then();
+    };
+    const theme = rt.host.wearTheme?.(want?.id ?? null) ?? null;
+    if (!(theme instanceof Promise)) { go(theme); return true; }
+    let late = false;
+    const wait = rt.later(() => { late = true; go(null); }, READ_MS);
+    void theme.catch(() => null).then((read) => {
+      rt.cancel(wait);
+      if (!late) go(read);
+      else if (read && mine === asking && mount) wear('over');
+    });
+    return true;
+  }
+  /** The page made anew in look `next` (null: the window's), over the one there or under it (`out`), and that one gone. */
+  function change(next: Worn | null, way: 'in' | 'out' | 'over') {
+    const was = { el: mount!, store }, slot = was.el.parentElement!, held = !!leaving;
+    const had = way === 'over' ? root!.activeElement as HTMLElement | null : null;
+    gone();
+    // (Where the page lies in its place's flow: out of it, where it is, and the one before it in the page then above it.)
+    if (win.getComputedStyle(was.el).position === 'relative') {
+      const { offsetWidth: w, offsetHeight: tall } = was.el;
+      for (const [name, value] of Object.entries({ position: 'absolute', width: `${w}px`, height: `${tall}px`, 'margin-top': way === 'out' ? `${-tall}px` : '0' })) was.el.style.setProperty(name, value, 'important');
+    }
+    worn = next;
+    make(slot, way === 'out' ? was.el : null);
+    draw();
+    was.el.removeAttribute('data-theme-store');
+    was.el.setAttribute('aria-hidden', 'true');
+    was.el.inert = true;
+    was.el.style.setProperty('pointer-events', 'none', 'important');
+    leaving = was;
+    // (The keys stay where they were.)
+    if (had) store.querySelector<HTMLElement>(had.dataset.key ? `[data-key="${win.CSS.escape(had.dataset.key)}"]` : had.localName === 'h1' ? '.one h1' : '.body')?.focus({ preventScroll: true });
+    if (held || win.matchMedia('(prefers-reduced-motion: reduce)').matches) gone();
+    else {
+      const moves = way === 'out' ? was.store : store;
+      moves.classList.add(way === 'out' ? 'goes' : 'comes');
+      const over = (e?: AnimationEvent) => { if (e && e.target !== moves) return; moves.classList.remove('comes'); if (leaving === was) gone(); };
+      moves.addEventListener('animationend', over);
+      rt.later(() => over(), 700);
+    }
+    rt.panelChanged();
+  }
+  function gone() { leaving?.el.remove(); leaving = null; }
   /** The theme's picture grown out of its card, as far as it's a picture there. */
   function grow(from: DOMRect | null) {
     const big = store.querySelector<HTMLElement>('.big');
@@ -478,7 +563,7 @@ export function installThemeStore(rt: Rt) {
     cards = new Map();
     const acts = h('div', { class: 'acts' });
     const big = h('div', { class: 'big' });
-    const modes = modeSwitch();
+    const modes = modeSwitch(rt.host.wearTheme ? 'Shown in' : undefined);
     const shots = t.pictures ? SHOTS : drawable(t) ? DRAWN : [];
     if (!shots.some(([s]) => s === kept.shot)) kept.shot = 'window';
     const thumbs = shots.map(([shot, label]) => {
@@ -497,7 +582,7 @@ export function installThemeStore(rt: Rt) {
         h('aside', {}, facts, more)),
       h('p', { class: 'lead' }, t.description || 'Its author wrote no description.'), options?.el, t.here && where));
     const back = h('button', { class: 'crumb', 'data-key': 'back', click: () => open(null) }, svg('M8.8 3 4.8 7l4 4'), 'Themes'), done = doneButton();
-    store.replaceChildren(...arranged(rt.theme?.own, 'theme-store', doc, { back, done, body },
+    store.replaceChildren(...arranged(worn ? worn.theme.own : rt.theme?.own, 'theme-store', doc, { back, done, body },
       () => [h('header', { class: 'top' }, h('div', { class: 'bar' }, back, h('span', { class: 'gap' }), done)), body]), live);
     drawings.begin(body, 420);
     let at = '';
@@ -585,28 +670,42 @@ export function installThemeStore(rt: Rt) {
   }
   /** The accent chosen for the theme it's drawn in: the page's own too. */
   function dress() {
-    panelTheme(store, rt.themeInfo.id, rt.state?.settings);
-    const key = pageAccent(rt.themeInfo.id, rt.state?.settings?.themes?.[rt.themeInfo.id], rt.vm?.space?.color);
+    const id = worn?.theme.id ?? rt.themeInfo.id, saved = rt.state?.settings?.themes?.[id];
+    // (An option of the theme's changed on its own page, or the space's color: its look follows.)
+    if (worn && mount) {
+      const now = JSON.stringify([saved ?? null, rt.vm?.space?.color ?? null]);
+      if (now !== wornFor) { if (wornFor) { worn.theme.setSettings(saved); wearAgain(rt, mount, worn); } wornFor = now; }
+    }
+    panelTheme(store, id, rt.state?.settings);
+    const key = pageAccent(id, saved, rt.vm?.space?.color);
     if (key) store.style.setProperty('--m-key', key); // (else the theme's, or its scheme's: `panelTheme`)
   }
   /** What the page is made for: anything else that changes is drawn into it as it stands. */
   const madeFor = () => { const f = features(); return JSON.stringify([f?.userThemes ?? null, f?.themeStore ?? null]); };
 
-  function show(slot: HTMLElement) {
+  function make(slot: HTMLElement, under: HTMLElement | null) {
     mount = h('div', { 'data-theme-store': '' });
     mount.style.cssText = `all:initial!important;display:block!important;contain:strict!important;overflow:hidden!important;border-radius:inherit!important;${
-      win.getComputedStyle(slot).position === 'static' ? 'position:relative!important;height:100%!important;width:100%!important' : 'position:absolute!important;inset:0!important;z-index:1!important'}`;
-    root = panelRoot(mount, rt, 'theme-store', STORE_STYLE);
+      win.getComputedStyle(slot).position === 'static' ? 'position:relative!important;height:100%!important;width:100%!important' : 'position:absolute!important;inset:0!important'}`;
+    slot.insertBefore(mount, under);
+    const its = worn && wornRoot(rt, mount, STORE_STYLE, worn);
+    if (!its) worn = null;
+    wornFor = '';
+    root = its ?? panelRoot(mount, rt, 'theme-store', STORE_STYLE);
     live = h('output', { class: 'sr', 'aria-live': 'polite' });
     store = h('main', { class: barSays ? 'store trying' : 'store', 'aria-label': 'Themes', keydown: keys, pointermove: (e: PointerEvent) => { lastX = e.clientX; } });
     // (Which part has the keyboard, for the page's next draw in another theme. The page is held still while that theme
     // comes, and lets go of the keys by itself: still this one's.)
     store.addEventListener('focusin', (e) => { kept.focus = (e.target as HTMLElement).dataset?.key ?? null; });
     store.addEventListener('focusout', (e) => { if (!e.relatedTarget && !slot.inert && !away) kept.focus = null; });
-    store.style.colorScheme = scheme();
+    store.style.colorScheme = worn?.mode ?? scheme();
     dress();
     root.append(store);
-    slot.append(mount);
+  }
+  function show(slot: HTMLElement) {
+    const want = wanted(), theme = want && rt.host.wearTheme!(want.id);
+    worn = want && theme && !(theme instanceof Promise) ? { theme, mode: want.mode } : null;
+    make(slot, null);
     const focus = kept.focus;
     drawnFor = madeFor();
     draw();
@@ -620,8 +719,12 @@ export function installThemeStore(rt: Rt) {
     away = !leaving;
     rt.cancel(resting);
     drawings.forget();
+    gone();
     mount.remove();
-    mount = root = null;
+    mount = root = worn = null;
+    asking++;
+    asks = '';
+    void rt.host.wearTheme?.(null);
     cards = new Map();
     pointed = turned = null;
     refresh = () => {};
@@ -654,9 +757,15 @@ export function installThemeStore(rt: Rt) {
       if (mount && mount.parentNode !== slot) hide(false);
       if (!mount) return show(slot);
       dress();
-      if (madeFor() !== drawnFor) { drawnFor = madeFor(); draw(); } else refresh();
+      if (madeFor() !== drawnFor) { drawnFor = madeFor(); draw(); } else if (!wear('over')) refresh();
     },
     destroy: () => { hide(false); bar?.remove(); },
+    /** Its pictures in view decoded (what's drawn in its place may go), or the page not shown. */
+    async drawn() {
+      const size = root ? { width: win.innerWidth, height: win.innerHeight } : null;
+      const seen = size ? [...root!.querySelectorAll('img')].filter((img) => { const r = img.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < size.height && r.right > 0 && r.left < size.width; }) : [];
+      await Promise.all(seen.map((img) => img.decode().catch(() => {})));
+    },
     /** For the tests: its parts are closed to the page. */
     parts: () => root,
     drawings: () => drawings.count(),

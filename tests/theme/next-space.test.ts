@@ -203,11 +203,11 @@ async function nothingLeft(page: Page, space: string, theme: string) {
 /** A blend read frame by frame: only ever further in, each step a small one, one opening in both drawings, never back. */
 function blends(frames: Seen[], { from, to }: { from: Box, to: Box }) {
   const on = frames.filter((s) => s.layers.length && s.layers[0].opacity > 0 && s.layers[0].opacity < 1);
-  assert.ok(on.length >= 14 && on.length <= 20, `${on.length} frames of 16 ms`);
+  assert.ok(on.length >= 23 && on.length <= 28, `${on.length} frames of 16 ms`);
   let last = 0;
   for (const s of on) {
     const [it] = s.layers;
-    assert.ok(it.opacity > last && it.opacity - last < 0.12, `${last} then ${it.opacity}`);
+    assert.ok(it.opacity > last && it.opacity - last < 0.07, `${last} then ${it.opacity}`);
     last = it.opacity;
     assert.equal(s.page, 1, 'over the page\'s own, whole under it');
     assert.deepEqual(it.holes, s.holes, 'the same opening in both');
@@ -446,6 +446,41 @@ const HOW: Record<string, (browser: Browser) => Promise<void>> = {
     await play(page, 600);
     await nothingLeft(page, 'work', 'luna');
   }),
+  // One of Margin's own pages on either side, or both (`pageOf`): something whole in the page area in every frame, the page
+  // left or the app's window until what comes covers it, never bare ground; each comes in once, at rest.
+  'to and from Margin\'s own pages, the sidebar there or hidden: never a bare page area, the app asked for one once it\'s covered': async (browser) => {
+    const CASES = [[null, 'settings'], ['themes', null], ['brief', null], ['settings', null], ['settings', 'themes'], ['brief', 'settings']] as const;
+    await Promise.all(CASES.flatMap(([here, there]) => [true, false].map((docked) => shown(browser, {
+      spaces: SPACES.map((s) => ({ ...s, ...(s.id === 'work' ? { theme: 'luna', page: there ?? undefined } : s.id === 'home' ? { page: here ?? undefined } : {}) })),
+      settings: { sidebarPinnedOpen: docked },
+    }, async (page) => {
+      const what = `${here ?? 'an app'} to ${there ?? 'an app'}, the sidebar ${docked ? 'there' : 'hidden'}`;
+      await made(page, 'work');
+      await hold(page);
+      await page.evaluate(() => (window as any).marginApp.devDispatch('space.switch', 'work'));
+      const frames = await page.evaluate(async () => {
+        const w = window as any, out = [];
+        // (A page of Margin's own drawn there with something in it; an app's window seen through its opening.)
+        const own = (root: ParentNode) => { const slot = root.querySelector('m-launcher'); return !!slot?.childElementCount && getComputedStyle(slot).visibility === 'visible' && slot.getBoundingClientRect().width > 300; };
+        for (let t = 0; t < 1500; t += 16) {
+          await w.tick(16);
+          const seen = w.look(), el = [...document.querySelectorAll('margin-next-space')].find((e) => getComputedStyle(e).visibility === 'visible');
+          const state = document.querySelector('.arcadia')!.getAttribute('m-page-state');
+          out.push({ t, page: seen.page, own: own(document), open: !!seen.holes, state, top: seen.layers[0]?.opacity ?? null, topOwn: !!el && own(w.rootOf(el)), topOpen: !!seen.layers[0]?.holes, asked: w.app.asked.length, theme: seen.theme });
+        }
+        return out;
+      });
+      for (const f of frames) {
+        const under = f.own || f.open || f.state === 'shown', over = f.top === 1 && (f.topOwn || f.topOpen || f.state === 'shown');
+        assert.ok(f.page ? under || over : over, `${what}: bare at ${JSON.stringify(f)}`);
+      }
+      const on = frames.filter((f) => f.top! > 0 && f.top! < 1);
+      assert.ok(on.length >= 23 && on.every((f, i) => !i || f.top! > on[i - 1].top!), `${what}: ${on.map((f) => f.top)}`);
+      if (there) assert.ok(frames.every((f) => !f.asked || f.top === 1 || f.t > on.at(-1)!.t), `${what}: asked for once it covers what was there`);
+      await play(page, 500);
+      await nothingLeft(page, 'work', 'luna');
+    }))));
+  },
   'a space with nothing in front: the windows shown stay; from Settings, the launcher, nothing cut': async (browser) => {
     for (const hosted of [true, false]) await shown(browser, { bare: 'work' }, async (page) => {
       await page.evaluate((on) => (window as any).send('pageHosted', { on }), hosted);

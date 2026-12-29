@@ -6,7 +6,8 @@ import { mountOverlay, stored } from './overlay-fixture.ts';
 import { cleanBuiltin, themePackage } from '../../scripts/build.ts';
 import { W, icon } from '../ui/fixtures.ts';
 
-export type Space = { id: string, theme: string, color?: string, background?: object | null, name?: string };
+/** `page`: one of Margin's own pages in front there (margin://…), no app's window. */
+export type Space = { id: string, theme: string, color?: string, background?: object | null, name?: string, page?: 'settings' | 'brief' | 'themes' };
 export const SPACES: Space[] = [
   { id: 'home', theme: 'arcadia', color: '#6c5ce7' },
   { id: 'work', theme: 'liquid-glass', color: '#0984e3' },
@@ -28,7 +29,7 @@ const WORDS = ['Quarterly plan', 'The quiet return of the film camera', 'Hydrati
 export function library(spaces: Space[], at: string, { settings = {}, split = '', bare = '', crowded = false, tabs }: Omit<SpacesOptions, 'spaces'> = {}) {
   const s: any = stored(false);
   const open = s.openTabs;
-  s.spaces = spaces.map((sp, i) => ({ name: `Space ${i}`, emoji: '', ...sp }));
+  s.spaces = spaces.map(({ page: _, ...sp }, i) => ({ name: `Space ${i}`, emoji: '', ...sp }));
   s.settings = { ...s.settings, theme: 'arcadia', pageToolbar: false, spaceTransition: 'fade', ...settings };
   const base = Object.values(open.tabs as Record<string, any>)[0];
   open.tabs = {};
@@ -40,7 +41,7 @@ export function library(spaces: Space[], at: string, { settings = {}, split = ''
     if (sp.id === bare) return;
     for (let n = 0; n < per; n++) {
       const id = 100 + i * apart + n;
-      open.tabs[id] = { ...base, id, index: i * per + n, url: `https://${sp.id}${n}.example/`, title: `${sp.id} page ${n}${crowded && n % 3 ? ` · ${WORDS[(n + i) % WORDS.length]}` : ''}`, active: sp.id === at && n === 0, mid: `t-${id}`, lastActive: 100 - n };
+      open.tabs[id] = { ...base, id, index: i * per + n, url: `https://${sp.id}${n}.example/`, title: `${sp.id} page ${n}${crowded && n % 3 ? ` · ${WORDS[(n + i) % WORDS.length]}` : ''}`, ...(sp.page && !n ? { url: `margin://${sp.page}`, title: sp.page } : {}), active: sp.id === at && n === 0, mid: `t-${id}`, lastActive: 100 - n };
       open.tabSpace[id] = sp.id;
       if (crowded) s.favicons[`https://${sp.id}${n}.example`] = icon([(40 + n * 37) % 256, (90 + i * 60 + n * 11) % 256, (200 + n * 71) % 256]);
     }
@@ -81,9 +82,21 @@ export async function mountSpaces(page: Page, { spaces = SPACES, ...options }: S
     w.app = {
       theme: true, answers: true,
       themeOf: (id: string) => packages[spaces.find((s: any) => s.id === id)!.theme],
-      show(id: string) { w.send('state', { state: states[id] }); if (this.theme) w.send('theme', { theme: this.themeOf(id) }); },
+      pageIn: (id: string) => spaces.find((s: any) => s.id === id)!.page ?? null,
+      // (The page area first, as Margin.app says it: its own page named, the window there or gone, then the state.)
+      show(id: string) {
+        const page = this.pageIn(id);
+        if (page) { w.send('marginPage', { page }); w.send('pageHosted', { on: false }); w.send('pageState', { state: 'empty' }); w.send('groundHoles', { holes: [] }); w.send('hostedFrame', { rect: null }); }
+        else if (this.page) { w.send('pageHosted', { on: true }); w.send('pageState', { state: 'loading', label: 'Page' }); w.send('marginPage', { page: null }); }
+        this.page = page;
+        w.send('state', { state: states[id] });
+        if (this.theme) w.send('theme', { theme: this.themeOf(id) });
+      },
+      page: null as string | null,
       // Its windows placed at a page area: Margin's ground cut there (MarginWindowController.sayGroundHoles).
       place(g: any) {
+        if (this.page) return;
+        w.send('pageState', { state: 'shown' });
         const { insets: i, container: c } = g;
         const rects = g.panes?.map((p: any) => p.rect) ?? [[i.left, i.top, c.width - i.left - i.right, c.height - i.top - i.bottom]];
         w.send('groundHoles', { holes: rects.map((rect: number[]) => ({ rect, radii: g.panes ? [0, 0, 0, 0] : g.radii })) });
@@ -101,7 +114,7 @@ export async function mountSpaces(page: Page, { spaces = SPACES, ...options }: S
     w.webkit.messageHandlers.margin.postMessage = async (m: any) => {
       if (m.op === 'send' && m.type === 'setSpace') {
         w.app.asked.push({ spaceId: m.payload.spaceId, layout: m.payload.layout ?? null, at: performance.now() });
-        if (w.app.answers) setTimeout(() => { w.app.show(m.payload.spaceId); w.app.place(w.app.area()); w.app.shownAt = performance.now(); w.app.answered = true; w.app.shown?.(m.payload.spaceId); }, w.app.latency ?? 0);
+        if (w.app.answers) setTimeout(() => { const from = w.app.page; w.app.show(m.payload.spaceId); if (from && !w.app.page) setTimeout(() => w.app.place(w.app.area()), w.app.opening ?? 75); else w.app.place(w.app.area()); w.app.shownAt = performance.now(); w.app.answered = true; w.app.shown?.(m.payload.spaceId); }, w.app.latency ?? 0);
       }
       if (m.op === 'layout') { const g = m.geometry ?? JSON.parse(m.json); w.app.layouts.push(g); w.app.laid?.(g); if (w.app.answered && g.panes) setTimeout(() => w.app.place(w.app.area()), 0); } // (a split's windows go where its panes are laid out)
       if (m.op === 'perform' && m.name === 'sidebar.resizing') w.app.follows.push({ on: m.arg.on, keep: m.arg.keep ?? null, at: performance.now(), layouts: w.app.layouts.length });

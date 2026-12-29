@@ -9,6 +9,10 @@ ${panelTokens('.store')}
  position:absolute;inset:0;display:flex;flex-direction:column;container:store/inline-size;overflow:hidden;
  color:var(--m-ink);background:var(--m-paper);font-size:13.5px;font-weight:400;line-height:1.45;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;cursor:default}
 .store[data-look]{--m-go:var(--own-main,var(--m-key))}
+.store.comes{animation:store-comes .34s cubic-bezier(.3,.1,.3,1)}
+.store.goes{animation:store-goes .28s cubic-bezier(.4,0,.6,1) forwards}
+@keyframes store-comes{from{opacity:0}}
+@keyframes store-goes{to{opacity:0}}
 *{box-sizing:border-box}
 h1,h2,h3,p,dl,dd,ul{margin:0;padding:0}
 [hidden]{display:none!important}

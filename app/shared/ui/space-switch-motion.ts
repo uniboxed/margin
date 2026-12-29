@@ -49,8 +49,10 @@ export const CARD_SPRING = { response: 0.16, damping: 1 } as const;
 export const CARD_MS = Math.round(springRest(CARD_SPRING.response, CARD_SPRING.damping) * 1000);
 /** The circle's time and curve: a little longer than the card's, so the window's far corners turn last. */
 export const REVEAL_MS = CARD_MS + 40;
-// Fade while the card moves. The native effects have their own timelines.
-export function revealDuration(style: string): number { return style === 'fade' ? 180 : REVEAL_MS; }
+// The fade, as long as a space's own theme takes to come in (ui/next-space.ts BLEND_MS): at 180 ms a theme chosen was there
+// all at once, a flicker (2026-12-28). The native effects have their own timelines.
+export const FADE_MS = 420;
+export function revealDuration(style: string): number { return style === 'fade' ? FADE_MS : REVEAL_MS; }
 export const REVEAL_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
 
 /** The card's progress `ms` after it started: 0 to 1, 1 from `CARD_MS` on. */

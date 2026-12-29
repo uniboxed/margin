@@ -608,11 +608,19 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
 
   // The space `id` marked as the one shown where the spaces are listed (the bar's icons), and nothing else drawn anew: its slide is as good as
   // over and its own theme comes in over this drawing, which isn't drawn again (behaviors/swipe.ts). Null: as the state has it.
-  let marked: string | null = null;
+  let marked: string | null = null, markedOf: ViewModel | null = null;
+  /** The model with that mark (one drawn anew meanwhile keeps it), itself with none, or once the state has it so. */
+  function asMarked(model: ViewModel): ViewModel {
+    if (marked === null || model.spaces.some((s) => s.active && s.id === marked)) { marked = markedOf = null; return model; }
+    if (markedOf === model && drawn) return drawn;
+    markedOf = model;
+    return { ...model, spaces: model.spaces.map((s) => (s.active === (s.id === marked) ? s : { ...s, active: s.id === marked })) };
+  }
   function markSpace(id: string | null) {
     if (id === marked || destroyed || !vm) return;
     marked = id;
-    drawn = id === null ? vm : { ...vm, spaces: vm.spaces.map((s) => (s.active === (s.id === id) ? s : { ...s, active: s.id === id })) };
+    markedOf = null;
+    drawn = asMarked(vm);
     view.update(drawn);
   }
 
@@ -1032,6 +1040,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       return c !== 'Canvas' && checkCssValue(c) ? { color: c, under: null, faded: false, vars: {} } : null;
     };
     groundWhole({ spaceId: next, why: 'wait' }, (_raw, appearance) => otherGround(next, appearance === 'dark') ?? card());
+    // (Sliding in: the theme's own ground no longer let go clear for it in this same frame, not one of the other theme's between.)
+    if (blending) blendSpace(blending.id, blendedTo);
   }
   // The space a swipe landed on, still drawn on another theme's ground (`otherGround`) until that theme is drawn (this
   // runtime goes then: app/shared/host/overlay.ts swapTheme), or another space is asked for; null: none.
@@ -1198,6 +1208,25 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (slot) incoming = startSettingsPage(rt, slot, pageTheme, settingsSpace, whole?.spaceId === settingsSpace ? whole : null);
   }
 
+  // One of Margin's own pages (Settings, the Brief, the theme store) and an app's window coming in its place: it stays until
+  // that window is there, and its space's own theme begins to come in over it (ui/next-space.ts). Taken away as the
+  // window was asked for, the bare ground stood in the card meanwhile: a white or a red flash as long as the switch
+  // (2026-12-28). Not while the app starts, has nothing to show or is slow: the loader says so then. LINGERS_MS at most.
+  const LINGERS_MS = 900;
+  let lingering: { until: number, timer: ReturnType<typeof setTimeout> } | null = null;
+  function pageLingers(): boolean {
+    const comes = !still && !!host.appWindow && !host.launcher && !!(host as { pageHosted?: boolean }).pageHosted && ownPageUp()
+      && (host.pageState === 'shown' ? !!next?.waits || (waiting && !!next?.otherTheme(pageSpace)) && !next.theme : (host.pageState === 'loading' || host.pageState === 'empty') && !host.pageStarting && !host.pageSlow); // ('empty': hosted, its state said next)
+    if (comes && !lingering) lingering = { until: performance.now() + LINGERS_MS, timer: rt.later(() => render(), LINGERS_MS + 1) };
+    if (comes && performance.now() < lingering!.until) return true;
+    // (Its time up: never again for the same window.)
+    if (!comes && lingering) { rt.cancel(lingering.timer); lingering = null; }
+    return false;
+  }
+
+  /** Whether one of Margin's own pages is in the page area as drawn now (held there: only ever one of those). */
+  const ownPageUp = () => view.holdLauncher || !!(drawn?.launcher?.settingsPage || drawn?.launcher?.themes || drawn?.launcher?.brief);
+
   function keepChoice(model: ViewModel): ViewModel {
     // History can arrive between pointing at a website and pressing Return.
     // Keep an explicit choice with the row until the next edit or scope change.
@@ -1251,14 +1280,16 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (incoming && (!needsSettings(incoming.theme.id) || settingsSpace !== incoming.spaceId)) clearForm();
     if (view.holdLauncher) showForm();
     // (The theme store the same: a theme chosen in it changes the window round it, and its page never blinks away.)
-    const holdLauncher = !!settingsSpace && !incoming && (view.holdLauncher || !!drawn?.launcher?.settingsPage)
-      || !!kept && !!host.themesAsked && (view.holdLauncher || !!drawn?.launcher?.themes);
-    if (vm !== drawn || holdLauncher !== view.holdLauncher) {
-      const moving = motion.before(drawn, vm);
-      drawn = vm;
-      marked = null;
+    // (An app's window coming in its place: `pageLingers`.)
+    const lingers = pageLingers();
+    const holdLauncher = lingers || !!settingsSpace && !incoming && (view.holdLauncher || !!drawn?.launcher?.settingsPage)
+      || !!kept && (!!host.themesAsked && (view.holdLauncher || !!drawn?.launcher?.themes) || !!host.briefAsked && (view.holdLauncher || !!drawn?.launcher?.brief));
+    const shows = asMarked(vm);
+    if (shows !== drawn || holdLauncher !== view.holdLauncher) {
+      const moving = motion.before(drawn, shows);
+      drawn = shows;
       view.holdLauncher = holdLauncher;
-      view.update(vm);
+      view.update(shows);
       if (moving) motion.after();
     }
     const instant = raw?.settings?.instantHighlights === true;
@@ -1273,7 +1304,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     followToolbar(vm);
     followPage();
     followBackground();
-    followWait(waits ? pageSpace : null);
+    followWait(waits && !view.holdLauncher ? pageSpace : null);
     if (pageTheme && !incoming) showForm();
     incoming?.update();
     followToast();
@@ -1660,7 +1691,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     }
     const state = host.pageState;
     if ((resize || panePaint) && state !== 'shown') releaseResize();
-    if (!state) return;
+    if (!state || (lingering && view.holdLauncher)) return; // (no loader over the page of Margin's own that stays: `pageLingers`)
     // (Drawn as `outside`, by every theme there is: a card with its words, and Margin's button under them.)
     const drawn = state === 'failed' ? 'outside' : state;
     if (root.getAttribute('m-page-state') !== drawn) root.setAttribute('m-page-state', drawn);
@@ -1994,7 +2025,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         // (A switch while a settle is still coming in: its own switch at the end dropped, this one drawn at once.)
         behaviors.swipe?.cancelSettle?.();
         // (The swipe's or slide's own switch as it lands: the request its settle sent, not another.)
-        switchSpace(arg, payload, behaviors.swipe?.askedFor?.(arg) ?? null);
+        // (To one of Margin's own pages in another theme: that comes in over what's there, which the app takes away once it's
+        // covered: asked at once, the bare ground stood in the card for as long as the blend.)
+        switchSpace(arg, payload, behaviors.swipe?.askedFor?.(arg) ?? (!behaviors.swipe?.busy?.() && next?.ownPage(arg) && next.come(arg)
+          ? next.arrived().then(() => (destroyed || pending.space?.spaceId !== arg ? null : askSpace(payload))) : null));
         // (Its own theme with it, or on its way as it lands already; not while the fingers are on it still.)
         if (!behaviors.swipe?.busy?.()) next?.come(arg);
         return true;
@@ -2068,10 +2102,15 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
 
   // The page alone to the display's edges, the sidebar and the frame away (as with both off in Settings, and back as they
   // were): this window's, never saved.
+  const ALONE_MS = 6000;
+  let alone: string | null = null;
   function pageAlone(on: boolean) {
     behaviors.peek?.reset();
     if (on) behaviors.ends?.closeLibrary();
     setUi({ fullPage: on, sidebar: null });
+    // (Nothing of Margin's is in sight then: said once each time, with the way back on it.)
+    if (on) alone = showToast('Full page. Press ⌃⌘F to go back.', { ms: ALONE_MS, action: { label: 'Go Back', run: () => { pageAlone(false); } } });
+    else { hideToast(alone); alone = null; }
     return true;
   }
 
@@ -2772,6 +2811,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     /** Margin.app's holes (its `groundHoles`): the space's background cut there in place of the page card (ui/background.ts `holes`). */
     groundHoles,
     groundBetween,
+    ownPageUp,
+    /** What waited for the next space's own theme to begin (`pageLingers`) goes. */
+    pageGoes: () => { if (lingering) render(); },
     /** The background layer out of sight, or back (ui/background.ts conceal). */
     concealGround: (on: boolean) => background.conceal(on),
     moveGround,
@@ -2788,6 +2830,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     pickerTicks: () => feedback.played,
     /** The theme store's own tree, for the tests (closed to the page); null while it isn't shown. */
     themeStoreParts: (): ShadowRoot | null => behaviors.themeStore.parts(),
+    /** The theme store's pictures in view decoded; at once where it isn't shown. */
+    themeStoreDrawn: (): Promise<void> => behaviors.themeStore.drawn(),
     themeTryParts: (): ShadowRoot | null => behaviors.themeStore.tryParts(),
     /** The space the theme store is for: a theme added is used there (host/overlay.ts). */
     themeStoreSpace: (): string | null => behaviors.themeStore.space(),

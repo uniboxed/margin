@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CARD_MS, REVEAL_MS, cardProgress, revealDuration, cutAt, holeOf, isFill, keptSize, lookOf, mixColor, mixLayout, mixLook, mixShadows, parseColor,
+  CARD_MS, FADE_MS, REVEAL_MS, cardProgress, revealDuration, cutAt, holeOf, isFill, keptSize, lookOf, mixColor, mixLayout, mixLook, mixShadows, parseColor,
   parseShadows, revealCircle, sharedCard, shadowText, type CardLook, type MotionLayout,
 } from '../app/shared/ui/space-switch-motion.ts';
 
@@ -26,7 +26,8 @@ test('the card\'s spring: 0 at its start, never past the new card (no overshoot)
   assert.ok(cardProgress(CARD_MS - 1) > 0.99, `${cardProgress(CARD_MS - 1)}`);
   assert.ok(CARD_MS >= 180 && CARD_MS <= 250, `${CARD_MS}`);
   assert.ok(cardProgress(120) > 0.9);
-  assert.equal(revealDuration('fade'), 180);
+  assert.equal(revealDuration('fade'), FADE_MS);
+  assert.ok(FADE_MS >= 350 && FADE_MS <= 500, `long enough to be seen as one, no wait: ${FADE_MS}`);
   assert.equal(revealDuration('circle'), REVEAL_MS);
   assert.ok(REVEAL_MS <= 300 && REVEAL_MS > CARD_MS, `${REVEAL_MS} after ${CARD_MS}`);
 });

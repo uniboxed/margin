@@ -387,6 +387,26 @@ const withRuntime = Object.assign(T, {
     return { ok: theme.ok, id: theme.ok ? theme.id : undefined, read, fontErrors: theme.ok ? theme.fontErrors : undefined, fonts: families.map((f) => document.fonts.check(`16px "${f}"`)) };
   },
 
+  // Themes the host reads for a page of the theme store (`wearTheme`, as app/shared/host/overlay.ts does), from their
+  // packages here; the first time later (after `ms`), as Margin.app's page reads one, then at once.
+  canWear(packages: Record<string, PagePackage>, ms = 60) {
+    const kept = new Map<string, LoadedTheme>(), asked: (string | null)[] = [];
+    (w as any).__worn = asked;
+    (rt.host as { wearTheme?: (id: string | null) => LoadedTheme | null | Promise<LoadedTheme | null> }).wearTheme = (id) => {
+      asked.push(id);
+      if (!id) return null;
+      if (id === (rt.theme as LoadedTheme).id) return rt.theme as LoadedTheme;
+      if (kept.has(id)) return kept.get(id)!;
+      if (!packages[id]) return null;
+      const p = unpack(packages[id]), text: Record<string, string> = { 'theme.json': p.manifest, 'theme.html': p.html, 'theme.css': p.css };
+      return new Promise((done) => setTimeout(async () => {
+        const theme = await loadTheme(await readBuiltin(id, async (path) => text[path] ?? p.files[path]));
+        if (theme.ok) { theme.setSettings(rt.host.getState()?.settings?.themes?.[id] ?? null); kept.set(id, theme); }
+        done(theme.ok ? theme : null);
+      }, ms));
+    };
+  },
+
   // `replies`: what the host answers a request of each type with (values);
   // `settings`: the stored settings changed first.
   mountRuntime({ width = 1440, height = 900, container = 'shadow', closed = true, platform = { browser: 'chrome', os: 'linux', marginFullscreen: true }, replies = {}, settings = null, mode = 'fullscreen', inNewTab = false, focusLauncherAtMount = undefined, warnings = null, staysOnScreen = false, appWindow = false, hosted = false, windowHover = false, materials = null, pictures = false, keepPhases = false, prepare = null, themeComing = false }: {

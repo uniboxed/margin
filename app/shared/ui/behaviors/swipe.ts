@@ -80,7 +80,9 @@ const COMES = 0.05, TURNS = 0.1;
 // to go, the sidebar stood beside its place until it came apart, 2026-12-28.)
 const STILL_MS = 60;
 // The space left is kept drawn meanwhile (the slide's end is), at most this long after it.
-const THEMED_MS = 1200;
+const THEMED_MS = 1800;
+// (A space whose page is one of Margin's own, asked for once its drawing covers what's there: at the latest.)
+const COVERS_MS = 1500;
 // The ends' places among the neighbours: the Library (before the first space), back from it (the space it covers),
 // back from Create a Space (the space it was opened from).
 const LIBRARY = '\u0000library', LIBRARY_BACK = '\u0000library-back', BACK = '\u0000back';
@@ -658,13 +660,16 @@ export function installSwipe(rt: Rt) {
     const themed = !!duration && !!s.target && !ends(s.target) && !!rt.next?.otherTheme(s.target);
     // (A split is laid out here as it lands, or the app never puts its windows in it, which its theme waits for.)
     const held = themed && !spaceShowsSplit(rt.host.getState(), s.target!), still = held && rt.next!.pictures;
+    let covers = false;
     if (s.target && s.anchor && !ends(s.target)) {
       rt.holdSpace(s.anchor, duration + (held ? THEMED_MS : 100));
       if (s.requested !== s.target) {
         s.requested = s.target;
         switched(s.target);
         const spaceId = s.target;
-        s.asked = askShown(() => rt.send('setSpace', { windowId: rt.windowId(), spaceId }), duration && askAfter(s, spaceId, at, duration, curved));
+        // (One of Margin's own pages in its own theme: once that covers what's there, below.)
+        covers = held && !!rt.next?.ownPage(spaceId);
+        s.asked = askShown(() => rt.send('setSpace', { windowId: rt.windowId(), spaceId }), covers ? COVERS_MS : duration && askAfter(s, spaceId, at, duration, curved));
         s.asked.catch(() => {});
       }
       // Its own theme: drawn once the settle is on screen (the browser moves it, whatever the page does), and on its way in
@@ -678,7 +683,10 @@ export function installSwipe(rt: Rt) {
           if (!on()) return;
           cancelAnimationFrame(s.blendFrame);
           s.blendFrame = 0;
-          if (rt.next?.come(id)) rt.markSpace(id); // (marked as it is once a slide within a theme is in)
+          if (rt.next?.come(id)) {
+            rt.markSpace(id); // (marked as it is once a slide within a theme is in)
+            if (covers) void rt.next.arrived().then((whole) => { if (whole && s.requested === id) sendNow(); });
+          } else if (covers) sendNow();
         }, still ? duration + STILL_MS : nearlyAt(s, at, duration, curved, s.width * COMES));
       }
     } else if (!s.target && s.requested && s.anchor) {

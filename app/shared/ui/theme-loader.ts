@@ -227,6 +227,8 @@ export type LoadedTheme = {
   setSettings(values: Record<string, any> | null | undefined): boolean,
   /** Its sheet as it is in one light or dark, whatever the page's own is (ui/scheme-css.ts); made once, as it's needed. */
   inScheme(scheme: Scheme): CSSStyleSheet,
+  /** The variables its sheet gives a value to, on its root or anywhere in it (ui/theme-store/worn.ts reads its root's). */
+  names(): readonly string[],
   /** Its sheets made afresh (`sheet`, and `inScheme`'s: now with `schemes`, else as they're needed). */
   remake(schemes: boolean): void,
   /** Told as `sheet` is written again (`setSettings`): what its owner had changed in its rules is gone (host/overlay.ts). */
@@ -293,6 +295,11 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
     return true;
   };
   setSettings(settings);
+  let named: { of: string, names: readonly string[] } | null = null;
+  const names = () => {
+    if (named?.of !== css) named = { of: css, names: [...new Set(`${css}${settingsCss(resolveSettings(manifest, null))}`.match(/--[a-zA-Z][\w-]*(?=\s*:)/g))] };
+    return named.names;
+  };
   const inScheme = (scheme: Scheme) => (made[scheme] ??= sheetOf(cssIn(css, scheme)));
   const both = () => { inScheme('light'); inScheme('dark'); };
   const sheet = sheetOf(css);
@@ -330,6 +337,7 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
     fontErrors,
     setSettings,
     inScheme,
+    names,
     remake(schemes) { own.sheet = sheetOf(css); made = {}; panels.clear(); if (schemes) both(); },
     unload() { for (const face of fonts) doc.fonts.delete(face); },
   };

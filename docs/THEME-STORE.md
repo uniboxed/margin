@@ -50,6 +50,13 @@ Margin.app ──────────────► themes server (Cloudfla
   checks only what's cheap: the size, the zip's shape and caps, `theme.json`'s fields, the sha256. A theme that
   slipped past an altered app is refused on every device that installs it, and review hides it.
 
+## A theme's page
+
+The page of one theme is drawn in that theme's own look (decisions/2026-12-28-a-themes-page-in-its-own-look.md): `ui/theme-store/worn.ts`
+puts the page in a root with the theme's sheets and its window's class, `ui/theme-store/page.ts` brings it in over the list and back, and the
+app reads the theme for it (`host.wearTheme`, app/shared/host/overlay.ts: one of the few it keeps read). Its Light and Dark switch turns the page with
+the pictures. A theme that draws the store in a part of its own (`own-theme-store`) needs nothing more.
+
 ## Where each piece goes (docs/HOSTING-CORE.md, "follow the architecture")
 
 | Piece | Where |

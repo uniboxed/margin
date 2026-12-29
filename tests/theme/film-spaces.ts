@@ -1,5 +1,6 @@
 // A film strip of a switch between two spaces of different themes, frame by frame, for the eye:
-//   node tests/theme/film-spaces.ts --from arcadia --to luna [--way swipe|click] [--dark] [--step 16] [--out folder]
+//   node tests/theme/film-spaces.ts --from arcadia --to luna [--way swipe|click|key] [--dark] [--step 16] [--out folder]
+//     [--from-page themes] [--to-page settings] (one of Margin's own pages there) [--hidden] (the sidebar)
 // Margin's real page with Margin.app's part played (spaces-fixture.ts) and a window of an app's under it, its clock held:
 // every timer, frame and CSS animation runs by the step, so each picture is what's on screen at that moment. Writes one
 // PNG a frame, and them all on one sheet.
@@ -61,7 +62,13 @@ async function windowUnder(page: Page, dark: boolean, latency: number) {
     document.documentElement.insertBefore(el, document.body);
     const lay = (g: any) => { const { insets: i, container: c } = g; Object.assign(el.style, { left: `${i.left}px`, top: `${i.top}px`, width: `${c.width - i.left - i.right}px`, height: `${c.height - i.top - i.bottom}px` }); };
     lay(w.app.area());
-    w.app.laid = (g: any) => requestAnimationFrame(() => { lay(g); w.app.place(g); });
+    // (Gone while one of Margin's own pages is there; there again as the app places it.)
+    const there = () => { el.style.display = w.app.page || w.app.coming ? 'none' : ''; };
+    const place = w.app.place, show = w.app.show;
+    w.app.place = function (g: any) { this.coming = false; there(); return place.call(this, g); };
+    w.app.show = function (id: string) { this.coming = !!this.page && !this.pageIn(id); show.call(this, id); there(); };
+    there();
+    w.app.laid = (g: any) => requestAnimationFrame(() => { lay(g); if (!w.app.coming) w.app.place(g); });
     w.app.latency = latency;
     let n = 0;
     w.app.shown = () => fill((++n % 2 ? chart : article) as string);
@@ -123,12 +130,12 @@ export async function sheetOf(frames: { ms: number, png: Buffer }[], { across = 
 
 if (import.meta.filename === process.argv[1]) {
   const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? null : process.argv[i + 1] ?? ''; };
-  const from = arg('from') ?? 'arcadia', to = arg('to') ?? 'luna', way = arg('way') === 'click' ? 'click' : 'swipe', dark = process.argv.includes('--dark');
+  const from = arg('from') ?? 'arcadia', to = arg('to') ?? 'luna', way = (['click', 'key'] as const).find((w) => w === arg('way')) ?? 'swipe', dark = process.argv.includes('--dark');
   const out = join(arg('out') ?? 'dist/film', `${from}-${to}-${way}${dark ? '-dark' : ''}${arg('name') ? `-${arg('name')}` : ''}`);
-  const own = (theme: string, color: string, id: string): Space => ({ id, theme, color, name: id === 'home' ? 'Home' : 'Studio', ...(process.argv.includes('--backgrounds') ? { background: backgroundOf({ colors: [color], appearance: dark ? 'dark' : 'light' }) } : {}) });
+  const own = (theme: string, color: string, id: string): Space => ({ id, theme, color, name: id === 'home' ? 'Home' : 'Studio', page: (arg(id === 'home' ? 'from-page' : 'to-page') ?? undefined) as Space['page'], ...(process.argv.includes('--backgrounds') ? { background: backgroundOf({ colors: [color], appearance: dark ? 'dark' : 'light' }) } : {}) });
   mkdirSync(out, { recursive: true });
   const frames = await film({ from, to, way, dark, step: Number(arg('step') ?? 16), engine: arg('engine') === 'chromium' ? 'chromium' : 'webkit', scale: Number(arg('scale') ?? 1), less: process.argv.includes('--less'),
-    spaces: [own(from, '#6c5ce7', 'home'), own(to, '#0a9d6c', 'work')], more: { settings: { pageToolbar: process.argv.includes('--toolbar'), ...(arg('transition') ? { spaceTransition: arg('transition') } : {}) }, ...(process.argv.includes('--split') ? { split: 'work', crowded: false } : {}) } });
+    spaces: [own(from, '#6c5ce7', 'home'), own(to, '#0a9d6c', 'work')], more: { settings: { pageToolbar: process.argv.includes('--toolbar'), ...(process.argv.includes('--hidden') ? { sidebarPinnedOpen: false } : {}), ...(arg('transition') ? { spaceTransition: arg('transition') } : {}) }, ...(process.argv.includes('--split') ? { split: 'work', crowded: false } : {}) } });
   for (const [i, f] of frames.entries()) writeFileSync(join(out, `${String(i).padStart(3, '0')}-${f.ms}ms.png`), f.png);
   writeFileSync(join(out, 'sheet.png'), await sheetOf(frames));
   console.log(`${frames.length} frames in ${out}`);

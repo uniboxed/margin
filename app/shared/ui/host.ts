@@ -7,6 +7,7 @@
 // theme tests use a mock (tests/theme/mock-host.ts).
 import type { State } from '../../../types/margin';
 import type { FeedbackDevice } from './picker/feedback.ts';
+import type { LoadedTheme } from './theme-loader.ts';
 import type { createToolbarTints } from './toolbar-tint.ts';
 import type { createPageHistory } from './page-history.ts';
 import type { PageBrowser } from './platform.ts';
@@ -175,6 +176,9 @@ export type Host = {
   shareCSS?(id: string): Promise<string | undefined>,
   /** One of the themes people add, as the app keeps it (JSON: ui/theme-store/drawing.ts StoredPackage), for the theme store to draw. */
   themePackage?(id: string): Promise<string | undefined>,
+  /** A theme beside the window's own, for its page in the theme store (ui/theme-store/worn.ts): as it's kept, else once it's
+   *  read (null: it can't be). Held until the next one asked for, or none. */
+  wearTheme?(id: string | null): LoadedTheme | null | Promise<LoadedTheme | null>,
   // Margin.app's theme store as its page shows it (`{ state, rows, message }`), for its Report prompt.
   readonly themeStore?: any,
 };

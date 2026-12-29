@@ -23,10 +23,10 @@ import type { createRuntime } from './runtime.ts';
 import { appearanceOf } from './background-look.ts';
 import { baseSheet, baseSheetIn } from './render.ts';
 import type { Scheme } from './scheme-css.ts';
-import { spaceFrontRow, spaceShowsSplit } from './picks.ts';
+import { ownPageOf, spaceFrontRow, spaceShowsSplit, type OwnPage } from './picks.ts';
 import { spaceDark, spaceThemeId, spaceThemesOn } from './space-theme.ts';
 import { markHover } from './hover-marks.ts';
-import { REVEAL_MS, keptSize, mixArea, revealCircle, revealDuration, sameArea, type Cover } from './space-switch-motion.ts';
+import { FADE_MS, REVEAL_MS, keptSize, mixArea, revealCircle, revealDuration, sameArea, type Cover } from './space-switch-motion.ts';
 
 type Runtime = ReturnType<typeof createRuntime>;
 type Box = Pick<PageBox, 'left' | 'top' | 'width' | 'height'>;
@@ -36,8 +36,8 @@ export type StillHost = Host & {
   reportLayout(geometry: Geometry, options?: { motion?: boolean }): void,
 };
 
-/** The blend, and one with less motion asked for. */
-export const BLEND_MS = 300, LESS_MS = 150;
+/** The blend, long enough to be seen as one (at 300 it was gone before the eye had followed it, 2026-12-28), and one with less motion asked for. */
+export const BLEND_MS = FADE_MS, LESS_MS = 150;
 /** Its way back, from all the way in; from less, less. */
 const BACK_MS = 200;
 const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
@@ -48,6 +48,8 @@ const RIM = 0.4;
 const WHOLE_MAX_MS = 4000;
 // A split's windows are laid out under a screen the app holds still: what began before would stand, then jump.
 const SPLIT_MAX_MS = 450;
+// An app's window where one of Margin's own pages is: that page stays until the window is there, at most this long.
+const WINDOW_MAX_MS = 700;
 // At most this many kept (the two spaces beside the one shown; and what's over the page), and none that nobody has needed
 // for this long: made again as they're needed, or the pointer comes back.
 const LAYERS = 2;
@@ -96,7 +98,7 @@ type Layer = {
 
 export type NextSpaces = ReturnType<typeof createNextSpaces>;
 
-export function createNextSpaces({ doc, host, make, on, less, themeFor, live, openings, measure, edges, rings, floats, cut, remeasure, conceal, style, effects, picture, pointer, press, cameIn, ahead, log }: {
+export function createNextSpaces({ doc, host, make, on, less, themeFor, live, openings, measure, edges, rings, floats, cut, remeasure, conceal, style, effects, picture, pointer, press, cameIn, begun, ownPage, ahead, log }: {
   doc: Document,
   host: StillHost,
   /** `createRuntime`, given (this module is one of its own parts). */
@@ -138,6 +140,10 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   press(name: string, arg: unknown): void,
   /** One begins to come in over the page, or turns back (null): what's above the window follows. */
   cameIn?(runtime: Runtime | null): void,
+  /** Its way in has begun: what waited for that (one of Margin's own pages, in the page's own drawing) goes. */
+  begun?(): void,
+  /** Whether the page's own drawing has one of Margin's own pages in its page area now. */
+  ownPage?(): boolean,
   /** The drawings asked for again (`early`), after a while with nobody there. */
   ahead(): void,
   log?(text: string): void,
@@ -150,6 +156,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   // app's window follows the ones told.)
   let way: { from: Geometry, to: Geometry, at: number, ms: number, rings: Box[] } | null = null;
   let held = false, follows = false;
+  let standing: readonly PageBox[] | null = null; // where the app's window stands, seen under one with none until it's whole (`marginPageOf`)
   let stands: Geometry | null = null; // where the card is with nothing moving, when that isn't the page's own place (one whole over it)
   let frame = 0, timer: ReturnType<typeof setTimeout> | null = null, wholeTimer: ReturnType<typeof setTimeout> | null = null;
   // What a split's windows are waited for with (`come`).
@@ -180,10 +187,15 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   // nothing in front: the core's `setSpace` with no item leaves the hosted windows as they are), or nothing (the launcher).
   // (Drawn as the launcher whatever stayed, a split went dark for 0.3 s and came back, 2026-12-27.)
   const pageHosted = () => (host as { pageHosted?: boolean }).pageHosted === true;
-  const pageOf = (space: string) => (spaceFrontRow(host.getState(), space, host.windowId) != null ? 'own' : pageHosted() ? 'stays' : 'none');
+  // One of Margin's own (Settings, the Brief, the theme store) is drawn in it from the start, and hides what's there now.
+  const marginPageOf = (space: string): OwnPage | null => {
+    const state = host.getState(), page = ownPageOf(state, spaceFrontRow(state, space, host.windowId));
+    return page === 'brief' && !features()?.briefAi ? null : page;
+  };
+  const pageOf = (space: string) => (marginPageOf(space) ? 'margin' : spaceFrontRow(host.getState(), space, host.windowId) != null ? 'own' : pageHosted() ? 'stays' : 'none');
   const switchedTo = (layer: Layer) => active(host.getState()) === layer.space;
   /** Whether a window of the app's stands in the page area now, seen through both drawings. */
-  const windowThere = (layer: Layer) => (switchedTo(layer) ? pageHosted() && host.pageState === 'shown' : pageOf(layer.space) !== 'none');
+  const windowThere = (layer: Layer) => (switchedTo(layer) ? pageHosted() && host.pageState === 'shown' : ['own', 'stays'].includes(pageOf(layer.space)));
 
   // The state as it'll be with `space` shown: it the window's, and its front row's tab the one in front (its row lit, its
   // address, its split laid out: only a tab in front has one, and a split came in as one window, 2026-12-27). With nothing of
@@ -200,8 +212,9 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   // area with a window in it (what's there now shows through), or the launcher.
   function hostFor(layer: { space: string, raw: unknown, state: Layer['state'] }): Host {
     const there = () => active(host.getState()) === layer.space;
-    const empty = () => pageOf(layer.space) === 'none';
+    const empty = () => ['none', 'margin'].includes(pageOf(layer.space)), asked = (page: OwnPage) => () => marginPageOf(layer.space) === page;
     const own = {
+      stillOf: host, // (what the window keeps of a page of Margin's own: ui/theme-store/page.ts)
       getState: () => {
         const raw = host.getState();
         if (layer.raw !== raw) {
@@ -220,11 +233,11 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     for (const [k, value] of Object.entries(own)) Object.defineProperty(out, k, { value });
     const now = (k: string, before: () => unknown) => Object.defineProperty(out, k, { get: () => (there() ? (host as any)[k] : before()) });
     now('launcher', empty);
-    now('settingsAsked', () => false);
-    now('briefAsked', () => false);
-    now('themesAsked', () => false);
+    now('settingsAsked', asked('settings'));
+    now('briefAsked', asked('brief'));
+    now('themesAsked', asked('themes'));
     now('pageHosted', () => !empty());
-    now('pageState', () => ({ own: 'shown', stays: host.pageState, none: 'empty' })[pageOf(layer.space)]);
+    now('pageState', () => ({ own: 'shown', stays: host.pageState, none: 'empty', margin: 'empty' })[pageOf(layer.space)]);
     for (const k of ['pageStarting', 'pageSlow', 'pageRestorable']) now(k, () => false);
     for (const k of ['pageOpening', 'pageOpeningBundleId', 'pagePicture', 'pageQuiet', 'pageWhy']) now(k, () => null);
     return out;
@@ -237,6 +250,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     const { ui } = live(), row = spaceFrontRow(host.getState(), layer.space, host.windowId);
     return {
       sidebar: ui.sidebar, foldedPins: ui.foldedPins, focused: ui.focused, fullPage: ui.fullPage, palette: ui.palette, notice: ui.notice,
+      settingsCategory: ui.settingsCategory, settingsSearch: ui.settingsSearch,
       switchingTo: typeof row === 'string' ? row : null,
     };
   }
@@ -489,7 +503,8 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     const top = aim ?? stack[stack.length - 1];
     const holes = top && windowThere(top) ? openings(g) : null, over = floats();
     // (A box within an opening is drawn again: a focused pane's ring, where that drawing has it. It came on all at once at the end.)
-    const cutAt = (its: Box[] = []) => (holes ? `path(evenodd, "${cutOutAll(doc.defaultView!.innerWidth, doc.defaultView!.innerHeight, [...holes, ...ringIn(its, holes)])}")` : '');
+    const through = (boxes: readonly PageBox[]) => `path(evenodd, "${cutOutAll(doc.defaultView!.innerWidth, doc.defaultView!.innerHeight, [...boxes])}")`;
+    const cutAt = (its: Box[] = []) => (holes ? through([...holes, ...ringIn(its, holes)]) : '');
     const path = cutAt();
     // (What floats over the page is in the drawings themselves: only the grounds under them are cut then, or the window under
     // it all was gone until the end.)
@@ -498,8 +513,8 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
       l.ground.style.clipPath = path;
       if (over && hasBackground(l)) l.runtime.groundHoles(holes ?? []);
     }
-    cut(over || !holes ? null : cutAt(way?.rings), holes);
-    ownGround.style.clipPath = path;
+    cut(over || !holes ? null : cutAt(way?.rings), holes ?? standing);
+    ownGround.style.clipPath = holes ? path : standing ? through(standing) : '';
     if (pictured) picture?.cut({ ...cardBox(g), radii: Array(4).fill(g.outer.radius) });
     host.reportLayout({ ...g, ...(top ? { pageHosted: windowThere(top) } : {}) }, { motion: true });
   }
@@ -533,6 +548,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     if (!held) { held = true; host.holdLayout(true); }
     if (!from || !to || (sameArea(from, to) && !way)) { way = null; return; }
     if (!way) {
+      standing = own && top && !switchedTo(top) && pageOf(top.space) === 'margin' && pageHosted() && host.pageState === 'shown' ? openings(own) : null;
       const color = drawsBackground(host.getState()?.spaces?.find((s) => s.id === live().space)?.background) ? null : own?.fills?.find((c) => typeof c === 'string') ?? own?.under;
       ownGround.style.backgroundColor = color ?? '';
       ownGround.style.display = color ? 'block' : 'none';
@@ -556,6 +572,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   function moved() {
     if (!way) return;
     way = null;
+    standing = null;
     for (const l of stack) { l.inner.style.clipPath = WHOLE; grounds(l); }
     cut(null, null);
     ownGround.remove();
@@ -703,6 +720,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
         const c = revealCircle(cardBox(from), cardBox(to), to.container);
         layer.circle = { ...c, r0: windowThere(layer) ? c.r0 : 0 };
       }
+      begun?.();
       // (At once: the card alone still goes to its place.)
       const ms = less() ? LESS_MS : how === 'circle' ? REVEAL_MS : BLEND_MS, comes = how === 'off' ? 0 : ms;
       move(to, less() ? 0 : BLEND_MS);
@@ -711,11 +729,15 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
       cameIn?.(layer.runtime);
       go(ms);
     };
-    // (A split's windows first: SPLIT_MAX_MS.)
+    // (A split's windows first: SPLIT_MAX_MS. The one window that takes the place of one of Margin's own pages: WINDOW_MAX_MS.)
     if (spaceShowsSplit(host.getState(), id) && !(windowsOf === id && windows.length > 1)) timer = setTimeout(() => begin?.(), SPLIT_MAX_MS);
+    else if (awaited(layer)) timer = setTimeout(() => begin?.(), WINDOW_MAX_MS);
     else begin();
     return true;
   }
+
+  /** An app's window still to come where one of Margin's own pages is now. */
+  const awaited = (layer: Layer) => !!ownPage?.() && pageOf(layer.space) === 'own' && !(switchedTo(layer) && windowThere(layer));
 
   // One of the app's effects (CoverEffects.swift): its picture of the theme before goes up, this one stands whole under it,
   // and the picture is taken apart. The card keeps its place, the picture's own, until about half of that has come apart,
@@ -776,6 +798,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
    *  goes back where it isn't its space's any more. */
   function follow() {
     if (taken) return;
+    if (begin && aim && !spaceShowsSplit(host.getState(), aim.space) && switchedTo(aim) && !awaited(aim)) begin();
     // (While it slides in still, the page shows the space it left.)
     if (aim && (otherTheme(aim.space) !== aim.theme.id || (!sliding && live().space !== aim.space))) return back();
     const was = aim && drawnOf.get(aim);
@@ -814,6 +837,11 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     },
     /** The page area is about to move by itself (the Library, a drag of the sidebar's edge): it's the page's own from here. */
     still() { if (stack.length) rest(); else unpicture(); },
+    /** Whether the space `id` has one of Margin's own pages in front: nothing of the app's is waited for, what's there now
+     *  stays under its drawing until that's whole. */
+    ownPage: (id: string | null | undefined) => !!id && !!otherTheme(id) && pageOf(id) === 'margin',
+    /** Whether one waits still for what's to be in its page area. */
+    get waits() { return !!begin; },
     /** The theme on its way in, or whole, over the page: its id; null: none. */
     get theme() { return aim?.theme.id ?? null; },
     get whole() { return whole; },

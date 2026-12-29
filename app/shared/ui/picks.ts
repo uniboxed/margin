@@ -37,6 +37,16 @@ export function spaceFrontRow(state: AnyState, spaceId: string, windowId: number
   return id ? rowOfItem(state, id, windowId) : null;
 }
 
+/** Which of Margin's own pages a row is, by its address (margin://settings, the Brief, the theme store); null: an app's
+ *  window or a web page's. */
+export type OwnPage = 'settings' | 'brief' | 'themes';
+export function ownPageOf(state: AnyState, row: RowId | null | undefined): OwnPage | null {
+  const url = typeof row === 'number' ? state?.tabs?.[row]?.url
+    : row == null ? null : (state?.pins?.find((p) => p?.id === row) ?? state?.favorites?.find((f) => f?.id === row))?.url;
+  const page = /^margin:\/\/([a-z]+)\/?$/.exec(String(url ?? ''))?.[1];
+  return page === 'settings' || page === 'brief' || page === 'themes' ? page : null;
+}
+
 /** Whether a switch to `spaceId` lays out a split: the item it shows is one of a split's panes (each named by its item,
  *  or by its open row's number). */
 export function spaceShowsSplit(state: AnyState, spaceId: string): boolean {

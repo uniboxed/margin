@@ -277,6 +277,7 @@ m-preview[m-default][m-morphing]>[m-preview-card]{box-shadow:0 18px 48px rgba(0,
 m-menu{position:fixed;left:var(--m-menu-x,0px);top:var(--m-menu-y,0px);z-index:2147483600;outline:none}
 m-folder-card{position:fixed;left:var(--m-folder-card-x,0px);top:var(--m-folder-card-y,0px);z-index:2147483590}
 m-picker{position:fixed;left:var(--m-picker-x,0px);top:var(--m-picker-y,0px);z-index:2147483600;outline:none}
+[m-arrived] m-launcher,[m-arrived] m-launcher :is(*,::before,::after){animation-duration:0s!important;animation-delay:0s!important}
 m-menu:empty,m-editor:empty,m-palette:empty,m-notice:empty,m-launcher:empty,m-prompt:empty,m-settings:empty,m-page-loader:empty,m-toast:empty,m-preview:empty,m-picker:empty,m-folder-card:empty{display:none}
 :is(m-menu,m-editor,m-palette,m-notice,m-launcher,m-prompt,m-settings,m-page-loader,m-toast,m-preview:not([m-default]),m-picker,m-folder-card)[m-closing]{pointer-events:none}
 m-picker-field,m-picker-slider,m-picker-dial{display:block;position:relative;box-sizing:border-box;touch-action:none;-webkit-user-select:none;user-select:none}
@@ -390,6 +391,8 @@ template{display:none!important}
 // never fades out while it's there.
 // `m-command` (ui/runtime.ts): ⌘ is held (a drifted pin's "Separate From Pinned Tab" in place of its way back);
 // `m-option`: ⌥ is (a split's part leaves the split in place of closing).
+// `m-arrived`: for a second after another theme was drawn here in this one's place (host/overlay.ts mount): Margin's own page
+// in the page area was there already, so a theme's way in for it doesn't play (Settings blinked at the end of a blend).
 // `m-list-more` (ui/behaviors/scroll.ts, a theme on Arcadia): the tab list goes on under the bottom bar.
 // The others: the pointer over the page's slot
 // goes to the page under it, past the root's own background (the in-page
