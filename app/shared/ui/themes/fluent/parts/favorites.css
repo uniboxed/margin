@@ -31,3 +31,7 @@
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .favorites-drop { position: relative; left: auto; flex: 1 1 0; width: auto; }
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .favorites { flex: 0 1 max-content; flex-wrap: wrap; max-height: clamp(40px, 100vh - 434px, 166px); overflow: hidden auto; overscroll-behavior: contain; gap: 2px; }
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .favorite-tile { flex: none; width: 34px; }
+/* In the shortest window, scroll the pinned apps beside the tools as on the full taskbar. */
+@media (max-height: 474px) {
+  .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .favorites { flex: 1 1 0; flex-wrap: nowrap; overflow: auto hidden; }
+}
