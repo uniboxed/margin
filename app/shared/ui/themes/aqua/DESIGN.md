@@ -82,7 +82,7 @@ Only moves and fades. What came quickly then comes quickly here.
 | Address, back, reload | The toolbar under it: round gel tools with their words, a square Address field |
 | Sidebar | A drawer: a white list with a blue header, gel scroll bar |
 | Favorites | A toolbar's pictures with their names |
-| Spaces, Library, + | The Dock: gel drops, a black triangle under the one in front, names on a dark pill |
+| Spaces, Library, Ask, + | The Dock: gel drops, a black triangle under the one in front, names on a dark pill |
 | Player | A music player's small window: round buttons, a pale green display |
 | Command bar | A [Sherlock](https://en.wikipedia.org/wiki/Sherlock_(software))-like Find window: channels on top, round field, Name and Where |
 | New tab | The inside of a Finder window |

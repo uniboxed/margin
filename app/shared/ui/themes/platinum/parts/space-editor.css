@@ -10,7 +10,7 @@
 .platinum .editor .emoji::selection { background: transparent; }
 .platinum .editor .name { flex: 1; font-family: var(--o-bold); }
 .platinum :is(.swatches, .ns-colors) { display: flex; flex-wrap: wrap; gap: 6px; }
-.platinum .swatch { flex: none; width: 19px; height: 17px; padding: 0; border: 1px solid #000000; border-radius: 0; background: var(--chip-color); box-shadow: inset 1px 1px rgb(255 255 255 / 60%), inset -1px -1px rgb(0 0 0 / 20%); position: relative; }
+.platinum .swatch { position: relative; flex: none; width: 19px; height: 17px; padding: 0; border: 1px solid #000000; border-radius: 0; background: var(--chip-color); box-shadow: inset 1px 1px rgb(255 255 255 / 60%), inset -1px -1px rgb(0 0 0 / 20%); position: relative; }
 .platinum .swatch::after { content: ""; position: absolute; inset: -4px; }
 .platinum .swatch:hover { outline: 1px solid var(--o-ink); outline-offset: 1px; }
 .platinum .swatch:is([aria-checked="true"], :focus-visible) { outline: 2px solid var(--o-ring); outline-offset: 1px; }

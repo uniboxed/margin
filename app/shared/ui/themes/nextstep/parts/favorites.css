@@ -1,6 +1,7 @@
 /* The favorites: the Dock's tiles, touching. Three dots while one isn't open, white for the one in front. */
-.nextstep .favorites { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden auto; scrollbar-width: none; scroll-snap-type: y proximity; }
-.nextstep .favorite-tile { height: var(--k-tile); scroll-snap-align: start; cursor: default; text-decoration: none; }
+.nextstep .favorites { flex: 0 1 auto; min-width: 64px; min-height: 0; display: flex; flex-direction: column; overflow: hidden auto; scrollbar-width: none; scroll-snap-type: y proximity; }
+/* The column is one tile wide. In a grid the tiles meet at the cell edges, even between multiples of 64. */
+.nextstep .favorites > .favorite-tile { width: auto; height: var(--k-tile); scroll-snap-align: start; cursor: default; text-decoration: none; }
 .nextstep .favorite-tile .avatar { position: absolute; left: calc(50% - 20px); top: 14px; width: 38px; height: 38px; margin: 0; border-radius: 8px; box-shadow: 2px 2px 0 rgb(0 0 0 / 45%); object-fit: contain; }
 .nextstep .favorite-tile .avatar.app { left: calc(50% - 23px); top: 9px; width: 46px; height: 46px; box-shadow: none; }
 .nextstep .favorite-tile .avatar.letter { display: grid; place-items: center; font: 700 20px/38px var(--n-font); }
@@ -21,8 +22,8 @@
 .nextstep .favorites.m-drop-into { outline: 2px solid #ffffff; outline-offset: -2px; }
 .nextstep .favorite-tile.m-drag-ghost { box-shadow: var(--n-tile); }
 .nextstep .favorites-drop { display: none; }
-.nextstep:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; flex: none; width: 64px; height: 64px; }
-.nextstep .favorites-drop-zone { display: block; width: 64px; height: 64px; border: 1px dashed #ffffff; }
+.nextstep:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; flex: none; height: 64px; }
+.nextstep .favorites-drop-zone { display: block; width: 100%; height: 64px; border: 1px dashed #ffffff; }
 .nextstep .favorites-drop.m-drop-into .favorites-drop-zone { border: 0; background: #ffffff; box-shadow: var(--n-tile); }
 .arcadia.nextstep.creating .margin-sidebar .favorites { display: none; }
 /* Out over the page: rows of four between the menu and the viewer. */
