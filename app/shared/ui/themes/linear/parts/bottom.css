@@ -19,7 +19,7 @@
 .linear .margin-sidebar .chip-face { position: relative; display: grid; place-items: center; min-width: 0; pointer-events: none; }
 .linear .margin-sidebar .chip-face::after { content: ""; position: absolute; left: calc(50% - 5px); top: calc(50% - 5px); box-sizing: border-box; width: 10px; height: 10px; border-radius: 3px; background: var(--chip-color); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 65%, transparent); opacity: 0; }
 /* (An icon with a hair of the ink round it: a pale one, ✨, reads on a pale space, a dark one on a dark one.) */
-.linear .margin-sidebar .chip-icon { display: block; color: var(--fg); font-size: 13px; text-shadow: 0 0 1px, 0 0 1px, 0 0 1px; }
+.linear .margin-sidebar .chip-icon { display: block; color: var(--fg); font-size: 13px; text-shadow: 0 0 1px, 0 0 1px, 0 0 1px, 0 0 1px; }
 @container (max-width: 224px) { .linear .margin-sidebar .spaces:has(.chip:nth-of-type(6)) .chip-icon { font-size: 12px; } }
 .linear .margin-sidebar .chip:not(.active, :hover) .chip-icon { opacity: .9; }
 .linear .margin-sidebar .chip.iconless .chip-icon { display: none; }
