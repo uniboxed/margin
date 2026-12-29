@@ -236,11 +236,7 @@ impl Core {
 
     /// The one in front in `w` (its card and its loader too).
     pub(crate) fn private_front(&self, w: i64) -> Option<String> {
-        self.requested_in(w)
-            .or_else(|| self.card_item(w))
-            .or_else(|| self.elsewhere_in(w))
-            .or_else(|| self.shown_in(w))
-            .filter(|i| self.private(i).is_some())
+        self.front_in(w).filter(|i| self.private(i).is_some())
     }
 
     /// A new one, in front in `w` at once. (No limit: each is a window the person asked for.)

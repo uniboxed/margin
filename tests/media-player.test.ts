@@ -61,6 +61,9 @@ test('mini player: Margin.app\'s sources (a list, by the UI\'s numbers): the one
   const vm = buildViewModel({ state: s, ui: { windowId: 1, tabId: 3, media }, now: 2000 });
   assert.equal(vm.media?.tabId, 5, 'the tab in front (3) skipped; playing (5, 6) before paused (4); the newest first');
   assert.equal(vm.media?.artwork, PNG);
+  // Under the pointer (or the keys) they stay as they were drawn: one paused there is played again at the same spot.
+  const order = (mediaOrder: string[] | null) => buildViewModel({ state: s, ui: { windowId: 1, tabId: 3, theme: { id: 'arcadia' }, media, mediaOrder } as never, now: 2000 }).mediaDeck.map((m) => m.tabId);
+  assert.deepEqual([order(null), order(['tab:4', 'tab:5']), order(['tab:9'])], [[5, 6, 4], [4, 5, 6], [5, 6, 4]], 'one that starts meanwhile after them');
   const only6 = buildViewModel({ state: s, ui: { windowId: 1, tabId: 3, media: [src(6, { artwork: 'https://x.example/a.jpg' })] }, now: 2000 });
   assert.equal(only6.media?.artwork, null, 'an address never reaches the theme: only a data URL');
   const paused = buildViewModel({ state: s, ui: { windowId: 1, tabId: 3, media: [src(4, { playing: false, pausedAt: 1000 })] }, now: 1000 + PAUSE_GRACE_MS });

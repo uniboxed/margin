@@ -203,6 +203,7 @@ impl Page {
             address: url.to_string(),
             host: site_of(url),
             words: Vec::new(),
+            of: String::new(),
             here: false,
             open: false,
             current: false,

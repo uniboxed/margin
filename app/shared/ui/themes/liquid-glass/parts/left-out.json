@@ -16,8 +16,7 @@
     "prefers-color-scheme": "light and dark are one rule (light-dark) for each color"
   },
   "library": {
-    "[aria-checked]": "a space's editor on its card is the sidebar's, colors and all (space-editor)",
-    "[m-grounded]": "a light sheet lies over a card's ground, so its words are the look's own"
+    "[aria-checked]": "a space's editor on its card is the sidebar's, colors and all (space-editor)"
   },
   "progress": {
     "[data-sidebar]": "the line runs in the middle of the page's top, wherever the sidebar is"

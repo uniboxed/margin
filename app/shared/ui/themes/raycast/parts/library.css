@@ -94,9 +94,11 @@
 .arcadia.raycast .library .lc-add:hover { background: var(--k-hover); color: var(--k-fg); }
 .arcadia.raycast .library .lc-add:active { background: var(--k-press); }
 .arcadia.raycast .library .lc-add:focus-visible { outline: 0; box-shadow: inset var(--focus); }
-.raycast .lib-card { position: relative; flex: none; display: flex; flex-direction: column; width: 252px; min-height: 168px; max-height: 100%; padding: 7px; overflow: hidden; border-radius: 14px; background: var(--card-ground, light-dark(color-mix(in srgb, var(--card-color) 13%, #f2f2f4), color-mix(in srgb, var(--card-color) 13%, #161618))); box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 11%), rgb(255 255 255 / 12%)); color: var(--k-fg); --space-color: var(--card-color); }
-/* (Its ground is Margin's to draw, a picture too: the window's glass over it keeps its words clear.) */
-.raycast .lib-card::before { content: ""; position: absolute; z-index: 0; inset: 0; border-radius: inherit; background: var(--rc-sheen), linear-gradient(light-dark(rgb(246 246 248 / 78%), rgb(19 19 21 / 78%)), light-dark(rgb(246 246 248 / 78%), rgb(19 19 21 / 78%))); pointer-events: none; }
+.raycast .lib-card { position: relative; flex: none; display: flex; flex-direction: column; width: 252px; min-height: 168px; max-height: 100%; padding: 7px; overflow: hidden; border-radius: 14px; background: var(--card-ground, light-dark(color-mix(in srgb, var(--card-color) 13%, #f2f2f4), color-mix(in srgb, var(--card-color) 13%, #161618))); box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 11%), rgb(255 255 255 / 12%)); color: var(--k-fg); --space-color: var(--card-color); --rc-film: light-dark(rgb(246 246 248 / 78%), rgb(19 19 21 / 78%)); }
+/* (On its space's own ground, a picture too: a thin film of the window's glass over it, its words in that ground's colors.) */
+.raycast .lib-card[m-grounded] { --rc-film: light-dark(rgb(246 246 248 / 28%), rgb(19 19 21 / 28%)); --k-fg: var(--m-fg); --k-muted: var(--m-fg-2); }
+.raycast .lib-card[m-grounded] .editor { background: light-dark(rgb(255 255 255 / 66%), rgb(19 19 21 / 62%)); }
+.raycast .lib-card::before { content: ""; position: absolute; z-index: 0; inset: 0; border-radius: inherit; background: var(--rc-sheen), linear-gradient(var(--rc-film), var(--rc-film)); pointer-events: none; }
 .raycast .lib-card > * { position: relative; }
 .raycast .lib-card.active { box-shadow: 0 0 0 2px light-dark(#4c4c4e, #d7d7d9); }
 .raycast .lc-head { flex: none; display: flex; align-items: center; gap: 4px; height: 36px; margin-bottom: 2px; cursor: grab; }

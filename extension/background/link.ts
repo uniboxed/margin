@@ -231,7 +231,8 @@ const showWindow = (m: Said) => {
 export function keyBindings(settings: any, commandKeys = {}) {
   const nav = navigationFor(settings);
   const out: Record<string, string[]> = {};
-  const add = (command: string, combo: string | undefined) => { if (combo && !(out[command] ??= []).includes(combo)) out[command].push(combo); };
+  // (One turned off, '', is named with none: not named, the app would hold its default.)
+  const add = (command: string, combo: string | undefined) => { const its = out[command] ??= []; if (combo && !its.includes(combo)) its.push(combo); };
   const names: Record<string, string> = { nextTab: 'next-tab', prevTab: 'prev-tab', nextSpace: 'next-space', prevSpace: 'prev-space' };
   for (const [name, command] of Object.entries(names)) {
     add(command, nav[name]);

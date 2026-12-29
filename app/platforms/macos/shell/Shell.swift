@@ -14,6 +14,7 @@
 //    something is hosted or a copy is linked.
 
 import AppKit
+import MarginCore
 
 final class Shell: ExtensionLinkDelegate {
     struct Options {
@@ -188,7 +189,12 @@ final class Shell: ExtensionLinkDelegate {
         shortcuts.onQuit = { [weak self] _ in self?.quitKey() }
         shortcuts.onAppKey = { [weak self] key in self?.runAppKey(key) }
         shortcuts.onQuickOpen = { [weak self] in self?.quickOpenKey() }
-        if !options.harness { KeyboardLetters.follow { [weak self] in self?.shortcuts.setLetters($0) } }
+        if !options.harness {
+            KeyboardLetters.follow { [weak self] in
+                self?.shortcuts.setLetters($0)
+                if self?.shortcuts.isActive == true { self?.updateHostedKeys() } // (`KeyboardLetters.whileTyping`)
+            }
+        }
         StartTrace.mark("its shell made")
     }
 
@@ -257,11 +263,19 @@ final class Shell: ExtensionLinkDelegate {
         }
         startSafariNames()
         appsStart()
+        let pages = options.root ?? OverlayPages.appRoot
+        DispatchQueue.global(qos: .utility).async { _ = Self.handFacts(from: pages) }
         // DEV-HOOK: heard only while MarginDevHooks is YES.
         if let on = options.devHooksOn, devHooks == nil {
             devHooks = DevHooks(world: self, isOn: on)
             devHooks?.listen()
         }
+    }
+
+    // What Margin knows about itself, beside its page (scripts/facts.ts), to the core: nothing at the start waits for it.
+    nonisolated static func handFacts(from pages: URL) -> Bool {
+        guard let file = try? Data(contentsOf: pages.appendingPathComponent("facts.json")) else { return false }
+        return file.withUnsafeBytes { margin_facts_set($0.bindMemory(to: UInt8.self).baseAddress, $0.count) }
     }
 
     // Quitting: every hosted app given back first, while the copies' links are still up (Safari windows Margin made

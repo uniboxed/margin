@@ -832,7 +832,9 @@ impl PagePointer {
             // Its leaving; and with the page following it, where it goes from there, till it's far.
             let far = (-local.x).max(local.x - c.width).max(-local.y).max(local.y - c.height) > Self::FAR;
             let followed = self.beside && (mode == WantMode::All || self.zoned);
-            let tell = anew || self.inside || followed && (far || due);
+            // (A button let go out there, however far: its release may not be heard by the page.)
+            let freed = mode == WantMode::All && !buttons_down && self.told.is_some_and(|(_, held)| held);
+            let tell = anew || self.inside || freed || followed && (far || due);
             self.beside = !far && (anew || self.inside || self.beside);
             self.zoned &= self.beside;
             if tell { Push::Left(local) } else { Push::None }
@@ -1196,6 +1198,12 @@ mod tests {
         assert_eq!(ptr.look(p(300.0, -12.0), content, false, 2.8).push, Push::Left(p(300.0, -12.0)));
         assert_eq!(ptr.look(p(300.0, -500.0), content, false, 3.0).push, Push::Left(p(300.0, -500.0)));
         assert_eq!(ptr.look(p(320.0, -510.0), content, false, 3.2).push, Push::None, "far: nothing more");
+        // A button held out there, then let go: said, however far, once.
+        assert_eq!(ptr.look(p(200.0, 400.0), content, true, 3.3).push, Push::At(p(200.0, 400.0)));
+        assert_eq!(ptr.moved(p(300.0, -500.0), content, true, 3.31).push, Push::Left(p(300.0, -500.0)));
+        assert_eq!(ptr.moved(p(320.0, -510.0), content, true, 3.32).push, Push::None);
+        assert_eq!(ptr.look(p(320.0, -510.0), content, false, 3.33).push, Push::Left(p(320.0, -510.0)), "let go");
+        assert_eq!(ptr.look(p(320.0, -510.0), content, false, 3.35).push, Push::None);
         // Another Desktop: gone, once, and told where it is once it's back.
         assert_eq!(ptr.look(p(100.0, 400.0), content, false, 3.4).push, Push::At(p(100.0, 400.0)));
         assert!(ptr.gone() && !ptr.gone());

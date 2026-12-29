@@ -124,6 +124,11 @@ func quickBarTests() {
     let first = shown()
     placed.pageSaid("ready", [:])
     check("quick bar: its page there: told what it shows, once; loaded again: told that again", first == 1 && shown() == 2, "\(placed.told)")
+    // ...also when the last thing it was told was something else: how its rows light up.
+    placed.say(#"{"type":"quickBarHighlights","instant":true}"#)
+    let before = shown()
+    placed.pageSaid("ready", [:])
+    check("quick bar: ...with its highlights told since: the bar again all the same", shown() == before + 1, "\(placed.told)")
     // A display plugged in while its window is open.
     let displaysNow = QuickBarController.displaysNow, was = placed.displays, more = was + [CGRect(x: 5000, y: 0, width: 1920, height: 1080)]
     QuickBarController.displaysNow = { more }

@@ -1,0 +1,6 @@
+# local: a server on this Mac, by its own address and no other
+? Hello
+> {"request":{"url":"http://127.0.0.1:11434/v1/chat/completions"},"key":null}
+< {"status":200,"piece":"data: {\"choices\":[{\"delta\":{\"content\":\"Yes.\"}}]}\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"}
+= Words("Yes.")
+= Finished

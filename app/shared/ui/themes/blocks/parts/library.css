@@ -93,7 +93,7 @@
 .arcadia.blocks .library .lc-add:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 .blocks .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 258px; min-height: 168px; max-height: 100%; overflow: hidden; border-right: var(--l3) solid var(--line); border-radius: 0; background: var(--card-ground, var(--paper)); color: var(--k-fg); font: 600 14px/20px var(--k-font); --on-card: #ffffff; }
 @supports (color: oklch(from red calc(l * 2) 0 0)) { .blocks .lib-card { --on-card: oklch(from var(--card-color) calc((0.565 - l) * 1000) 0 0); } }
-.blocks .lib-card[m-grounded] { --muted: color-mix(in srgb, var(--m-fg) 84%, transparent); }
+.blocks .lib-card[m-grounded] { --muted: var(--m-fg-2); }
 .blocks .lc-head { flex: none; display: flex; align-items: stretch; box-sizing: border-box; height: 104px; padding: 0; border-bottom: var(--l3) solid var(--line); background: var(--card-color); color: var(--on-card); }
 .blocks .lib-card.active .lc-head { height: 132px; }
 .blocks .lib-card[m-grounded] .lc-head { --on-card: var(--m-fg); background: none; }

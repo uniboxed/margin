@@ -185,14 +185,18 @@ export type CardGround = { color: string, paint: string | null, vars: Record<str
 export function cardGround(id: string, color: string | null | undefined, appearance: Appearance, chosen: Chosen = {}): CardGround | null {
   const ground = themeGround(id, color, appearance, chosen);
   if (!ground) return null;
-  let { under: paint, vars } = ground;
+  let { under: paint, vars } = ground, all = [hex(ground.color)];
   const space = (typeof color === 'string' ? hexToRgb(color.trim()) : null) ?? hex(GROUNDS[id].space), wall = chosen.lights === 'off' ? null : WALLS[id];
   // (As strong as words still read all over it: in some colours half, or a quarter; none, its colour alone.)
   if (wall) for (const k of [1, 0.5, 0.25]) {
     const { paint: drawn, on } = wall(space, appearance === 'dark', hex(ground.color), k);
     const reads = on.map((c) => paletteOn(c, appearance)).find((v) => on.every((c) => contrast(hex(v['--m-fg']), c) >= 4.5));
-    if (reads) { paint = drawn; vars = reads; break; }
+    if (reads) { paint = drawn; vars = reads; all = on; break; }
   }
+  // (Its quieter words as quiet as they still read all over it.)
+  const fg = hex(vars['--m-fg']), quiet = hex(vars['--m-fg-2']);
+  const share = [1, 0.8, 0.6, 0.4, 0.2].find((k) => all.every((c) => contrast(mix(quiet, k, fg), c) >= 4.7)) ?? 0;
+  if (share < 1) vars = { ...vars, '--m-fg-2': rgbToHex(mix(quiet, share, fg)) };
   return { color: ground.color, paint, vars, dark: oklchOf(hex(vars['--m-fg']))[0] > 0.5 };
 }
 /** Whether the theme's own cards are drawn on its desktop by Margin too: every other theme draws its own spaces' cards itself. */

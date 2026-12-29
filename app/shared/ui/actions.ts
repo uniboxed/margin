@@ -160,6 +160,11 @@ export const ACTIONS = Object.freeze({
   'archive.clear': 'none',
   // Arc's Library (ui/behaviors/ends.ts): opened (the box button, a swipe past the first space), closed (its back
   // arrow), a section of its rail shown (LIBRARY_SECTIONS).
+  // Ask's panel over the page, opened or closed (behaviors/ask.ts); the controls of the theme shown, and the list of its
+  // changes, in the same panel. Each only where the app has it (`features.ask`, `features.themeChanges`).
+  'ask.toggle': 'none',
+  'theme.edit': 'none',
+  'theme.changes': 'none',
   'activity.history': 'none',
   'activity.media': 'none',
   'activity.downloads': 'none',
@@ -569,6 +574,8 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // |                    |                   | local: the page alone         | ui/runtime.ts `pageAlone`                |
 // | settings.open      | none              | openLauncher                  | { windowId }                            |
 // | themes.open        | none, or space id | openMarginPage                | { windowId, page: 'themes' }            |
+// | ask.toggle         | none              | local: Ask's panel            |                                         |
+// | theme.edit, theme.changes | none       | local: the same panel, on the theme shown |                             |
 // | notice.run         | notice item id    | local: the host's (the notice's button), then it closes |              |
 // | notice.close       | none              | local                         |                                         |
 // | prompt.run         | prompt item id    | local: the host's (the prompt's button), then it closes |              |
@@ -588,7 +595,7 @@ const LOCAL = new Set(['private.preview', 'media.dismiss', 'tab.markdown', 'tab.
   'notice.run', 'notice.close', 'prompt.run', 'prompt.close', 'toast.run', 'launcher.more', 'settings.run', 'settings.category', 'tab.copyUrl', 'pin.copyUrl', 'favorite.copyUrl', 'preview.close', 'preview.expand', 'preview.copyUrl', 'preview.setSpace', 'preview.back', 'preview.forward', 'preview.reload', 'quickTab.open', 'pip.open',
   // (The quick window's bar: its own panel's page runs them, ui/quick-bar.ts; never Margin's window's.)
   'quickBar.close', 'quickBar.minimize', 'quickBar.zoom', 'quickBar.copy', 'quickBar.open', 'quickBar.menu', 'quickBar.openIn',
-  'pins.toggle', 'activity.history', 'activity.media', 'activity.downloads', 'boost.gallery', 'boost.open', 'site.controls', 'easel.new', 'easel.open', 'preview.openIn', 'library.open', 'library.close', 'library.section', 'library.searchHistory', 'space.menu', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.color', 'newSpace.profile']);
+  'ask.toggle', 'theme.edit', 'theme.changes', 'pins.toggle', 'activity.history', 'activity.media', 'activity.downloads', 'boost.gallery', 'boost.open', 'site.controls', 'easel.new', 'easel.open', 'preview.openIn', 'library.open', 'library.close', 'library.section', 'library.searchHistory', 'space.menu', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.color', 'newSpace.profile']);
 const NAV = { 'nav.back': 'goBack', 'nav.forward': 'goForward', 'nav.reload': 'reload', 'nav.stop': 'stop' };
 
 /**

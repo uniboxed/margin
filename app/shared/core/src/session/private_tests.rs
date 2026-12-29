@@ -228,8 +228,8 @@ fn an_error_is_said_and_a_normal_window_never_comes_in_its_place() {
         (json!({ "result": { "why": "off" } }), true, why::OFF),
         (json!({ "result": { "why": "address" } }), true, why::ADDRESS),
         (json!({ "result": {} }), true, why::NONE),
-        // (A copy that said nothing: the engine looked all the same, and none came.)
-        (json!({ "error": "timed out" }), false, why::NONE),
+        // (A copy that said nothing: never guess that one of the new windows is private.)
+        (json!({ "error": "timed out" }), true, why::NONE),
         // (Made by the copy's word, and no window told apart from the others.)
         (json!({ "result": { "made": true } }), false, why::NONE),
     ] {

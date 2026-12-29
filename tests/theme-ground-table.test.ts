@@ -52,6 +52,8 @@ test('a space\'s card in the Library, on its theme\'s ground: the words read all
     const worst = Math.min(...all.map((c) => contrast(fg, c)));
     // (Chosen at 4.5 to 1, then written in whole steps of 255.)
     assert.ok(worst > 4.45, `${id}, ${appearance}, ${color}: ${worst.toFixed(2)} to 1`);
+    const quiet = Math.min(...all.map((c) => contrast(hexToRgb(g.vars['--m-fg-2'])!, c)));
+    assert.ok(quiet > 4.45, `${id}, ${appearance}, ${color}: its quieter words ${quiet.toFixed(2)} to 1`);
     assert.equal(g.dark, oklchOf(fg)[0] > 0.5);
   }
   for (const id of ['aqua', 'aero', 'omarchy', 'ubuntu', 'plasma']) assert.match(cardGround(id, '#3f7fd6', 'dark')!.paint!, /gradient/, id);

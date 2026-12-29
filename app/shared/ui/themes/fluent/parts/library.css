@@ -97,7 +97,7 @@
 .arcadia.fluent .library .lc-add:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .fluent .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 252px; min-height: 168px; max-height: 100%; overflow: hidden; border-radius: 8px; background: var(--card-ground, color-mix(in srgb, var(--card-color) 16%, var(--w-base))); box-shadow: 0 0 0 1px var(--w-stroke-flyout), 0 8px 16px rgb(0 0 0 / 12%); color: var(--fg); }
 .fluent .lib-card.active { box-shadow: 0 0 0 2px var(--card-color), 0 8px 16px rgb(0 0 0 / 14%); }
-.fluent .lib-card[m-grounded] { --fg: var(--m-fg); --muted: color-mix(in srgb, var(--m-fg) 84%, transparent); --hover: var(--m-hover); --active: var(--m-selected); }
+.fluent .lib-card[m-grounded] { --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); }
 .fluent .lc-head { flex: none; display: flex; align-items: center; gap: 4px; height: 42px; padding: 0 5px 0 8px; cursor: grab; }
 .fluent .lc-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px; border-radius: 4px; color: inherit; text-decoration: none; cursor: default; }
 .fluent .lc-open:hover { background: var(--hover); }

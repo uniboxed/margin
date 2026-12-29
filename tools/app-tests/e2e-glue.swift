@@ -348,6 +348,7 @@ func glueScenario() async {
   c.setElsewhere("Notes", app: "com.apple.Notes", picture: nil)
   let cardMark = c.pageStates.count
   let carded = c.pageState == .elsewhere
+  check("menu: a card in the page's place: Close Tab is there for its item", made.menuTarget.enabled(.closeTab), "\(c.pageState) \(String(describing: session.shown[c.id]))")
   c.setShowing("Notes", app: "com.apple.Notes", slow: false)
   let stillCard = c.pageState == .elsewhere
   c.setHosting(true)
@@ -925,8 +926,8 @@ func glueScenario() async {
   await h.front(mail)
   check("keys: another app in front: Margin's keys let go, ⌘Q that app's own", !shell.shortcuts.isActive && !shell.shortcuts.guardsQuit && !shell.shortcuts.guardsAppKeys && keys.held.isEmpty)
   await h.front(calcPid)
-  check("keys: a hosted app in front (Calculator): Margin's keys held, the defaults (⌥⌘↑/↓, ⌘T…) but the sidebar's (docked while hosting), and ⌘Q and ⌥⌘Q (Margin asks before it quits)", shell.shortcuts.isActive && keys.held.values.contains(Combo.parse("Alt+Meta+ArrowDown")!)
-        && shell.shortcuts.guardsQuit && keys.held.values.contains(Combo.parse("Meta+KeyQ")!) && keys.held.values.contains(Combo.parse("Alt+Meta+KeyQ")!) && !keys.held.values.contains(Combo.parse("Alt+KeyS")!), "\(keys.held.values)")
+  check("keys: a hosted app in front (Calculator): Margin's keys held, the defaults (⌥⌘↑/↓, ⌘T…), the sidebar's too, and ⌘Q and ⌥⌘Q (Margin asks before it quits)", shell.shortcuts.isActive && keys.held.values.contains(Combo.parse("Alt+Meta+ArrowDown")!)
+        && shell.shortcuts.guardsQuit && keys.held.values.contains(Combo.parse("Meta+KeyQ")!) && keys.held.values.contains(Combo.parse("Alt+Meta+KeyQ")!) && keys.held.values.contains(Combo.parse("Alt+KeyS")!), "\(keys.held.values)")
   let calcItem = session.shown[c.id] ?? ""
   keys.press("Alt+Meta+ArrowUp")
   let movedOn = await until(5, { (session.shown[c.id] ?? calcItem) != calcItem })

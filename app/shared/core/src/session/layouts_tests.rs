@@ -172,13 +172,20 @@ fn a_split_made_in_a_larger_window_stays_whole_where_its_panes_have_little_room(
     lib.put("splits", "sp", json!({ "panes": ["w1", "a2"] }));
     let narrow = |x: f64| Rect::new(x, 8.0, 180.0, 933.0);
     *world.panes.borrow_mut() = Some(("sp".into(), vec![("w1".into(), narrow(260.0)), ("a2".into(), narrow(448.0))]));
-    let show = || {
-        s.input(&json!({ "type": "library", "request": { "type": "showSplit", "splitId": "sp", "item": "w1", "windowId": 1 } }))
+    let show = |kind: &str| {
+        s.input(
+            &json!({ "type": "library", "request": { "type": kind, "splitId": "sp", "item": "w1", "windowId": 1 } }),
+        )
     };
-    // Opened from another item, then again as it is: both laid out in what there is, never out of the library's split.
-    s.core().edit(Field::Shown, |st| st.shown.insert(1, "other".into()));
-    for _ in 0..2 {
-        let seen = pump(&s, &world, show(), &mut laid_out(&[]));
+    // Opened from another item, then again as it is, then with one pane alone on screen (separated, and put back by ⌘Z,
+    // which shows the item in front): each time laid out in what there is, never out of the library's split.
+    for (kind, shown, afresh) in [("showSplit", "other", true), ("showSplit", "w1", false), ("activateTab", "w1", true)]
+    {
+        if afresh {
+            s.core().set_layout_of(1, None);
+        }
+        s.core().edit(Field::Shown, |st| st.shown.insert(1, shown.into()));
+        let seen = pump(&s, &world, show(kind), &mut laid_out(&[]));
         let laid = seen.iter().find_map(|c| match c {
             Command::Engine { op, args, .. } if op == "setLayout" => Some(args.clone()),
             _ => None,

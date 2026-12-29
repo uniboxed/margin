@@ -8,15 +8,15 @@
 //
 // A switch to a row that has a tab (open, or a Margin tab not open) is shared/switching.ts's: its highlight moves at
 // the click and stays through a chain of switches. These are what it can't draw: a pin with no tab yet (the switch
-// has no tab to highlight), and closes. A switch asked for drops a pin's open (the newest click wins), and a pin's
-// open ends a switch under way (ui/runtime.ts).
+// has no tab to highlight), a favorite with none in the space shown (the same), and closes. A switch asked for drops an
+// open (the newest click wins), and an open ends a switch under way (ui/runtime.ts).
 //
 // Pure: no DOM, no timers (the runtime re-draws at `nextDeadline`); `now` is given.
 import type { State } from '../../../types/margin';
 import * as V from '../../../extension/shared/view.ts';
 import { afterCloseRow } from './picks.ts';
 
-/** A pin's open waits this long for the state to have it in front (a hosted app's show takes seconds). */
+/** A pin's or favorite's open waits this long for the state to have it in front (a hosted app's show takes seconds). */
 export const OPEN_MS = 8000;
 /** A close waits this long for the state to lose the row. */
 export const CLOSE_MS = 5000;
@@ -29,16 +29,16 @@ type Close = {
   /** The row in front next, as Margin's core picks it (the state's `picks`), when the closed one was in front. */
   next: RowId | null, gone: boolean,
 };
-type Open = { kind: 'open', pinId: string, url: string, spaceId: string, windowId: number | null, at: number, answeredAt: number | null };
+type Open = { kind: 'open', pinId: string | null, favoriteId: string | null, url: string, spaceId: string | null, windowId: number | null, at: number, answeredAt: number | null };
 export type Intent = Close | Open;
 
-/** What the UI draws in front ahead of the state: a tab or Margin tab (`tab`, as a switch highlights it), or a pin. */
-export type Front = { tab: RowId | null, pin: string | null };
+/** What the UI draws in front ahead of the state: a tab or Margin tab (`tab`, as a switch highlights it), a pin or a favorite. */
+export type Front = { tab: RowId | null, pin: string | null, favorite?: string | null };
 
 type AnyState = (Partial<State> & Record<string, any>) | null | undefined;
 
 const frontOf = (state: AnyState, windowId: number | null) =>
-  Object.values(state?.tabs ?? {}).find((t: any) => t?.windowId === windowId && t?.active) as { id: number, url: string, mid?: string } | undefined;
+  Object.values(state?.tabs ?? {}).find((t: any) => t?.windowId === windowId && t?.active) as { id: number, url: string, mid?: string, pinnedBy?: string, favoriteId?: string } | undefined;
 // Whether the state still has the row: an open tab by its id (or, in Margin.app, by its item's: `mid`), a Margin tab.
 const hasRow = (state: AnyState, id: RowId) => (typeof id === 'number' ? !!state?.tabs?.[id] : !!state?.keptTabs?.[id] || Object.values(state?.tabs ?? {}).some((t: any) => t?.mid === id));
 
@@ -54,6 +54,13 @@ const nextAfter = (state: AnyState, id: RowId, windowId: number | null): RowId |
 
 export function createIntents({ now = Date.now, onChange = () => {} }: { now?: () => number, onChange?: () => void } = {}) {
   let list: Intent[] = [];
+  // Opens a newer click took the place of: their page can still come in front on the way there (`passes`).
+  let passed: Open[] = [];
+  const isOpen = (i: Intent): i is Open => i.kind === 'open';
+  const overtake = () => {
+    passed = [...passed.filter((i) => now() - i.at <= OPEN_MS), ...list.filter(isOpen)].slice(-20);
+    list = list.filter((i) => !isOpen(i));
+  };
   const remove = (intent: Intent) => { const at = list.indexOf(intent); if (at >= 0) { list.splice(at, 1); return true; } return false; };
   // Its request: answered (the state has ANSWER_GRACE_MS more to agree), or failed (gone now).
   const follow = (intent: Intent, request: Promise<unknown> | null | undefined, failed: (result: unknown) => boolean) => {
@@ -64,6 +71,13 @@ export function createIntents({ now = Date.now, onChange = () => {} }: { now?: (
       intent.answeredAt = now();
       onChange();
     }, () => { if (remove(intent)) onChange(); });
+  };
+
+  const opened = (row: Pick<Open, 'pinId' | 'favoriteId' | 'url' | 'spaceId'>, windowId: number | null, request?: Promise<unknown> | null) => {
+    overtake();
+    const intent: Open = { kind: 'open', ...row, windowId, at: now(), answeredAt: null };
+    list.push(intent);
+    follow(intent, request, (result) => result === undefined);
   };
 
   // Settled intents out: confirmed by the state, corrected, or timed out.
@@ -82,8 +96,11 @@ export function createIntents({ now = Date.now, onChange = () => {} }: { now?: (
         return !(late && !gone);
       }
       if (t - i.at > OPEN_MS) return false;
+      // In front (its own page, wherever it has gone since; else one at its address): confirmed.
       const f = frontOf(raw, i.windowId);
-      if (f && V.normalizeUrl(f.url) === V.normalizeUrl(i.url) && raw?.tabSpace?.[f.id] === i.spaceId) return false; // in front: confirmed
+      const at = !!f && V.normalizeUrl(f.url) === V.normalizeUrl(i.url);
+      if (i.favoriteId != null) return !(f && (f.favoriteId === i.favoriteId || (at && !f.favoriteId && !f.pinnedBy))) && !!raw?.favorites?.some((x: any) => x.id === i.favoriteId);
+      if (f && raw?.tabSpace?.[f.id] === i.spaceId && (f.pinnedBy === i.pinId || at)) return false;
       // The pin's gone (unpinned, its space deleted): nothing to draw.
       return !!raw?.pins?.some((p: any) => p.id === i.pinId);
     });
@@ -106,16 +123,22 @@ export function createIntents({ now = Date.now, onChange = () => {} }: { now?: (
     },
     /** A pin with no tab opened (`pin.open`): drawn in front at once. Its request answers undefined if it failed. */
     open(pin: { id: string, url: string, spaceId: string }, windowId: number | null, request?: Promise<unknown> | null) {
-      list = list.filter((i) => i.kind !== 'open');
-      const intent: Open = { kind: 'open', pinId: pin.id, url: pin.url, spaceId: pin.spaceId, windowId, at: now(), answeredAt: null };
-      list.push(intent);
-      follow(intent, request, (result) => result === undefined);
+      opened({ pinId: pin.id, favoriteId: null, url: pin.url, spaceId: pin.spaceId }, windowId, request);
     },
-    /** A switch asked for since: no pin drawn in front for an older click (true: one was). */
+    /** A favorite with no tab in the space shown (`favorite.open`): the same. */
+    openFavorite(favorite: { id: string, url: string }, windowId: number | null, request?: Promise<unknown> | null) {
+      opened({ pinId: null, favoriteId: favorite.id, url: favorite.url, spaceId: null }, windowId, request);
+    },
+    /** A switch asked for since: no row drawn in front for an older click (true: one was). */
     dropOpens() {
-      const had = list.some((i) => i.kind === 'open');
-      if (had) list = list.filter((i) => i.kind !== 'open');
+      const had = list.some(isOpen);
+      if (had) overtake();
       return had;
+    },
+    /** Whether a tab the state has in front is one of those, on its way past: not a switch made elsewhere. */
+    passes(tab: { url?: string, pinnedBy?: string | null, favoriteId?: string | null } | null | undefined) {
+      return !!tab && passed.some((i) => now() - i.at <= OPEN_MS
+        && (tab.pinnedBy || tab.favoriteId ? (tab.pinnedBy ?? null) === i.pinId && (tab.favoriteId ?? null) === i.favoriteId : V.normalizeUrl(tab.url ?? '') === V.normalizeUrl(i.url)));
     },
     /**
      * The state as the UI draws it: the closed rows out of it, and what's in front ahead of it (`front`, null when
@@ -130,7 +153,7 @@ export function createIntents({ now = Date.now, onChange = () => {} }: { now?: (
       let front: Front | null = null;
       for (const i of list) {
         // (The newest intent's front wins: the list is in the order they came.)
-        if (i.kind === 'open') { front = { tab: null, pin: i.pinId }; continue; }
+        if (i.kind === 'open') { front = { tab: null, pin: i.pinId, ...(i.favoriteId != null ? { favorite: i.favoriteId } : {}) }; continue; }
         if (i.next != null) front = { tab: i.next, pin: null };
         if (i.gone || !hasRow(out, i.id)) continue;
         if (out === state) out = { ...state, tabs: { ...state.tabs }, tabSpace: { ...state.tabSpace }, keptTabs: { ...(state.keptTabs ?? {}) } };

@@ -659,6 +659,19 @@ fn the_uis_requests_routed() {
         );
     }
     assert_eq!(ui(&s, "brief.other", json!({}))["route"], json!("perform"), "only those");
+    // Ask, the AIs and a theme's list of changes: known by name, and each says that nothing answers yet.
+    let (ask, list) = (crate::chat::NAMES, crate::library::changes::NAMES);
+    assert_eq!((ask.len(), list.len()), (13, 7));
+    for name in ask.into_iter().chain(list) {
+        assert_eq!(
+            ui(&s, name, json!({ "windowId": 3, "text": "x" })),
+            json!({ "route": "answer", "value": { "ok": false, "code": "notYet", "error": "not there yet" } }),
+            "{name}"
+        );
+    }
+    for name in ["ask.other", "ai.key", "theme.turned"] {
+        assert_eq!(ui(&s, name, json!({}))["route"], json!("perform"), "{name}: only those");
+    }
     // The command bar's New Window: the platform's, a Margin window of its own as ⌘N makes it; a pick learned and
     // Settings' clear: the library object's (library/learned.rs), as they came.
     assert_eq!(
@@ -685,7 +698,7 @@ fn the_uis_requests_routed() {
     let r = ui(&s, "search", json!({ "windowId": 1, "query": " \u{3000}a b\n" }));
     assert_eq!(
         r,
-        json!({ "route": "perform", "action": "newTab", "payload": { "windowId": 1, "url": "https://www.google.com/search?client=safari&rls=en&q=a%20b&ie=UTF-8&oe=UTF-8", "title": "a b" } })
+        json!({ "route": "perform", "action": "newTab", "payload": { "windowId": 1, "url": "https://www.google.com/search?client=safari&rls=en&q=a%20b&ie=UTF-8&oe=UTF-8", "title": "a b", "undo": { "window": 1 } } })
     );
     assert_eq!(ui(&s, "search", json!({ "query": " " })), json!({ "route": "none" }));
     // The command bar's ⌘⏎ and ⌥⏎ (Arc's): the search behind, or into a split, as the library's newTab takes them;
@@ -744,6 +757,13 @@ fn the_uis_requests_routed() {
         ui(&s, "peek.go", json!({ "windowId": 1, "query": " " }))["value"],
         json!({ "ok": false, "error": "no address" })
     );
+    // (An address that isn't one: the loading card the page drew for it goes, and it says so.)
+    acts(&world);
+    ui(&s, "peek.go", json!({ "windowId": 1, "url": "https://exa mple.com" }));
+    let said: Vec<Value> =
+        named(&acts(&world), "push").iter().filter_map(|a| serde_json::from_str(a[2].as_str()?).ok()).collect();
+    assert_eq!(said[0]["peek"], Value::Null);
+    assert_eq!((said[0]["type"].clone(), said[1]["type"].clone()), (json!("peek"), json!("toast")));
     // The launcher and the start screen's choices: the core's own flows (start.rs), no Swift asked.
     ui(&s, "openLauncher", json!({ "windowId": 1, "settings": 1 }));
     ui(&s, "startup.retry", json!({}));

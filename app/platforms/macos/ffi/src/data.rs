@@ -512,6 +512,28 @@ pub unsafe extern "C" fn margin_library_space_theme(
     theme.len() as isize
 }
 
+/// The theme `id` is drawn with (`Library::base_of`: a theme made here is drawn with the built-in one it was made of; any
+/// other is itself), into `buf` as [`margin_library_space_theme`] gives a theme; -1: a null library, or `id` not text.
+///
+/// # Safety
+/// `library` null or from [`margin_library_new`], not freed; `id` points at `len` readable bytes; `buf` `cap` writable
+/// bytes (or null with `cap` 0).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_library_theme_base(
+    library: *const MarginLibrary,
+    id: *const u8,
+    len: usize,
+    buf: *mut u8,
+    cap: usize,
+) -> isize {
+    let Some(base) = self::library(library).zip(text(id, len)).map(|(l, id)| l.base_of(id)) else { return -1 };
+    if base.len() <= cap && !buf.is_null() {
+        // SAFETY: `cap` writable bytes (the contract).
+        unsafe { std::ptr::copy_nonoverlapping(base.as_ptr(), buf, base.len()) };
+    }
+    base.len() as isize
+}
+
 /// The appearance of the space a Margin window shows (M2.9 step 3: `Library::space_appearance`, the space found as its
 /// theme is): 1 light, 2 dark, 0 none (the system's: no spaces, no background, or one that follows the system), or a
 /// null library.

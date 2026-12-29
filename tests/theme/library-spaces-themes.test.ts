@@ -8,6 +8,7 @@ import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 import { Stage, SURFACES } from '../../scripts/theme-surfaces.ts';
 import { absent } from './engines.ts';
 import type { Harness } from './harness.ts';
+import { themesInScope } from './package.ts';
 
 declare const T: Harness;
 const surface = (id: string) => SURFACES.find((s) => s.id === id)!;
@@ -16,7 +17,7 @@ test('Spaces in every theme', { skip: absent(webkit), concurrency: 2 }, async (t
   let browser: Browser;
   before(async () => { browser = await webkit.launch({ headless: true }); });
   after(() => browser?.close());
-  await Promise.all(PACKAGE_THEMES.map((id) => t.test(id, async () => {
+  await Promise.all(themesInScope(PACKAGE_THEMES, (id) => id).map((id) => t.test(id, async () => {
     const stage = await Stage.open(browser, id, id.length % 2 ? 'light' : 'dark');
     const { page } = stage;
     const read = () => page.evaluate(() => {
@@ -50,7 +51,8 @@ test('Spaces in every theme', { skip: absent(webkit), concurrency: 2 }, async (t
     assert.deepEqual([...new Set(three.cards.map((c) => Math.round(c.top)))].length, 1, 'lined up at the top');
     const [home, studio, trip] = three.cards;
     assert.ok(home.rows > studio.rows && studio.rows > trip.rows, JSON.stringify([home.rows, studio.rows, trip.rows]));
-    assert.ok(home.height > studio.height + 20 && studio.height > trip.height + 20 && trip.height >= 160, `each as high as its tabs: ${JSON.stringify(three.cards.map((c) => c.height))}`);
+    // (Or as the window allows: Airbnb's has its sections over it.)
+    assert.ok((home.height > studio.height + 20 || home.bottom >= three.list.bottom - 20) && studio.height > trip.height + 20 && trip.height >= 160, `each as high as its tabs: ${JSON.stringify(three.cards.map((c) => c.height))}`);
 
     // ---- each on its own space's ground, in its card alone ----
     for (const [i, c] of three.cards.entries()) {

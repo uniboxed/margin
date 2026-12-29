@@ -28,4 +28,6 @@
   .site-host { display: flex; align-items: center; gap: 8px; }
   .site-host svg { position: static; translate: none; margin: 0; }
   .ui-foot button { width: 32px; height: 32px; }
+  /* The extensions' list: the blue edge is a pinned one's; the others get a plain one under the pointer, still there as it's pressed. */
+  :host:not(.site-card) button[data-tool=pin][aria-pressed=false]:enabled:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k-fg) 28%, transparent); }
 }

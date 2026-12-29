@@ -162,6 +162,14 @@ for (const [name, engine] of ENGINES) {
           assert.deepEqual(await ev(() => (window as any).keys ?? []), searches ? [true] : [], 'the keys asked for its field alone');
           assert.ok((await ev(() => (window as any).sizes)).at(-1) > 52, 'room for the menu asked');
           await page.setViewportSize({ width: 1185, height: searches ? 260 : 160 });
+          // (Clear of the window's own buttons, at any width of its window.)
+          for (const width of [420, 560, 1185]) {
+            await page.setViewportSize({ width, height: searches ? 260 : 160 });
+            assert.deepEqual(await ev((s) => {
+              const menu = document.querySelector(`m-quick-bar ${s.item}`)!.closest('.quick-bar-menu, .qb-menu')!.getBoundingClientRect();
+              return [s.close, s.min, s.zoom].filter((x) => { const r = document.querySelector(`m-quick-bar ${x}`)!.getBoundingClientRect(); return r.x < menu.right && r.right > menu.x && r.y < menu.bottom && r.bottom > menu.y; });
+            }, sel), [], `${width}: the menu over the window's buttons`);
+          }
           if (searches) {
             // Typed in: those that match, the first chosen; the arrows move it round; Esc closes, the keys given back.
             const rows = () => ev((s) => [...document.querySelectorAll(`m-quick-bar ${s}`)].map((e) => `${e.querySelector('.quick-label')!.textContent}${e.classList.contains('chosen') ? '*' : ''}`), sel.item);

@@ -16,6 +16,8 @@ export const APP_KEYS = Object.freeze({
   privateWindow: 'Shift+Meta+KeyN',
   addSplit: 'Ctrl+Shift+Equal',
   askIntelligence: 'Ctrl+Meta+KeyI',
+  editTheme: 'Ctrl+Meta+KeyE',
+  themeChanges: 'Ctrl+Shift+Meta+KeyE',
   spaceDigits: 'Ctrl+Digit1',
   itemDigits: 'Meta+Digit1',
   paneFocus: 'Ctrl+Alt+ArrowLeft',
@@ -26,9 +28,11 @@ export type AppKeyId = keyof typeof APP_KEYS;
 // Each one's command (AppCommand's raw value; a numbered one's prefix, its digit after).
 const COMMANDS: Record<AppKeyId, string> = {
   focusAddress: 'focus-address', copyUrl: 'copy-url', togglePin: 'toggle-pin', reopenArchived: 'reopen-archived',
-  littleArc: 'little-arc', privateWindow: 'new-private-window', addSplit: 'add-split', askIntelligence: 'ask-intelligence', spaceDigits: 'space-', itemDigits: 'item-',
+  littleArc: 'little-arc', privateWindow: 'new-private-window', addSplit: 'add-split', askIntelligence: 'ask-intelligence', editTheme: 'edit-theme', themeChanges: 'theme-changes', spaceDigits: 'space-', itemDigits: 'item-',
   paneFocus: 'focus-pane-', paneMove: 'move-pane-',
 };
+// (On no OS yet, as the core's `AppCommand::LATER`: a field once the app says a default for it, never a copy's to send.)
+const LATER = new Set<string>(['editTheme', 'themeChanges']);
 const DIGITS = new Set<string>(['spaceDigits', 'itemDigits']);
 const DIGIT = /^Digit[0-9]$/;
 const ARROW_KEYS = new Set<string>(['paneFocus', 'paneMove']);
@@ -89,6 +93,7 @@ export function appKeyBindings(settings: any): Record<string, string[]> {
   const keys = appKeysFor(settings);
   const out: Record<string, string[]> = {};
   for (const id of Object.keys(APP_KEYS) as AppKeyId[]) {
+    if (LATER.has(id)) continue;
     if (isDigitKey(id)) {
       const combos = combosOf(id, keys[id]);
       for (let n = 1; n <= 9; n++) out[`${COMMANDS[id]}${n}`] = combos[n - 1] ? [combos[n - 1]] : [];

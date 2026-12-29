@@ -17,6 +17,7 @@
 //!   the host's env and observers, the session as the requests' sink; and library.js's entry ([`object::call`]).
 
 pub mod actions;
+pub mod changes;
 pub mod commands;
 pub mod history;
 pub mod import;

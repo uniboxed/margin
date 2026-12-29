@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { openPrivateWindow, privateRefusal } from '../extension/background/private.ts';
 import { createHostedTabs } from '../extension/background/hosted.ts';
-import { pickNavTab } from '../extension/shared/switching.ts';
-import { cycleTab } from '../extension/shared/view.ts';
+import { tabLine, stopAt, stepLine } from '../extension/shared/view.ts';
+import { litRows } from '../app/shared/ui/behaviors/tab-keys.ts';
 import { requestFor } from '../app/shared/ui/actions.ts';
 import { menuItems, type MenuTarget } from '../app/shared/ui/behaviors/menu-items.ts';
 import { pageCard, paneCard } from '../app/shared/ui/page-card.ts';
@@ -153,14 +153,16 @@ test('what each asks of the core: its window, and the address alone', () => {
 
 test('next and previous tab pass through its row, above the tabs, by the keys that stay Margin\'s', () => {
   const state = withPrivates();
-  const step = (from: string | number, dir: number) => cycleTab(state, W, from as any, dir);
-  const walk: (string | number | null)[] = [];
-  for (let at: any = 'private-1', i = 0; i < 12; i++) { walk.push(at); at = step(at, 1); if (at === 'private-1') break; }
-  assert.equal(new Set(walk).size, walk.length, 'each once');
-  assert.ok(walk.includes('private-2') && !walk.includes('private-3'), 'this space\'s');
-  assert.equal(step('private-1', 1), 'private-2');
-  assert.equal(step('private-2', -1), 'private-1');
-  assert.equal(pickNavTab(state, W, null, 1, cycleTab, 1000), 'private-2', 'from the one in front');
+  const line = tabLine(state, W, null);
+  const [front] = litRows(build(state), state);
+  assert.equal(front.key, 'private:private-1');
+  const first = stopAt(line, front.id);
+  assert.equal(line[first]?.kind, 'private');
+  assert.equal(line[first + 1]?.kind, 'private');
+  assert.equal(line[first + 2]?.kind, 'tab');
+  assert.equal(stepLine(line, first, 1)?.id, 'private-2');
+  assert.equal(stepLine(line, first + 1, -1)?.id, 'private-1');
+  assert.deepEqual(line.filter((r) => r.kind === 'private').map((r) => r.id), ['private-1', 'private-2']);
 });
 
 test('the command bar: ⇧⌘⏎ opens a row\'s page or search in one; one that\'s open is offered nowhere', () => {

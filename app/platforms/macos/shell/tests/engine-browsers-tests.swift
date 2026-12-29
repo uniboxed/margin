@@ -606,10 +606,17 @@ private func ownSafari() {
     do {
         let r = HostRig(), w = r.world
         r.safariOn()
-        let before = r.engine.personsSafari
+        // (Whether Margin has the window keys there: ShellHostedGlue `updateHostedKeys`.)
+        func margins() -> Bool {
+            ShortcutSet.guardsAppKeys(quitting: false, frontPid: r.its, ownPid: FakeHostWorld.own, hostedPids: r.engine.pids, personsPid: r.engine.personsSafari, marginWindowOpen: true, marginOnCurrentSpace: true)
+        }
+        let before = margins()
         _ = r.run { Task { await r.engine.safariForPerson() }; await w.sleep(1) }
         check("own Safari: Margin's shown to the person: in front, to be used", r.front == "Safari", "\(r.front) \(w.calls.suffix(4))")
-        check("own Safari: ...⌘W, ⌘M and ⌘H its own there, nothing of it being shown in Margin", before == nil && r.engine.personsSafari == r.its)
+        check("own Safari: ...⌘W, ⌘M and ⌘H its own there, nothing of it being shown in Margin", before && !margins(), "\(before) \(margins())")
+        w.personTabs(to: FakeHostWorld.own)
+        r.waits(3)
+        check("own Safari: ...Margin's again once they're back", margins(), "\(r.front)")
     }
 }
 
