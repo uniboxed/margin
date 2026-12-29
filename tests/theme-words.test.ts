@@ -107,7 +107,9 @@ test('what a color is for matters more than where it came in the sentence', () =
 });
 
 test('the chat gets the complete ready looks and the fields that go with a single word', () => {
-  const { ready, defaults } = themeRecipes();
+  const { ready, defaults, colors } = themeRecipes();
+  assert.equal(colors['dark green'], '#1f4d35');
+  assert.equal(colors.teal, '#0f8584');
   assert.deepEqual(ready.map(({ name, values }) => ({ name, values })), READY_LOOKS.map(readyTheme));
   assert.deepEqual(defaults['pattern.rain'], { feel: 'glass', icons: 'thin', favorites: 'drops', front: 'glow', foot: 'lights' });
   assert.equal(defaults['tabs.books'].feel, 'wood');

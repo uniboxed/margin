@@ -17,6 +17,7 @@ import { ownMistakes } from '../app/shared/ui/own-surfaces.ts';
 import { cleanTheme } from '../app/shared/ui/theme-loader.ts';
 import { ARCADIA_LOOKS, BLANK, BLANK_SHAPES, ICON_SETS, PACKAGE_THEMES, type Look } from '../app/shared/ui/themes/packages.ts';
 import { FACTS_FILE, facts } from './facts.ts';
+import { themeRecipes } from './theme-recipes.ts';
 import { additions, ownParts, shapeFits, sharedSheets, withoutUnplayed, withOwnParts, type OwnParts } from './look-parts.ts';
 
 const root = new URL('../', import.meta.url);
@@ -197,7 +198,7 @@ export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile
   // Ask's panel, read by the page when it's first opened.
   bundleScript(out, 'ask', 'ui/ask', profile, 'index');
   // What Margin knows about itself, for the core at the app's start (facts.ts).
-  writeFileSync(`${out}/${FACTS_FILE}`, JSON.stringify(facts()));
+  writeFileSync(`${out}/${FACTS_FILE}`, JSON.stringify({ ...facts(), themeRecipes: themeRecipes() }));
   // Margin's quit prompt's page, for the window of its own the app shows it in.
   bundleScript(out, 'quit-prompt', 'ui', profile);
   cpSync(fileURLToPath(new URL('app/shared/ui/quit-prompt.html', root)), `${out}/quit-prompt.html`);
