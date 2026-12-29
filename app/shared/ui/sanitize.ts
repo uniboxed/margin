@@ -1274,7 +1274,25 @@ class CssBuilder {
     if (reason) { this.drop('css-rule', selector.slice(0, 80), reason, prelude[0]); return ''; }
     if (keyframe && !/^(from|to|\d+(\.\d+)?%)(\s*,\s*(from|to|\d+(\.\d+)?%))*$/i.test(selector)) { this.drop('css-rule', selector.slice(0, 60), 'not a keyframe selector', block); return ''; }
     const body = this.block(block.items, depth + 1, keyframe ? 'declarations' : 'style');
-    return `${selector}{${body}}`;
+    return `${this.filed(prelude, selector)}{${body}}`;
+  }
+
+  // The same selector as WebKit finds it quickest: it files a rule under the class its last part names, and one that names its
+  // classes only in an `:is()` under none, so it's tried on every element styled (a theme has a hundred of those, a tenth of
+  // all styling: decisions/2026-12-29-lighter-themes.md). `.list :is(.tab, .pin)` is written `.list .tab,.list .pin`: only
+  // where each choice is one class, as strong as the others.
+  filed(prelude: Cv[], selector: string): string {
+    if (!selector.includes(':is(')) return selector;
+    const joins = (cv: Cv | undefined) => !cv || isWsCv(cv) || cv.t === 'delim' && '>+~'.includes(cv.v);
+    const list: Cv[][] = [[]];
+    for (const cv of prelude) if (isTok(cv, ',')) list.push([]); else list.at(-1)!.push(cv);
+    return list.flatMap((one) => {
+      while (isWsCv(one.at(-1))) one.pop();
+      const at = one.findLastIndex((cv, i) => cv.fn === 'is' && joins(one[i - 2])), end = one.slice(at + 1);
+      const choices = at < 0 ? [] : this.text(one[at].args!).split(',').map((c) => c.trim());
+      if (!choices.length || end.some(joins) || !choices.every((c) => /^\.[\w-]+$/.test(c))) return this.text(one).trim();
+      return choices.map((c) => this.text(one.slice(0, at - 1)).trimStart() + c + this.text(end));
+    }).join(',');
   }
 
   atRule(at: Cv, prelude: Cv[], block: CssBlock | null, depth: number, where: string) {
