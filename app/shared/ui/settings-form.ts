@@ -8,6 +8,8 @@
 // The same settings as the form before Margin 2 (themes/arcadia/newtab.js),
 // less keep-ready and the warm-up (gone in Margin 2 Phase 2 step 8) and the switch
 // log (development diagnostics). Pure: runs in Node.
+import { PAGES, ROWS, rowById, type Page } from './settings/table.ts';
+import { conditions, valueOf } from './settings/facts.ts';
 import { SWIPE_FEEDBACK, swipeFeedbackSetting } from './swipe-feedback.ts';
 import { SIDES, ownChoice, sidebarSide, themeSides } from './sidebar-side.ts';
 import { madeThemes, wornId } from './theme-names.ts';
@@ -37,6 +39,7 @@ import { type BriefPreview, type BriefPage, briefFields, isBriefField, smartStat
  */
 export type SettingsField = {
   id: string, kind: 'number' | 'toggle' | 'choice' | 'list' | 'shortcut' | 'color' | 'button' | 'info' | 'group',
+  page?: Page, group?: string, inactive?: boolean,
   label: string, help: string, value: string, checked: boolean, state: string, disabled: boolean,
   min: number | null, max: number | null, step: string,
   options: { id: string, label: string, selected: boolean, disabled?: boolean }[],
@@ -65,7 +68,7 @@ export const APP_SHORTCUT_FIELDS = Object.freeze({
   focusAddress: 'Edit the address',
   copyUrl: 'Copy the address',
   togglePin: 'Pin or unpin the tab',
-  reopenArchived: 'Reopen the last archived tab',
+  reopenArchived: 'Reopen the last closed tab',
   littleArc: 'Open a Quick Tab', // (the stored key keeps its first name: settings.appKeys.littleArc)
   privateWindow: 'Open a private window',
   addSplit: 'Add a split view',
@@ -152,7 +155,7 @@ function engineText(settings: any, features: any) {
   return `Searches use ${S.SAFARI_DEFAULT.name}.`;
 }
 
-function field(f: Partial<SettingsField> & { id: string, kind: SettingsField['kind'], label: string }): SettingsField {
+export function field(f: Partial<SettingsField> & { id: string, kind: SettingsField['kind'], label: string }): SettingsField {
   const out = {
     help: '', value: '', checked: false, disabled: false, min: null, max: null, step: '', options: [], status: '', error: false, recording: false, placeholder: '',
     title: '', joined: false, isReady: false,
@@ -190,12 +193,16 @@ function unloadsPages(s: any, browsers: readonly PageBrowser[] = []) {
  * and the form's own state (`ui`: the
  * shortcut being recorded, the statuses, the active theme: its id, name and theme.json settings).
  * */
-export function settingsFields(settings: any, features: any = {}, ui: { os?: string, browsers?: readonly PageBrowser[], undo?: SettingsUndo | null, briefPreview?: BriefPreview | null, briefSession?: BriefPage | null, recording?: string | null, status?: SettingsStatus, browser?: string | null, theme?: { id: string, name: string, settings: Record<string, any>, layout?: Record<string, any> } | null, spaceTheme?: string | null, airTraffic?: { rules?: unknown, spaces?: unknown } | null } = {}): SettingsField[] {
+export type KeyConflict = { id: string, other: string, combo: string };
+export type SettingsContext = { conflict?: KeyConflict | null, includeInactive?: boolean, includeRetired?: boolean, reducedMotion?: boolean, os?: string, browsers?: readonly PageBrowser[], undo?: SettingsUndo | null, briefPreview?: BriefPreview | null, briefSession?: BriefPage | null, recording?: string | null, status?: SettingsStatus, browser?: string | null, theme?: { id: string, name: string, settings: Record<string, any>, layout?: Record<string, any> } | null, spaceTheme?: string | null, airTraffic?: { rules?: unknown, spaces?: unknown } | null };
+
+export function settingsFields(settings: any, features: any = {}, ui: SettingsContext = {}): SettingsField[] {
   const s = settings ?? {};
   const f = features ?? {};
   const status = ui.status ?? {};
   const mac = ui.os !== 'win';
   if (ui.briefSession && f.briefAi) return briefFields(f.briefAi, smartState(s), status, field, ui.briefPreview, ui.briefSession);
+  if (f.appSearch) return windowFields(s, f, ui, shortcutFields(s, f, ui));
   const list: SettingsField[] = [];
   // What Margin looks like: the built-in themes, then the ones imported (Margin.app's: `features.userThemes`). With a
   // space shown (`spaceTheme`: the theme it's drawn with, ui/space-theme.ts), its theme: each space has its own
@@ -278,31 +285,7 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
     }));
     list.push(field({ id: 'previewTransition', kind: 'button', label: 'Preview Transition', joined: true, status: status.previewTransition?.text ?? '', error: !!status.previewTransition?.error }));
   }
-  if (!f.appSearch) list.push(field({ id: 'engine', kind: 'info', label: engineText(s, f) }));
-  // Margin.app's window (core/session/suggest.rs): the engine searches use, as macOS keeps Safari's unless one is named
-  // here (`searchWith`), whatever browser the space opens in; and its suggestions as the command bar is typed in.
-  else {
-    const engine = S.SEARCH_WITH.find((e) => e.id === s.searchWith)?.id ?? DEFAULT_BROWSER;
-    list.push(field({
-      id: 'searchWith', kind: 'choice', label: 'Search with',
-      help: !mac ? 'Used in every space, whatever browser it opens in.'
-        : 'Used in every space, whatever browser it opens in. Same as Safari: the one chosen in Safari › Settings › Search.',
-      value: engine,
-      options: [{ id: DEFAULT_BROWSER, name: mac ? 'Same as Safari' : 'Automatic' }, ...S.SEARCH_WITH].map((e) => ({ id: e.id, label: e.name, selected: e.id === engine })),
-    }));
-    list.push(field({
-      id: 'searchSuggestions', kind: 'toggle', label: 'Show search suggestions in the command bar',
-      help: 'What you type goes to your search engine only. Addresses are never sent.',
-      checked: s.searchSuggestions !== false,
-    }));
-    // What the command bar learned of the rows picked (margin-core library/learned.rs): forgotten at once.
-    list.push(field({
-      id: 'forgetPalette', kind: 'button', title: 'What the command bar learned', label: 'Clear What It Learned',
-      // (A button's status, as every theme draws it: what it clears, until it's pressed.)
-      status: status.forgetPalette?.text ?? 'The command bar puts the rows you pick most first. That’s kept on this computer only.',
-      error: !!status.forgetPalette?.error,
-    }));
-  }
+  list.push(field({ id: 'engine', kind: 'info', label: engineText(s, f) }));
   // Margin's own history (margin-core library/history.rs): the pages visited in Margin's tabs, kept by Margin.app and
   // found from the command bar; never the browser's own history. Turned off, nothing more is kept (and it offers to
   // clear what was: behaviors/settings.ts).
@@ -450,7 +433,12 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
   list.push(...themeOwnFields(s, ui.theme ?? null));
   // Keyboard shortcuts: recorded by pressing them. Their defaults are the core's for this OS (`features.shortcuts`):
   // none drawn before it said them, and only the ones the OS has.
-  if (!keyDefaultsOf(f.shortcuts)) return arranged(list, status);
+  return arranged([...list, ...shortcutFields(s, f, ui)], status);
+}
+
+function shortcutFields(s: any, f: any, ui: SettingsContext): SettingsField[] {
+  const mac = ui.os !== 'win', list: SettingsField[] = [];
+  if (!keyDefaultsOf(f.shortcuts)) return list;
   const keys = currentShortcuts(s, f.shortcuts);
   list.push(field({ id: 'shortcutsHelp', kind: 'info', label: mac ? SHORTCUT_HELP : SHORTCUT_HELP_WINDOWS }));
   for (const [id, label] of Object.entries(SHORTCUT_FIELDS)) {
@@ -474,8 +462,126 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
     status: undo ? 'They’re back to the ones Margin came with.' : 'Back to the ones Margin came with.',
     disabled: !undo && Object.keys(keys).every((id) => keys[id] === shipped[id]),
   }));
-  return arranged(list, status);
+  return list;
 }
+
+/** The app's settings. The browser extension still has per-profile themes and its own tab controls. */
+function windowFields(s: any, f: any, ui: SettingsContext, keys: SettingsField[]): SettingsField[] {
+  const mac = ui.os !== 'win', status = ui.status ?? {};
+  const spaces = Array.isArray(ui.airTraffic?.spaces) ? ui.airTraffic.spaces : [];
+  const rules = Array.isArray(ui.airTraffic?.rules) ? ui.airTraffic.rules.filter(r => r?.enabled !== false && typeof r?.pattern === 'string') : [];
+  const facts = conditions(s, f, spaces, ui.browsers ?? []);
+  const browser = f.browserChoice ? browserFields(s, status, ui.browser ?? null, !!f.privateWindows) : [];
+  const result: SettingsField[] = [];
+  const add = (row: SettingsField, page: Page, group = '') => {
+    const said = status[row.id];
+    result.push({ ...(said?.text ? field({ ...row, status: said.text, error: !!said.error }) : row), page, group });
+  };
+  const theme = ui.spaceTheme || s.theme;
+  const title = ui.theme?.name || PACKAGE_THEME_NAMES[theme as keyof typeof PACKAGE_THEME_NAMES] || 'Theme';
+  const ready = browser.find(b => b.id === BROWSER_CHOICE);
+  const access = browser.find(b => b.id === BROWSER_FIX + 'margin:access');
+  if (access && !s.browserSetup?.older) add(access, 'browsing');
+  for (const r of ROWS) {
+    const { id, kind, at, name } = r;
+    if (r.feature && !f[r.feature] || !mac && ['trackpadTicks', 'autoPip', 'pageToolbar', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'newTabHint', 'hideAppsFromDock'].includes(id)) continue;
+    if (id === 'importBrowser' && !f.importing) continue;
+    if (id === 'webBrowser' || id === 'privateBrowser') {
+      const row = browser.find(b => b.id === id);
+      if (row) {
+        const combo = currentShortcuts(s, f.shortcuts).privateWindow;
+        const help = id === 'privateBrowser' ? (combo ? shortcuts.format(combo) + '. ' : '') + r.note : '';
+        add(field({ ...row, label: name, help }), at);
+      }
+      continue;
+    }
+    if (id === 'smartAsk') {
+      add(field({ id, kind, label: name, checked: smartState(s).on && smartState(s).ask }), at);
+      continue;
+    }
+    let help = r.note ?? '', disabled = false;
+    let value = valueOf(id, s, r.comes);
+    if (r.retired) {
+      if (!ui.includeRetired && value === r.comes) continue;
+      help = `Turn it ${r.comes ? 'on' : 'off'} to use Margin’s default. This row will disappear.`;
+    }
+    if (id === 'themeStore') help = `${themeText(title, 40)}, in this space. Each space has its own.`;
+    if (id === 'sidebarSide' && ui.theme) {
+      const sides = themeSides(ui.theme.layout);
+      const own = ownChoice(s, wornId(ui.theme));
+      if (sides.length < 2) {
+        value = sides[0]; disabled = true;
+        help = `${themeText(title, 40)} keeps it on the ${value}.`;
+      } else if (own) help = `${themeText(title, 40)} has its own position in Theme Options, on the ${own}.`;
+    }
+    if (id === 'spaceTransition' && ui.reducedMotion) help = 'Your Mac asks for less motion, so it only blends.';
+    if (id === 'nestTabs' && (s.nestWebTabs === false) !== (s.nestAppTabs === false)) help = s.nestWebTabs === false ? 'Only from apps.' : 'Only from websites.';
+    if (id === 'neverSleepSites') {
+      value = siteList(s.neverSleepSites ?? []).join('\n');
+      const n = s.browserSetup?.itemWindows;
+      help = (Number.isInteger(n) ? `Margin keeps the last ${n} pages open. ` : '') + 'These sites stay open too. One per line.';
+    }
+    if (id === 'defaultBrowser') {
+      if (!mac) help = 'Choose Margin in Windows Settings › Default apps.';
+      else if (typeof s.defaultBrowserPending === 'boolean') { help = 'Waiting for your answer to macOS…'; disabled = true; }
+    }
+    if (id === 'openAtSignIn' && s.openAtSignInTurnedOff) {
+      help = mac ? 'Turned off in System Settings, under Login Items.' : 'Turned off in Windows Settings › Apps › Startup.';
+      disabled = true;
+    }
+    if (id === 'linkRulesOpen' && rules.length) {
+      const sp = spaces.find(x => x.id === rules[0].spaceId);
+      if (sp) help = `${themeText(rules[0].pattern, 40)} opens in ${themeText(sp.name, 28)}${rules.length > 1 ? ', and ' + (rules.length - 1) + ' more' : ''}.`;
+    }
+    if (id === 'searchSuggestions') help = `What you type goes to ${S.SEARCH_WITH.find(e => e.id === s.searchWith)?.name || 'your search engine'}.`;
+    if (id === 'keepHistory' && !mac) help = 'For 90 days, on this PC only.';
+    const missing = r.when && !facts[r.when];
+    if (missing) {
+      help = id === 'quickWindows' && !facts.usesTabs ? 'Only for spaces that use Safari.' : r.otherwise!;
+      disabled = true;
+    }
+    if (id === 'pullToRefresh' && s.blockGestures === false) { help = 'Turn on Margin’s trackpad gestures first.'; disabled = true; }
+    const values = [...(r.values ?? [])];
+    if (id === 'archiveAfterHours' && typeof value === 'number' && value >= 0 && !values.some(([n]) => n === value)) {
+      values.push([value, hoursText(value)]);
+      values.sort(([a], [b]) => (+a || Infinity) - (+b || Infinity));
+    }
+    if (values.length && !values.some(([key]) => key === value)) value = r.comes;
+    const options = values.map(([key, text]) => ({ id: String(key), label: !mac && id === 'searchWith' && key === DEFAULT_BROWSER ? 'Automatic' : text, selected: key === value }));
+    add(field({ id, kind, label: r.button || name, title: r.button ? name : '', help, disabled, inactive: !!missing,
+      placeholder: kind === 'list' ? 'mail.example.com' : '', options, value: String(value ?? ''), checked: value === true,
+    }), at, r.retired ? 'From before' : r.group);
+  }
+  if (ready) {
+    const after = result.findLastIndex(x => x.page === 'browsing' && !x.group);
+    result.splice(after + 1, 0, ...browser.filter(x => x !== access && x.id !== BROWSER_CHOICE && x.id !== PRIVATE_CHOICE)
+      .map(x => ({ ...x, page: 'browsing' as const, group: 'Your browsers' })));
+  }
+  for (const row of keys) {
+    if (row.isGroup || row.id === 'shortcutsHelp') continue;
+    const group = /Space|spaceDigits/.test(row.id) ? 'Spaces' : /Split|^pane/.test(row.id) ? 'Split view'
+      : /Tab|togglePin|reopenArchived|itemDigits|copyUrl/.test(row.id) ? 'Tabs' : row.id === 'resetShortcuts' ? 'Reset' : 'Window';
+    add(row, 'keyboard', group);
+    if (ui.conflict?.id === row.id) add(field({ id: 'useShortcut', kind: 'button', joined: true, label: 'Use It Here', title: shortcuts.format(ui.conflict.combo) }), 'keyboard', group);
+  }
+  if (f.briefAi && !f.ask) for (const item of briefFields(f.briefAi, smartState(s), status, field, ui.briefPreview)) add(item, 'brief');
+  return groupSettings(result, !!ui.includeInactive);
+}
+
+export function groupSettings(rows: SettingsField[], includeInactive: boolean) {
+  const out: SettingsField[] = [];
+  for (const page of PAGES) {
+    const here = rows.filter(r => r.page === page.id && (!r.inactive || includeInactive));
+    for (const group of new Set(here.map(r => r.group))) {
+      const id = `heading:${page.id}:${group}`;
+      if (group) out.push(field({ id, page: page.id, kind: 'group', label: group === 'Import' || group === 'Reset' ? '' : group }));
+      out.push(...here.filter(r => r.group === group));
+    }
+  }
+  return out;
+}
+
+
 
 // ---- Settings › Browsers (Margin.app on the Mac: decisions/2026-12-18-browser-settings.md) ---------------------------
 // All Margin needs to work, on one page: a new person's first start opens it beside their space's card, and so does the
@@ -616,18 +722,7 @@ function saveMemoryField(s: any): SettingsField {
  * (decided by Tirth, 2026-11-20). Every field is in one; a theme that draws the categories (it reads `settingsTab`)
  * gets the chosen one's fields only, any other theme the whole form.
  */
-export const SETTINGS_CATEGORIES = Object.freeze([
-  { id: 'appearance', label: 'Appearance', help: 'The theme, where the sidebar is, and how things move.' },
-  { id: 'tabs', label: 'Tabs', help: 'When tabs are archived, favorites, and memory.' },
-  { id: 'browsing', label: 'Browsing', help: 'Links, search, history and trackpad gestures.' },
-  { id: 'keyboard', label: 'Keyboard', help: 'Shortcuts for the sidebar, tabs and spaces.' },
-  // Margin.app on the Mac only (`features.browserChoice`): view-model.ts leaves it out elsewhere.
-  { id: 'browser', label: 'Browsers', help: 'The browser web pages open in, and what Margin needs.' },
-  // Margin.app on the Mac only (`features.appDock`): view-model.ts leaves it out elsewhere.
-  { id: 'apps', label: 'Apps', help: 'Mac apps that Margin opens in its window.' },
-  // Margin.app on the Mac only (`features.briefAi`, ui/brief-settings.ts): view-model.ts leaves it out elsewhere.
-  { id: 'brief', label: 'Smart Intelligence', help: 'Ask about a tab or app, and your Brief.' },
-] as const);
+export const SETTINGS_CATEGORIES = Object.freeze(PAGES);
 export type SettingsCategory = typeof SETTINGS_CATEGORIES[number]['id'];
 export { SETTINGS_CATEGORY_IDS } from './actions.ts'; // (the same ids, in this order: tests/settings-form.test.ts)
 export const DEFAULT_CATEGORY: SettingsCategory = 'appearance';
@@ -654,6 +749,7 @@ const SETTINGS_GROUPS: Readonly<Record<SettingsCategory, readonly Placed[]>> = O
     { id: 'memoryGroup', label: 'Memory', fields: ['saveMemory', 'neverSleepSites', 'wakeAll'] },
   ],
   browsing: [
+    { id: 'browsers', label: '', fields: [`${BROWSER_FIX}margin:access`, BROWSER_CHOICE, PRIVATE_CHOICE, 'importBrowser', new RegExp(`^(${BROWSER_GROUP}|${BROWSER_NEED}|${BROWSER_FIX}|${BROWSER_STEPS})`)] },
     { id: 'linksGroup', label: 'Links', fields: ['defaultBrowser', 'quickWindows', 'autoPeekPins', 'newTabHint'] },
     { id: AIR_TRAFFIC_GROUP, label: 'Link Rules', fields: [AIR_TRAFFIC_NONE, new RegExp(`^(${AIR_TRAFFIC_TOGGLE}|${AIR_TRAFFIC_REMOVE}|${AIR_TRAFFIC_UNDO}$)`)] },
     { id: 'searchGroup', label: 'Search', fields: ['engine', 'searchWith', 'searchSuggestions', 'forgetPalette'] },
@@ -666,7 +762,6 @@ const SETTINGS_GROUPS: Readonly<Record<SettingsCategory, readonly Placed[]>> = O
     { id: 'shortcuts', label: '', fields: ['shortcutsHelp', ...Object.keys(SHORTCUT_FIELDS)] },
     { id: 'appShortcuts', label: 'Tabs, spaces, split views and more', fields: [...Object.keys(APP_SHORTCUT_FIELDS), 'resetShortcuts'] },
   ],
-  browser: [{ id: 'browsers', label: '', fields: [`${BROWSER_FIX}margin:access`, BROWSER_CHOICE, PRIVATE_CHOICE, 'importBrowser', new RegExp(`^(${BROWSER_GROUP}|${BROWSER_NEED}|${BROWSER_FIX}|${BROWSER_STEPS})`)] }],
   apps: [
     { id: 'dockGroup', label: '', fields: ['hideAppsFromDock'] },
     { id: 'quitGroup', label: 'When Margin quits', fields: ['appsAtQuit', 'askBeforeQuit'] },
@@ -716,7 +811,7 @@ function arranged(list: SettingsField[], status: Record<string, { text: string, 
 export function groupsOf(fields: SettingsField[]): SettingsGroup[] {
   const out: SettingsGroup[] = [];
   for (const f of fields) {
-    if (f.isGroup || !out.length) out.push({ id: f.isGroup ? f.id : 'first', label: f.isGroup ? f.label : '', hasLabel: f.isGroup, fields: [], hasFields: false });
+    if (f.isGroup || !out.length) out.push({ id: f.isGroup ? f.id : 'first', label: f.isGroup ? f.label : '', hasLabel: f.isGroup && !!f.label, fields: [], hasFields: false });
     if (f.isGroup) continue;
     out[out.length - 1].fields.push(f);
     out[out.length - 1].hasFields = true;
@@ -747,7 +842,7 @@ export const SAME_WORDS = [
   ['color', 'colour'], ['bigger', 'larger'], ['night', 'dark'], ['folder', 'folders'],
 ];
 export function settingWords(id: string): string[] {
-  const words = OTHER_WORDS[id]?.split(' ') ?? [];
+  const words = [...(rowById.get(id)?.find?.split(' ') ?? []), ...(OTHER_WORDS[id]?.split(' ') ?? [])];
   return [...new Set([...words, ...SAME_WORDS.filter((g) => g.some((w) => words.includes(w))).flat()])];
 }
 const plainWords = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '');
@@ -799,11 +894,12 @@ function airTrafficFields(given: { rules?: unknown, spaces?: unknown } | null, r
 }
 
 /** A category asked for (the UI's `settingsCategory`), else the first. */
-export const categoryNamed = (id: unknown): SettingsCategory => (typeof id === 'string' && SETTINGS_CATEGORY_IDS.includes(id) ? id as SettingsCategory : DEFAULT_CATEGORY);
+export const categoryNamed = (id: unknown): SettingsCategory => id === 'browser' ? 'browsing' : (typeof id === 'string' && SETTINGS_CATEGORY_IDS.includes(id) ? id as SettingsCategory : DEFAULT_CATEGORY);
 
 /** One category's fields, in the form's order, without the category's own heading: the page's title says it. */
-export function fieldsIn(fields: SettingsField[], category: SettingsCategory): SettingsField[] {
-  return fields.filter((f) => !f.id.startsWith(SECTION) && categoryOf(f.id) === category);
+export function fieldsIn(fields: SettingsField[], category: SettingsCategory | 'browser'): SettingsField[] {
+  const at = categoryNamed(category);
+  return fields.filter((f) => !f.id.startsWith(SECTION) && (f.page ?? categoryOf(f.id)) === at);
 }
 
 // ---- taking a change back ------------------------------------------------------
@@ -1046,6 +1142,12 @@ export function removePrompt(fieldId: string, list: any[], spaces: { names: stri
 export function saveField(f: SettingsField | null | undefined, value: any, settings: any): { type: 'updateSettings', payload: { patch: Record<string, any> } } | { type: 'toggleAirTrafficRule', payload: { ruleId: string, enabled: boolean } } | null {
   if (!f || f.disabled) return null;
   const patch = (p: Record<string, any>) => ({ type: ('updateSettings' as 'updateSettings'), payload: { patch: p } });
+  const sets = rowById.get(f.id)?.sets;
+  if (sets && (f.kind === 'toggle' || f.id === 'whenQuit')) {
+    const key = f.isToggle ? typeof value === 'boolean' ? value ? 'on' : 'off' : '' : String(value);
+    if (!Object.hasOwn(sets, key) || !f.isToggle && value === f.value) return null;
+    return patch({ ...sets[key] });
+  }
   // A link rule turned on or off (the rule, not a setting).
   if (f.kind === 'toggle' && f.id.startsWith(AIR_TRAFFIC_TOGGLE)) {
     const ruleId = f.id.slice(AIR_TRAFFIC_TOGGLE.length);
@@ -1122,6 +1224,22 @@ export function shortcutTaken(id: string, combo: string, settings: any, keyDefau
   return name ? `${shortcuts.format(taken || !kept ? combo : kept.combo)} is already used for “${name}”.` : null;
 }
 
+// Only one editable conflict can move. Recheck both halves against the current keys before saving either.
+export function moveShortcut(id: string, combo: string, settings: any, features: any) {
+  const keys = currentShortcuts(settings, features?.shortcuts);
+  if (!Object.hasOwn(keys, id) || !shortcuts.isShortcut(combo)) return null;
+  const mine = isAppKey(id) ? combosOf(id, appKeyValue(id, combo) ?? '') : [combo];
+  const other = Object.keys(keys).find(k => k !== id && (isAppKey(k) ? combosOf(k, keys[k]) : [keys[k]]).some(v => mine.includes(v)));
+  if (!other) return null;
+  const key = (id: string) => field({ id, kind: 'shortcut', label: '' });
+  const remove = saveField(key(other), '', settings);
+  if (remove?.type !== 'updateSettings') return null;
+  const after = { ...settings, ...remove.payload.patch };
+  if (shortcutWrong(id, combo, after, features)) return null;
+  const give = saveField(key(id), combo, after);
+  return give?.type === 'updateSettings' ? { other, patch: { ...remove.payload.patch, ...give.payload.patch } } : null;
+}
+
 /** What's wrong with a combination pressed for a field, before it's kept; null: nothing. */
 export function shortcutWrong(id: string, combo: string, settings: any, features: any, mac = true): string | null {
   const keys = mac ? '⌘, ⌥ or ⌃' : 'Ctrl or Alt';
@@ -1167,11 +1285,11 @@ export function clearHistoryPrompt(off = false) {
   return {
     id: CLEAR_HISTORY_PROMPT,
     title: off ? 'History is off' : 'Clear history',
-    text: off ? 'Margin won’t keep the pages you visit from now on. Clear what it kept?' : 'Clear the pages you visited in Margin’s tabs from:',
+    text: (off ? 'Margin won’t keep new visits. Clear what it kept?' : 'Clear your visits in Margin?') + ' Everything also clears what the command bar learned. This can’t be undone.',
     actions: [
       { id: 'hour', label: 'The Last Hour' },
       { id: 'today', label: 'Today' },
-      { id: 'all', label: 'All History', danger: true },
+      { id: 'all', label: 'Everything', danger: true },
       { id: 'cancel', label: off ? 'Keep It' : 'Cancel' },
     ],
   };

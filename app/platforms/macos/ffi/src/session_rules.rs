@@ -42,6 +42,7 @@ fn mac_browsers() -> Vec<Value> {
 fn rule(req: &Object) -> Value {
     match json::string(req.get("rule")).unwrap_or("") {
         "constants" => json!({
+            "itemWindows": margin_core::session::ITEM_WINDOWS,
             "paneLeast": [layout::PANE_LEAST.width, layout::PANE_LEAST.height],
             "pushForwarded": push::FORWARDED.iter().map(|(k, _)| *k).collect::<Vec<_>>(),
             "pushStanding": push::STANDING,

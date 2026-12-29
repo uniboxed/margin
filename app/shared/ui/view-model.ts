@@ -133,6 +133,7 @@ export type UiState = {
   settingsUndo?: import('./settings-form.ts').SettingsUndo | null,
   recording?: string | null,
   briefPreview?: import('./brief-settings.ts').BriefPreview | null,
+  settingsConflict?: import('./settings-form.ts').KeyConflict | null,
   settingsStatus?: import('./settings-form.ts').SettingsStatus,
   switchingTo?: number | string | null,
   /**
@@ -739,13 +740,13 @@ export function settingsContent(state: Pick<State, 'settings' | 'spaces' | 'airT
   const spaceTheme = shownSpace && spaceThemesOn(platform?.features) ? spaceThemeId(shownSpace, state.settings, platform?.features) : null;
   const session = briefPage ? (ui.briefSession?.space === spaceId ? ui.briefSession : { space: spaceId, request: 0 }) : null;
   const preview = ui.briefPreview?.space === spaceId && ui.briefPreview.page === session?.request ? ui.briefPreview : null;
-  const all = settingsFields(state.settings, platform?.features ?? {}, { os: platform?.os, briefSession: session, briefPreview: preview, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, browser: ui.settingsBrowser ?? null, undo: ui.settingsUndo ?? null, browsers: platform?.browsers, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
+  const all = settingsFields(state.settings, platform?.features ?? {}, { os: platform?.os, includeInactive: !!ui.settingsSearch?.trim(), conflict: ui.settingsConflict, briefSession: session, briefPreview: preview, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, browser: ui.settingsBrowser ?? null, undo: ui.settingsUndo ?? null, browsers: platform?.browsers, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
   const query = settingsPage && ui.settingsNav && !briefPage ? (ui.settingsSearch ?? '') : '', searching = !!query.trim();
   const fields = searching ? searchFields(all, query, offered) : settingsPage && ui.settingsNav ? fieldsIn(all, category) : all;
   if (settingsPage) {
     const row = (c: { id: string, label: string, help: string }, selected: boolean) => ({
       id: c.id, label: c.label, help: c.help, selected,
-      isAppearance: c.id === 'appearance', isTabs: c.id === 'tabs', isBrowsing: c.id === 'browsing', isApps: c.id === 'apps', isBrowser: c.id === 'browser', isBrief: c.id === 'brief', isKeyboard: c.id === 'keyboard',
+      isAppearance: c.id === 'appearance', isTabs: c.id === 'tabs', isBrowsing: c.id === 'browsing', isApps: c.id === 'apps', isBrowser: false, isBrief: c.id === 'brief', isKeyboard: c.id === 'keyboard',
     });
     const categories = offered.map((c) => row(c, !searching && c.id === category));
     const found = fields.filter((f) => !f.isGroup && !f.joined).length;
@@ -1443,7 +1444,7 @@ const HEX_COLOR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
 // The Library (Arc's, docs/ARC-SIDEBAR.md "The ends of the spaces"): its rail's words, each section's search
 // placeholder (as Arc's), and the words of a section Margin has nothing for yet.
-const LIBRARY_LABELS: Record<string, string> = { easels: 'Easels', routing: 'Link Routing', media: 'Media', downloads: 'Downloads', spaces: 'Spaces', boosts: 'Boosts', archive: 'Archived Tabs' };
+const LIBRARY_LABELS: Record<string, string> = { easels: 'Easels', routing: 'Link Rules', media: 'Media', downloads: 'Downloads', spaces: 'Spaces', boosts: 'Boosts', archive: 'Archived Tabs' };
 const LIBRARY_SEARCH: Record<string, string> = { easels: 'Search Easels…', routing: 'Find or add a site…', media: 'Search Media…', downloads: 'Search Downloads…', boosts: 'Search Boosts…', archive: 'Search Archive…' };
 /** Nothing found for what's typed, said alike in every section. */
 export const noResults = (typed: string) => `No results found for \u201c${typed.trim().slice(0, 60)}\u201d`;
@@ -1652,9 +1653,9 @@ function siteOf(p: NonNullable<UiState['palette']>, spaceColor = '') {
 /** The Settings categories this platform's Settings draws (Apps with its Dock setting, Browser with its browser
  *  choice), in their order. */
 export function settingsCategoriesOffered(features: Record<string, any> | null | undefined) {
-  return SETTINGS_CATEGORIES.filter((c) => (c.id !== 'apps' || !!features?.appDock) &&
-    (c.id !== 'browser' || !!features?.browserChoice) && (c.id !== 'brief' || !!features?.briefAi || !!features?.ask))
-    .map((c) => c.id === 'brief' && features?.ask ? { ...c, label: 'AI', help: 'Choose who answers your questions.' } : c);
+  return SETTINGS_CATEGORIES.filter(c => (c.id !== 'apps' || features?.appDock || features?.openAtSignIn) &&
+    (c.id !== 'brief' || features?.briefAi || features?.ask)).map(c => c.id === 'apps' && !features?.appDock
+      ? { ...c, label: 'Startup', help: 'When Margin opens on this PC.' } : c);
 }
 
 /**

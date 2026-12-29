@@ -13,7 +13,7 @@ import { pickTransition } from '../space-transitions.ts';
 import { spaceThemesOn } from '../space-theme.ts';
 import { themeActs } from '../theme-store/acts.ts';
 import type { Rt } from '../runtime.ts';
-import { type SettingsField, saveField, saveThemeField, runField, undoOf, browserFixOf, browserStepsOf, sitesSaid, shortcutWrong, wokeText, forgotText, clearHistoryPrompt, BROWSER_CHOICE, SHORTCUT_FIELDS } from '../settings-form.ts';
+import { type SettingsField, saveField, saveThemeField, runField, undoOf, browserFixOf, browserStepsOf, sitesSaid, shortcutWrong, moveShortcut, wokeText, forgotText, clearHistoryPrompt, BROWSER_CHOICE, SHORTCUT_FIELDS } from '../settings-form.ts';
 import { smartState, briefRequest, forgetKeyPrompt, isBriefField, BRIEF_CHOOSE, BRIEF_FORGET, BRIEF_TEST, BRIEF_TAB, sourceButton } from '../brief-settings.ts';
 import * as shortcuts from '../../../../extension/shared/shortcuts.ts';
 import { isAppKey } from '../../../../extension/shared/app-keys.ts';
@@ -142,7 +142,13 @@ export function installSettings(rt: SettingsHost) {
     if (f?.id === 'smartAsk' && value === true && rt.host.platform?.features?.ask && request.type === 'updateSettings' && !smartState(rt.state?.settings).on) {
       request.payload.patch.smartIntelligence = true;
     }
-    void rt.host.send(request.type, request.payload);
+    void Promise.resolve(rt.host.send(request.type, request.payload)).then(answer => {
+      if (gone) return;
+      if (answer?.ok === false) { sync(); status(f!.id, 'That wasn’t saved. Try again.', true); return; }
+      if (f?.id === 'spaceTransition' && !doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        void rt.host.previewTransition?.(pickTransition(String(value), null));
+      }
+    }).catch(() => { sync(); status(f!.id, 'That wasn’t saved. Try again.', true); });
     // (The OS's own setting: the switch goes back to what it is until the app says what it asked.)
     if (f?.id === 'defaultBrowser') sync();
     // (What it still needs, or that it's done: ui/settings-form.ts, from what's so then. The one chosen has its steps shown.)
@@ -173,7 +179,7 @@ export function installSettings(rt: SettingsHost) {
     held = '';
     const said = { ...(rt.ui.settingsStatus ?? {}) };
     for (const id of Object.keys(said)) if (Object.hasOwn(SHORTCUT_FIELDS, id) || isAppKey(id)) delete said[id];
-    rt.setUi({ recording: f.id, settingsStatus: said });
+    rt.setUi({ recording: f.id, settingsConflict: null, settingsStatus: said });
   }
   function stop() {
     held = '';
@@ -217,7 +223,11 @@ export function installSettings(rt: SettingsHost) {
     const combo = shortcuts.fromEvent(e);
     const wrong = combo ? shortcutWrong(f.id, combo, rt.state?.settings, features, macKeys())
       : shortcuts.isKey(e.code) ? shortcutWrong(f.id, '', null, null, macKeys()) : 'That key can’t be used in a shortcut.';
-    if (wrong) return void status(f.id, wrong, true);
+    if (wrong) {
+      const move = combo && !!features?.appSearch && moveShortcut(f.id, combo, rt.state?.settings, features);
+      if (move && combo) rt.setUi({ recording: null, settingsConflict: { id: f.id, other: move.other, combo } });
+      return void status(f.id, wrong, true);
+    }
     keep(el, combo!);
   }, true);
 
@@ -244,7 +254,7 @@ export function installSettings(rt: SettingsHost) {
   let drawn: string | null = null;
   function turned() {
     const tab = rt.vm?.settingsForm ? rt.vm.settingsTab : null;
-    const category = tab?.current.id === 'browser' ? `browser:${rt.ui.settingsBrowser ?? ''}` : tab?.current.id;
+    const category = tab?.current.id === 'browsing' ? `browser:${rt.ui.settingsBrowser ?? ''}` : tab?.current.id;
     const now = tab?.searching ? `?${tab.query.trim()}` : category ?? null;
     if (now === drawn) return;
     const before = drawn;
@@ -301,6 +311,21 @@ export function installSettings(rt: SettingsHost) {
       const f = rt.vm?.settingsForm?.fields.find((x) => x.id === id && x.isButton);
       // The theme store, for the space shown (Margin.app's own window); a theme imported, followed or removed from here
       // over a browser.
+      if (f?.disabled) return false;
+      if (id === 'useShortcut' && f && rt.ui.settingsConflict) {
+        const { id: target, combo, other } = rt.ui.settingsConflict;
+        const settings = rt.state?.settings;
+        const move = moveShortcut(target, combo, settings, rt.host.platform?.features);
+        rt.setUi({ settingsConflict: null });
+        if (!move || other !== move.other) return false;
+        rt.setUi({ settingsUndo: undoOf('resetShortcuts', settings, null) });
+        status(target, null);
+        status(other, 'Shortcut moved.');
+        void rt.host.send('updateSettings', { patch: move.patch });
+        return true;
+      }
+      if (id === 'spaceColor' && f) return rt.dispatch('space.editBackground', rt.vm?.space.id, 'behavior') !== false;
+      if (id === 'linkRulesOpen' && f) return rt.dispatch('library.section', 'routing', 'behavior') !== false;
       if (id === 'importBrowser' && f) return rt.dispatch('import.open', undefined, 'behavior') !== false;
       if (id === 'themeEdit' && f) return rt.dispatch('theme.edit', undefined, 'behavior') !== false;
       if (id === 'themeStore' && f) return rt.dispatch('themes.open', undefined, 'behavior') !== false;

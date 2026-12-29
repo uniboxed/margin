@@ -312,7 +312,7 @@ export const MENUS = Object.freeze(['add', 'space', 'tab', 'profile', 'preview']
 // The Library's rail (`library.section`), as ui/view-model.ts LIBRARY_SECTIONS lists them.
 export const LIBRARY_SECTION_IDS: readonly string[] = Object.freeze(['routing', 'media', 'downloads', 'easels', 'spaces', 'boosts', 'archive']);
 // The Settings page's categories (`settings.category`), as ui/settings-form.ts SETTINGS_CATEGORIES lists them.
-export const SETTINGS_CATEGORY_IDS: readonly string[] = Object.freeze(['appearance', 'tabs', 'browsing', 'keyboard', 'browser', 'apps', 'brief']);
+export const SETTINGS_CATEGORY_IDS: readonly string[] = Object.freeze(['appearance', 'tabs', 'browsing', 'keyboard', 'apps', 'brief']);
 
 // An id as the state holds it: a tab id is a safe integer (the browser's),
 // other ids are short strings of letters, digits, '-', '_' and ':'.
@@ -411,7 +411,7 @@ export function checkAction(name: string, arg: any, ctx: ActionContext): { ok: t
     case 'menu':
       return MENUS.includes(arg) ? { ok: true } : { ok: false, reason: `${name}: no such menu` };
     case 'settings-category':
-      return SETTINGS_CATEGORY_IDS.includes(arg) ? { ok: true } : { ok: false, reason: `${name}: no such category` };
+      return arg === 'browser' || SETTINGS_CATEGORY_IDS.includes(arg) ? { ok: true } : { ok: false, reason: `${name}: no such category` };
     case 'archive-range':
       return ['toggle', 'all', 'today', 'week', 'month'].includes(arg) ? { ok: true } : { ok: false, reason: 'No such archive range' };
     case 'quick-suggestion':

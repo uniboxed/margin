@@ -697,7 +697,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     os: osName(hello?.platform?.os), app: true,
     // The browsers a page can be of (app/engines/browsers, in the hello): each one's name and what it is.
     browsers: browsersOf(hello?.platform?.browsers),
-    features: { sleepTabs: capabilities?.sleepTabs ?? false, blockGestures: !!capabilities?.blockGestures, newTabHint: !!capabilities?.newTabHint, search: capabilities?.search },
+    features: { sleepTabs: capabilities?.sleepTabs ?? false,
+      blockGestures: osName(hello?.platform?.os) !== 'win' && !!capabilities?.blockGestures,
+      newTabHint: osName(hello?.platform?.os) !== 'win' && !!capabilities?.newTabHint, search: capabilities?.search },
   };
   // The keyboard shortcuts' defaults for this OS, the core's (its hello's `shortcuts`: core shortcuts.rs
   // settings_defaults), which Settings shows and resets to; null: none said (Settings draws no shortcuts then).
@@ -827,6 +829,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     const midnight = new Date();
     midnight.setHours(0, 0, 0, 0);
     const done = await send('historyClear', range === 'today' ? { range, since: midnight.getTime() } : { range });
+    if (range === 'all' && typeof done?.removed === 'number') await send('paletteForget');
     history = null;
     if (state) state = { ...state, history: null } as typeof state;
     emit();

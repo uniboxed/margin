@@ -81,6 +81,7 @@ extension Shell {
         }
         var setup: JSONObject = ["chosen": chosen, "browsers": list, "access": SafariAX.accessState,
             "accessName": SystemSettings.accessName, "older": ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27]
+        setup["itemWindows"] = SessionRules.constants["itemWindows"]
         setup["chosenProfile"] = pageChoice["profile"]
         setup["waitsFor"] = browserWaiting
         return setup

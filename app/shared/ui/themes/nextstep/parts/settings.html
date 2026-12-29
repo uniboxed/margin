@@ -6,7 +6,7 @@
       <m-for each="settingsTab.categories" as="c">
         <li>
           <button class="settings-category" m-class:selected="{{c.selected}}" m-attr:aria-current="{{c.selected}}" m-attr:data-category="{{c.id}}" m-action="settings.category" m-arg="{{c.id}}">
-            <span class="category-icon" aria-hidden="true"><m-if test="c.isAppearance"><i class="nx-c-look"></i></m-if><m-if test="c.isTabs"><i class="nx-c-tabs"></i></m-if><m-if test="c.isBrowsing"><i class="nx-c-globe"></i></m-if><m-if test="c.isApps"><i class="nx-c-apps"></i></m-if><m-if test="c.isBrowser"><i class="nx-c-win"></i></m-if><m-if test="c.isBrief"><i class="nx-c-bulb"></i></m-if><m-if test="c.isKeyboard"><i class="nx-c-keys"></i></m-if></span>
+            <span class="category-icon" aria-hidden="true"><m-if test="c.isAppearance"><i class="nx-c-look"></i></m-if><m-if test="c.isTabs"><i class="nx-c-tabs"></i></m-if><m-if test="c.isBrowsing"><i class="nx-c-globe"></i></m-if><m-if test="c.isApps"><i class="nx-c-apps"></i></m-if><m-if test="c.isBrowser"><i class="nx-c-win"></i></m-if><m-if test="c.isBrief"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter" stroke-linecap="round" d="M2 3H16V13H10L5 17V13H2Z M5 6H13M5 9H10M18 5V15H12"></path></svg></m-if><m-if test="c.isKeyboard"><i class="nx-c-keys"></i></m-if></span>
             <span class="category-label">{{c.label}}</span>
           </button>
         </li>

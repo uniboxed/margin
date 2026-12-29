@@ -135,7 +135,7 @@ The first prototype's milestones, kept as history. Margin 2's phases are in `PLA
 
 ### M3 — New-tab page
 - `newtab.html` shows the sidebar permanently open, plus a centered launcher: a search/URL field, the active space's pins as large tiles, and recently archived tabs.
-- Entering a URL navigates; anything else becomes a web search with **the browser's own search engine** (decided 2026-10-25; replaces DuckDuckGo and an engine setting). Chrome: `chrome.search.query`. Safari has no search API, so Margin.app follows the engine chosen in Safari's Settings, read from macOS's record of it (Google, Safari's default, when none is named; never guessed: 2026-11-27, DECISIONS.md "The palette's search"), unless Settings › Browsing › "Search with" names another (2026-12-28, decisions/2026-12-28-search-with-and-view-history.md); the palette also shows that engine's search suggestions.
+- Entering a URL navigates; anything else becomes a web search with **the browser's own search engine** (decided 2026-10-25; replaces DuckDuckGo and an engine setting). Chrome: `chrome.search.query`. Safari has no search API, so Margin.app follows the engine chosen in Safari's Settings, read from macOS's record of it (Google, Safari's default, when none is named; never guessed: 2026-11-27, DECISIONS.md "The palette's search"), unless Settings › Browsers › "Search with" names another (2026-12-28, decisions/2026-12-28-search-with-and-view-history.md); the palette also shows that engine's search suggestions.
 - Note in the README: Safari focuses the address bar first on a new tab, so the launcher field may not get focus — that's expected.
 
 ### M4 — Spaces and pins

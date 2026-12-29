@@ -205,7 +205,7 @@
     {"ask":"how do I open settings?","fact":"menu:Meta+Comma"},
     {"ask":"reset all my shortcuts","fact":"resetShortcuts"},
     {"ask":"which shortcuts can't I change?","fact":"about:shortcuts"},
-    {"ask":"the command bar suggests the wrong things","fact":"forgetPalette"},
+    {"ask":"the command bar suggests the wrong things","fact":"clearHistory"},
     {"ask":"can I lock a space with a password?","fact":"no:lock"},
     {"ask":"remind me to read this tomorrow","fact":"no:schedule"},
     {"ask":"is margin available in german?","fact":"no:language"},
