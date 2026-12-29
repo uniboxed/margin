@@ -14,7 +14,7 @@ import { settingsFields, APP_SHORTCUT_FIELDS, SHORTCUT_FIELDS, SHORTCUT_HELP } f
 import { menuItems } from '../app/shared/ui/behaviors/menu-items.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
 import { sanitizeTemplate } from '../app/shared/ui/sanitize.ts';
-import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
+import { BLANK, PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
 import { builtinThemeHtml, builtinThemeSource } from '../scripts/build.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -90,8 +90,8 @@ test('feature names: no string in the extension, Margin\'s UI or Margin.app name
 test('feature names: the built-in themes\' templates, styles and descriptions use Margin\'s names (the sidebar\'s m-peek reveal aside)', () => {
   const themes = join(ROOT, 'app/shared/ui/themes');
   const ids = readdirSync(themes).filter((d) => statSync(join(themes, d)).isDirectory());
-  assert.deepEqual(ids.sort(), [...PACKAGE_THEMES, 'looks'].sort(), 'a folder each, and what the looks on Arcadia\'s window share');
-  for (const id of PACKAGE_THEMES) {
+  assert.deepEqual(ids.sort(), [...PACKAGE_THEMES, ...BLANK, 'looks'].sort(), 'a folder each, the blank one made themes are drawn on, and what the looks on Arcadia\'s window share');
+  for (const id of [...PACKAGE_THEMES, ...BLANK]) {
     const html = builtinThemeHtml(id).replace(/<!--[\s\S]*?-->/g, '');
     const css = builtinThemeSource(id).replace(/\/\*[\s\S]*?\*\//g, '');
     const json = readFileSync(join(themes, id, 'theme.json'), 'utf8');

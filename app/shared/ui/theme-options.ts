@@ -10,7 +10,12 @@
 // ui/theme-own-options.ts. tests/theme/theme-options.test.ts draws each choice in each theme.
 import { wornId, type Worn } from './theme-names.ts';
 import { hexToRgb, oklch, oklchExtended, oklchOf, rgbToHex, type Rgb } from './color.ts';
-import { PACKAGE_THEMES } from './themes/packages.ts';
+import { BLANK, isPackaged, PACKAGE_THEMES } from './themes/packages.ts';
+import { madePalette, madeSheet, madeTint, madeValues, type MadeValues } from './theme-made.ts';
+import { fieldsFor, fieldValue } from './theme-fields.ts';
+import { repainted, spaceStepped, wallsOf } from './theme-repaint.ts';
+import { hasSteps, type Steps } from './theme-steps.ts';
+import { colorHex } from './palette.ts';
 import { ownCss, ownOptions, painted, type OwnChosen, type OwnId } from './theme-own-options.ts';
 
 export type OptionId = 'scheme' | 'accent' | 'tint' | 'font' | 'text' | 'rows' | 'tiles' | 'corners' | 'gap' | 'shadow' | OwnId;
@@ -26,6 +31,11 @@ export interface Chosen extends OwnChosen {
   corners?: keyof typeof CORNERS,
   gap?: number,
   shadow?: 'none' | 'soft' | 'deep',
+  /** A background of the person's own (a color's name, or `#rrggbb`), and the color steps (ui/theme-repaint.ts). */
+  ground?: string,
+  steps?: Steps,
+  /** On the window under a made theme: everything that was asked for (ui/theme-made.ts). */
+  made?: MadeValues,
 }
 /** An option as the theme's page offers it. `value: null`: the theme's own, which is what nothing chosen is. */
 export interface ThemeOption {
@@ -84,8 +94,8 @@ const PLAIN_GROUND = new Set(['pixel', 'blocks', 'metro', 'gray', 'ubuntu', 'pla
 /** Drawn in cells, as a text screen: one size of letters, rows of whole points (its own `lines`), eight papers for a space's color. */
 const CELLS = new Set(['dos']);
 
-/** The key an option is kept under. */
-export const optionKey = (id: OptionId) => `margin${id[0].toUpperCase()}${id.slice(1)}`;
+/** The key an option is kept under. (A function said so, not a constant: ui/theme-fields.ts and this file read each other.) */
+export function optionKey(id: OptionId) { return `margin${id[0].toUpperCase()}${id.slice(1)}`; }
 const pick = (own: string, ...more: [string, string][]) => (list: [string, string][]) => [...list, [null, own] as const, ...more].map(([value, name]) => ({ value, name }));
 
 /**
@@ -119,10 +129,13 @@ export function themeOptions(id: string, { scheme = false }: { scheme?: boolean 
   return out;
 }
 
-const HEX = /^#[0-9a-f]{6}$/i;
 /** What's chosen for theme `id` in its saved settings, each checked: only what it offers, only values it has. */
 export function chosenFor(id: string, saved: unknown): Chosen {
   const out: Record<string, string | number> = {};
+  if (BLANK.includes(id)) {
+    const made = madeValues(saved), { light, text } = made; // (An always-dark wall has its own colors.)
+    return { ...(light && { scheme: light }), ...(text && { text }), made } as Chosen;
+  }
   if (!saved || typeof saved !== 'object') return out;
   const s = saved as Record<string, unknown>;
   for (const o of themeOptions(id, { scheme: true })) {
@@ -131,18 +144,35 @@ export function chosenFor(id: string, saved: unknown): Chosen {
     if (o.kind === 'px') {
       if (typeof v === 'number' && Number.isFinite(v) && v >= o.min! && v <= o.max! && Math.round(v) !== o.own) out[o.id] = Math.round(v);
     } else if (o.kind === 'accent') {
-      if (typeof v === 'string' && (HEX.test(v) || (v === 'space' && o.choices!.some((c) => c.value === 'space')))) out[o.id] = v.toLowerCase();
+      const color = v === 'space' && o.choices!.some((c) => c.value === 'space') ? v : colorHex(v); // (by its name too: ui/palette.ts)
+      if (color) out[o.id] = color;
     } else if (o.choices!.some((c) => c.value !== null && c.value === v)) out[o.id] = v as string;
   }
-  return out as Chosen;
+  const { ground, steps } = colored(id, s);
+  return { ...out, ...(ground && { ground }), ...(steps && { steps }) } as Chosen;
+}
+const COLORED = ['ground', 'warmth', 'strength', 'depth'];
+/** The background and the color steps kept for theme `id`, where it takes them (ui/theme-fields.ts). */
+function colored(id: string, s: Record<string, unknown>): { ground?: string, steps?: Steps } {
+  if (!Object.keys(s).some((k) => /^margin(Ground|Warmth|Strength|Depth|Less)/.test(k))) return {};
+  const steps: { -readonly [k in keyof Steps]: Steps[k] } & { less: Record<string, number> } = { less: {} };
+  let ground: string | undefined;
+  for (const f of fieldsFor(id)) {
+    const less = f.id.startsWith('less.');
+    if (f.group !== 'colors' || !(less || COLORED.includes(f.id)) || s[f.key] == null) continue;
+    const v = fieldValue(f, s[f.key]);
+    if (v === null || v === f.own) continue;
+    if (f.id === 'ground') ground = String(v); else if (less) steps.less[f.id.slice(5)] = Number(v); else steps[f.id as 'warmth' | 'strength' | 'depth'] = Number(v);
+  }
+  return { ...(ground && { ground }), ...(hasSteps(steps) && { steps }) };
 }
 /** The patch that puts every option of theme `id` back to the theme's own. */
-export const resetPatch = (id: string) => Object.fromEntries(themeOptions(id, { scheme: true }).map((o) => [o.key, null]));
+export const resetPatch = (id: string) => Object.fromEntries([...themeOptions(id, { scheme: true }), ...fieldsFor(id)].map((o) => [o.key, null]));
 
 /** The light or dark chosen for a theme (`settings.themes`), or null: the system's. */
 export function schemeOf(settings: unknown, theme: Worn | null | undefined): 'light' | 'dark' | null {
   const own = theme && settings && typeof settings === 'object' ? (settings as { themes?: Record<string, unknown> }).themes?.[wornId(theme)] : null;
-  const v = own && typeof own === 'object' && PACKAGE_THEMES.includes(theme!.id) ? (own as Record<string, unknown>)[optionKey('scheme')] : null;
+  const v = own && typeof own === 'object' && isPackaged(theme!.id) ? (own as Record<string, unknown>)[optionKey('scheme')] : null;
   return v === 'light' || v === 'dark' ? v : null;
 }
 
@@ -156,14 +186,16 @@ export function roomRoundPage(theme: { id: string, worn?: string } | null | unde
   if (!theme || theme.id === 'omarchy') return true;
   if (FILLS.has(theme.id)) return false;
   const { id, worn = id } = theme, own = GAPS[id], gap = (settings as { themes?: Record<string, any> } | null | undefined)?.themes?.[worn]?.[optionKey('gap')];
+  if (BLANK.includes(id)) return typeof gap !== 'number' || Math.round(gap) !== 0;
   return own === undefined || Math.round(typeof gap === 'number' && gap >= (LEAST_GAP[id] ?? 0) && gap <= MOST_GAP ? gap : own) > 0;
 }
 
 /** The accent chosen for theme `id` as Margin's own pages draw it: to be read on their light and their dark (a CSS color);
  *  null: none chosen, theirs. `space`: the color of the space shown. */
 export function pageAccent(id: string, saved: unknown, space: string | null | undefined): string | null {
-  const { accent } = chosenFor(id, saved);
-  const rgb = hexToRgb((accent === 'space' ? space : accent) ?? '');
+  const { accent, made } = chosenFor(id, saved);
+  if (made && made.accent !== 'space') return `light-dark(${madePalette(made, false).on.accent},${madePalette(made, true).on.accent})`;
+  const rgb = hexToRgb((made || accent === 'space' ? space : accent) ?? '');
   if (!rgb) return null;
   const [l, c, h] = oklchOf(rgb);
   return `light-dark(${rgbToHex(oklch(Math.min(l, 0.5), c, h))},${rgbToHex(oklch(Math.max(l, 0.78), Math.min(c, 0.14), h))})`;
@@ -185,7 +217,8 @@ export function heldColor(space: Rgb, tint: Chosen['tint'], dark: boolean): Rgb 
 }
 /** The same in a style sheet, of the color `space` (a `var()`). */
 const held = (space: string, tint: Chosen['tint'], dark: boolean) => (tint !== 'more' && tint !== 'most' ? space : `oklch(from ${space} ${dark ? `min(l, ${HELD.dark})` : `max(l, ${HELD.light})`} min(c, ${HELD.chroma}) h)`);
-const both = (space: string, tint: Chosen['tint']) => (tint !== 'more' && tint !== 'most' ? space : `light-dark(${held(space, tint, false)}, ${held(space, tint, true)})`);
+/** (`deep`: the light side's ground is a dark one too.) */
+const both = (space: string, tint: Chosen['tint'], deep: boolean) => (tint !== 'more' && tint !== 'most' ? space : `light-dark(${held(space, tint, deep)}, ${held(space, tint, true)})`);
 /** Looks whose desktop is dark in light mode too. */
 const DARK_DESK = new Set(['platinum']);
 const isDark = (hex: string) => oklchOf(hexToRgb(hex)!)[0] < 0.5;
@@ -279,22 +312,23 @@ function changes(id: string, c: Chosen): Map<string, Change[]> {
       }
     }
   }
-  if (c.tint) {
-    const t = c.tint;
+  if (c.tint || c.made && madeTint(c.made)) {
+    // Made themes already set the share. Hold the space's color to the same light as their wall, even at 16%.
+    const t = c.tint ?? 'more', walls = wallsOf(c.ground), deep = c.made ? madePalette(c.made, false).deep : walls ? walls.deep : DARK_DESK.has(id);
     const share = (own: string) => round(tintShare(Number(own) / 100, t) * 100);
     if (id === 'arcadia') {
       // (Its light and its dark are one color, `--base`: the space's, as each takes it, stands beside it.)
-      on(['--base'], (v) => `${v};--held:${both('var(--space-color)', t)}`);
-      on(['--base-to'], (v) => `${v};--held-to:${v.trim()[0] === '#' ? held('var(--space-to)', t, isDark(v.trim())) : both('var(--space-to)', t)}`);
-      on(['--frame-own'], (v) => v.replace('var(--space-color) 30%', `var(--held) ${share('30')}%`));
-      on(['--frame-to'], (v) => v.replace('var(--space-to) 30%', `var(--held-to) ${share('30')}%`));
-      on(['background'], (v) => v.replace('var(--card-color) 30%', `${both('var(--card-color)', t)} ${share('30')}%`));
+      on(['--base'], (v) => `${v};--held:${both('var(--space-color)', t, deep)}`);
+      on(['--base-to'], (v) => `${v};--held-to:${v.trim()[0] === '#' ? held('var(--space-to)', t, isDark(v.trim())) : both('var(--space-to)', t, deep)}`);
+      on(['--frame-own'], (v) => v.replace(/var\(--space-color\) (\d+)%/, (_, own) => `var(--held) ${share(own)}%`));
+      on(['--frame-to'], (v) => v.replace(/var\(--space-to\) (\d+)%/, (_, own) => `var(--held-to) ${share(own)}%`));
+      on(['background'], (v) => v.replace('var(--card-color) 30%', `${both('var(--card-color)', t, deep)} ${share('30')}%`));
     } else {
       // (Material's many surfaces, each its own share: kept apart by as many times as much instead.)
       const more = id === 'material' ? (own: string) => round(Number(own) * TONES[t]) : share;
-      on(['--k-tint', '--k-tint-dark'], (v) => v.replace(/(\d*\.?\d+)%/, (_, own) => `${more(own)}%`));
+      if (!c.made) on(['--k-tint', '--k-tint-dark'], (v) => v.replace(/(\d*\.?\d+)%/, (_, own) => `${more(own)}%`));
       if (id === 'material') on(['--sc-lowest', '--sc', '--sc-high', '--sc-highest'], (v) => v.replace(/(var\([\w-]+\)) (\d{1,2})%,\s*(#[0-9a-f]{6})/gi, (_, s, own, plain) => `${held(s, t, isDark(plain))} ${more(own)}%, ${plain}`));
-      on(['--frame-own', '--k-to-light', '--k-to-dark'], (v) => v.replace(/(var\(--space-(?:color|to)\)) var\(--k-tint(-dark)?\)/g, (_, s, dark = '') => `${held(s, t, !!dark || DARK_DESK.has(id))} var(--k-tint${dark})`));
+      on(['--frame-own', '--k-to-light', '--k-to-dark'], (v) => v.replace(/(var\(--space-(?:color|to)\)) var\(--k-tint(-dark)?\)/g, (_, s, dark = '') => `${held(s, t, !!dark || deep)} var(--k-tint${dark})`));
     }
   }
   return out;
@@ -307,15 +341,17 @@ function accentOn(own: string | null): string {
   return `light-dark(${rgbToHex(oklch(Math.min(l, 0.48), c, h))},${rgbToHex(oklch(Math.max(l, 0.76), Math.min(c, 0.14), h))})`;
 }
 
-/** A theme's checked style sheet with what's chosen in it. The same text for a theme with nothing chosen. */
-export function tunedCss(sheet: string, id: string, chosen: Chosen): string {
-  const css = ownCss(sheet, id, chosen); // (first: a color the person picked isn't painted over)
+/** A theme's checked style sheet with what's chosen in it. The same text for a theme with nothing chosen. `recipes`: what a
+ *  made theme is drawn with (its package's own: ui/theme-made.ts `readRecipes`). */
+export function tunedCss(sheet: string, id: string, chosen: Chosen, recipes?: ReadonlyMap<string, string>): string {
+  const css = chosen.made ? sheet + madeSheet(chosen.made, recipes ?? new Map()) : repainted(ownCss(sheet, id, chosen), id, chosen); // (first: a color the person picked isn't painted over)
   const by = changes(id, chosen);
   const text = by.size ? css.replace(/(?<=[{;])([\w-]+):([^;{}]*)/g, (all, name: string, value: string) => {
     const own = by.get(name);
     return own ? `${name}:${own.reduce((v, f) => f(v), value)}` : all;
   }) : css;
-  return chosen.shadow || chosen.tiles ? text + rules(id, chosen) : text;
+  const done = spaceStepped(text, chosen.steps);
+  return chosen.shadow || chosen.tiles ? done + rules(id, chosen) : done;
 }
 
 /** The two that are rules of their own: the page's shadow, and the icons in smaller or bigger tiles. */

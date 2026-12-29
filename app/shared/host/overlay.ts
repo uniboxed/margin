@@ -30,7 +30,7 @@ import { createRuntime } from '../ui/runtime.ts';
 import type { Host } from '../ui/host.ts';
 import { createNextSpaces, type NextSpaces, type StillHost } from '../ui/next-space.ts';
 import { createGestureMotion } from '../ui/gesture-motion.ts';
-import { PACKAGE_THEMES } from '../ui/themes/packages.ts';
+import { isPackaged } from '../ui/themes/packages.ts';
 import { loadTheme, encodeStoredTheme, type CleanTheme, type LoadedTheme } from '../ui/theme-loader.ts';
 import { wearing, wornId } from '../ui/theme-names.ts';
 import { themeOwnSettings, wantsSystemMaterials } from '../ui/theme-schema.ts';
@@ -681,7 +681,7 @@ function startEarly(forPage = false) {
 // Only the selected theme is read, and mount consumes the same checked package.
 function startIncoming() {
   // (Not where the theme comes in over the page whole: ui/next-space.ts.)
-  if (!early || early.read || themesComeIn() || fingersMoving || fingersResting || !PACKAGE_THEMES.includes(early.pkg.id)) return;
+  if (!early || early.read || themesComeIn() || fingersMoving || fingersResting || !isPackaged(early.pkg.id)) return;
   if (runtime?.needsIncoming(wornOf(early.pkg)) && (sliding() || swipeRun())) startEarly(true);
 }
 function takeEarly(pkg: any) {
@@ -719,7 +719,7 @@ function textOf(pkg: object) {
 /** A package's theme as it's kept; null: not kept, or changed since. */
 function keptTheme(pkg: any): LoadedTheme | null {
   const kept = pkg && typeof pkg === 'object' ? keptThemes.get(wornOf(pkg)) : undefined;
-  return kept && kept.text === textOf(pkg) ? kept.theme : null;
+  return kept && kept.text === textOf(pkg) && !kept.theme.outgrown(ownSettings(pkg)) ? kept.theme : null;
 }
 function keepTheme(pkg: any, loaded: LoadedTheme) {
   const name = wornOf(pkg), was = keptThemes.get(name);
@@ -775,7 +775,8 @@ function prepareSheets(sheets: Iterable<CSSStyleSheet>, hints: boolean) {
  *  the slide under way to land. */
 function themeFor(id: string, now = false): LoadedTheme | null {
   const kept = keptThemes.get(id);
-  if (kept) return kept.theme;
+  // (Another shape of window, or other icons, asked for since: read anew.)
+  if (kept?.theme.outgrown(host?.getState()?.settings?.themes?.[id])) { keptThemes.delete(id); keptAsked.delete(id); letGoTheme(kept.theme); } else if (kept) return kept.theme;
   if (now) { hurried.add(id); keptHurry.get(id)?.(); }
   if (!keptAsked.has(id)) { keptAsked.add(id); keptReads.set(id, readAhead(id).catch(() => {}).finally(() => { keptReads.delete(id); hurried.delete(id); keptHurry.delete(id); })); }
   return null;
@@ -1307,7 +1308,7 @@ async function swapTheme(pkg: any): Promise<unknown> {
   // nothing to draw, nothing moves.
   if (pkg !== pendingTheme) return skipped(pkg, 'superseded');
   if (sameAsDrawn(pkg)) return skipped(pkg, 'drawn');
-  const other = !!runtime && !!drawn && wornOf(drawn.pkg) !== wornOf(pkg);
+  const other = !!runtime && !!drawn && (wornOf(drawn.pkg) !== wornOf(pkg) || !!theme?.outgrown(ownSettings(pkg)));
   if (!other) return mount(pkg);
   // Drawn once no swipe is coming: its slide landed and the fingers lifted. A swipe begun before its theme is drawn
   // (the picture up, the new theme about to be drawn in its place): given way to, the swap tried again once it has
@@ -1320,6 +1321,13 @@ async function swapTheme(pkg: any): Promise<unknown> {
     stats.themesDeferred++;
     log('note', `theme ${JSON.stringify(wornOf(pkg).slice(0, 64))} not drawn yet: a swipe began first, drawn once it has landed`);
   }
+}
+/** The theme on screen loaded and drawn anew, as a switch to another is (ui/host.ts `redrawTheme`). */
+function redrawTheme() {
+  const pkg = pendingTheme;
+  if (!pkg || preview.pkg || drawn?.pkg !== pkg) return; // (one on its way is drawn as it's asked for now)
+  swapsPending++;
+  mounting = mounting.then(() => swapTheme(pkg)).finally(() => { swapsPending--; if (!swapsPending) runtime?.render(); });
 }
 async function swapOnce(pkg: any): Promise<unknown> {
   if (swipeComing()) stats.themeAfterSwipe = wornOf(pkg);
@@ -2349,6 +2357,7 @@ async function start() {
   saidText = hello.host === 'app-window' && hello.saidText === true;
   host = createAppHost({ hello, post, onMessage, onNotice: (arg) => notices.run(arg), warn: (...args) => log('warn', ...args), note: (...args) => log('note', ...args) });
   if (host.appWindow) Object.assign(host as { wearTheme?: typeof wearTheme, askScript?: typeof askScript }, { wearTheme, askScript });
+  (host as { redrawTheme?: typeof redrawTheme }).redrawTheme = redrawTheme;
   if (host.windowHover) trackWindowHover();
   hostedFrameSaid(hello?.hostedFrame);
   // (Several visible as it starts: the preview card, a split's panes. `hostedFrames` pushes keep it as they change.)

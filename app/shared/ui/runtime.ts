@@ -18,9 +18,10 @@ import { markCopied } from './copied-mark.ts';
 import { newSpaceTheme, spaceDark, spaceScheme, spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
 import { chosenOf } from './theme-options.ts';
 import { wearing, wornId, type Worn } from './theme-names.ts';
-import { arcadiaBuilt, PACKAGE_THEMES } from './themes/packages.ts';
+import { arcadiaBuilt, isPackaged } from './themes/packages.ts';
 import { hexToRgb } from './color.ts';
 import { cardGround, knowsGround, paintsCards, themeGround, type ThemeGround } from './theme-grounds.ts';
+import { yourThemes } from './made-themes.ts';
 import type { ArtOf } from './ground-art.ts';
 import { groundAround, topColors, topTextures, type Ground, type TopGround } from './top-ground.ts';
 import { readOwnLook, type OwnLook } from './own-tokens.ts';
@@ -390,6 +391,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   const themeInfo = Object.freeze({ id: theme.manifest?.id ?? theme.id, worn: theme.worn ?? theme.manifest?.id ?? theme.id, name: theme.manifest?.name ?? '', settings: theme.manifest?.settings ?? {}, layout: theme.manifest?.layout ?? {}, marks: theme.marks ?? null });
   // Whether the theme draws the Settings page's categories (set once its template is compiled, below).
   let drawsSettingsNav = false;
+  // (A theme made here goes by its own name, not by the one of what it's drawn on: ui/made-themes.ts.)
+  let info = themeInfo;
+  const named = () => {
+    const worn = (themeInfo as { worn?: string }).worn, name = worn && yourThemes(host.platform?.features as any).find((t) => t.id === worn)?.name || themeInfo.name;
+    if (name !== info.name) info = Object.freeze({ ...themeInfo, name });
+    return info;
+  };
   // A space switch's theme to come (UiState `themeComing`): another space shown than the one this theme is drawn for
   // (`themeSpace`: the one shown as it's first drawn, then each one shown not waiting), with a theme of its own still to
   // be drawn. A space with none of its own (the profile's, or the app's next down) never waits: which one the app draws
@@ -452,7 +460,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // The theme draws the Settings page's categories (it reads `settingsTab`): one category's fields at a time.
     settingsNav: drawsSettingsNav,
     // The active theme, for Settings' "Settings of …" (ui/settings-form.ts): its id, name and theme.json settings.
-    theme: themeInfo,
+    theme: named(),
     themeComing: waiting,
     justShown: (firstRender || Date.now() - lastShownAt < JUST_SHOWN_MS) && switchAskedAt <= lastShownAt,
     ...(passing ? { switchingTo: null, opening: null } : {}),
@@ -576,10 +584,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // the ground of its own theme where that's another, or has more than a colour (ui/theme-grounds.ts cardGround).
   function cardOf(el: HTMLElement, space: GroundSpace) {
     const state = host.getState(), features = (host.platform as any)?.features, raw = state?.spaces?.find((sp: any) => sp?.id === space.id);
-    const id = spaceThemesOn(features) && raw ? spaceThemeId(raw, state?.settings, features) ?? themeInfo.id : themeInfo.id;
-    const asked = backgroundAsked(space), art = asked?.image ? null : drawingUnder(id, space), dark = ownDarkIn(space.id);
+    const theme: Worn = spaceThemesOn(features) && raw ? wearing(spaceThemeId(raw, state?.settings, features), features) : themeInfo;
+    const asked = backgroundAsked(space), art = asked?.image ? null : drawingUnder(theme, space), dark = ownDarkIn(space.id);
     const shown: Backdrop | null = art ? { ...(asked ?? NO_BACKGROUND), art } : asked;
-    const ground = drawsBackdrop(shown) || id === themeInfo.id && !paintsCards(id) ? null : cardGround(id, space.color, asked?.appearance === 'light' || asked?.appearance === 'dark' ? asked.appearance : dark ? 'dark' : 'light', chosenOf(state?.settings, id));
+    const ground = drawsBackdrop(shown) || wornId(theme) === wornId(themeInfo) && !paintsCards(theme.id) ? null : cardGround(theme.id, space.color, asked?.appearance === 'light' || asked?.appearance === 'dark' ? asked.appearance : dark ? 'dark' : 'light', chosenOf(state?.settings, theme));
     return { el, space: space.id, background: shown, picture: asked?.image ? host.pictureUrl?.(asked.image.id, true) ?? null : null, dark, ground, scheme: true };
   }
   let cardsLater = 0;
@@ -1214,6 +1222,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       settings = resolveSettings(theme.manifest, own);
       // (Its type or its sizes changed: whether the spaces' buttons fit is read again.)
       if (theme.setSettings?.(own)) behaviors.fit?.check();
+      if (theme.outgrown?.(own)) host.redrawTheme?.();
     }
   }
 
@@ -1257,12 +1266,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const target = host.getState()?.spaces?.[space.index];
     // Even with identical themes, the sidebar can still name the old profile
     // and its Developer Mode colours. Reuse the mounted sheets in that case.
-    const next = pageTheme ?? (space.id !== model.space.id && PACKAGE_THEMES.includes(themeInfo.id) && confirmed(themeInfo.worn) ? theme : null);
+    const next = pageTheme ?? (space.id !== model.space.id && isPackaged(themeInfo.id) && confirmed(themeInfo.worn) ? theme : null);
     if (!next) {
       // Don't put a new address in the previous Space's controls while the
       // host is sending the package or its fonts are still being checked.
       const id = target?.theme;
-      if (waiting && id && id !== themeInfo.worn && PACKAGE_THEMES.includes(wearing(id, (host.platform as any)?.features).id)) return toolbar.hold();
+      if (waiting && id && id !== themeInfo.worn && isPackaged(wearing(id, (host.platform as any)?.features).id)) return toolbar.hold();
       return toolbar.beforeLayout(model);
     }
     const bg = target?.background;

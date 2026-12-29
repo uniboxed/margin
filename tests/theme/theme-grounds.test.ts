@@ -17,7 +17,7 @@ import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeDir, themeForPage, ARCADIA } from './package.ts';
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness } from './harness.ts';
-import { optionKey, themeOptions } from '../../app/shared/ui/theme-options.ts';
+import { chosenFor, optionKey, themeOptions } from '../../app/shared/ui/theme-options.ts';
 import { ownOptions } from '../../app/shared/ui/theme-own-options.ts';
 import { scaled, untilOr } from '../support/wait.ts';
 
@@ -109,6 +109,24 @@ for (const [name, engine] of ENGINES) {
               assert.equal((ours.under ?? '').startsWith('linear-gradient'), chosen.pattern === 'grid', at);
             }
           }
+        }
+        // The color steps, and a background of the person's own (ui/theme-repaint.ts): what the sheet draws, and what's worked out here.
+        for (const [scheme, color, saved] of [['light', '#1b2a6b', { marginWarmth: 2, marginStrength: 1 }], ['dark', '#ffd23f', { marginDepth: -2, marginStrength: -1 }], ['light', '', { marginDepth: 2, marginLessBlue: 1, marginLessRed: 2 }],
+          ['light', '#1b2a6b', { marginGround: 'butter' }], ['dark', '', { marginGround: 'butter', marginWarmth: -1 }], ['light', '', { marginGround: 'forest', marginTint: 'more' }]] as const) {
+          const chosen = chosenFor(theme.id, saved);
+          if (!chosen.ground && !chosen.steps) continue;
+          await page.emulateMedia({ colorScheme: scheme });
+          await ev(([s, c, id, set]) => {
+            const { mock } = (window as any).__rt;
+            mock.state.spaces.find((x: any) => x.id === s).color = c;
+            mock.state.settings = { ...mock.state.settings, themes: { [id]: set } };
+            T.rtChange('setBackground', s, null);
+          }, [front, color, theme.id, { ...own_, ...saved }] as const);
+          const at = `${scheme}, ${color || 'its default color'}, ${JSON.stringify(saved)}`;
+          const drawn = (await ev((n) => T.rtColorsOf(n), [GROUND, ...(theme.dots ? [theme.dots] : [])]))!;
+          const ours = (await ev(([id, c, a, set]) => T.themeGround(id, c || null, a, set), [theme.id, color, scheme, { ...plain, ...chosen }] as const))!;
+          assert.ok(off(await rgba(drawn[GROUND]), await rgba(ours.color)) <= 3, `${at}: the ground ${ours.color}, the theme's ${drawn[GROUND]}`);
+          if (theme.dots) assert.ok(off(await rgba(drawn[theme.dots]), await rgba(ours.under!.match(COLOR_IN)![0])) <= 3, `${at}: the dots ${ours.under}, the theme's ${drawn[theme.dots]}`);
         }
         await page.emulateMedia({ colorScheme: 'light' });
       });

@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Browser, Page } from 'playwright';
 import { PAGE_CSS, PAGES, sampleState } from '../app/shared/ui/theme-store/sample.ts';
+import { schemeOf } from '../app/shared/ui/theme-options.ts';
 import { toStorage } from '../extension/shared/stored.ts';
 import { backgroundOf } from '../extension/shared/space-background.ts';
 import { themePackage } from './build.ts';
@@ -176,6 +177,8 @@ const once = <V>(make: () => V) => { let made: V | undefined; return () => (made
 const harness = once(harnessScript);
 const packed = new Map<string, ReturnType<typeof themeForPage>>();
 const pkg = (id: string) => { let p = packed.get(id); if (!p) packed.set(id, p = themeForPage(themeDir(id))); return p; };
+/** A package under another name: a made theme's window. */
+const called = (p: ReturnType<typeof pkg>, name: string | null) => (name ? { ...p, manifest: JSON.stringify({ ...JSON.parse(p.manifest), name }) } : p);
 const STORE = new URL('../app/shared/ui/theme-store/', import.meta.url);
 
 type Mount = {
@@ -194,14 +197,19 @@ export class Stage {
   readonly page: Page;
   readonly id: string;
   readonly mode: Mode;
-  constructor(page: Page, id: string, mode: Mode) { this.page = page; this.id = id; this.mode = mode; }
+  /** What's saved for the theme (its options; on the blank window, a made theme). */
+  readonly saved: Record<string, unknown>;
+  /** A made theme's name, for where the window says it. */
+  readonly called: string | null;
+  constructor(page: Page, id: string, mode: Mode, saved: Record<string, unknown> = {}, called: string | null = null) { this.page = page; this.id = id; this.mode = mode; this.saved = saved; this.called = called; }
 
   /** A page of `browser` with the theme loaded, and no network but the store's own pictures. */
-  static async open(browser: Browser, id: string, mode: Mode) {
+  static async open(browser: Browser, id: string, asked: Mode, saved: Record<string, unknown> = {}, called: string | null = null) {
+    const mode = schemeOf({ themes: { [id]: saved } }, { id }) ?? asked; // (its own light or dark, chosen for it)
     const context = await browser.newContext({ deviceScaleFactor: 2, viewport: { width: WINDOW[0], height: WINDOW[1] }, colorScheme: mode, reducedMotion: 'reduce' });
     context.setDefaultTimeout(5000 * Math.max(1, Number(process.env.MARGIN_E2E_SLOW) || 1)); // (as the tests' own waits: a busy Mac says how much longer)
     const page = await context.newPage();
-    const stage = new Stage(page, id, mode);
+    const stage = new Stage(page, id, mode, saved, called);
     page.on('pageerror', (e) => stage.errors.push(e.message));
     await page.route('**/*', (route) => {
       const { pathname } = new URL(route.request().url());
@@ -244,7 +252,7 @@ export class Stage {
       Math.random = () => 0.3;
     }, NOW);
     await this.page.addScriptTag({ content: harness() });
-    const loaded = await this.page.evaluate(([p, id]) => T.loadBuiltin(p, id), [pkg(this.id), this.id] as const);
+    const loaded = await this.page.evaluate(([p, id, saved]) => T.loadBuiltin(p, id, undefined, saved), [called(pkg(this.id), this.called), this.id, this.saved] as const);
     if (!loaded.ok) throw new Error(`${this.id} didn't load`);
   }
 
@@ -256,9 +264,9 @@ export class Stage {
     await page.mouse.move(-10, -10);
     await page.setViewportSize({ width, height });
     const own = o.over === 'own';
-    const theme = { [id]: { sidebarWidth: 260, ...(o.settings?.sidebarWidth ? { sidebarWidth: o.settings.sidebarWidth } : {}) } };
+    const theme = { [id]: { ...this.saved, sidebarWidth: 260, ...(o.settings?.sidebarWidth ? { sidebarWidth: o.settings.sidebarWidth } : {}) } };
     const { sidebarWidth: _, ...settings } = o.settings ?? {};
-    const state = library(id, { ...settings, ...(o.settings?.sidebarWidth ? { themes: theme } : {}) }, o.library);
+    const state = library(id, { ...settings, ...(o.settings?.sidebarWidth || Object.keys(this.saved).length ? { themes: theme } : {}) }, o.library);
     await page.evaluate(([state, width, height, look, own, tab, features, answers, ui]) => {
       const w = window as any;
       w.__roots.clear();
@@ -270,7 +278,7 @@ export class Stage {
       const { host } = w.__rt, send = host.send.bind(host);
       host.send = async (type: string, payload: any) => (type in answers ? (answers as any)[type] : send(type, payload));
       if (ui) T.rtSetUi(ui as never);
-    }, [state, width, height, o.look ?? 'windowed', own, o.over === 'browser', { ...FEATURES, ...o.features }, o.answers ?? {}, o.ui ?? null] as const);
+    }, [state, width, height, o.look ?? 'windowed', own, o.over === 'browser', { ...FEATURES, ...(this.called && { userThemes: [{ id, name: this.called }] }), ...o.features }, o.answers ?? {}, o.ui ?? null] as const);
     await this.dress(o.over !== 'browser');
   }
 

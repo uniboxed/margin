@@ -1,0 +1,9 @@
+/* A bar along the bottom: the Library, the spaces by name, the page that's open. */
+.arcadia.blank { --k-foot: 46px; }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { grid-template-columns: 34px auto minmax(0, 1fr) 34px; column-gap: 8px; padding: 0 8px; background: var(--b-bar, var(--b-panel)); color: var(--b-bar-ink, var(--k-surface-fg)); box-shadow: var(--b-bar-edge, 0 calc(-1 * max(1px, var(--b-lw))) 0 var(--k-surface-line)); }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .bar-button { color: inherit; }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces { width: max-content; min-width: min(44vw, calc(var(--width) - 88px)); max-width: 48vw; justify-content: flex-start; }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip.active .chip-face { color: var(--k-on-accent); }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip.active .chip-face::before { background: var(--k-accent); opacity: 1; }
+.blank .open-page { justify-self: start; max-width: min(100%, 340px); padding: 6px 13px; overflow: hidden; border-radius: var(--b-button-r); box-shadow: var(--b-quiet-edge); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.blank .open-page:empty { display: none; }

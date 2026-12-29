@@ -1,0 +1,8 @@
+/* Stickers: a white edge, four colors, none of them quite straight. */
+.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row) { margin-inline: 4px; border-radius: 12px; color: light-dark(#1b1a18, #f8f5ee); background: var(--b-p1); box-shadow: 0 0 0 2.5px light-dark(#fff, #f3eee4), 0 2px 5px 2px rgb(0 0 0 / 22%); }
+.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row) :is(.icon, .row-sound, .title) { color: inherit; }
+.arcadia.blank .margin-sidebar :is(.tabs, .pins) > :is(.tab, .pin, .split-row):nth-child(4n) { background: var(--b-p2); rotate: .7deg; }
+.arcadia.blank .margin-sidebar :is(.tabs, .pins) > :is(.tab, .pin, .split-row):nth-child(4n + 1) { background: var(--b-p3); rotate: -.8deg; }
+.arcadia.blank .margin-sidebar :is(.tabs, .pins) > :is(.tab, .pin, .split-row):nth-child(4n + 2) { background: var(--b-p4); rotate: .5deg; }
+.arcadia.blank .margin-sidebar :is(.tabs, .pins) > :is(.tab, .pin, .split-row).active { --row: var(--k-accent); background: var(--k-accent); color: var(--k-on-accent); rotate: -1.2deg; box-shadow: 0 0 0 3px light-dark(#fff, #f3eee4), 0 5px 12px 2px rgb(0 0 0 / 30%); }
+.arcadia.m-dragging.blank .margin-sidebar :is(.tab, .pin, .split-row) { rotate: none !important; }

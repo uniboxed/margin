@@ -17,7 +17,8 @@ import { cssIn, type Scheme } from './scheme-css.ts';
 import { checkManifest, settingValueOk } from './theme-schema.ts';
 import { buildTemplate } from './render.ts';
 import { takeMarks, type LookMarks } from './look-marks.ts';
-import { PACKAGE_THEMES } from './themes/packages.ts';
+import { BLANK, isPackaged, PACKAGE_THEMES } from './themes/packages.ts';
+import { madeShapes, layWindow, readRecipes, wearIcons, type MadeValues } from './theme-made.ts';
 import { chosenFor, tunedCss } from './theme-options.ts';
 import { ownBlocks, pageCss, panelCss, saysOwn, type OwnBlocks, type OwnName, type OwnStyle } from './own-surfaces.ts';
 import { takeLayouts } from './own-layout.ts';
@@ -227,6 +228,9 @@ export type LoadedTheme = {
   fonts: FontFace[], fontErrors: string[],
   /** True: its sheet itself is another one now (Margin's own options: ui/theme-options.ts), not only its variables. */
   setSettings(values: Record<string, any> | null | undefined): boolean,
+  /** Whether these settings ask for what its sheet alone can't show: a made theme's other window, or other icons (ui/theme-fields.ts
+   *  `redraw`). It's loaded and drawn anew then. */
+  outgrown(values: Record<string, any> | null | undefined): boolean,
   /** Its sheet as it is in one light or dark, whatever the page's own is (ui/scheme-css.ts); made once, as it's needed. */
   inScheme(scheme: Scheme): CSSStyleSheet,
   /** The variables its sheet gives a value to, on its root or anywhere in it (ui/theme-store/worn.ts reads its root's). */
@@ -272,7 +276,7 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
   // (Its own settings as variables; what Margin's own options change, in its sheet: ui/theme-options.ts. Read again only
   // when one of those changed: a sidebar's edge being dragged comes through here with each step.)
   // (What a built-in says of Margin's own panels is taken out of it, each panel's a sheet made as it first opens.)
-  const builtin = PACKAGE_THEMES.includes(manifest.id);
+  const builtin = isPackaged(manifest.id);
   let blocks: OwnBlocks = {};
   const pageOf = (text: string) => {
     if (!builtin) return text;
@@ -284,12 +288,24 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
   const panels = new Map<OwnName, CSSStyleSheet>();
   let theme: LoadedTheme | null = null;
   let made: Partial<Record<Scheme, CSSStyleSheet>> = {};
+  // (The window under a made theme: how each thing asked for is drawn, from its own package, and the icons asked for put in
+  // its template. Another set, or another shape of window, is the theme loaded anew: ui/theme-fields.ts `redraw`.)
+  const blank = BLANK.includes(manifest.id), text = (path: string) => (files[path] ? new TextDecoder().decode(files[path]) : '');
+  const recipes = blank ? readRecipes(text('recipes.txt')) : undefined;
+  const drawnAs = (saved: Record<string, any> | null | undefined) => { const made = chosenFor(manifest.id, saved).made as MadeValues; return JSON.stringify([made.icons, ...madeShapes(made)]); };
+  const shape = blank ? drawnAs(settings) : '';
+  if (blank) {
+    const made = chosenFor(manifest.id, settings).made as MadeValues, set = made.icons && text(`icons/${made.icons}.svg`);
+    const icons = set && buildTemplate(sanitizeTemplate(set).tree!).firstElementChild;
+    if (icons) wearIcons(template, icons);
+    layWindow(template, made);
+  }
   const setSettings = (saved: Record<string, any> | null | undefined) => {
     settingsSheet.replaceSync(settingsCss(resolveSettings(manifest, saved)));
     const chosen = chosenFor(manifest.id, saved), now = JSON.stringify(chosen);
     if (now === tuned) return false;
     tuned = now;
-    css = pageOf(tunedCss(report.css, manifest.id, chosen));
+    css = pageOf(tunedCss(report.css, manifest.id, chosen, recipes));
     if (!theme) return true; // (being read: its sheets are made of this)
     theme.sheet.replaceSync(css);
     for (const [name, sheet] of panels) { sheet.replaceSync(panelCss(blocks, name)); theme.rewritten?.(sheet); }
@@ -340,6 +356,7 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
     fonts,
     fontErrors,
     setSettings,
+    outgrown: (saved) => blank && drawnAs(saved) !== shape,
     inScheme,
     names,
     remake(schemes) { own.sheet = sheetOf(css); made = {}; panels.clear(); if (schemes) both(); },

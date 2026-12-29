@@ -26,6 +26,7 @@ pub mod claims;
 pub mod draft;
 pub mod facts;
 pub mod log;
+mod looks;
 pub mod models;
 pub mod own;
 pub mod prompt;
