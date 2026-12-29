@@ -2,6 +2,7 @@
 import { format } from '../../../extension/shared/shortcuts.ts';
 import type { CoreCommand } from '../../../extension/shared/search.ts';
 import { smartState } from './brief-settings.ts';
+import { macKeysFor } from './settings-form.ts';
 
 export type AddOn = {
   id: string, revision: number, kind: 'steps' | 'ask' | 'code', place: 'sidebar' | 'command',
@@ -15,7 +16,7 @@ export function addOns(state: any, features?: Record<string, any> | null): AddOn
     && (a.kind === 'steps' || a.kind === 'ask' && features?.ask && smart.on && smart.ask || a.kind === 'code' && features?.addOns));
 }
 
-export const addOnKey = (letter: string) => format('Ctrl+Alt+Shift+Key' + letter);
+export const addOnKey = (letter: string, os?: string) => macKeysFor(os) ? format('Ctrl+Alt+Shift+Key' + letter) : 'Ctrl+Alt+Shift+' + letter;
 
 export const marks: Record<string, string> = {
   bolt: 'M14 2 4 14h7l-1 8 10-12h-7z',

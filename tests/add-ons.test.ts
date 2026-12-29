@@ -26,10 +26,11 @@ test('actions are available without Ask, and AI and code each have their own swi
 
 test('a command-only add-on keeps its menu even when off, and a press carries no request', () => {
   const state = { ...plainState({}), commands: { list: [] }, addOns: [row] };
-  const items = (query: string) => paletteItems(state, { windowId: 1, palette: { open: true, query } }, { app: true, os: 'mac' });
+  const items = (query: string, os = 'mac') => paletteItems(state, { windowId: 1, palette: { open: true, query } }, { app: true, os });
   assert.ok(items('new add-on').some(r => r.id === 'cmd:personal-new'));
   const pressed = items('morning mail').find(r => r.id === 'cmd:personal-press-' + row.id)!;
   assert.equal(pressed.keys, '⌃⌥⇧M');
+  assert.equal(items('morning mail', 'win').find(r => r.id === pressed.id)?.keys, 'Ctrl+Alt+Shift+M');
   assert.deepEqual(pressed.action, { run: [{ name: 'personal', arg: { verb: 'press', id: row.id, revision: 3 } }] });
   const off = addOnCommands({ addOns: [{ ...row, on: false }] });
   assert.deepEqual(off.map(c => c.command), ['personal-new', 'personal-menu']);

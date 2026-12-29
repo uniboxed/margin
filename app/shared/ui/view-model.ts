@@ -1670,7 +1670,7 @@ export function paletteContext(ui: UiState, platform: ViewModelInput['platform']
     personal: platform?.app ? addOnCommands(state, features) : undefined,
     windowId: ui.windowId ?? null, tabId: ui.tabId ?? null, inNewTab: !!ui.inNewTab, site: ui.palette?.site ?? null,
     inPlace: ui.palette?.inPlace ?? null, kept: ui.palette?.kept,
-    keyFor: key => /^personal-[A-Z]$/.test(key) ? addOnKey(key.slice(-1)) : keyFor(key),
+    keyFor: key => /^personal-[A-Z]$/.test(key) ? addOnKey(key.slice(-1), platform?.os) : keyFor(key),
     importing: !!features?.importing, firstStart: !!features?.firstStart,
     categories: settingsCategoriesOffered(features).map((c) => c.id),
     switching: ui.switchingTo === NEW_TAB ? null : ui.switchingTo ?? null,

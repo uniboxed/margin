@@ -36,7 +36,7 @@ export function editAddOn(rt: Rt, box: HTMLFormElement, row: AddOn | null, renam
   box.append(heading, name);
   const icon = select('Icon', Object.keys(marks).map(key => [key, 'Icon · ' + words(key)]), row?.icon ?? 'bolt');
   const place = select('Show in', [['sidebar', 'Sidebar'], ['command', 'Commands only']], row?.place ?? 'sidebar');
-  const key = select('Shortcut', [['', 'No shortcut'], ...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ', k => [k, addOnKey(k)])], row?.key ?? '');
+  const key = select('Shortcut', [['', 'No shortcut'], ...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ', k => [k, addOnKey(k, rt.host.platform?.os)])], row?.key ?? '');
   const actions = doc.createElement('section'), request = doc.createElement('textarea');
   const steps: Step[] = details?.steps ?? [{ do: 'open', what: [''] }];
   const choices: Choice[] = [
