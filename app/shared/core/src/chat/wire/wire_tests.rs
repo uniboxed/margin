@@ -281,3 +281,25 @@ fn a_selected_model_must_be_ready_before_a_question_is_sent() {
     assert_eq!(trouble, [Heard::Trouble(Trouble::ModelGone)]);
     assert!(out.iter().all(|o| written(o)["method"] != "session/prompt"));
 }
+
+#[test]
+fn an_interrupted_stream_is_not_a_complete_answer() {
+    let mut w = wire(provider("openai").unwrap(), setup());
+    let mut out = vec![];
+    let delta = r#"data: {"type":"response.output_text.delta","delta":"Half"}"#;
+    let end = r#"data: {"type":"response.completed"}"#;
+    for (tail, complete) in [
+        ("", false),
+        (r#"data: {"type":"response.incomplete"}"#, false),
+        (end, true),
+        (&format!("{end}\n{delta}\n"), true),
+    ] {
+        w.ask(&Question { whole: "A question".into(), ..Question::default() });
+        let input = json!({ "piece": format!("{delta}\n{tail}"), "done": true });
+        let heard = w.heard(&input.to_string(), &mut out);
+        assert_eq!(heard.len(), 2);
+        assert_eq!(heard[0], Heard::Words("Half".into()));
+        assert_eq!(heard[1] == Heard::Finished, complete);
+        assert_eq!(matches!(heard[1], Heard::Trouble(_)), !complete);
+    }
+}
