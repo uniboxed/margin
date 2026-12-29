@@ -158,7 +158,7 @@
 .teenage-engineering .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: 1px; width: 4px; pointer-events: none; }
 .teenage-engineering .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; top: var(--m-scroller-top, 0px); width: 4px; height: var(--m-scroller-size, 0px); background: linear-gradient(var(--on), var(--on)) 50% 50% / 4px 2px no-repeat, var(--k-fg); opacity: 0; transition: opacity 160ms linear; }
 .teenage-engineering .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: 1; transition-duration: 40ms; }
-.teenage-engineering .margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller, .teenage-engineering .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+.teenage-engineering .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
 
 /* Before the first words are known: tracks with nothing on them. */
 .teenage-engineering[m-starting] .tabs::after { content: ""; flex: none; height: 150px; background: radial-gradient(circle, var(--off) 3px, transparent 3.4px) calc(100% - 11px) 0 / 6px 30px repeat-y, repeating-linear-gradient(transparent 0 29px, var(--k-line) 29px 30px); }

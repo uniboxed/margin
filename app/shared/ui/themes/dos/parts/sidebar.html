@@ -34,9 +34,7 @@
     <div class="downloads-slot"></div>
 
     <!-- The page in front by its whole name, as a file manager gave a file's details under its list. -->
-    <m-if test="tab.title">
-      <div class="status" aria-hidden="true"><span class="st-room"></span><span class="st-site">{{address.host}}</span>{{tab.title}}</div>
-    </m-if>
+    <div class="status" aria-hidden="true"><m-if test="tab.title"><span class="st-room"></span><span class="st-site">{{address.host}}</span>{{tab.title}}<m-else>No tabs</m-else></m-if></div>
 
     <!-- part: bottom -->
   </div>

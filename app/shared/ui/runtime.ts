@@ -98,6 +98,7 @@ import { afterClearRow, spaceFrontRow } from './picks.ts';
 import type { NextSpaces } from './next-space.ts';
 import type { Front } from './intents.ts';
 import { createRowMotion } from './row-motion.ts';
+import { createRoomMotion } from './room-motion.ts';
 import { browserOfBundle, pageCard, slowWords, type PageCard } from './page-card.ts';
 
 /** `run`: what its button does; `instead`: the one it takes the place of for good (an Undo's, by a newer Undo). */
@@ -500,7 +501,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   drawsSettingsNav = view.reads('settingsTab');
   const bindsSettings = view.reads('settings');
   // Rows that come or go slide the others to their places (ui/row-motion.ts); not while a row is being dragged.
-  const motion = createRowMotion(view, win, { skip: () => still || !!behaviors.drag?.active?.() });
+  const motion = createRowMotion(view, win, { skip: () => still || !!behaviors.drag?.active?.(), dropped: () => !!behaviors.drag?.justDropped?.() });
+  // The player there and gone: its room opens and closes (ui/room-motion.ts).
+  const room = createRoomMotion(view, win, { skip: () => still });
 
   // The theme's settings: what's saved, with a width being dragged (resize).
   function themeSettings(state: (Partial<State> & Record<string, any>) | null) {
@@ -670,13 +673,15 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     state = { ...state, activeSpaceByWindow: { ...state.activeSpaceByWindow, [w as number]: id } };
     // Only the moving sidebar panes are taken from this disposable copy.
     // Never construct a second Settings form just to take the sidebar.
+    // (Its row in front marked, as it will be: it came in with none, and one was lit all at once as it landed.)
+    const front = spaceFrontRow(state, id, w);
     const shown = (more: Partial<Ui>) => buildViewModel({ state: state!, platform: host.platform, settings, ui: {
       ...fullUi(), ...(host.appWindow ? { launcherPage: false, settingsPage: false, themesPage: false, settingsOpen: false } : {}),
       palette: {}, editing: null, notice: null, prompt: null, gesture: null, library: null, newSpace: null, ...more,
     } });
-    let out = shown({});
-    // A switch to a tab of another space under way (a swipe caught on its way there, before the app has answered): the
-    // sidebar is that tab's space's (shared/view.ts sidebar). This copy is `id`'s whatever is on its way elsewhere.
+    let out = shown({ switchingTo: front, front: null, justShown: false, opening: null });
+    // (Its row said to be in front is another space's by now: the sidebar would be that one's. This copy is `id`'s, whatever is
+    // on its way elsewhere.)
     if (out.space?.id !== id) out = shown({ switchingTo: null, front: null, justShown: false, opening: null });
     if (out.space?.id !== id) return null;
     // (No more of a long list than the window can show, from its top: the rest was laid out as the fingers began to move, never
@@ -694,7 +699,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (marked === null || model.spaces.some((s) => s.active && s.id === marked)) { marked = markedOf = null; return model; }
     if (markedOf === model && drawn) return drawn;
     markedOf = model;
-    return { ...model, spaces: model.spaces.map((s) => (s.active === (s.id === marked) ? s : { ...s, active: s.id === marked })) };
+    return { ...model, spaceAt: model.spaces.find((s) => s.id === marked)?.index ?? model.spaceAt, spaces: model.spaces.map((s) => (s.active === (s.id === marked) ? s : { ...s, active: s.id === marked })) };
   }
   function markSpace(id: string | null) {
     if (id === marked || destroyed || !vm) return;
@@ -1386,10 +1391,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       || !!kept && (!!host.themesAsked && (view.holdLauncher || !!drawn?.launcher?.themes) || !!host.briefAsked && (view.holdLauncher || !!drawn?.launcher?.brief));
     const shows = asMarked(vm);
     if (shows !== drawn || holdLauncher !== view.holdLauncher) {
-      const moving = motion.before(drawn, shows), cards = behaviors.librarySpaces?.before(drawn, shows);
+      const moving = motion.before(drawn, shows), opening = room.before(drawn, shows), cards = behaviors.librarySpaces?.before(drawn, shows);
       drawn = shows;
       view.holdLauncher = holdLauncher;
       view.update(shows);
+      if (opening) room.after(); // (First: the rows are read as they stand before it opens.)
       if (moving) motion.after();
       if (cards) behaviors.librarySpaces.after();
       behaviors.librarySpaces?.place(shows);
@@ -3108,6 +3114,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       switching.destroy();
       intents.clear();
       motion.destroy();
+      room.destroy();
       clearTimeout(expiryTimer);
       clearTimeout(newTabTimer);
       clearTimeout(toastTimer);
