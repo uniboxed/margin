@@ -1,1 +1,169 @@
-.teenage-engineering:not(.library-open, [m-library-swipe]) .library { display: none; }
+/* The Library: the machine turned over to its other face. The same first row, a display, seven keys with lamps, a rack, and the
+   way back where the Library's key was. (How far it's come in: --lib-p; Spaces: --lib-wide.) */
+.teenage-engineering .library { position: absolute; z-index: 0; top: 0; left: 0; bottom: 0; box-sizing: border-box; width: var(--library-panel, var(--library-width)); background: var(--ground); color: var(--k-fg); --m-swipe-feel: dia; transform: translateX(calc((var(--lib-p) - 1) * 100%)); font: 400 13px/18px var(--k-font); -webkit-font-smoothing: antialiased; }
+.teenage-engineering:not(.library-open):not([m-library-swipe]) .library { visibility: hidden; }
+.teenage-engineering:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
+.teenage-engineering[m-background] .library { background: transparent; }
+.teenage-engineering .library > .window-controls { position: absolute; z-index: 1; top: var(--pad); left: var(--pad); border-radius: 6px 0 0 0; background: var(--face); box-shadow: var(--tile); }
+.teenage-engineering:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
+.teenage-engineering .library > .lib-drag { position: absolute; top: var(--pad); left: calc(var(--pad) + 75px); right: var(--pad); box-sizing: border-box; height: 40px; padding: 6px 5px; border-radius: 0 6px 0 0; background: radial-gradient(circle, light-dark(#5b5a56, #000) 1.05px, transparent 1.5px) 50% 50% / 5px 5px round content-box, var(--face); box-shadow: var(--tile); }
+.teenage-engineering .library > .lib-drag.end { display: none; }
+
+.teenage-engineering .lib-rail { position: absolute; top: calc(var(--pad) + 41px); left: var(--pad); display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; box-sizing: border-box; width: calc(var(--library-width) - 2 * var(--pad)); padding-top: 89px; }
+.teenage-engineering .lib-display { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; box-sizing: border-box; height: 88px; padding: 9px 12px 0; background: var(--glass); box-shadow: var(--tile), var(--glass-edge); color: var(--glass-dim); font: 500 11px/13px var(--tech); text-transform: lowercase; }
+.teenage-engineering .lib-display time { color: var(--glass-ink); font: 10.5px/13px var(--seg); text-transform: none; }
+.teenage-engineering .lib-section { position: static; display: grid; place-items: center; box-sizing: border-box; height: 46px; padding: 8px 0 0; background: radial-gradient(circle, var(--off) 2.5px, transparent 3px) 50% 4px / 7px 7px no-repeat, var(--face); box-shadow: var(--tile); color: var(--k-fg); }
+.teenage-engineering .lib-section:hover { background-color: var(--k-hover); }
+.teenage-engineering .lib-section.active { background: radial-gradient(circle, var(--on) 2.5px, transparent 3px) 50% 4px / 7px 7px no-repeat, var(--k-active); box-shadow: inset 0 1px 0 var(--hi), var(--tile); }
+.teenage-engineering .lib-section:active { background-color: var(--k-press); }
+.teenage-engineering .lib-section:active .li { transform: translateY(1px); }
+.teenage-engineering .lib-section:focus-visible { outline: var(--focus); outline-offset: -2px; }
+.teenage-engineering .lib-section .li.k-i { width: 20px; height: 20px; }
+/* The name of the one shown, on the display; or of the one under the pointer in its place. */
+.teenage-engineering .lib-label { position: absolute; left: 12px; right: 12px; top: 33px; overflow: hidden; color: var(--glass-dim); font-size: 25px; font-weight: 300; line-height: 32px; text-align: left; text-transform: lowercase; white-space: nowrap; visibility: hidden; pointer-events: none; }
+.teenage-engineering .lib-section:is(.active, :hover) .lib-label { visibility: visible; }
+.teenage-engineering .lib-section.active .lib-label { color: var(--glass-ink); }
+.teenage-engineering .lib-rail:has(.lib-section:not(.active):hover) .active .lib-label { visibility: hidden; }
+
+.teenage-engineering .lib-main { position: absolute; top: calc(var(--pad) + 177px); right: var(--pad); bottom: 99px; left: var(--pad); display: flex; flex-direction: column; min-width: 0; background: var(--face); box-shadow: var(--tile); outline: none; }
+.teenage-engineering .lib-bottom { position: absolute; bottom: var(--pad); left: var(--pad); right: var(--pad); display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 1px; height: 92px; }
+.teenage-engineering .lib-bottom > * { background: var(--face); box-shadow: var(--tile); }
+.teenage-engineering .te-slot { position: relative; border-radius: 0 0 6px 0; }
+/* (Where a cartridge goes in.) */
+.teenage-engineering .te-slot::before { content: ""; position: absolute; inset: 32px 24px auto; height: 13px; border-radius: 3px; background: light-dark(#2d2c2f, #000); box-shadow: inset 0 2px 3px rgb(0 0 0 / 60%), 0 1px 0 var(--hi); }
+.teenage-engineering .te-slot::after { content: ""; position: absolute; inset: 55px 24px auto; height: 5px; background: repeating-linear-gradient(90deg, var(--k-muted) 0 1px, transparent 1px 6px); opacity: .7; }
+.teenage-engineering .library .lib-back { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 9px; width: auto; height: auto; padding: 0 0 8px; border-radius: 0 0 0 6px; color: var(--k-fg); }
+.teenage-engineering .library .lib-back::before { content: ""; position: absolute; z-index: -1; inset: auto 5px 27px; height: 40px; border-radius: 50%; background: var(--key); box-shadow: var(--up); }
+.teenage-engineering .library .lib-back:hover::before { background: var(--key-hover); }
+.teenage-engineering .library .lib-back:active::before { background: var(--k-press); box-shadow: var(--down); }
+.teenage-engineering .library .lib-back:focus-visible { outline: none; }
+.teenage-engineering .library .lib-back:focus-visible::before { outline: var(--focus); outline-offset: 0; }
+.teenage-engineering .library .lib-back svg.k-i { width: 20px; height: 20px; margin-bottom: 9px; }
+@media (max-height: 560px) {
+  .teenage-engineering .lib-main { bottom: 47px; }
+  .teenage-engineering .lib-bottom { grid-template-columns: 42px minmax(0, 1fr); height: 40px; }
+  .teenage-engineering .library .lib-back { justify-content: center; padding: 0; }
+  .teenage-engineering .library .lib-back::before { inset: 3px 4px; height: auto; }
+  .teenage-engineering .library .lib-back svg.k-i { margin: 0; }
+  .teenage-engineering .te-slot::before { top: 14px; }
+  .teenage-engineering .te-slot::after { content: none; }
+}
+
+.teenage-engineering .lib-top { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px; box-shadow: inset 0 -1px 0 var(--k-line); }
+.teenage-engineering .lib-search { flex: 1; display: flex; align-items: center; gap: 9px; box-sizing: border-box; min-width: 0; height: 32px; padding: 0 9px; border-radius: 4px; background: var(--k-field); box-shadow: var(--down); color: var(--k-fg); }
+.teenage-engineering .lib-search:focus-within { box-shadow: var(--down), 0 0 0 1.5px var(--k-fg); }
+.teenage-engineering .lib-search svg.k-i { flex: none; width: 18px; height: 18px; }
+.teenage-engineering .lib-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; caret-color: var(--on); font: inherit; font-size: 14px; }
+.teenage-engineering .lib-search input::placeholder { color: var(--k-muted); opacity: 1; text-transform: lowercase; }
+.teenage-engineering :is(.lib-filter, .lib-range) { flex: none; display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px 0 9px; border-radius: 4px; background: var(--key); box-shadow: var(--up); color: var(--k-fg); font: inherit; text-transform: lowercase; white-space: nowrap; }
+.teenage-engineering .lib-filter svg.k-i { width: 18px; height: 18px; }
+.teenage-engineering .lib-ranges { flex: none; display: flex; flex-wrap: wrap; gap: 5px; padding: 8px; box-shadow: inset 0 -1px 0 var(--k-line); }
+.teenage-engineering .lib-range { height: 26px; padding: 0 10px; }
+.teenage-engineering :is(.lib-range, .lib-filter):hover { background: var(--key-hover); }
+.teenage-engineering :is(.lib-range, .lib-filter):active { background: var(--k-press); box-shadow: var(--down); }
+.teenage-engineering :is(.lib-range, .lib-filter):is(.active, [aria-expanded="true"]) { background: var(--pad-key); box-shadow: var(--pad-down); color: var(--pad-ink); }
+.teenage-engineering .library :is(.lib-filter, .lib-range, .lib-link, .lib-tool, .lib-further, .lc-row, .lc-edit, .lc-open, .lc-clear, .lc-more):focus-visible { outline: var(--focus); outline-offset: -2px; }
+
+/* A parts list: a day on its black label, then a line for each. */
+.teenage-engineering .lib-list { flex: 1 1 auto; min-height: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; color: var(--k-fg); }
+.teenage-engineering .lib-day { display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 32px; margin: 0; padding: 0 12px; background: var(--k-behind); box-shadow: inset 0 -1px 0 var(--k-line); font-size: 12.5px; font-weight: 550; line-height: 18px; }
+.teenage-engineering .lib-day::after { content: ""; flex: 1; height: 5px; background: repeating-linear-gradient(90deg, var(--off) 0 1px, transparent 1px 6px); }
+.teenage-engineering .lib-row { display: flex; align-items: center; height: 46px; padding: 0 6px 0 0; box-shadow: inset 0 -1px 0 var(--k-line); }
+.teenage-engineering .lib-link { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; height: 100%; padding-left: 12px; color: inherit; text-decoration: none; }
+.teenage-engineering .lib-row:is(:hover, :focus-within) { background: var(--k-hover); }
+.teenage-engineering .lib-row:has(> .lib-link:active) { background: var(--k-press); }
+.teenage-engineering .lib-row :is(.fav, .avatar) { flex: none; box-sizing: border-box; width: 30px; height: 30px; margin: 0; padding: 7px; border-radius: 4px; background: var(--k-surface); box-shadow: inset 0 0 0 1px var(--k-line); object-fit: contain; }
+.teenage-engineering .lib-row .fav.app { padding: 3px; }
+.teenage-engineering .lib-row .avatar.letter { padding: 0; background: var(--letter, var(--k-fg)); box-shadow: none; font-size: 13px; }
+.teenage-engineering .lib-text { flex: 1; display: block; min-width: 0; }
+.teenage-engineering :is(.lib-title, .lib-sub) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.teenage-engineering .lib-title { font-weight: 450; }
+.teenage-engineering .lib-sub { color: var(--k-muted); font: 500 11.5px/15px var(--tech); }
+.teenage-engineering .lib-tools { flex: none; display: none; gap: 4px; }
+.teenage-engineering .lib-row:is(:hover, :focus-within) .lib-tools { display: flex; }
+.teenage-engineering .library .lib-tool { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 4px; background: var(--key); box-shadow: var(--up); color: var(--k-fg); }
+.teenage-engineering .library .lib-tool:hover { background: var(--key-hover); }
+.teenage-engineering .library .lib-tool:active { background: var(--k-press); box-shadow: var(--down); }
+.teenage-engineering .lib-tool svg.k-i { width: 18px; height: 18px; }
+.teenage-engineering .lib-note { margin: 12px 14px; color: var(--k-muted); font-size: 13px; line-height: 18px; }
+.teenage-engineering .library .lib-further { height: 38px; margin-top: 20px; padding: 0 18px; border-radius: 5px; background: var(--key); box-shadow: var(--up); color: var(--k-fg); font: inherit; font-size: 14px; font-weight: 500; }
+.teenage-engineering .library .lib-further:hover { background: var(--key-hover); }
+.teenage-engineering .library .lib-further:active { background: var(--k-press); box-shadow: var(--down); }
+/* Nothing there yet: its sign large and thin, a light word, a line or two. */
+.teenage-engineering .lib-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; color: var(--k-fg); text-align: center; }
+.teenage-engineering .lib-empty .li.k-i { width: 84px; height: 84px; margin-bottom: 26px; }
+.teenage-engineering .lib-empty .li.k-i :is(path, g) { vector-effect: non-scaling-stroke; }
+.teenage-engineering .lib-empty-title { font-size: 25px; font-weight: 300; line-height: 32px; text-transform: lowercase; }
+.teenage-engineering .lib-empty-text { max-width: 270px; margin: 8px 0 0; color: var(--k-muted); font-size: 14px; line-height: 20px; text-wrap: balance; }
+.teenage-engineering .lib-empty .lib-x.k-i { display: inline-block; width: 14px; height: 14px; margin: 0 3px; vertical-align: -2px; color: var(--k-fg); }
+
+/* (The sidebar's width, an app in the window: the filter its sign alone.) */
+.teenage-engineering[m-sidebar-fixed] .filter-word { display: none; }
+.teenage-engineering[m-sidebar-fixed] .lib-filter { width: 34px; padding: 0 8px; }
+.teenage-engineering[m-sidebar-fixed] .lib-label { font-size: 21px; }
+.teenage-engineering[m-sidebar-fixed] .lib-section .li.k-i { width: 18px; height: 18px; }
+
+.teenage-engineering:not([m-sidebar-fixed]) .library { --library-panel: calc(var(--library-width) + (100% - 56px - var(--library-width)) * var(--lib-wide)); }
+.teenage-engineering[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.teenage-engineering.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; }
+.teenage-engineering[m-page-slides].library-wide:not([m-sidebar-fixed]) .library { box-shadow: 0 0 0 1px var(--seam); }
+.teenage-engineering[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
+/* The spaces: cartridges side by side in the rack. Ribs to hold it by, a printed label with a band of its color, its tracks. */
+.teenage-engineering .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 14px; padding: 14px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; background: light-dark(#cbcac5, #111112); box-shadow: inset 0 2px 4px rgb(0 0 0 / 22%); }
+.teenage-engineering .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 246px; height: 100%; padding: 27px 8px 0; overflow: hidden; border-radius: 5px 5px 12px 12px; background: repeating-linear-gradient(var(--lo) 0 1px, transparent 1px 4px) 50% 8px / calc(100% - 56px) 13px no-repeat, var(--key); box-shadow: var(--up), 0 0 0 1px var(--seam), 0 3px 6px rgb(0 0 0 / 22%); color: var(--k-fg); }
+.teenage-engineering .lib-card.active { box-shadow: var(--up), 0 0 0 2px var(--k-fg), 0 3px 6px rgb(0 0 0 / 22%); }
+.teenage-engineering .lib-card.active::before { content: ""; position: absolute; top: 11px; right: 12px; width: 7px; height: 7px; border-radius: 50%; background: var(--on); box-shadow: 0 0 5px var(--on), inset 0 0 0 .5px rgb(0 0 0 / 25%); }
+.teenage-engineering .lc-head { position: relative; flex: none; display: flex; align-items: center; height: 64px; border-radius: 3px; background: linear-gradient(var(--card-color), var(--card-color)) 0 0 / 100% 7px no-repeat, var(--k-surface); box-shadow: inset 0 0 0 1px light-dark(#a9a7a2, #55555a); overflow: hidden; }
+.teenage-engineering .lc-color { display: none; }
+.teenage-engineering .lc-open { flex: 1; align-self: stretch; display: flex; align-items: center; gap: 7px; box-sizing: border-box; min-width: 0; padding: 7px 40px 0 11px; color: inherit; text-decoration: none; }
+.teenage-engineering .lc-emoji { flex: none; font-size: 16px; line-height: 22px; }
+.teenage-engineering .lib-card.iconless .lc-emoji { display: none; }
+.teenage-engineering .lc-head:has(> .lc-open:hover) { background-color: var(--k-hover); }
+.teenage-engineering .lc-name { min-width: 0; overflow: hidden; font-size: 19px; font-weight: 350; line-height: 24px; text-overflow: ellipsis; white-space: nowrap; }
+.teenage-engineering .lc-head:has(> .lc-profile) .lc-open { padding-bottom: 15px; }
+.teenage-engineering .lc-profile { position: absolute; left: 11px; bottom: 5px; display: flex; align-items: center; gap: 4px; max-width: 70%; color: var(--k-muted); font: 500 11px/14px var(--tech); pointer-events: none; }
+.teenage-engineering .lc-profile svg.k-i { width: 13px; height: 13px; }
+.teenage-engineering .library .lc-edit { position: absolute; right: 6px; top: 21px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 4px; background: none; color: inherit; }
+.teenage-engineering .library .lc-edit:hover { background: var(--key); box-shadow: var(--up); }
+.teenage-engineering .library .lc-edit:active { background: var(--k-press); box-shadow: var(--down); }
+.teenage-engineering .library .lc-edit svg.k-i { width: 18px; height: 18px; }
+.teenage-engineering .lc-list { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 8px; border-top: 1px solid var(--k-line); overflow-y: auto; scrollbar-width: none; counter-reset: te-track; }
+.teenage-engineering .lc-row { flex: none; display: flex; align-items: center; gap: 9px; box-sizing: border-box; height: 29px; padding: 0 6px; border-bottom: 1px solid var(--k-line); color: inherit; text-decoration: none; }
+.teenage-engineering a.lc-row { counter-increment: te-track; }
+.teenage-engineering .library .te-no { flex: none; width: 15px; margin-right: min(var(--depth, 0) * 16px, 30%); color: var(--k-muted); font: 500 10px/14px var(--tech); }
+.teenage-engineering .library .te-no::before { content: counter(te-track, decimal-leading-zero); }
+.teenage-engineering a.lc-row:hover { background: var(--k-hover); }
+.teenage-engineering a.lc-row:active { background: var(--k-press); }
+.teenage-engineering .lc-row :is(.fav, .avatar) { flex: none; width: 16px; height: 16px; margin: 0; object-fit: contain; }
+.teenage-engineering .lc-row .fav.app { width: 20px; height: 20px; margin: 0 -2px; }
+.teenage-engineering .lc-row .avatar.letter { border-radius: 3px; font-size: 10px; }
+.teenage-engineering .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.teenage-engineering .lc-folder { padding-left: calc(30px + min(var(--depth, 0) * 16px, 30%)); font-weight: 550; }
+.teenage-engineering .lc-row .folder-icon { --k-icon: 16px; position: relative; flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
+.teenage-engineering .lc-row .folder-icon svg.k-i.k-i { width: 18px; height: 18px; opacity: 1; }
+.teenage-engineering .lc-row .folder-mark { position: static; font: 14px/16px var(--k-font); }
+.teenage-engineering .lc-row .folder-icon:has(.folder-mark) i { display: none; }
+.teenage-engineering .lc-folder .folder-icon i { grid-area: 1 / 1; }
+.teenage-engineering .lc-folder:not(.open) .fold-front svg.k-i.k-i, .teenage-engineering .lc-folder.open .fold-back svg.k-i.k-i { opacity: 0; }
+.teenage-engineering .lc-split { flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 28px; padding: 0 3px 0 6px; border-bottom: 1px solid var(--k-line); background: var(--k-behind); color: var(--k-muted); font-size: 11px; text-transform: lowercase; }
+.teenage-engineering .lc-split::before { content: ""; order: 1; flex: 1; height: 5px; background: repeating-linear-gradient(90deg, var(--off) 0 1px, transparent 1px 6px); }
+.teenage-engineering .library .lc-clear { order: 2; height: 21px; padding: 0 8px; border-radius: 4px; background: var(--key); box-shadow: var(--up); color: var(--k-fg); font: 400 11.5px/21px var(--k-font); text-transform: lowercase; }
+.teenage-engineering .library .lc-clear:hover { background: var(--key-hover); }
+.teenage-engineering .library .lc-clear:active { background: var(--k-press); box-shadow: var(--down); }
+.teenage-engineering .lc-foot { flex: none; display: flex; align-items: center; justify-content: space-between; height: 38px; color: var(--k-fg); }
+.teenage-engineering .library .lc-foot > * { display: grid; place-items: center; width: 30px; height: 28px; padding: 0; border-radius: 4px; color: inherit; }
+.teenage-engineering .library .lc-foot > :hover { background: var(--key-hover); box-shadow: var(--up); }
+.teenage-engineering .library .lc-foot > :active { background: var(--k-press); box-shadow: var(--down); }
+.teenage-engineering .lc-foot svg.k-i { width: 18px; height: 18px; }
+.teenage-engineering .lib-card .editor-slot:not(:empty) { flex: none; padding: 8px 0 0; }
+.teenage-engineering :is(.lc-move, .lc-head) { cursor: grab; }
+.teenage-engineering.m-drag-space, .teenage-engineering.m-drag-space * { cursor: grabbing; }
+.teenage-engineering.m-drag-space .lib-card.m-dragging { z-index: 1; box-shadow: var(--up), 0 0 0 1px var(--seam), 0 16px 34px rgb(0 0 0 / 40%); }
+@media (prefers-reduced-motion: no-preference) { .teenage-engineering.m-drag-space .lib-card:not(.m-dragging) { transition: transform 200ms var(--t); } }
+
+.teenage-engineering[data-side="right"] .library { left: auto; right: 0; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
+.teenage-engineering[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
+.teenage-engineering .lib-display .te-scale { bottom: 7px; }
+/* (Spaces, across the window: a blank plate beside the display and the keys.) */
+.teenage-engineering .library::before { content: ""; position: absolute; top: calc(var(--pad) + 41px); left: calc(var(--library-width) - var(--pad) + 1px); right: var(--pad); height: 135px; background: var(--face); box-shadow: var(--tile); visibility: hidden; }
+.teenage-engineering.library-wide:not([m-sidebar-fixed]) .library::before, .teenage-engineering[m-library-wide-slide]:not([m-sidebar-fixed]) .library::before { visibility: inherit; }

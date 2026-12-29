@@ -1,1 +1,63 @@
+/* The bar over a quick window: a strip of the machine. The window's three caps, the address on glass, one orange key. */
+.teenage-engineering.quick-bar-root { --quick-row: 34; --quick-rows: 9; --quick-menu: 12; position: relative; font: 400 13px/18px var(--k-font); }
+.teenage-engineering.quick-bar-root .quick-bar { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; background: var(--face); box-shadow: inset 0 1px 0 var(--hi), inset 0 -1px 0 var(--seam); color: var(--k-fg); }
+.teenage-engineering.quick-bar-root .quick-lights { gap: 0; margin: 0; }
+.teenage-engineering.quick-bar-root .quick-light { --cap: light-dark(#f6f5f3, #8d8d92); --cap-ink: #121114; display: grid; place-items: center; width: 21px; height: 28px; border: 0; border-radius: 10px; background: none; color: inherit; }
+.teenage-engineering.quick-bar-root .quick-close { --cap: #ff4b14; --cap-ink: #2a0b00; }
+.teenage-engineering.quick-bar-root .quick-zoom { --cap: light-dark(#4a484c, #55555a); --cap-ink: #ffffff; }
+.teenage-engineering.quick-bar-root .quick-light svg { width: 14px; height: 14px; overflow: visible; border-radius: 50%; background: var(--cap); box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), inset 0 0 0 .5px rgb(0 0 0 / 35%), 0 1px 1.5px rgb(0 0 0 / 45%); }
+.teenage-engineering .quick-light .sign { fill: none; stroke: var(--cap-ink); stroke-width: 1.4; stroke-linecap: square; opacity: 0; }
+.teenage-engineering .quick-lights:has([m-hover], :focus-visible) .sign { opacity: 1; }
+.teenage-engineering.quick-bar-root.blurred .quick-lights:not(:has([m-hover])) .quick-light { --cap: light-dark(#cbc9c4, #3a3a3e); }
+.teenage-engineering.quick-bar-root .quick-light:active svg { transform: translateY(1px); box-shadow: inset 0 1px 2px rgb(0 0 0 / 55%); }
+.teenage-engineering.quick-bar-root :is(.quick-field, .quick-go) { display: flex; align-items: center; height: min(30px, 100% - 6px); padding: 0; border-radius: 4px; }
+.teenage-engineering.quick-bar-root .quick-field { position: relative; justify-content: center; padding: 0 34px; background: var(--glass); box-shadow: var(--glass-edge); color: var(--glass-ink); font: 500 13px/18px var(--tech); }
+.teenage-engineering.quick-bar-root .quick-field[m-hover] { background: var(--glass-2); }
+.teenage-engineering.quick-bar-root .quick-field:active { background: #000; }
+.teenage-engineering .quick-profile { order: 2; display: flex; align-items: center; gap: 5px; max-width: 34%; margin-left: 10px; color: var(--glass-dim); font-size: 12px; }
+.teenage-engineering .quick-profile svg.k-i { flex: none; width: 14px; height: 14px; }
+.teenage-engineering :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.teenage-engineering .quick-host { max-width: 60%; }
+.teenage-engineering .quick-copy { position: absolute; right: 8px; display: grid; place-items: center; width: 18px; height: 18px; }
+.teenage-engineering .quick-copy > svg { position: absolute; }
+.teenage-engineering.quick-bar-root .quick-copy svg.k-i { width: 18px; height: 18px; }
+.teenage-engineering .quick-copy svg.k-copied, .teenage-engineering [m-copied] .quick-copy svg.addr-link { opacity: 0; animation: none; }
+.teenage-engineering [m-copied] .quick-copy svg.k-copied { opacity: 1; animation: none; }
+.teenage-engineering .quick-go { flex: none; max-width: 45%; overflow: hidden; background: var(--on); box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), inset 0 0 0 .5px rgb(0 0 0 / 40%), 0 1px 1px var(--lo); color: var(--on-ink); }
+.teenage-engineering :is(.quick-go, .quick-find) button { flex: none; height: 100%; padding: 0; color: inherit; }
+.teenage-engineering .quick-go button[m-hover] { background: rgb(255 255 255 / 22%); }
+.teenage-engineering .quick-find button[m-hover] { background: var(--k-active); }
+.teenage-engineering .quick-go button:active { background: rgb(0 0 0 / 22%); }
+.teenage-engineering .quick-go .quick-open { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 0 6px 0 13px; font-size: 13px; }
+.teenage-engineering .quick-open:last-child { padding-right: 13px; }
+.teenage-engineering .quick-open b { font-weight: 600; }
+.teenage-engineering.quick-bar-root .quick-open kbd { flex: none; margin: 0; padding: 0; background: none; color: inherit; font: inherit; }
+.teenage-engineering.quick-bar-root .quick-more { display: grid; place-items: center; width: 30px; }
+.teenage-engineering .quick-more svg.k-i { width: 16px; height: 16px; }
+.teenage-engineering.quick-bar-root button:focus-visible { outline: var(--focus); outline-offset: -2px; }
+.teenage-engineering.quick-bar-root .quick-go button:focus-visible { outline-color: var(--on-ink); border-radius: 4px; }
+.teenage-engineering.quick-bar-root .quick-field:focus-visible { outline-color: var(--glass-lit); }
 
+.teenage-engineering .quick-bar-menu { position: absolute; top: 3px; right: 9px; width: 252px; max-height: calc(100% - 12px); margin: 0; padding: 0; overflow: hidden; border-radius: 0; background: var(--k-surface); box-shadow: var(--box); color: var(--k-fg); }
+.teenage-engineering .quick-find { flex: none; display: flex; align-items: center; height: 36px; margin: 0; padding: 0 0 0 11px; border-bottom: 1px solid var(--k-surface-line); overflow: hidden; }
+.teenage-engineering .quick-find > svg.k-i { flex: none; width: 18px; height: 18px; margin-right: 9px; }
+.teenage-engineering .quick-find input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: inherit; caret-color: var(--on); font: inherit; }
+.teenage-engineering .quick-find input::placeholder { color: var(--k-surface-muted); opacity: 1; }
+.teenage-engineering .quick-find .quick-more svg.k-i { scale: 1 -1; }
+.teenage-engineering .quick-list { min-height: 0; margin: 0 1px 1px; overflow-y: auto; scrollbar-width: none; counter-reset: te-line; }
+.teenage-engineering .quick-list .quick-menu-item { display: flex; align-items: center; gap: 11px; box-sizing: border-box; width: 100%; height: 34px; padding: 0 12px 0 11px; border-radius: 0; color: inherit; counter-increment: te-line; }
+.teenage-engineering .quick-menu-item::before { content: counter(te-line, decimal-leading-zero); flex: none; width: 14px; color: var(--k-muted); font: 500 10px/14px var(--tech); }
+.teenage-engineering .quick-menu-item.chosen { background: var(--k-select); color: var(--k-select-fg); }
+.teenage-engineering .quick-menu-item:active { background: var(--on); color: var(--on-ink); }
+.teenage-engineering .quick-menu-item:is(.chosen, :active)::before { color: inherit; }
+.teenage-engineering .quick-tile { flex: none; display: grid; place-items: center; width: 18px; height: 18px; font-size: 14px; }
+.teenage-engineering .iconless > .quick-tile::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--row-color, currentColor); }
+.teenage-engineering .quick-label { font-size: 13px; }
+.teenage-engineering .quick-none { margin: 0; padding: 12px 14px; color: var(--k-surface-muted); text-align: center; }
+@media (max-width: 530px) {
+  .teenage-engineering :is(.quick-open kbd, .quick-profile) { display: none; }
+  .teenage-engineering .quick-host { max-width: 100%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .teenage-engineering .quick-bar-menu { animation: teenage-engineering-in 90ms linear; }
+}
