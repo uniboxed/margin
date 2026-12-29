@@ -56,6 +56,36 @@ pub fn first_allowed(lib: &Library) -> bool {
         && apply::untouched(&lib.state())
 }
 
+/// Only the app changes the mark. It is separate from the page's preference patch.
+pub fn mark(lib: &Library, action: &str, from: &str) -> Result<Value, Why> {
+    use crate::library::values::Change;
+    let Some(mut m) = lib.item(SETTINGS, "firstStart") else { return Ok(Value::Null) };
+    let open = m["is"] == "open";
+    let mut changes = Vec::new();
+    match action {
+        "here" | "start.empty" if open => {
+            if !m["picked"].is_null() && action == "start.empty" {
+                return Ok(m);
+            }
+            m["picked"] = if action == "start.empty" { "empty" } else { from }.into();
+            changes.push(Change::Set { collection: SETTINGS, id: "sidebarPinnedOpen".into(), value: true.into() });
+        }
+        "undone" if open && apply::untouched(&lib.state()) => {
+            if let Some(o) = m.as_object_mut() {
+                o.remove("picked");
+            }
+            changes.push(Change::Set { collection: SETTINGS, id: "sidebarPinnedOpen".into(), value: false.into() });
+        }
+        "start.later" | "start.close" if open => m["is"] = "skipped".into(),
+        "start.ready" if open || m["is"] == "skipped" => m["is"] = "done".into(),
+        "access" if open || m["is"] == "skipped" => m["asked"] = true.into(),
+        _ => return Ok(m),
+    }
+    changes.push(Change::Set { collection: SETTINGS, id: "firstStart".into(), value: m.clone() });
+    lib.commit_saved(&changes).map_err(|_| Why::Save)?;
+    Ok(m)
+}
+
 impl Bring {
     pub fn stop(&mut self) {
         self.pending = None;

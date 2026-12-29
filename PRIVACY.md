@@ -67,6 +67,10 @@ app uses Cloudflare when you choose an online feature.
 - **The link between the extension and Margin.app** is a connection on your own computer (`127.0.0.1`) protected by
   a secret only the two of them know. Nothing on it goes over the network.
 
+## Bringing things from another browser
+
+When you ask Margin to bring your things from another browser, it reads that browser’s bookmarks or sidebar, the names of its profiles and the small icons of the sites that are coming, once, on your Mac. Margin looks up pictures only for those addresses or sites. Nothing is sent anywhere. Margin doesn’t read passwords, cookies or history.
+
 ## Requests for pages you visit
 
 Margin makes these requests without cookies for sites you visit.

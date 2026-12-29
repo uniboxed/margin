@@ -43,6 +43,7 @@ pub struct MarginData {
 
 pub struct MarginLibrary {
     pub(crate) library: Library,
+    pub(crate) bring: std::cell::RefCell<margin_core::session::bring::Bring>,
 }
 
 /// An action's env (`Library.now` and `randomIds`): its time (ms) answered, its ids given back through
@@ -259,7 +260,7 @@ pub unsafe extern "C" fn margin_library_new(
     };
     let host = SwiftHost { ctx, env, now, changed };
     let library = Library::new(LibraryStore::new(store.flat()), Box::new(host), Box::new(SystemCollation::preferred()));
-    Box::into_raw(Box::new(MarginLibrary { library }))
+    Box::into_raw(Box::new(MarginLibrary { library, bring: Default::default() }))
 }
 
 /// # Safety

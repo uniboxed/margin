@@ -89,8 +89,11 @@ pub fn perform(lib: &Library, kind: &str, payload: &Value, at: f64) -> bool {
     let patch = payload.get("patch").and_then(Value::as_object).cloned().unwrap_or_default();
     let entries = match kind {
         "updateSettings" => {
-            let patch: Object = patch.into_iter().filter(|(k, _)| !NEVER_KEPT.contains(&k.as_str())).collect();
-            let now = lib.live(SETTINGS);
+            // A page may change preferences, never the start decision or what the app already asked macOS.
+            let patch: Object =
+                patch.into_iter().filter(|(k, _)| k != "firstStart" && !NEVER_KEPT.contains(&k.as_str())).collect();
+            let mut now = lib.live(SETTINGS);
+            now.remove("firstStart");
             diff(SETTINGS, &now, &update_settings(&now, &patch))
         }
         "updateThemeSettings" => {

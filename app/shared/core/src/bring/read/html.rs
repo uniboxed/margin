@@ -89,6 +89,30 @@ pub fn read(app: &str, bytes: &[u8]) -> Result<Plan, Why> {
     if plan.is_empty() { Err(Why::NoBookmarks) } else { Ok(plan) }
 }
 
+/// Small embedded pictures kept apart from the plan. The app uses only addresses actually brought.
+pub fn icons(bytes: &[u8]) -> std::collections::BTreeMap<String, String> {
+    let mut out = std::collections::BTreeMap::new();
+    let html = String::from_utf8_lossy(bytes);
+    let mut tags = Tags { html: &html, at: 0 };
+    let mut size = 0;
+    while let Some(tag) = tags.next() {
+        if tag.name == "a"
+            && let Some(icon) = tag.value("icon")
+            && let Some(encoded) = icon.strip_prefix("data:image/png;base64,")
+            && encoded.len() <= 32 * 1024
+            && let Some(url) = tag.value("href")
+            && url.len() <= 2048
+        {
+            size += encoded.len() + url.len();
+            if size > 4 << 20 {
+                break;
+            }
+            out.insert(url, encoded.to_owned());
+        }
+    }
+    out
+}
+
 struct Folder {
     name: String,
     bar: bool,

@@ -88,6 +88,12 @@ pub struct Source {
     pub mac: SourceMac,
 }
 
+impl Source {
+    pub fn locked_pins(&self) -> bool {
+        self.id == "dia"
+    }
+}
+
 /// Every source, in the order the page lists them (the Mac's default browser goes before the ones with bookmarks only).
 pub const SOURCES: &[Source] = &[
     Source {

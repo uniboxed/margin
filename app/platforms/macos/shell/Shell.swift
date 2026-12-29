@@ -73,6 +73,7 @@ final class Shell: ExtensionLinkDelegate {
     let data: DataSets
     // The app's own spaces, pins, folders and items (ShellLibrary.swift: margin-core's library object).
     let library: Library
+    let bringing = Bring()
     // The pictures its spaces' backgrounds name (BackgroundStore.swift, M2.9 step 7), beside the library.
     let backgrounds: BackgroundStore
     let apps: AppWatch
@@ -352,6 +353,13 @@ final class Shell: ExtensionLinkDelegate {
         if let hub = link.relay, let warning = Self.unheardPid(connection.key, connection.hello, heard: hub.heardPid) { Diagnostics.warn(warning) }
         links[connection.key] = entry
         options.sawBrowser?(connection.hello.browser)
+        if !options.harness {
+            let hello = connection.hello
+            UserDefaults.standard.set(true, forKey: "setup.linked." + hello.browser)
+            if let folder = profilesOf(hello.browser).info[hello.profile]?.browserId, !folder.isEmpty {
+                library.bring("linked", ["browser": hello.browser, "profile": hello.profile, "folder": folder])
+            }
+        }
         apps.start()
         if connection.hello.browser == "safari" { safariCopyLinked() }
         // (Every browser's: the core imports a copy's stored set once, at its first link-up since: copy_set.rs.)
