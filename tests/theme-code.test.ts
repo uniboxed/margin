@@ -39,6 +39,8 @@ test('no answer can write script, ask for a resource, reach a protected part or 
 test('only an explicit request with a second way in releases a button, and the other controls stay', () => {
   assert.deepEqual(allowedRemovals('Do not hide Back'), []);
   assert.deepEqual(allowedRemovals('remove the Forward button'), ['nav.forward']);
+  assert.deepEqual(allowedRemovals('hide Forward but keep Back'), ['nav.forward']);
+  assert.deepEqual(allowedRemovals('hide Forward but keep Forward'), []);
   const result = change(tree, { part: 'top', html: top.replace(back, ''), remove: ['nav.back'] }, 'remove Back');
   assert.doesNotMatch(JSON.stringify(result.tree), /nav.back/);
   assert.match(JSON.stringify(tree), /nav.back/);

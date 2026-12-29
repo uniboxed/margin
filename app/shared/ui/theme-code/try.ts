@@ -1,6 +1,7 @@
 // A drawing over the store's invented library. The frame has its own viewport and no bridge, actions, input
 // or picture of the person's screen. Compare the same package before and after: a hover-only close button
 // or an item below the fold isn't missing. A new button has no such exemption.
+import { checkAction, contextFromState, type ActionContext } from '../actions.ts';
 import { contrast, over, type Rgb } from '../color.ts';
 import { View } from '../render.ts';
 import { cssIn, type Scheme } from '../scheme-css.ts';
@@ -66,7 +67,7 @@ function colors(doc: Document, dark: boolean) {
   };
 }
 
-function read(doc: Document, view: View, mode: Scheme): Reading {
+function read(doc: Document, view: View, mode: Scheme, context: ActionContext): Reading {
   const win = doc.defaultView!, controls: Control[] = [], faults: string[] = [];
   const ratio = colors(doc, mode === 'dark');
   const positioned = [...doc.querySelectorAll('svg')].filter((e) => {
@@ -90,7 +91,12 @@ function read(doc: Document, view: View, mode: Scheme): Reading {
   for (const e of doc.querySelectorAll('button,a,input,textarea,select')) {
     const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
     const top = doc.elementFromPoint(x, y);
-    const action = view.actions.get(e)?.name ?? view.inputs.get(e) ?? e.localName;
+    const control = view.actionOf(e);
+    const action = control?.name ?? view.inputs.get(e) ?? e.localName;
+    if (control) {
+      const checked = checkAction(action, control.arg, context);
+      if (!checked.ok) faults.push(checked.reason);
+    }
     const name = (e.getAttribute('aria-label') || e.getAttribute('title') || e.textContent || '').trim();
     const visible = !!r.width && !!r.height && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })
       && !e.closest('[aria-hidden=true],[inert]') && win.getComputedStyle(e).pointerEvents !== 'none';
@@ -123,8 +129,9 @@ export function tryDrawing(paper: Paper, base: Drawing, next: Drawing, remove: s
   doc.body.append(frame);
   try {
     const inner = frame.contentDocument!, win = inner.defaultView!;
+    const state = sampleState(id), context = contextFromState(state);
     const model = buildViewModel({
-      state: sampleState(id), settings,
+      state, settings,
       ui: { windowId: 1, sidebar: 'open', mode: 'windowed', focused: true, appWindow: true, windowButtons: true, sidebarDocked: true },
       platform: { app: true, features: { ask: true, spaceThemes: true, nestedTabs: true, sleepTabs: 'close' } },
     });
@@ -135,7 +142,7 @@ export function tryDrawing(paper: Paper, base: Drawing, next: Drawing, remove: s
       try {
         view.update(model);
         if (!view.rootElement()) throw Error('Missing window.');
-        return read(inner, view, mode);
+        return read(inner, view, mode, context);
       } finally { view.destroy(); }
     };
     for (const mode of ['light', 'dark'] as const) {

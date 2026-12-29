@@ -11,7 +11,8 @@ const KEEP = 'data-keep';
 const attr = (e: CleanElement, k: string) => e.attrs.find(([a]) => a === k)?.[1];
 const has = (e: CleanElement, c: string) => attr(e, 'class')?.split(/\s+/).includes(c);
 const protectedSlots = new Set([...GUARDED_SLOTS, 'm-page', 'm-launcher', 'm-palette', 'm-window-controls']);
-const fixed = (e: CleanElement) => protectedSlots.has(e.name) || ['launcher', 'palette', 'palette-row', ...GUARDED_PARTS].includes(attr(e, 'm-part') ?? '');
+const fixed = (e: CleanElement) => protectedSlots.has(e.name) || (e.name === 'm-if' && attr(e, 'test') === 'palette.open')
+  || ['launcher', 'palette', 'palette-row', ...GUARDED_PARTS].includes(attr(e, 'm-part') ?? '');
 const bytes = (s: string) => new TextEncoder().encode(s).length;
 
 function walk(tree: Tree, each: (e: CleanElement, parents: CleanElement[]) => void, ancestors: CleanElement[] = []) {
@@ -79,6 +80,7 @@ function outline(tree: Tree, part: string) {
 
 export function guide(tree: Tree, css: string, part: string, wish: string) {
   const { html, named, classes } = outline(tree, part);
+  if (bytes(html) > LIMIT.html) throw Error('Choose fewer parts to open at once.');
   const vars = new Set<string>();
   for (const rule of css.matchAll(/([^{}]+)\{([^{}]+)\}/g)) {
     if (![...rule[1].matchAll(/\.([\w-]+)/g)].some((m) => classes.has(m[1]))) continue;
@@ -88,7 +90,7 @@ export function guide(tree: Tree, css: string, part: string, wish: string) {
   return [
     `Parts: ${[...named.keys()].join(' ')}. Classes here: ${[...classes].join(' ')}. Variables: ${[...vars].join(' ')}.`,
     'Return draw_theme with the same part and a short name for the change. html replaces the shown element. Keep data-keep spans whole, move them for layout. css adds simple class rules. Use light-dark() for colors. No scripts, requests, style attributes, animation or hidden controls.',
-    'Keep actions, arguments, inputs, lists and labels. New buttons need aria-label and m-action, m-arg for its argument.',
+    'Keep actions, arguments, inputs, lists and labels. New buttons need aria-label and m-action, m-arg for its argument. For example <button m-action="nav.reload" aria-label="Reload">↻</button>. A menu uses m-action="menu.open" and its name in m-arg.',
     `Actions: ${actions.join(' ')}. Menus: ${MENUS.join(' ')}. Allowed to remove (give in remove): ${allowedRemovals(wish).join(' ') || 'none'}.`,
     html,
   ].join('\n');
@@ -101,8 +103,11 @@ const otherWays: Record<string, string> = {
   'tab.new': 'new tab', 'library.open': 'library', 'tab.pin': 'pin tab', 'folder.new': 'new folder',
 };
 export function allowedRemovals(wish: string) {
-  if (/\b(?:no?t|never|don’t|don't|do not|keep|leave)\b/i.test(wish)) return [];
-  return Object.keys(otherWays).filter((a) => new RegExp(`\\b(?:remove|hide|drop|take away|without|get rid of) (?:the )?(?:${otherWays[a]})\\b`, 'i').test(wish));
+  if (/\b(?:not|never|don’t|don't)\b/i.test(wish)) return [];
+  return Object.keys(otherWays).filter((action) => {
+    const near = (verb: string) => new RegExp('\\b(?:' + verb + ') (?:the )?(?:' + otherWays[action] + ')\\b', 'i').test(wish);
+    return near('remove|hide|drop|take away|without|get rid of') && !near('keep|leave');
+  });
 }
 
 function contract(tree: Tree) {
