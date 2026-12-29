@@ -1745,3 +1745,6 @@ fn changing_the_server_discards_its_list_and_ignores_late_models() {
     s.page(json!({"http":new,"piece":"{\"data\":[{\"id\":\"fresh\"}]}","done":true}));
     assert_eq!(s.m.stands["local"].models[0].id, "fresh");
 }
+
+#[path = "wishes_tests.rs"]
+mod wishes;

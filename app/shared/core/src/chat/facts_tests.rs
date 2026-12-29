@@ -109,3 +109,80 @@ fn ends_of_words_dont_matter() {
     }
     assert_eq!(words("archiveAfterHours"), words("archive after hours"));
 }
+
+#[test]
+fn answers_and_lookup_use_the_keys_that_are_held_now() {
+    let facts = Facts::from_json(&object(json!({
+        "keyNames": { "ArrowRight": "→" },
+        "lines": [
+            { "kind": "key", "id": "nextSpace", "keys": "⌥⌘→", "commands": ["next-space"] },
+            { "kind": "key", "id": "copy", "keys": "⇧⌘C", "commands": ["copy-url"] },
+            { "kind": "key", "id": "settings", "keys": "⌘," }
+        ]
+    })));
+    let settings = object(json!({ "shortcuts": { "nextSpace": "Ctrl+ArrowRight" }, "appKeys": { "copyUrl": "" } }));
+    assert!(facts.has_keys("⌘,"));
+    assert!(facts.find_now("⌥⌘→", 1, &settings, "").is_empty());
+    let lines = facts.find_now("⌃→", 1, &settings, "");
+    assert_eq!(lines[0].line(&settings), "nextSpace | ⌃→");
+    assert_eq!(facts.all[1].line(&settings), "copy | no key");
+    let c = crate::chat::claims::check("Press ⌃→. Or ⇧⌘C. Or ⌘⌥→. Open Settings with ⌘,.", &facts, &settings);
+    assert_eq!(c.text, "Press ⌃→. Open Settings with ⌘,.");
+}
+
+#[test]
+fn a_help_line_carries_no_sites_and_the_ai_cannot_change_its_own_switches() {
+    let f =
+        Facts::from_json(&object(json!({ "lines": [{ "kind": "setting", "id": "neverSleepSites", "form": "list" }] })));
+    let line = f.all[0].line(&object(json!({ "neverSleepSites": ["hidden.example"] })));
+    assert!(!line.contains("hidden") && line.contains("1 entry"));
+    for id in ["smartAsk", "smartIntelligence", "aiEnabled", "askEnabled"] {
+        assert!(crate::chat::steps::off_limits(id));
+    }
+    assert!(!crate::chat::steps::off_limits("askBeforeQuit"));
+}
+
+#[test]
+fn theme_options_follow_the_window_unless_a_theme_was_named() {
+    let facts = Facts::from_json(&object(json!({ "lines": [
+        { "kind": "theme", "id": "p", "name": "Pebble" },
+        { "kind": "theme", "id": "r", "name": "River" },
+        { "kind": "thing", "id": "round", "name": "Corners", "themes": ["p"] },
+        { "kind": "thing", "id": "sharp", "name": "Corners", "themes": ["r"] }
+    ] })));
+    let found = |text: &str| {
+        facts
+            .find_now(text, 5, &Object::new(), "p")
+            .into_iter()
+            .filter(|f| f.kind == Kind::Thing)
+            .map(|f| f.id.as_str())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(found("Corners"), ["round"]);
+    assert_eq!(found("Corners in River"), ["sharp"]);
+    assert_eq!(found("Corners in Riverbank"), ["round"]);
+}
+
+#[test]
+fn a_size_takes_both_steps_and_a_named_choice_in_both_kinds_of_request() {
+    use crate::chat::{block::Opening, prompt, tools};
+
+    let f = facts();
+    let instructions = prompt::system("Harbor", &Opening::with("Harbor", "abc234"), &f, false);
+    assert!(instructions.contains("rows: +1, +2, -1, -2 or compact|normal|roomy"));
+    let tools = tools::list("Harbor", &f);
+    let schema = &tools.iter().find(|t| t["name"] == "change_theme").unwrap()["inputSchema"]["properties"];
+    assert_eq!(schema["rows"]["anyOf"][0]["enum"], json!([-2, -1, 1, 2]));
+    assert_eq!(schema["rows"]["anyOf"][1]["enum"], json!(["compact", "normal", "roomy"]));
+}
+
+#[test]
+fn a_mac_library_on_windows_uses_the_shortcuts_held_by_windows() {
+    let f = Facts::from_json(&object(json!({
+        "os": "windows", "keyNames": { "ArrowDown": "↓" },
+        "lines": [{ "kind": "key", "id": "next", "keys": "⌃⌥↓", "commands": ["next-tab"] }]
+    })));
+    let saved = object(json!({ "shortcuts": { "nextTab": "Alt+Meta+ArrowDown" } }));
+    assert!(!f.has_keys_now("⌥⌘↓", &saved));
+    assert_eq!(f.all[0].line(&saved), f.all[0].line(&Object::new()));
+}

@@ -44,8 +44,26 @@ does the same locally), and everything, every theme, every night.
 
 ## Privacy rules for code
 
-Margin never sends anything anywhere, and its logs never contain page addresses, titles or page content. Keep it
-that way: a change that logs, stores or sends any of those won't be merged.
+Keep addresses, titles, page contents, prompts, answers and credentials out of diagnostic logs and fixtures.
+[Privacy](PRIVACY.md) describes what stays on this computer, what can leave and when. Update it with any change
+to those boundaries. Ask excludes private windows. Get agreement for each online provider before sending a question.
+Use the provider’s own sign-in. Leave credentials alone. Keep automatic Brief updates on the Mac.
+
+## Checking an answer in Ask
+
+Run `npm run build` before the core tests to include the actual help file. The build reads Settings, the command
+list, shortcuts and theme controls. Add alternative words to Settings search. For an explanation in
+`scripts/facts-help.ts`, name the action or setting that makes it true. For a gap, describe what would close it.
+Add a question and an expected fact or step to `tests/fixtures/wishes.json`. Unit tests play scripted replies
+against an invented library, with no AI account.
+
+For a manual trial, replace `<id>` with a connected plan’s id from the provider table. Run
+`npm run ai:try -- <id> --only questions --count 5` to see the number of questions without sending any.
+Add `--run` in a terminal to spend that many questions on your plan. A question can take several replies.
+Use `--only themes` or `--only other` for changes, and `--first 6` to start at the sixth item. Without a
+selection the trial covers the entire set. It uses a different app name and a fresh invented library.
+Score each response for meaning and check what changed. Record a confident mistake separately. Run this only
+by hand with your own plan. Never run a live trial in CI.
 
 ## License of contributions
 

@@ -53,8 +53,8 @@ export function pageCard({ state, name, browser = null, why, restorable = false,
   const failed = (detail: string) => card(name ? `Couldn’t open “${name}”` : 'Couldn’t open it', detail, 'Try Again', 'retry');
   const b = browser?.name ?? '';
   switch (code) {
-    case 'accessibility': return card('Margin needs Accessibility to show your apps and pages.', 'In Privacy & Security › Accessibility, turn on Margin.', 'Open System Settings', 'fix');
-    case 'protection': return card('Margin needs your permission to show your apps and pages.', 'In Privacy & Security, allow Margin under System & App Protection Override.', 'Open System Settings', 'fix');
+    case 'accessibility':
+    case 'protection': return card('Margin needs your permission to show your apps and pages.', 'In System Settings, allow Margin to place windows for every app.', 'Open System Settings', 'fix');
     case 'off':
       if (browser?.tabbed) return card(`Margin is turned off in ${b}.`, `Turn it on in ${b}’s Extensions settings, and this page opens.`, `Turn On in ${b}…`, 'fix');
       return card(`Margin is turned off in ${b || 'your browser'}.`, 'Turn it on there to see its pages here.', `Set Up ${b || 'Browser'}…`, 'setup');

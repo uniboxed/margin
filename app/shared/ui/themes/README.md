@@ -1632,6 +1632,7 @@ The one table is `ui/own-surfaces.ts`, and `tests/own-surfaces.test.ts` holds th
 | `boosts` | the Boost editor and gallery | block |
 | `theme-store` | the theme store, and a theme's own page with its options | block, arrangement |
 | `try-bar` | the bar while a theme is tried | block |
+| `start` | Set Up and bringing things from another browser | block |
 | `ask` | Ask, the theme's controls and its list of changes, over the page on the side away from the sidebar | block |
 | `pip` | picture in picture | tokens |
 | `quit` | the question at ⌘Q | tokens |

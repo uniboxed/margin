@@ -73,7 +73,13 @@ pub fn for_model(app: &str, opening: &Opening, facts: &Facts, works_itself: bool
     if !themes.is_empty() {
         out.push_str(&format!("themes: {}\n", themes.join(", ")));
     }
-    let known: Vec<&str> = facts.of(Kind::Thing).chain(facts.of(Kind::Missing)).map(|n| n.name.as_str()).collect();
+    // Leave the options to the theme's fields above. Repeating them once per theme crowds out the chapters.
+    let known: Vec<&str> = facts
+        .of(Kind::Thing)
+        .filter(|n| n.place.is_empty() && !n.id.starts_with("option:"))
+        .chain(facts.of(Kind::Missing))
+        .map(|n| n.name.as_str())
+        .collect();
     if !known.is_empty() {
         out.push_str(&format!("help knows about: {}\n", cut(&known.join(", "), 1_200)));
     }
@@ -89,7 +95,7 @@ fn fields(facts: &Facts) -> String {
             "color" => format!("{}: #rrggbb", f.id),
             _ => format!("{}: {}", f.id, values.join("|")),
         };
-        if f.form == "color" && !values.is_empty() {
+        if matches!(f.form.as_str(), "color" | "steps") && !values.is_empty() {
             line.push_str(&format!(" or {}", values.join("|")));
         }
         if !f.help.is_empty() {

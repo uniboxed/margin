@@ -323,7 +323,12 @@ extension Shell {
         }
         session.inviteSafari = { [weak self] in self?.link.inviteSafari() }
         session.readSafariExtension = { CardFixes.safariExtension($0) }
-        if !options.harness { session.browserFiles = { [connector = Connector.url] browser in await Task.detached(priority: .userInitiated) { PageBrowsers.files(browser, connector: connector) }.value } }
+        if !options.harness {
+            session.browserFiles = { [weak self] browser in
+                guard let self else { return nil }
+                return .init(hostFile: "ok", extensionState: self.everLinked(browser) ? "on" : "missing", profilesOn: self.linkedProfiles(browser).count)
+            }
+        }
         let fixes = CardFixes(over: { [weak session] in _ = session?.uiRequest("failed.over", $0) }, safari: { [weak self] in await self?.host?.safariForPerson() })
         session.onFailedCard = { [weak fixes] in fixes?.card($0, $1, $2) }
         cardFixes = fixes
@@ -338,6 +343,10 @@ extension Shell {
         StartTrace.mark("its first run checked")
         Diagnostics.note("Margin's window: the library's \(library.spaces().count) space(s), \(library.items().count) item(s); hosting \(host == nil ? "off (no host engine)" : "on")")
         let source = LibraryWindowSource(library: library, session: session, profileSource: profiles)
+        source.onBring = { [weak self] name, payload, window in
+            guard let self, !self.options.harness else { return }
+            self.bringing.perform(self, name, payload, window)
+        }
         source.onTheme = { [weak self] name, payload, window in self?.themeAsked(name, payload, window: window) }
         source.onBrief = { [weak self] name, payload, window in self?.briefAsked(name, payload, window: window) }
         source.onSuggest = { [weak self] fetch in self?.fetchSuggestions(fetch) }
@@ -346,7 +355,10 @@ extension Shell {
             windows.openNew(from: from.flatMap { id in windows.controllers.first { $0.id == id } })
         }
         source.onBrowserFix = { [weak self] browser, action in self?.browserFix(browser, action) }
-        source.onCardFix = { [weak self] why in self?.cardFixes?.fix(why) }
+        source.onCardFix = { [weak self] why in
+            if CardFixes.permission(why) != nil { self?.browserFix("margin", "access") }
+            else { self?.cardFixes?.fix(why) }
+        }
         return source
     }
 
@@ -354,6 +366,7 @@ extension Shell {
     // engine are up (either may come first), in the background: Margin's own window isn't held up for it.
     func prepareBrowserOnce() {
         guard let session = hosted, host != nil, !browserPrepared else { return }
+        if startQuietly { session.preparationOver(); return }
         browserPrepared = true
         // (`defaults write com.unibox.margin MarginPrepareBrowser -bool NO`: no browser started or asked for a window at
         // launch; the first web item opens it then. The on-screen checks that use only their own test apps set it.)

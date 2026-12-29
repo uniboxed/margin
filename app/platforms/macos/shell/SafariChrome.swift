@@ -94,7 +94,7 @@ extension SafariChromeAX {
 
     // nil means unavailable. Re-resolve even a pinned button on every press, in the same focused window.
     func toolbar(pid: pid_t, window: Int, host: String, tool: SafariTool) async -> [Button]? {
-        guard !refuses, AXIsProcessTrusted() else { return nil }
+        guard !refuses, SafariAX.trusted else { return nil }
         return await withCheckedContinuation { c in
             acts.async { [self] in
                 let app = axApp(pid)

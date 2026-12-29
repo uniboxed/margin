@@ -619,6 +619,22 @@ function askScript() {
   }).then((script) => { if (!script) askLoad = null; return script; });
   return askLoad;
 }
+let startLoad: ReturnType<NonNullable<Host['startScript']>> | null = null;
+function startScript() {
+  const its = () => {
+    const said = Object.hasOwn(globalThis, 'marginStart') ? (globalThis as any).marginStart : null;
+    return typeof said?.startPage === 'function' ? said : null;
+  };
+  startLoad ??= new Promise<any>((resolve) => {
+    if (its()) return resolve(its());
+    const el = document.createElement('script');
+    el.src = 'start.js';
+    el.onload = () => resolve(its());
+    el.onerror = () => { log('warn', 'Set Up: its script is missing beside the overlay'); resolve(null); };
+    document.head.append(el);
+  }).then((script) => { if (!script) startLoad = null; return script; });
+  return startLoad;
+}
 async function fallBack(id: string, why: string) {
   themeFailure = { id, why };
   log('warn', `theme ${JSON.stringify(id.slice(0, 64))} couldn't be drawn (${why}): Arcadia instead`);
@@ -1233,7 +1249,7 @@ function hostedCover(): Box | null {
 }
 // The outgoing window may disappear after a theme has started waiting for a frame. Once Settings owns
 // the page, there is no replacement frame. While leaving Settings, pageHosted takes precedence as usual.
-const localSettings = () => !!host?.appWindow && (host.settingsAsked || host.themesAsked);
+const localSettings = () => !!host?.appWindow && (host.settingsAsked || host.themesAsked || host.startAsked);
 /** Whether the page area is all Margin's own now: no window of an app's in it, nor on its way there. */
 const ownCard = () => !!host?.appWindow && !(host as { pageHosted?: boolean }).pageHosted && !hostedBoxes.length && !host.layout?.panes;
 /** Wait for a hosted window (covering the new slot when given), or the local page taking its place. */
@@ -1965,6 +1981,8 @@ function onMessage(msg: any) {
       // in the page area again, with its Settings open.
       else if (msg.name === 'settings' && host?.appWindow) runtime?.setUi({ settingsOpen: true, recording: null });
       // The menu bar's Set Up Margin…, and Help › Keyboard Shortcuts.
+      else if (msg.name === 'import-browser' && host?.appWindow) runtime?.dispatch('import.open', undefined, 'behavior');
+      else if (msg.name === 'set-up' && host?.platform.features?.firstStart) runtime?.dispatch('setup.open', undefined, 'behavior');
       else if ((msg.name === 'set-up' || msg.name === 'keyboard-shortcuts') && host?.appWindow) openSettings(msg.name === 'set-up' ? 'browser' : 'keyboard');
       // Ask's panel and the theme's two (behaviors/ask.ts), where the app has them; the same key closes what it opened.
       else if (msg.name === 'ask-intelligence') runtime?.dispatch('ask.toggle', undefined, 'behavior');
@@ -2366,7 +2384,7 @@ async function start() {
   if (!hello) return log('warn', 'no window for this overlay');
   saidText = hello.host === 'app-window' && hello.saidText === true;
   host = createAppHost({ hello, post, onMessage, onNotice: (arg) => notices.run(arg), warn: (...args) => log('warn', ...args), note: (...args) => log('note', ...args) });
-  if (host.appWindow) Object.assign(host as { wearTheme?: typeof wearTheme, askScript?: typeof askScript }, { wearTheme, askScript });
+  if (host.appWindow) Object.assign(host as { wearTheme?: typeof wearTheme, askScript?: typeof askScript, startScript?: typeof startScript }, { wearTheme, askScript, startScript });
   (host as { redrawTheme?: typeof redrawTheme }).redrawTheme = redrawTheme;
   if (host.windowHover) trackWindowHover();
   hostedFrameSaid(hello?.hostedFrame);

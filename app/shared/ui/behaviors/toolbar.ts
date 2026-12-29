@@ -22,7 +22,7 @@ import { markCopied } from '../copied-mark.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
 import { arranged, ownBar } from '../own-layout.ts';
 import { DEFAULT_BROWSER } from '../platform.ts';
-import { localAddressOf } from '../view-model.ts';
+import { localAddressOf, localTitleOf } from '../view-model.ts';
 import { appOfItem } from '../../../../extension/shared/apps.ts';
 
 type Destination = {
@@ -981,6 +981,7 @@ export function installToolbar(rt: Rt) {
   }
   // An app's, or a page of Margin's own: its address (none: `title`) in the middle.
   function localParts(k: Kit, act: Act, address: string, title: string, keys: Keys): HTMLElement[] {
+    title = localTitleOf(address) || title;
     const label = k.button('Search or enter address', null, (el) => act('address', el), title);
     keys.set('address', () => act('address', label));
     label.className = 'm-tool-url m-tool-title';
