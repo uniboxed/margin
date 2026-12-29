@@ -10,6 +10,7 @@
 // log (development diagnostics). Pure: runs in Node.
 import { SWIPE_FEEDBACK, swipeFeedbackSetting } from './swipe-feedback.ts';
 import { SIDES, ownChoice, sidebarSide, themeSides } from './sidebar-side.ts';
+import { madeThemes, wornId } from './theme-names.ts';
 import * as S from '../../../extension/shared/search.ts';
 import * as shortcuts from '../../../extension/shared/shortcuts.ts';
 import { appKeyCommand, appKeysFor, appKeyValue, combosOf, formatAppKey, isAppKey, isArrowKey, isDigitKey } from '../../../extension/shared/app-keys.ts';
@@ -193,12 +194,12 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
   // What Margin looks like: the built-in themes, then the ones imported (Margin.app's: `features.userThemes`). With a
   // space shown (`spaceTheme`: the theme it's drawn with, ui/space-theme.ts), its theme: each space has its own
   // (2026-11-20); else the profile's.
-  const imported = userThemeList(f.userThemes);
-  const known = (id: unknown) => PACKAGE_THEMES.includes(id as string) || imported.some((t) => t.id === id);
+  const imported = userThemeList(f.userThemes), added = [...madeThemes(f), ...imported];
+  const known = (id: unknown) => PACKAGE_THEMES.includes(id as string) || added.some((t) => t.id === id);
   const spaced = ui.spaceTheme != null;
   const chosen = spaced ? ui.spaceTheme : s.theme;
   const theme = known(chosen) ? chosen : PACKAGE_THEMES[0];
-  const options = [...PACKAGE_THEMES.map((id) => ({ id, label: (PACKAGE_THEME_NAMES as Record<string, string>)[id] ?? id })), ...imported.map((t) => ({ id: t.id, label: t.name || t.id }))];
+  const options = [...PACKAGE_THEMES.map((id) => ({ id, label: (PACKAGE_THEME_NAMES as Record<string, string>)[id] ?? id })), ...added.map((t) => ({ id: t.id, label: t.name || t.id }))];
   // (In Margin.app's own window a space's theme is chosen in the theme store: ui/theme-store/, where themes from outside
   // are added and removed too.)
   if (spaced) list.push(field({ id: 'themeStore', kind: 'button', title: 'Theme', label: 'Change Theme…', status: status.theme?.text ?? `This space uses ${options.find((o) => o.id === theme)?.label}.`, error: !!status.theme?.error }));
@@ -213,7 +214,7 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
   const sideChosen = s.sidebarSide === 'right' ? 'right' : 'left';
   const sideShown = sides.length > 1 || !ui.theme ? sideChosen : sidebarSide(ui.theme?.layout, sideChosen);
   const name = ui.theme ? themeText(ui.theme.name, 40) || ui.theme.id : '';
-  const own = ui.theme && sides.length > 1 ? ownChoice(s, ui.theme.id) : null;
+  const own = ui.theme && sides.length > 1 ? ownChoice(s, wornId(ui.theme)) : null;
   list.push(field({
     id: 'sidebarSide', kind: 'choice', label: 'Sidebar position',
     help: ui.theme && sides.length < 2 ? `“${name}” draws its sidebar on the ${sideShown} only.`
@@ -987,7 +988,7 @@ export function storeWords(msg: { key?: string, ok?: boolean, message?: unknown,
 }
 
 /** The active theme's own settings (`theme`: the runtime's loaded theme: id, name, its theme.json settings), under "Settings of “Name”". */
-function themeOwnFields(s: Record<string, any>, theme: { id: string; name: string; settings: Record<string, any>; layout?: Record<string, any> } | null) {
+function themeOwnFields(s: Record<string, any>, theme: { id: string; worn?: string; name: string; settings: Record<string, any>; layout?: Record<string, any> } | null) {
   const out: SettingsField[] = [];
   // (Not the sidebar's width: its edge sets it, dragged (ui/behaviors/resize.ts), and Settings has no field for it:
   // Tirth, 2026-12-10. A theme with no other setting: no group.)
@@ -997,7 +998,7 @@ function themeOwnFields(s: Record<string, any>, theme: { id: string; name: strin
   out.push(field({ id: 'themeSettings', kind: 'group', label: `Settings of “${themeText(theme.name, 40) || theme.id}”` }));
   if (side) out.push(side);
   // (Its own as saved, Margin's one sidebar width over them: theme-schema.ts themeOwnSettings.)
-  const saved = themeOwnSettings(s, theme, theme.id) ?? {};
+  const saved = themeOwnSettings(s, theme, wornId(theme)) ?? {};
   for (const [key, spec] of specs.slice(0, 32)) {
     const value = Object.hasOwn(saved, key) && settingValueOk(spec, saved[key]) ? saved[key] : spec.default;
     const base = { id: `${SETTING_PREFIX}${key}`, label: themeText(spec.label, 40) || key, fromTheme: true };
@@ -1019,13 +1020,13 @@ function themeOwnFields(s: Record<string, any>, theme: { id: string; name: strin
 
 /** The theme's own sidebar side, over the one for every theme (Margin's, not the theme's: `settings.sidebarSides`, by
  *  its id): only for a theme that draws both sides. */
-function themeSideField(s: Record<string, any>, theme: { id: string; name: string; layout?: Record<string, any> }) {
+function themeSideField(s: Record<string, any>, theme: { id: string; worn?: string; name: string; layout?: Record<string, any> }) {
   if (themeSides(theme.layout as any).length < 2) return null;
   const all = s.sidebarSide === 'right' ? 'right' : 'left';
-  const value = ownChoice(s, theme.id) ?? SIDE_ALL;
+  const value = ownChoice(s, wornId(theme)) ?? SIDE_ALL;
   const labels: Record<string, string> = { [SIDE_ALL]: `Same as every theme (${all === 'left' ? 'Left' : 'Right'})`, left: 'Left', right: 'Right' };
   return field({
-    id: `${SIDE_OF_PREFIX}${theme.id}`, kind: 'choice', label: `Sidebar position in ${themeText(theme.name, 40) || theme.id}`,
+    id: `${SIDE_OF_PREFIX}${wornId(theme)}`, kind: 'choice', label: `Sidebar position in ${themeText(theme.name, 40) || theme.id}`,
     help: 'For this theme alone, in place of the one for every theme.',
     value,
     options: [SIDE_ALL, ...SIDES].map((id) => ({ id, label: labels[id], selected: id === value })),
@@ -1036,7 +1037,7 @@ function themeSideField(s: Record<string, any>, theme: { id: string; name: strin
  * A change to one of the active theme's own settings: `updateThemeSettings`
  * for that theme, checked against its spec. A length keeps its default's unit.
  * */
-export function saveThemeField(f: SettingsField, value: any, theme: { id: string, settings: Record<string, any> } | null) {
+export function saveThemeField(f: SettingsField, value: any, theme: { id: string, worn?: string, settings: Record<string, any> } | null) {
   if (!f?.id?.startsWith(SETTING_PREFIX) || !theme) return null;
   const key = f.id.slice(SETTING_PREFIX.length);
   const spec = theme.settings?.[key];
@@ -1046,7 +1047,7 @@ export function saveThemeField(f: SettingsField, value: any, theme: { id: string
   if (spec.type === 'length') v = `${String(value).trim()}${/[a-z%]+$/.exec(String(spec.default))?.[0] ?? 'px'}`;
   if (spec.type === 'choice') v = spec.choices?.find((c: unknown) => String(c) === String(value));
   if (!settingValueOk(spec, v)) return null;
-  return { type: ('updateThemeSettings' as const), payload: { themeId: theme.id, patch: { [key]: v } } };
+  return { type: ('updateThemeSettings' as const), payload: { themeId: wornId(theme), patch: { [key]: v } } };
 }
 
 const andList = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);

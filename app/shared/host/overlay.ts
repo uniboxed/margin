@@ -31,6 +31,7 @@ import { createNextSpaces, type NextSpaces, type StillHost } from '../ui/next-sp
 import { createGestureMotion } from '../ui/gesture-motion.ts';
 import { PACKAGE_THEMES } from '../ui/themes/packages.ts';
 import { loadTheme, encodeStoredTheme, type CleanTheme, type LoadedTheme } from '../ui/theme-loader.ts';
+import { wearing, wornId } from '../ui/theme-names.ts';
 import { themeOwnSettings, wantsSystemMaterials } from '../ui/theme-schema.ts';
 import { readThemeFile } from '../ui/theme-import.ts';
 import { motionSummary } from '../ui/theme-motion.ts';
@@ -650,12 +651,19 @@ const materials = createMaterials((on) => post('appearance', { system: on }), kn
 /** What Margin's build made of its own themes (ui/theme-loader.ts `cleanTheme`), by the package it came with: said by the app
  *  beside the package (`clean`), never read from the package itself, which anybody can write. */
 const cleanOnes = new WeakMap<object, CleanTheme>();
-function withClean(pkg: any, clean: any) {
-  if (pkg && typeof pkg === 'object' && host?.appWindow && clean && typeof clean.css === 'string' && clean.tree && clean.manifest?.id === pkg.id) cleanOnes.set(pkg, clean);
+/** The name a package is worn under where that isn't its own (ui/theme-names.ts), said beside it too (`worn`). */
+const wornNames = new WeakMap<object, string>();
+function withSaid(pkg: any, { clean, worn }: { clean?: any, worn?: unknown }) {
+  if (!pkg || typeof pkg !== 'object' || !host?.appWindow) return pkg;
+  if (clean && typeof clean.css === 'string' && clean.tree && clean.manifest?.id === pkg.id) cleanOnes.set(pkg, clean);
+  if (typeof worn === 'string' && worn !== pkg.id && wearing(worn, host.platform.features).id === pkg.id) wornNames.set(pkg, worn);
   return pkg;
 }
+/** The theme a package is, as a space has it: what's saved for it, what's kept of it read and whether two are the same go
+ *  by this name. ('' for no package.) */
+const wornOf = (pkg: any): string => (pkg && typeof pkg === 'object' && wornNames.get(pkg)) || String(pkg?.id ?? '');
 const readTheme = (pkg: any, files: Record<string, Uint8Array>, options: { settings: any, schemes: boolean }) =>
-  loadTheme({ manifest: pkg.manifest, html: pkg.html, css: pkg.css, files }, { document, clean: cleanOnes.get(pkg) ?? null, ...options });
+  loadTheme({ manifest: pkg.manifest, html: pkg.html, css: pkg.css, files }, { document, clean: cleanOnes.get(pkg) ?? null, worn: wornNames.get(pkg), ...options });
 /** A package's files as bytes (the app sends each as base64). Throws: one isn't readable. */
 const filesOf = (pkg: any): { [k: string]: Uint8Array<ArrayBuffer> } => Object.fromEntries(Object.entries(pkg.files ?? {}).map(([p, b64]) => [p, decode(String(b64))]));
 // Read the selected package once. Normally wait for the cover so the read
@@ -681,7 +689,7 @@ function startEarly(forPage = false) {
   e.read = kept ? Promise.resolve(kept) : readTheme(e.pkg, files, { settings: ownSettings(e.pkg), schemes: bothSchemes(e.pkg) });
   if (!forPage) { void e.read.catch(() => {}); return; }
   void e.read.then(loaded => {
-    if (early === e && loaded.ok && loaded.id === e.pkg.id && e.key === settingsKey(e.pkg)) runtime?.showIncoming(loaded);
+    if (early === e && loaded.ok && wornId(loaded) === wornOf(e.pkg) && e.key === settingsKey(e.pkg)) runtime?.showIncoming(loaded);
   }).catch(() => log('warn', 'Page controls will open with the full theme.'));
 }
 
@@ -689,7 +697,7 @@ function startEarly(forPage = false) {
 function startIncoming() {
   // (Not where the theme comes in over the page whole: ui/next-space.ts.)
   if (!early || early.read || themesComeIn() || fingersMoving || fingersResting || !PACKAGE_THEMES.includes(early.pkg.id)) return;
-  if (runtime?.needsIncoming(early.pkg.id) && (sliding() || swipeRun())) startEarly(true);
+  if (runtime?.needsIncoming(wornOf(early.pkg)) && (sliding() || swipeRun())) startEarly(true);
 }
 function takeEarly(pkg: any) {
   const e = early;
@@ -725,13 +733,13 @@ function textOf(pkg: object) {
 }
 /** A package's theme as it's kept; null: not kept, or changed since. */
 function keptTheme(pkg: any): LoadedTheme | null {
-  const kept = pkg && typeof pkg === 'object' ? keptThemes.get(pkg.id) : undefined;
+  const kept = pkg && typeof pkg === 'object' ? keptThemes.get(wornOf(pkg)) : undefined;
   return kept && kept.text === textOf(pkg) ? kept.theme : null;
 }
 function keepTheme(pkg: any, loaded: LoadedTheme) {
-  const was = keptThemes.get(pkg.id);
-  keptThemes.delete(pkg.id);
-  keptThemes.set(pkg.id, { text: textOf(pkg), theme: loaded });
+  const name = wornOf(pkg), was = keptThemes.get(name);
+  keptThemes.delete(name);
+  keptThemes.set(name, { text: textOf(pkg), theme: loaded });
   if (was && was.theme !== loaded) letGoTheme(was.theme);
   for (const [id, k] of keptThemes) {
     if (keptThemes.size <= KEPT_THEMES) break;
@@ -796,7 +804,7 @@ function wearTheme(id: string | null): LoadedTheme | null | Promise<LoadedTheme 
     if (was !== next) letGoTheme(was);
     return next;
   };
-  if (!id || (theme?.id === id && !drawn?.fallback)) return wear(id ? theme : null);
+  if (!id || (theme && wornId(theme) === id && !drawn?.fallback)) return wear(id ? theme : null);
   const kept = themeFor(id);
   if (kept) return wear(kept);
   return (keptReads.get(id) ?? Promise.resolve()).then(() => { const read = keptThemes.get(id)?.theme ?? null; return read && wear(read); });
@@ -808,8 +816,8 @@ async function readAhead(id: string): Promise<void> {
   const [text, clean] = Array.isArray(answer) ? answer : [answer, null];
   if (typeof text !== 'string') return; // (never given: not asked again)
   let pkg: any = null;
-  try { pkg = JSON.parse(text); withClean(pkg, clean && JSON.parse(clean)); } catch { return; }
-  if (pkg?.id !== id) return;
+  try { pkg = JSON.parse(text); withSaid(pkg, { clean: clean && JSON.parse(clean), worn: id }); } catch { return; }
+  if (wornOf(pkg) !== id) return;
   // (A swap or a slide under way first: the page's own work.)
   await mounting;
   if (!hurried.has(id)) await Promise.race([swipeLanded(), new Promise<void>((now) => { keptHurry.set(id, now); })]);
@@ -820,7 +828,7 @@ async function readAhead(id: string): Promise<void> {
 }
 /** A theme read beside the page's own, and kept. */
 async function readAside(pkg: any, late: () => boolean = () => false) {
-  const id = String(pkg.id);
+  const id = wornOf(pkg);
   const wants = wantsSystemMaterials(pkg.manifest);
   // (Read with the system's materials as it asks for them, `materials.ts`: one that doesn't ask but names them is read
   // only as it's drawn, with them off.)
@@ -848,7 +856,7 @@ function makeNextSpaces() {
   if (!host || nextSpaces) return nextSpaces;
   nextSpaces = createNextSpaces({
     doc: document, host: host as unknown as StillHost, make: createRuntime, on: themesComeIn, less: lessMotion, themeFor,
-    live: () => ({ theme: drawn && !drawn.fallback ? String(drawn.pkg?.id ?? '') : null, space: shownSpace(), ui: runtime?.ui ?? {}, ground: !!runtime?.groundDrawn() || !!runtime?.groundSlides() }),
+    live: () => ({ theme: drawn && !drawn.fallback ? wornOf(drawn.pkg) : null, space: shownSpace(), ui: runtime?.ui ?? {}, ground: !!runtime?.groundDrawn() || !!runtime?.groundSlides() }),
     openings: (g) => g.panes?.map(({ rect: [left, top, width, height] }) => ({ left, top, width, height, radii: [0, 0, 0, 0] })) ?? [holeOf(g)],
     measure: (of) => geometryOf(of ?? runtime),
     edges: (of) => {
@@ -960,7 +968,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   watcher.disconnect();
   // (The space in front drawn in this theme already, over the page: this one takes its place under it, its page area
   // the page's own again.)
-  nextSpaces?.taking(id);
+  nextSpaces?.taking(wornOf(pkg));
   const again = !!runtime;
   runtime?.destroy();
   const before = theme;
@@ -971,7 +979,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
     host, theme, container: document, ui: keep, settingsView, next: previewing ? null : makeNextSpaces(), onWarn: (message) => log('warn', message),
     // A space's own theme still to come: the app's last isn't it (it sends one as it changes, after the state that
     // shows it), or one is being drawn. Not while a theme is previewed: the app's isn't the one drawn.
-    ...(previewing ? {} : { themeComing: (id: string) => pendingTheme?.id !== id || swapsPending > 0 }),
+    ...(previewing ? {} : { themeComing: (id: string) => wornOf(pendingTheme) !== id || swapsPending > 0 }),
     // A switch asked for here that didn't happen: why, as a notice (its request's error).
     onSwitchFailed: () => { notices.switchFailed(host?.takeFailure()?.error); },
     // Each chain of switches (keys pressed fast, a click during them) as it ends, in Margin.app's log:
@@ -1310,7 +1318,7 @@ async function swapTheme(pkg: any): Promise<unknown> {
   // nothing to draw, nothing moves.
   if (pkg !== pendingTheme) return skipped(pkg, 'superseded');
   if (sameAsDrawn(pkg)) return skipped(pkg, 'drawn');
-  const other = !!runtime && !!drawn && drawn.pkg?.id !== pkg?.id;
+  const other = !!runtime && !!drawn && wornOf(drawn.pkg) !== wornOf(pkg);
   if (!other) return mount(pkg);
   // Drawn once no swipe is coming: its slide landed and the fingers lifted. A swipe begun before its theme is drawn
   // (the picture up, the new theme about to be drawn in its place): given way to, the swap tried again once it has
@@ -1321,13 +1329,13 @@ async function swapTheme(pkg: any): Promise<unknown> {
     const out = await swapOnce(pkg);
     if (out !== DEFERRED) return out;
     stats.themesDeferred++;
-    log('note', `theme ${JSON.stringify(String(pkg?.id ?? '').slice(0, 64))} not drawn yet: a swipe began first, drawn once it has landed`);
+    log('note', `theme ${JSON.stringify(wornOf(pkg).slice(0, 64))} not drawn yet: a swipe began first, drawn once it has landed`);
   }
 }
 async function swapOnce(pkg: any): Promise<unknown> {
-  if (swipeComing()) stats.themeAfterSwipe = String(pkg?.id ?? '');
+  if (swipeComing()) stats.themeAfterSwipe = wornOf(pkg);
   // (Whole over the page already: drawn under it at once, whatever the fingers may do next.)
-  swapForced = !(await swipeLanded(() => !!nextSpaces?.whole && nextSpaces.theme === pkg?.id));
+  swapForced = !(await swipeLanded(() => !!nextSpaces?.whole && nextSpaces.theme === wornOf(pkg)));
   stats.themeAfterSwipe = '';
   return swapLanded(pkg);
 }
@@ -1342,7 +1350,7 @@ async function swapLanded(pkg: any): Promise<unknown> {
   // HOSTED_WAIT_MS, so its card moves rather than the circle alone. Not for a page of Margin's own, nothing to wait for.)
   // (Nor for one that isn't coming: minimized, in another window, out of Margin's.)
   if (hostedBox == null && host?.pageHosted && !hostedBoxes.length && !['minimized', 'elsewhere', 'outside'].includes(String(host.pageState))) {
-    stats.themeComing = String(pkg?.id ?? ''); // (its id while it waits: the app's tests wait for it)
+    stats.themeComing = wornOf(pkg); // (its id while it waits: the app's tests wait for it)
     await waitForHostedFrame(pkg);
     stats.themeComing = '';
     if (pkg !== pendingTheme) return skipped(pkg, 'superseded');
@@ -1366,11 +1374,12 @@ let drawnFor: string | null = null;
 async function comesIn(pkg: any): Promise<boolean> {
   const next = makeNextSpaces(), space = shownSpace();
   if (!next || !pkg || !space) return false;
-  if (next.theme === pkg.id) return true;
-  if (space === drawnFor || next.otherTheme(space) !== pkg.id) return false;
+  const name = wornOf(pkg);
+  if (next.theme === name) return true;
+  if (space === drawnFor || next.otherTheme(space) !== name) return false;
   if (!keptTheme(pkg)) {
-    const was = keptThemes.get(pkg.id); // (changed since)
-    if (was) { keptThemes.delete(pkg.id); letGoTheme(was.theme); }
+    const was = keptThemes.get(name); // (changed since)
+    if (was) { keptThemes.delete(name); letGoTheme(was.theme); }
     await readAside(pkg);
   }
   return pkg === pendingTheme && shownSpace() === space && !swipeComing() && next.come(space);
@@ -1384,10 +1393,10 @@ async function swapUnder(pkg: any) {
   if (pkg !== pendingTheme) return skipped(pkg, 'superseded');
   // (Swiped on, or another space pressed, while the window turned to its light or dark: what was over the page goes back, and
   // drawn now, the theme would have ended that slide in the middle. Once it's in.)
-  if (!next.whole || next.theme !== pkg?.id) return DEFERRED;
+  if (!next.whole || next.theme !== wornOf(pkg)) return DEFERRED;
   const from = performance.now();
   const result = await mount(pkg);
-  recordSwap({ id: String(pkg?.id ?? ''), ms: Math.round(performance.now() - from), waitedMs: Math.round(from - asked), covered: true, motion: 'blend', picture: 'none' }, null);
+  recordSwap({ id: wornOf(pkg), ms: Math.round(performance.now() - from), waitedMs: Math.round(from - asked), covered: true, motion: 'blend', picture: 'none' }, null);
   // (One of Margin's own pages: with its pictures, as the drawing over it has them.)
   await Promise.race([runtime?.themeStoreDrawn(), new Promise((resolve) => setTimeout(resolve, PICTURES_MAX_MS))]);
   await nextFrame();
@@ -1397,11 +1406,11 @@ async function swapUnder(pkg: any) {
 function skipped(pkg: any, why: 'superseded' | 'drawn') {
   if (early?.pkg === pkg) dropEarly();
   stats.themesSkipped[why]++;
-  log('note', `theme ${JSON.stringify(String(pkg?.id ?? '').slice(0, 64))} not drawn: ${why === 'superseded' ? 'another came after it first' : 'it\'s the one drawn'}`);
+  log('note', `theme ${JSON.stringify(wornOf(pkg).slice(0, 64))} not drawn: ${why === 'superseded' ? 'another came after it first' : 'it\'s the one drawn'}`);
 }
 /** The package drawn now, exactly (its files and settings too; not Arcadia standing in for it, nor a runtime gone). */
 function sameAsDrawn(pkg: any): boolean {
-  if (!runtime || !drawn || drawn.fallback || !pkg || drawn.pkg?.id !== pkg.id) return false;
+  if (!runtime || !drawn || drawn.fallback || !pkg || wornOf(drawn.pkg) !== wornOf(pkg)) return false;
   if (drawnSettings === null || drawnSettings !== settingsKey(pkg)) return false;
   try { return drawn.pkg === pkg || JSON.stringify(drawn.pkg) === JSON.stringify(pkg); } catch { return false; }
 }
@@ -1417,7 +1426,7 @@ function manifestOf(pkg: any) {
   return manifests.get(pkg);
 }
 /** A theme's own settings as saved, Margin's one sidebar width over them (ui/theme-schema.ts themeOwnSettings). */
-const ownSettings = (pkg: any) => themeOwnSettings(host?.getState()?.settings, manifestOf(pkg), String(pkg?.id ?? ''));
+const ownSettings = (pkg: any) => themeOwnSettings(host?.getState()?.settings, manifestOf(pkg), wornOf(pkg));
 const settingsKey = (pkg: any) => { try { return JSON.stringify(ownSettings(pkg) ?? null); } catch { return null; } };
 function recordSwap(entry: { id: string, ms: number, waitedMs: number, covered: boolean, motion: 'card' | 'circle' | 'blend' | 'none', frames?: number, motionMs?: number, picture: 'cover' | 'transition' | 'none' }, waited: string | null) {
   stats.themeSwaps.push(entry);
@@ -1449,7 +1458,7 @@ async function heldSwap(pkg: any, circle: boolean) {
           if (swipeBegunSince()) return DEFERRED;
           const { result, waitMs, covered, waited } = await drawHeld(pkg);
           if (result === DEFERRED) return DEFERRED;
-          recordSwap({ id: String(pkg?.id ?? ''), ms: Math.round(performance.now() - from), waitedMs: waitMs, covered, motion: circle ? 'circle' : 'none', picture: 'cover' }, waited);
+          recordSwap({ id: wornOf(pkg), ms: Math.round(performance.now() - from), waitedMs: waitMs, covered, motion: circle ? 'circle' : 'none', picture: 'cover' }, waited);
           if (circle && !cancelled) {
             const to = runtime?.view.measurePageOuter() ?? null;
             const viewport = { width: innerWidth, height: innerHeight };
@@ -1495,7 +1504,7 @@ async function heldSwap(pkg: any, circle: boolean) {
     await transition.updateCallbackDone.catch(() => {});
     // (Given way to a swipe: nothing changed, nothing to show.)
     if (result === DEFERRED) { try { transition.skipTransition?.(); } catch { /* over already */ } return DEFERRED; }
-    recordSwap({ id: String(pkg?.id ?? ''), ms: Math.round(performance.now() - from), waitedMs: waitMs, covered, motion: circle ? 'circle' : 'none', picture: 'transition' }, waited);
+    recordSwap({ id: wornOf(pkg), ms: Math.round(performance.now() - from), waitedMs: waitMs, covered, motion: circle ? 'circle' : 'none', picture: 'transition' }, waited);
     if (circle) await transition.finished.catch(() => {});
   } finally {
     if (circle) { moving = null; motionOver(document.documentElement); }
@@ -1513,7 +1522,7 @@ async function drawHeld(pkg: any): Promise<{ result: unknown, waitMs: number, co
   if (!slot || !box || localSettings() || covers(box, slot)) return { result, waitMs: 0, covered: true, waited: null };
   const t = performance.now();
   // (The theme held for the hosted window: its id while it waits, '' again after. The app's tests wait for it.)
-  stats.themeHolding = String(pkg?.id ?? '');
+  stats.themeHolding = wornOf(pkg);
   const covered = await waitForHostedFrame(pkg, slot);
   stats.themeHolding = '';
   const waitMs = Math.round(performance.now() - t);
@@ -1621,7 +1630,7 @@ async function movingSwap(pkg: any, page: HTMLElement) {
   try {
     const out = await run.done;
     if (deferred) return DEFERRED;
-    recordSwap({ id: String(pkg?.id ?? ''), ms: out.drawnMs, waitedMs: 0, covered: true, motion: out.moved ? 'card' : out.picture === 'none' ? 'none' : 'circle', frames: out.frames, motionMs: Math.round(performance.now() - from), picture: out.picture }, null);
+    recordSwap({ id: wornOf(pkg), ms: out.drawnMs, waitedMs: 0, covered: true, motion: out.moved ? 'card' : out.picture === 'none' ? 'none' : 'circle', frames: out.frames, motionMs: Math.round(performance.now() - from), picture: out.picture }, null);
   } finally {
     runtime?.moveGround(null);
     grounded.by?.ownGround(false);
@@ -1897,7 +1906,7 @@ function onMessage(msg: any) {
       } else importStatus(String(msg.error ?? 'Margin couldn’t keep that theme.').slice(0, 300), true);
       return;
     case 'theme':
-      withClean(msg.theme, msg.clean);
+      withSaid(msg.theme, msg);
       // A new package while previewing: drawn once the preview ends.
       if (preview.pkg) { pendingTheme = msg.theme; preview.before = { pkg: msg.theme, fallback: false }; return; }
       // The app's package after Use Theme: the save went through (another theme: drawn, as any).
@@ -2241,7 +2250,7 @@ function windowsWord(msg: any): boolean {
   // (With the device the last gesture came from, as the app told it: Edit Theme Color's ticks.)
   /** A switch to another theme with its motion (on, as Margin draws it) or without (the app's tests of the hold). */
   setMotion(on: boolean | 'always') { motionOn = on === 'always' ? 'always' : !!on; },
-  stats: () => ({ ...JSON.parse(JSON.stringify(stats)), themeDrawn: drawn?.pkg?.id ?? null, swapsPending, drawnAhead: nextSpaces?.layers.map(({ space, theme, shown }) => ({ space, theme, shown })) ?? [], layoutHeld: !!(host as { layoutHeld?: boolean } | null)?.layoutHeld, device: host?.feedbackDevice ?? null, profileNames: (host?.platform as any)?.features?.profileNames ?? null }),
+  stats: () => ({ ...JSON.parse(JSON.stringify(stats)), themeDrawn: wornOf(drawn?.pkg) || null, swapsPending, drawnAhead: nextSpaces?.layers.map(({ space, theme, shown }) => ({ space, theme, shown })) ?? [], layoutHeld: !!(host as { layoutHeld?: boolean } | null)?.layoutHeld, device: host?.feedbackDevice ?? null, profileNames: (host?.platform as any)?.features?.profileNames ?? null }),
   // DEV-HOOK: an action run as a theme's behaviour would (DevHooks.swift `host { ui }`, the on-screen checks of the preview card
   // and split view), and what the page shows of them: its tab in front, its card, its split. Never addresses.
   devDispatch: (action: string, arg?: unknown) => (runtime ? !!runtime.dispatch(action, arg, 'behavior') : false), // DEV-HOOK
@@ -2261,7 +2270,7 @@ function windowsWord(msg: any): boolean {
     if (!vm) return 'no view model';
     const rows = [...(vm.favorites?.items ?? []), ...(vm.space?.pinnedFlat ?? []).filter((p: any) => !p.isFolder), ...(vm.space?.today ?? [])];
     const name = (id: unknown) => { const r = rows.find((x: any) => x.id === id || x.tabId === id); return r ? String(r.title ?? '').slice(0, 24) : String(id); };
-    return JSON.stringify({ space: vm.space?.name, spaceId: vm.space?.id, theme: drawn?.pkg?.id ?? null, tab: vm.tab ? { id: vm.tab.id, title: String(vm.tab.title ?? '').slice(0, 24) } : null,
+    return JSON.stringify({ space: vm.space?.name, spaceId: vm.space?.id, theme: wornOf(drawn?.pkg) || null, tab: vm.tab ? { id: vm.tab.id, title: String(vm.tab.title ?? '').slice(0, 24) } : null,
       today: (vm.space?.today ?? []).map((t: any) => ({ id: t.id, title: String(t.title ?? '').slice(0, 24), active: !!t.active })),
       preview: vm.preview ? { host: vm.preview.host, quickTab: !!vm.preview.isQuickTab, loading: !!vm.preview.loading } : null,
       // (Each pane's `tabId`: its row's number while it's open, what an action on it takes; `id` the split's own name for it.)
@@ -2348,7 +2357,7 @@ async function start() {
   // What the copy pushed for this window before this page was there (a
   // notice, the tabs loading: an app that holds them says so in its hello's `held`), as if it came now.
   for (const msg of Array.isArray(hello.held) ? hello.held : []) host.receive({ type: 'push', msg });
-  pendingTheme = withClean(hello.theme ?? null, hello.clean);
+  pendingTheme = withSaid(hello.theme ?? null, hello);
   // Margin's own window with no package from the app (no copy has said its theme): Arcadia, as its own.
   if (!pendingTheme && host.appWindow) {
     const arcadia = await fallbackPackage();
