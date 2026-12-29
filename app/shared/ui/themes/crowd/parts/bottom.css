@@ -2,6 +2,9 @@
 /* (Over the player, so that a line's name comes up in front of it. --room: 2 px in a sidebar under 226 px, where seven lines need
    all there is; else 6.) */
 .crowd .margin-sidebar > .bar { --room: clamp(2px, (var(--width) - 225px) * 6, 6px); --gap: calc(var(--room) / 4 + .5px); position: relative; z-index: 5; flex: none; display: flex; align-items: center; height: 40px; margin: 0; padding: 0 var(--room); border-top: 1px solid var(--rule); }
+/* With Ask, keep five badges at 160 and seven at 200, each at least 20 across. */
+.crowd .margin-sidebar > .bar.asking { padding-inline: clamp(0px, (var(--width) - 200px) / 8, 6px); }
+.crowd .bar.asking > .bar-button { width: clamp(20px, (var(--width) - 140px) / 4, 30px); }
 .crowd .margin-sidebar .bar-button { position: relative; display: grid; place-items: center; }
 .crowd .bar > .bar-button { flex: none; width: calc(24px + var(--room)); height: 30px; padding: 0; border: 0; border-radius: var(--k-r-field); background: none; color: var(--fg); }
 .crowd .bar > .bar-button svg { grid-area: 1 / 1; width: 18px; height: 18px; opacity: 1; pointer-events: none; }
@@ -34,7 +37,7 @@
 /* A space's name over the key, as a small sign. */
 .crowd .chip-tip { position: absolute; z-index: 6; left: 6px; right: 6px; bottom: calc(100% + 6px); display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; width: max-content; max-width: calc(100% - 12px); box-sizing: border-box; min-height: 30px; padding: 0 10px; border-radius: var(--k-r-field); background: var(--t-sign); box-shadow: 0 0 0 1px light-dark(transparent, #3a4049), inset 0 -3px 0 var(--chip-color, var(--accent)), var(--k-shadow); color: #ffffff; font: 600 14px/20px var(--k-font); white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden; }
 .crowd .chip-tip .tip-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: left; }
-.crowd .chip-tip .tip-profile { color: #b4bac3; font-weight: 500; }
+.crowd .chip-tip .tip-profile { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #b4bac3; font-weight: 500; }
 .crowd .chip-tip .tip-keys { display: flex; gap: 2px; }
 .crowd .chip-tip .tip-key { min-width: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 3px; background: #ffffff; color: #14171b; font-size: 12px; line-height: 16px; text-align: center; }
 .crowd .margin-sidebar .chip[m-hover-hint] .chip-tip { visibility: visible; opacity: 1; transition: visibility 0s linear 420ms, opacity 90ms linear 420ms; }
