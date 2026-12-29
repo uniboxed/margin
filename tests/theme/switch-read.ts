@@ -35,6 +35,8 @@ const install = () => {
     }
     return known.get(v)!;
   });
+  const fixed = new WeakMap<Element, number>();
+  let serial = 0;
   const take = (ghost: boolean) => {
     // Hover transitions on the space buttons can run longer than the slide.
     for (const a of document.getAnimations()) if (/Transition/.test(a.constructor.name)) a.finish();
@@ -45,7 +47,9 @@ const install = () => {
       if (!r.width || !r.height || c.visibility !== 'visible') return;
       const n = (counts.get(name) ?? 0) + 1;
       counts.set(name, n);
-      const colors = [c.color, c.backgroundColor, c.boxShadow, c.borderTopColor, c.fill, c.stroke];
+      const ink = text || [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim());
+      const colors = [ink ? c.color : '', c.backgroundColor, c.boxShadow, c.borderTopWidth !== '0px' ? c.borderTopColor : '',
+        e.matches('svg, img') ? c.fill : '', e.matches('svg') ? c.stroke : '', c.outlineStyle !== 'none' ? c.outlineColor : ''];
       for (const p of ['::before', '::after']) {
         const style = getComputedStyle(e, p);
         if (style.content !== 'none') colors.push(style.backgroundColor, style.color, style.boxShadow);
@@ -53,10 +57,15 @@ const install = () => {
       out[`${name} ${n}`] = { at: geometry ? [r.x, r.y, r.width, r.height] : [], words: text ? named(e) + ' ' + c.fontWeight : '', colors: colors.map(color) };
     };
     const stays = '.address-bar, .address, .chip.active, .chip.active .chip-face, .favorite-tile, .favorites, .spaces, .space-title, .bar, .top, .mini-player, [data-swipe-swap]';
-    for (const el of side.querySelectorAll(stays)) {
+    for (const el of side.querySelectorAll('*')) {
       if (el.closest(panes + ', .m-swap-gone, .downloads-slot, .resizer, svg *')) continue;
       const name = [...el.classList].find((c) => !c.startsWith('m-')) || el.localName;
-      record(el, name, true, el.matches(title));
+      if (el.matches(stays)) record(el, name, true, el.matches(title));
+      else {
+        // The rest of the window can gain or lose controls (Clear in an empty space). Match those that stay by identity.
+        if (!fixed.has(el)) fixed.set(el, ++serial);
+        record(el, 'fixed ' + name + ' ' + fixed.get(el), false);
+      }
     }
     for (const pane of side.querySelectorAll(panes)) {
       if (pane.classList.contains('m-swipe-ghost') !== ghost) continue;
@@ -69,6 +78,11 @@ const install = () => {
     const scope = ghost ? '.m-swipe-ghost ' : '';
     const facts = side.querySelector(scope + '.mac-facts');
     const tabs = side.querySelector(scope + list);
+    const selected = side.querySelector(scope + '.tab.active');
+    const label = selected?.querySelector('.title');
+    if (side.closest('.crowd') && selected && label && getComputedStyle(selected).color !== getComputedStyle(label).color) throw new Error('the selected tab title lost its ink');
+    const address = side.querySelector('.address-bar');
+    if (side.closest('.metro') && tabs && address && tabs.getBoundingClientRect().bottom > address.getBoundingClientRect().top + 1) throw new Error('the list covers the address bar');
     return { out, facts: facts ? [...facts.children].map(named) : null, more: document.querySelector('[data-sidebar]')!.hasAttribute('m-list-more'), scroll: tabs?.scrollTop };
   };
   w.runSlide = async (id: string, key: boolean) => {
@@ -110,6 +124,8 @@ function turns(a: string, b: string) {
     const [r, g, b, alpha = 1] = m[1].split(',').map(Number);
     return [r, g, b, alpha];
   });
+  const lengths = (s: string) => s.match(/-?[0-9.]+px/g)?.join();
+  if (lengths(a) !== lengths(b)) return true;
   const p = colors(a), q = colors(b);
   if (p.length !== q.length || !p.length) return true;
   return p.some((c, i) => [0, 255].some((under) => c.slice(0, 3).some((n, k) => Math.abs((n * c[3] + under * (1 - c[3])) - (q[i][k] * q[i][3] + under * (1 - q[i][3]))) > 24)));
@@ -132,7 +148,7 @@ export async function readSlide(page: Page, id: string, click = false) {
   const changes: string[] = [];
   for (const [key, b] of Object.entries(slide.landed.out)) {
     const a = slide.last.out[key];
-    if (!a) { changes.push(`${key} appeared`); continue; }
+    if (!a) { if (!key.startsWith('fixed ')) changes.push(`${key} appeared`); continue; }
     if (a.words !== b.words) changes.push(`${key}: "${a.words}" to "${b.words}"`);
     if (a.at.some((x, i) => Math.abs(x - b.at[i]) > 1)) changes.push(`${key}: ${a.at.join()} to ${b.at.join()}`);
     b.colors.forEach((c, i) => {
@@ -141,7 +157,7 @@ export async function readSlide(page: Page, id: string, click = false) {
       if (from && ![from, c].some((s) => s === 'none' || s === 'rgba(0, 0, 0, 0)') && turns(from, c)) changes.push(`${key}: ${from} to ${c}`);
     });
   }
-  for (const key of Object.keys(slide.last.out)) if (!slide.landed.out[key]) changes.push(`${key} disappeared`);
+  for (const key of Object.keys(slide.last.out)) if (!key.startsWith('fixed ') && !slide.landed.out[key]) changes.push(`${key} disappeared`);
   return { ...slide, changes };
 }
 

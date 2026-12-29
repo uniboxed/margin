@@ -8,6 +8,7 @@ import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 import { mountSpaces } from './spaces-fixture.ts';
 import { holdClock } from './film-spaces.ts';
 import { changes } from './film-rows.ts';
+import { icon } from '../ui/fixtures.ts';
 import { dragWidth, installRead, readSlide, reverse, spaces, tick } from './switch-read.ts';
 
 const THEMES = themesInScope(PACKAGE_THEMES.map((id) => [id, themeDir(id)] as const)).map(([id]) => id);
@@ -49,6 +50,12 @@ async function switches(browser: Browser, theme: string) {
     await tick(page, 100, 5);
     await installRead(page);
     assert.deepEqual(await reverse(page), ['work', true, 'home', 'home', false], 'past half way, then back with the fingers');
+    if (theme === 'arcadia' || theme === 'dots') {
+      // The old list's lower edge used to stay over the player until landing.
+      await page.evaluate((art) => (window as any).send('media', { sources: [{ id: 'tab:103', source: 'tab', tabId: 103, title: 'Background Song', subtitle: 'The Band', artwork: art, playing: true, muted: false, canPrev: true, canNext: true, updatedAt: Date.now(), pausedAt: null }] }), icon([200, 90, 60]));
+      await tick(page, 100, 4);
+      assert.ok(await page.locator('.mini-player').count());
+    }
     await check(page, 'work');
     if (['aero', 'aqua', 'dos', 'gray', 'macintosh'].includes(theme)) {
       await check(page, 'empty');

@@ -14,7 +14,7 @@
 :where(.crowd) .margin-sidebar :is(.tab, .pin) > .avatar, :where(.crowd) .split-pane-btn > .avatar { position: relative; flex: none; width: var(--k-icon); height: var(--k-icon); }
 :where(.crowd) .margin-sidebar :is(.tab, .pin) > .avatar.app, :where(.crowd) .split-pane-btn > .avatar.app { width: calc(var(--k-icon) + 4px); height: calc(var(--k-icon) + 4px); margin: -2px; }
 :where(.crowd) .margin-sidebar :is(.tab, .pin).asleep > .avatar, :where(.crowd) .split-pane-btn.asleep > .avatar { opacity: 0.45; }
-:where(.crowd) .margin-sidebar :is(.tab, .pin).asleep > .title { color: var(--muted); }
+:where(.crowd) .margin-sidebar :is(.tab, .pin).asleep:not(.active) > .title { color: var(--muted); }
 
 /* The name's plate: from the name to the row's end. */
 :where(.crowd) .margin-sidebar .plate { position: absolute; inset: 1px 6px 1px calc(var(--t-x) + 13px + var(--k-icon) + 3px); border-radius: var(--k-r); background: var(--row, none); pointer-events: none; }
