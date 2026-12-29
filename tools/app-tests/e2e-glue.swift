@@ -1724,7 +1724,7 @@ func glueResumeScenario() async {
       const chip = document.querySelector('.chip.active'); if (!chip) return null;
       const r = chip.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
       for (const type of ['mousedown', 'contextmenu']) chip.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 2, clientX: x, clientY: y }));
-      const item = [...document.querySelectorAll('.menu-item')].find((e) => e.textContent.includes('Edit Theme Color'));
+      const item = [...document.querySelectorAll('.menu-item')].find((e) => e.textContent.includes('Space Color'));
       if (!item) return null;
       const b = item.getBoundingClientRect();
       return [b.left + b.width / 2, b.top + b.height / 2];

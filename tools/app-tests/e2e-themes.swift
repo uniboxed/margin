@@ -45,7 +45,7 @@ func themesScenario() async {
   let fm = FileManager.default
   let kit = URL(fileURLWithPath: env["MARGIN_EXAMPLE_THEME"]!)
   func text(_ name: String) -> String? { try? String(contentsOf: kit.appendingPathComponent(name), encoding: .utf8) }
-  guard let manifestText = text("theme.json"), let html = text("theme.html"), let css = text("theme.css"), (try? fm.copyItem(at: kit, to: folder)) != nil else {
+  guard let manifestText = text("theme.json"), let html = text("theme.html"), text("theme.css") != nil, (try? fm.copyItem(at: kit, to: folder)) != nil else {
     return check("the theme kit's theme, to make a folder from", false)
   }
   func write(_ path: String, _ text: String) { try? fm.createDirectory(at: folder.appendingPathComponent(path).deletingLastPathComponent(), withIntermediateDirectories: true); try? text.write(to: folder.appendingPathComponent(path), atomically: true, encoding: .utf8) }

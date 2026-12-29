@@ -1462,7 +1462,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     incoming?.update();
     followToast();
     if (vm.ready) firstRender = false;
-    for (const b of list) b.afterRender?.(vm, prev);
+    for (const b of list) {
+      // Between themes the form is absent from the model, but the person never left Settings.
+      if (b === behaviors.settings && settingsSpace && !vm.settingsForm) continue;
+      b.afterRender?.(vm, prev);
+    }
     expireLater();
     next?.follow();
     return vm;
