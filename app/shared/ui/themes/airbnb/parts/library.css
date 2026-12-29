@@ -83,7 +83,7 @@
 .airbnb .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 280px; min-height: 168px; max-height: 100%; overflow: hidden; border-radius: 20px; background: var(--a-raised); box-shadow: 0 0 0 1px var(--a-line); color: var(--a-ink); font-size: 14px; }
 .airbnb .lib-card:hover { box-shadow: 0 0 0 1px var(--a-line), 0 6px 20px rgb(0 0 0 / 10%); }
 /* (On its own space's colors, Margin draws them: with that space's ink.) */
-.airbnb .lib-card[m-grounded] { --a-ink: var(--m-fg); --a-gray: color-mix(in srgb, var(--m-fg) 82%, transparent); --a-hair: color-mix(in srgb, var(--m-fg) 14%, transparent); --a-soft: color-mix(in srgb, var(--m-fg) 6%, transparent); --a-fill: color-mix(in srgb, var(--m-fg) 10%, transparent); }
+.airbnb .lib-card[m-grounded] { --a-ink: var(--m-fg); --a-gray: var(--m-fg-2); --a-hair: color-mix(in srgb, var(--m-fg) 14%, transparent); --a-soft: color-mix(in srgb, var(--m-fg) 6%, transparent); --a-fill: color-mix(in srgb, var(--m-fg) 10%, transparent); }
 .airbnb .lib-card.active { box-shadow: 0 0 0 2px var(--a-black); }
 .airbnb .lc-head { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; box-sizing: border-box; padding: 14px 16px 12px; border-bottom: 1px solid var(--a-hair); cursor: grab; }
 .airbnb .lc-open { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; max-width: 100%; padding: 0 8px 2px; border-radius: 12px; }

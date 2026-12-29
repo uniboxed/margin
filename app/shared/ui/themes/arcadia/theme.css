@@ -2430,7 +2430,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 /* (A part behind another: cut out where the front one rests while the insides are clear; in the one shown, whose parts move,
    whole under the front one's inside.) */
 .lib-section.active .li-cut, .lib-section:not(.active) .li-whole { display: none; }
-.lib-label { font-size: 11px; line-height: 13px; font-weight: 700; color: color-mix(in srgb, var(--fg) var(--lib-label, 70%), transparent); white-space: nowrap; }
+.lib-label { font-size: 11px; line-height: 13px; font-weight: 700; color: color-mix(in srgb, var(--fg) var(--lib-label, 80%), transparent); white-space: nowrap; }
 .lib-section.active .lib-label { color: var(--fg); }
 /* The Library icons' motion (generated from Arc's measured motion; see above). */
 
@@ -2763,11 +2763,12 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   position: relative; flex: none; width: 240px; min-height: 168px; max-height: 100%; display: flex; flex-direction: column; overflow: hidden;
   border-radius: 10px; background: var(--card-ground, color-mix(in srgb, var(--card-color) 30%, light-dark(#f0f0f0, #2a2a2a)));
   box-shadow: 0 0.5px 16px rgba(0, 0, 0, 0.155); color: var(--fg); font-size: 13px;
+  --quiet: color-mix(in srgb, var(--fg) 40%, var(--muted)); /* its quieter words: small ones, on a color */
 }
 /* (Each card drawn on its own space's background by Margin (m-ground="space": its colours, its grain, its picture), as
    Arc's Spaces; the card's text in that space's own colours (light on a dark space), `m-grounded` while it's drawn.
    Its shadow measured on Arc's (Tirth's screenshot, 2026-11-26): 7% darker by the edge, 4% 5 pt out, gone by 20 pt.) */
-.lib-card[m-grounded] { --fg: var(--m-fg); --muted: color-mix(in srgb, var(--m-fg) 90%, transparent); --hover: var(--m-hover); --active: var(--m-selected); color: var(--fg); }
+.lib-card[m-grounded] { --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); color: var(--fg); }
 .lc-head { flex: none; height: 46px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 16px; }
 .lc-emoji { flex: none; width: 20px; font-size: 16px; text-align: center; }
 .lib-card.iconless .lc-emoji { display: none; }
@@ -2776,8 +2777,8 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .lc-open:hover .lc-name, .lib-card.active .lc-name { color: var(--fg); }
 /* (The space shown: a ring round its card, in its own words' colour.) */
 .lib-card.active::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--fg); border-radius: inherit; opacity: 0.55; pointer-events: none; }
-.lc-name { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; color: var(--muted); }
-.lc-profile { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 6px; border-radius: 10px; background: rgba(0, 0, 0, 0.06); font-size: 10.5px; font-weight: 600; color: var(--muted); }
+.lc-name { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; color: var(--quiet); }
+.lc-profile { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 6px; border-radius: 10px; background: rgba(0, 0, 0, 0.06); font-size: 10.5px; font-weight: 600; color: color-mix(in srgb, var(--fg) 60%, var(--quiet)); }
 .lc-profile-icon { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; }
 .lc-edit { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); }
 .lc-edit:hover { background: var(--hover); color: var(--fg); }
@@ -2791,7 +2792,7 @@ a.lc-row:hover { background: var(--hover); }
 .lc-folder .folder-icon { margin-right: -4.5px; } /* (as wide in the row as the other icons, its name under theirs) */
 .lc-split { flex: none; position: relative; display: flex; align-items: center; height: 30px; padding: 0 10px; }
 .lc-rule { flex: 1; height: 0.5px; background: var(--rule); }
-.lib-card .lc-clear { margin: 0 -6px 0 2px; height: 20px; padding: 0 6px; border-radius: 6px; font-size: 11px; font-weight: 600; color: var(--muted); }
+.lib-card .lc-clear { margin: 0 -6px 0 2px; height: 20px; padding: 0 6px; border-radius: 6px; font-size: 11px; font-weight: 600; color: var(--quiet); }
 .lib-card .lc-clear:hover { background: var(--hover); color: var(--fg); }
 .lc-foot { flex: none; height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 0 6px; color: var(--muted); }
 .lc-foot > * { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; }
@@ -2813,6 +2814,8 @@ a.lc-row:hover { background: var(--hover); }
   flex: none; padding: 0 8px; --space-color: var(--card-color);
   --field: light-dark(rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.1)); --input: light-dark(rgba(255, 255, 255, 0.65), rgba(0, 0, 0, 0.22));
 }
+/* (On a space's own background, a picture maybe: enough of a ground for its words.) */
+.lib-card[m-grounded] .editor-slot:not(:empty) { --field: light-dark(rgba(255, 255, 255, 0.72), rgba(24, 25, 30, 0.66)); }
 .lib-main { outline: none; }
 /* A folder's icon, as Arc's: two flat panels, 16 pt, hinged at their bottom left corner. Open, they turn away from each
    other in depth and the shades over them come in. Closed, neither has a transform (no layer of its own). Its colours are

@@ -80,7 +80,7 @@
 .arcadia.shadcn .library .lc-add:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .shadcn .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 264px; min-height: 168px; max-height: 100%; overflow: hidden; border: 1px solid var(--k-surface-line); border-radius: 12px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: var(--xs); }
 .shadcn .lib-card[m-grounded] { --k-surface-fg: var(--m-fg); }
-.shadcn .lib-card[m-grounded] .lc-split { color: color-mix(in srgb, var(--m-fg) 84%, transparent); }
+.shadcn .lib-card[m-grounded] .lc-split { color: var(--m-fg-2); }
 .shadcn .lib-card.active { border-color: var(--ring); }
 .shadcn .lc-head { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 56px; padding: 0 8px; cursor: grab; border-bottom: 1px solid var(--k-surface-line); }
 .shadcn .lc-emoji { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--card-color, var(--soft)); color: #ffffff; font-size: 14px; }

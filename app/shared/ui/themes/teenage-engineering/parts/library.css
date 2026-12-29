@@ -163,6 +163,7 @@
 .teenage-engineering .library .lc-foot > :active { background: var(--k-press); box-shadow: var(--down); }
 .teenage-engineering .lc-foot svg.k-i { width: 18px; height: 18px; }
 .teenage-engineering .lib-card .editor-slot:not(:empty) { flex: none; padding: 8px 0 0; }
+.teenage-engineering .lib-card[m-grounded] .editor { padding: 8px; background: var(--face); box-shadow: var(--tile); }
 .teenage-engineering :is(.lc-move, .lc-head) { cursor: grab; }
 .teenage-engineering.m-drag-space, .teenage-engineering.m-drag-space * { cursor: grabbing; }
 .teenage-engineering.m-drag-space .lib-card.m-dragging { z-index: 1; box-shadow: var(--up), 0 0 0 1px var(--seam), 0 16px 34px rgb(0 0 0 / 40%); }

@@ -15,7 +15,7 @@
 :where(.omarchy) .editor .name { flex: 1; }
 /* The colors: a row of blocks, each in a thin line, the one it has in the accent's. (The same in Create a Space.) */
 :where(.omarchy) .swatches { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
-:where(.omarchy) :is(.margin-sidebar, .lib-card) .swatch { flex: 1 1 20px; min-width: 20px; height: 26px; padding: 0; border: 2px solid var(--o-bg); border-radius: 0; background: var(--chip-color); background-clip: padding-box; box-shadow: 0 0 0 1px var(--o-line); outline: none; }
+:where(.omarchy) :is(.margin-sidebar, .lib-card) .swatch { flex: 1 1 16px; min-width: 16px; height: 26px; padding: 0; border: 2px solid var(--o-bg); border-radius: 0; background: var(--chip-color); background-clip: padding-box; box-shadow: 0 0 0 1px var(--o-line); outline: none; }
 :where(.omarchy) :is(.margin-sidebar, .lib-card) .swatch:hover { box-shadow: 0 0 0 1px var(--o-fg); }
 :where(.omarchy) :is(.margin-sidebar, .lib-card) .swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--o-accent); }
 :where(.omarchy) :is(.margin-sidebar, .lib-card) .swatch:focus-visible { box-shadow: 0 0 0 1px var(--o-accent), 0 0 0 3px var(--o-fg); }
