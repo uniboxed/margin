@@ -49,6 +49,7 @@
 .teenage-engineering .margin-sidebar :is(.row-sound, .icon) svg.k-i { width: 16px; height: 16px; opacity: 1; }
 .teenage-engineering .margin-sidebar .row-sound { margin: 0 -5px; color: var(--plays); }
 .teenage-engineering .margin-sidebar .icon { position: absolute; top: calc((var(--k-row) - 24px) / 2); right: 3px; visibility: hidden; }
+.teenage-engineering .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .teenage-engineering .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .teenage-engineering .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) > .te-led { visibility: hidden; }
 .teenage-engineering .margin-sidebar .row-sound:not(.muted) .k-off, .teenage-engineering .margin-sidebar .row-sound.muted .k-i:not(.k-off) { display: none; }

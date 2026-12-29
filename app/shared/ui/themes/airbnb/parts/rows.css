@@ -53,6 +53,7 @@
 .airbnb .margin-sidebar :is(.icon, .row-sound):hover { background: var(--a-fill-over); }
 .airbnb .margin-sidebar :is(.icon, .row-sound):active { background: var(--a-fill-press); transform: scale(.94); }
 .airbnb .margin-sidebar :is(.icon, .row-sound):focus-visible { outline: 2px solid var(--a-ring); outline-offset: -2px; }
+.airbnb .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .airbnb .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: visible; }
 .airbnb .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 36px; }
 .airbnb .margin-sidebar :is(.tab, .pin):has(.m-renaming) .icon { visibility: hidden; }

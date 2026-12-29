@@ -122,6 +122,8 @@
 .arcadia.macintosh svg.k-i, .arcadia.macintosh .margin-sidebar svg { opacity: 1; }
 .macintosh :is(button, input, select, textarea) { font-synthesis: none; font-kerning: none; -webkit-font-smoothing: antialiased; }
 .arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) { --card-left: calc(var(--width) + 6px + var(--card-shift)); --row-buttons: visible; --library-buttons: none; --buttons-top: -36px; }
+.arcadia.macintosh[m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"], [data-side="right"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: calc(var(--width) + 6px); }
+.arcadia.macintosh[data-side="right"][m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { right: calc(var(--width) + 6px); }
 /* Margin's toolbar over the page is the page's bar then: this one is only its title. */
 .arcadia.macintosh[m-page-toolbar] { --k-lid: 18px; }
 

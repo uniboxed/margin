@@ -85,7 +85,7 @@
 .arcadia.vercel[data-side="right"] .resizer::after { right: auto; left: 5px; }
 .arcadia.vercel.library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { visibility: hidden; }
 /* (The Library comes in beside the page under the bar: the grid's lines stay.) */
-.arcadia.look.vercel:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .v-lines { opacity: 1; visibility: visible; }
+.arcadia.look.vercel:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .v-lines { opacity: var(--bars, 1); visibility: visible; }
 
 /* An empty space's page: the grid drawn out over it, a cross in its corners, a line of words and the one button in a cell. */
 .arcadia.vercel .v-empty { display: grid; place-items: center; box-sizing: border-box; background: var(--k-page); color: var(--k-surface-fg); --cell-w: min(400px, 100% - 32px); }

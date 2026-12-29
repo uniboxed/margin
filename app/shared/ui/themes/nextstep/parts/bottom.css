@@ -16,7 +16,7 @@
 .nextstep .margin-sidebar .chip[data-mark="○"] { --solid: var(--p-ring); }
 .nextstep .nx-plate { display: block; width: min(100%, 38px); height: 34px; margin: 1px auto 0; border-radius: 5px; }
 .nextstep .nx-plate::before { content: ""; display: block; width: min(100%, 28px); height: 28px; margin: 0 auto; translate: 0 3px; background: var(--solid) center / contain no-repeat; }
-.nextstep .chip-icon { display: none; font: 20px/34px var(--n-font); }
+.nextstep .chip-icon { display: none; font: 20px/34px var(--n-font); --hair: 0 0 1px currentColor; text-shadow: var(--hair), var(--hair), var(--hair); }
 .nextstep .chip:not(.iconless, .making, [data-mark="◆"], [data-mark="●"], [data-mark="▲"], [data-mark="■"], [data-mark="★"], [data-mark="○"]) .chip-icon { display: block; }
 .nextstep .chip:not(.iconless, .making, [data-mark="◆"], [data-mark="●"], [data-mark="▲"], [data-mark="■"], [data-mark="★"], [data-mark="○"]) .nx-plate::before { display: none; }
 .nextstep .nx-shelf[m-crowded] .chip-icon { font-size: 16px; }
@@ -27,8 +27,8 @@
 .nextstep .chip.m-drop-into .nx-plate { background: var(--n-sel); box-shadow: inset 0 0 0 2px #000000; }
 .nextstep .chip.making { pointer-events: none; }
 /* Its name, profile and key in a black strip under the shelf. */
-.nextstep .chip-tip { position: absolute; z-index: 6; left: 8px; margin-top: 3px; display: flex; align-items: center; gap: 6px; height: 17px; max-width: calc(100% - 16px); padding: 0 6px; border: 1px solid #000000; background: #000000; box-shadow: inset 1px 1px 0 #aaaaaa; color: #ffffff; font-size: 11px; line-height: 15px; white-space: nowrap; visibility: hidden; pointer-events: none; }
-.nextstep .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.nextstep .chip-tip { position: absolute; z-index: 6; left: 8px; margin-top: 3px; display: flex; width: max-content; align-items: center; flex-wrap: wrap; gap: 2px 6px; min-height: 17px; max-width: calc(100% - 16px); padding: 0 6px; border: 1px solid #000000; background: #000000; box-shadow: inset 1px 1px 0 #aaaaaa; color: #ffffff; font-size: 11px; line-height: 15px; white-space: nowrap; visibility: hidden; pointer-events: none; }
+.nextstep .tip-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .nextstep .tip-profile { color: #aaaaaa; }
 .nextstep .tip-keys { display: flex; gap: 1px; font-family: var(--n-keys); }
 .nextstep .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }

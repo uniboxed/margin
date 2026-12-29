@@ -85,6 +85,7 @@
 :where(.crowd) .margin-sidebar .icon svg { width: 14px; height: 14px; opacity: 1; }
 :where(.crowd) .margin-sidebar :is(.icon, .row-sound):hover { background: color-mix(in srgb, currentColor 18%, transparent); }
 :where(.crowd) .margin-sidebar :is(.icon, .row-sound):active { background: color-mix(in srgb, currentColor 32%, transparent); }
+:where(.crowd) .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 :where(.crowd) .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 :where(.crowd) .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 32px; }
 :where(.crowd) .margin-sidebar :is(.icon, .row-sound, .pin-home, .scroll-jump, .clear):focus-visible { outline: 2px solid var(--t-focus); outline-offset: -2px; }

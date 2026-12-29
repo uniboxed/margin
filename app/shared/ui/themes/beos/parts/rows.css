@@ -50,6 +50,7 @@
 .beos .margin-sidebar .icon:focus-visible > .bx { outline: 2px solid var(--b-focus); outline-offset: 1px; }
 .beos .margin-sidebar .icon:active > .bx > i:last-of-type { border-color: var(--b-x-lit) var(--b-x-line) var(--b-x-line) var(--b-x-lit); background: var(--b-x-c); }
 .beos .margin-sidebar :is(.tab, .pin, .split-pane-btn):not(.active) > .icon { --b-x-line: var(--b-i-line); --b-x-lit: var(--b-i-lit); --b-x-a: var(--b-i-lit); --b-x-b: var(--b-i-b); --b-x-c: var(--b-i-c); }
+.beos .margin-sidebar .tab:not(:hover, :focus-within, .active) > .icon.close { display: none; }
 .beos .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible), .active) > .icon { visibility: visible; }
 .beos .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible), .active):has(> .icon) { padding-right: 28px; }
 .beos .margin-sidebar .tab:is(:hover, :focus-visible, :has(> :focus-visible), .active)::after { display: none; }

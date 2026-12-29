@@ -61,6 +61,7 @@
 .shadcn .margin-sidebar .icon svg.k-i { width: 14px; height: 14px; }
 .shadcn .margin-sidebar .icon:hover { background: var(--press); color: var(--fg); }
 .shadcn .margin-sidebar :is(.icon, .row-sound):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.shadcn .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .shadcn .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: visible; }
 .shadcn .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 32px; }
 .shadcn .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ .icon { visibility: hidden; }

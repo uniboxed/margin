@@ -62,7 +62,8 @@
 .arcadia:where(.carbon) :is(.lib-row, .lc-row) .avatar.letter { font: 600 10px/16px var(--k-font); text-align: center; }
 .arcadia:where(.carbon) .lib-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
 .arcadia:where(.carbon) .lib-sub { flex: 0 0 42%; min-width: 0; overflow: hidden; color: var(--c-text2); font: 400 12px/16px var(--c-mono); white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
-@container lib (max-width: 340px) { .arcadia:where(.carbon) .lib-row .lib-sub { display: none; } }
+.arcadia:where(.carbon) .lib-row:is(:hover, :focus-within) .lib-sub { box-sizing: border-box; padding-right: 72px; }
+@container lib (max-width: 340px) { .arcadia:where(.carbon) .lib-row .lib-sub { display: none; } .arcadia:where(.carbon) .lib-row:is(:hover, :focus-within) .lib-link { padding-right: 88px; } }
 .arcadia:where(.carbon) .lib-tools { position: absolute; inset: 0 0 1px auto; display: flex; background: var(--c-hover); }
 .arcadia:where(.carbon) .lib-row:not(:hover, :focus-within) .lib-tools { opacity: 0; pointer-events: none; }
 .arcadia:where(.carbon) .lib-tool { display: grid; place-items: center; width: 40px; height: 100%; border-radius: 0; background: none; color: var(--c-text); }

@@ -190,9 +190,9 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await activity.getByText('Photo.jpg').click();
         await activity.getByText('Photo.jpg').click({ modifiers: ['Meta'] });
         assert.deepEqual(await page.evaluate(() => [(window as any).opened, (window as any).revealed]), ['opaque', 'opaque']);
-        await activity.getByText('Pages You Downloaded From').click();
+        await activity.getByRole('button', { name: 'Pages', exact: true }).click();
         await activity.getByText('Download requested ·', { exact: false }).waitFor();
-        await activity.getByText('Files', { exact: true }).click();
+        await activity.getByRole('button', { name: 'Files', exact: true }).click();
         await activity.getByText('Stop Showing').click();
         await activity.getByText('Photo.jpg').waitFor({state:'detached'});
         await activity.getByText('Done').click();
@@ -202,7 +202,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           rt.mock.state = { ...rt.mock.state, folders: rt.mock.state.folders.map(f => ({ ...f, emoji: '💡' })) };
           rt.host.setState(rt.mock.state);
         });
-        assert.equal(await page.locator('.margin-sidebar :is(.folder-mark, .folder-emoji)').first().textContent(), '💡');
+        assert.equal(await page.locator('[m-swipe="spaces"] :is(.folder-mark, .folder-emoji)').first().textContent(), '💡');
         await page.evaluate(() => T.rtDispatch('menu.open', 'add'));
         await page.locator('m-menu button').filter({ hasText: 'New Easel' }).first().click();
         const panel = page.locator('[data-easels]');

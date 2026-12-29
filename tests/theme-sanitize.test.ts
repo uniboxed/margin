@@ -318,6 +318,16 @@ test('css: kept rules come out equivalent, with bundled and data: URLs, and comm
   assert.match(r.css, /@layer base, theme;/);
 });
 
+test('css: keep selector lists intact, including forgiving :is() lists', () => {
+  // An invalid choice in :is() is ignored. Moving it into the outer list would lose the whole rule.
+  for (const selector of ['.a, .list > :is(.tab, .pin):not(.busy):hover::before', '.list :is(.tab,.1)', '.x :is(.a,.b) :is(.c,.d)',
+    '.list :is(.tab,m-pane)', '.list :is(.tab,.pin.open)', '.list :is(.a .b,.c .d)', '.list .tab:is(.a,.b)', ':is(.a,.b) .tab',
+    '.list :is(.a,.b):not(.c) .tab', '.x:not(.y :is(.a,.b))', '.x:has(> :is(.a,.b)):hover', '.list :where(.a,.b)', '.x[data-a=":is(.b,.c)"]']) {
+    const css = `${selector}{top:0;}`, r = sanitizeCss(css);
+    assert.deepEqual([r.css, r.errors, r.removed], [css, [], []]);
+  }
+});
+
 test('css tokenizer: escapes are decoded where CSS decodes them, so u\\72l( is a url token', () => {
   const kinds = (s: string) => tokenizeCss(s).filter((t) => t.t !== 'ws').map((t) => `${t.t}:${t.v ?? ''}`);
   assert.deepEqual(kinds('u\\72l(x)'), ['url:x']);

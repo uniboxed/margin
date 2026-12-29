@@ -1,17 +1,14 @@
 /* Easels, Link Routing and Boosts in the Library: tables on its ground. (Their name is the tab's over them.) */
 @layer margin-library-panels {
   :host { --k-surface-fg: var(--fg); --k-surface-muted: var(--muted); --k-surface-line: var(--rule); --k-field: var(--field); --soft: var(--hover); --soft-2: var(--active); gap: 0; padding: 0; }
-  .ui-bar { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
-  form { gap: 8px; padding: 12px 12px 0; }
-  .ui-field { flex: none; width: auto; height: 36px; margin: 12px; padding: 0 12px; }
-  form .ui-field { flex: 1 1 100%; margin: 0; }
+  form { gap: 8px; padding: 12px; }
   form .ui-select { flex: 1 1 90px; width: auto; height: 36px; }
   form .ui-button { flex: 0 0 auto; height: 36px; padding: 0 14px; }
   .ui-list { padding: 0; border-top: 1px solid var(--rule); }
   .ui-list:not(:has(.ui-row)) { display: flex; flex-direction: column; border-top: 0; }
-  .ui-row { min-height: 56px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; background: var(--k-page-card); }
+  .ui-row { min-height: 52px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; background: var(--k-page-card); }
   .ui-row:hover { background: linear-gradient(var(--hover), var(--hover)), var(--k-page-card); }
-  .item { gap: 12px; height: 56px; }
+  .item { gap: 12px; }
   .item i { width: 16px; height: 16px; border-radius: 0; background: none; }
   .item i svg { width: 16px; height: 16px; }
   .item span, section span { font-weight: 500; line-height: 18px; }

@@ -50,6 +50,7 @@
 .metro .margin-sidebar :is(.row-sound, .icon, .pin-home):focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
 .metro .margin-sidebar :is(.row-sound, .icon, .pin-home) svg.k-i { width: 18px; height: 18px; opacity: 1; }
 .metro .margin-sidebar .icon { position: absolute; top: calc((var(--k-row) - 28px) / 2); right: calc(var(--pad) - 4px); visibility: hidden; }
+.metro .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .metro .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .metro .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: calc(var(--pad) + 22px); }
 .metro .margin-sidebar .row-sound:not(.muted) .k-off, .metro .margin-sidebar .row-sound.muted .k-i:not(.k-off) { display: none; }

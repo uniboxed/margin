@@ -3,14 +3,17 @@
 :where(.dos) .space-title > :is(.emoji, .nosign) { flex: none; max-width: 20px; margin-right: 9px; overflow: hidden; }
 :where(.dos) .space-title.iconless > .emoji, :where(.dos) .space-title:not(.iconless) > .nosign { display: none; }
 :where(.dos) .space-title > .title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-:where(.dos) .space-title > .title-more { display: none; margin-right: -9px; }
-:where(.dos) .line-top:hover .title-more, :where(.dos) .title-more:focus-visible { display: block; }
+.dos .space-title > .title-more { max-width: 0; }
+.dos .line-top:hover .title-more, .dos .space-title > .title-more:focus-visible { max-width: 27px; margin-right: -9px; }
 :where(.dos) .line-top:hover > .ln { min-width: 0; }
 :where(.dos) .space-title > .title.m-renaming ~ .title-more { visibility: hidden; }
 :where(.dos) .panel:has(:focus-visible:not(.m-renaming)) .space-title { background: var(--d-cur); color: var(--d-cur-ink); }
 .arcadia:where(.dos).creating .space-title { display: none; }
 .arcadia:where(.dos)[m-starting] .space-title { visibility: hidden; }
-@container (max-width: 242px) { :where(.dos) .space-title > :is(.emoji, .nosign) { display: none; } }
+@container (max-width: 242px) {
+  :where(.dos) .space-title > :is(.emoji, .nosign) { display: none; }
+  .dos .line-top:hover .title-more, .dos .space-title > .title-more:focus-visible { margin-right: -2px; }
+}
 
 /* A name typed in place: marked in the bar's own color, with the cursor; nothing round it. */
 .arcadia.dos .active > .m-renaming[contenteditable] { --mark: var(--d-cur-ink); --mark-fg: var(--d-cur); }

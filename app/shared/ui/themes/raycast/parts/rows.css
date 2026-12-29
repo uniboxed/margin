@@ -47,6 +47,7 @@
 .raycast .margin-sidebar .icon:active { background: var(--k-press); }
 .raycast .margin-sidebar .icon:focus-visible { box-shadow: inset var(--focus); }
 .arcadia.raycast .margin-sidebar .icon svg.k-i { width: 14px; height: 14px; pointer-events: none; }
+.raycast .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .raycast .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .raycast .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 36px; }
 /* Playing: its speaker at the row's end, before the close. */

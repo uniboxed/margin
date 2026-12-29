@@ -43,6 +43,7 @@
 .luna .margin-sidebar .icon:is(:hover, :focus-visible) { color: #fff; }
 .luna .margin-sidebar .icon:is(:hover, :focus-visible)::before { opacity: 1; }
 .luna .margin-sidebar .icon:active::before { filter: brightness(.8); }
+.luna .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .luna .margin-sidebar :is(.tab, .pin, .split-pane-btn):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .luna .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 31px; }
 .luna .margin-sidebar .row-sound { position: relative; order: 1; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-right: -4px; padding: 0; border-radius: 3px; color: inherit; }
