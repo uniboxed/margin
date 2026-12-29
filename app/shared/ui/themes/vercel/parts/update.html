@@ -1,0 +1,16 @@
+    <!-- Render only with a host-confirmed update. These controls stay
+         disabled until the app can tell us its policy and perform a restart. -->
+    <m-if test="updateAvailable">
+      <div class="release-slot">
+        <div class="release-card" tabindex="0" role="group" aria-label="Margin update">
+          <div class="release-title">New Margin Version Available</div>
+          <div class="release-controls">
+            <button class="v-button" disabled aria-description="Unavailable">
+              <!-- icon: stop --><svg viewBox="0 0 16 16" aria-hidden="true"></svg>
+              Automatic Updates
+            </button>
+            <button class="restart v-button v-main" disabled aria-description="Unavailable">Restart and Update</button>
+          </div>
+        </div>
+      </div>
+    </m-if>

@@ -1,0 +1,7 @@
+<!-- bottom: the foot: the Library with its name, and + (in the bar while there is one). The spaces are the tabs over the list. -->
+    <footer class="bar">
+      <button class="bar-button archive" data-help="Library" aria-label="Library" m-action="library.open"><!-- icon: library --><svg class="fill-icon archive-icon" viewBox="0 0 16 16" aria-hidden="true"></svg><span class="v-name" aria-hidden="true">Library</span><m-if test="downloading"><span class="receiving" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if></button>
+      <span class="v-fill"></span>
+      <button class="bar-button v-gear" data-help="Settings" aria-label="Settings" m-action="settings.open"><!-- icon: settings --><svg class="line-icon" viewBox="0 0 16 16"></svg></button>
+      <button class="bar-button add" aria-haspopup="menu" m-attr:aria-expanded="{{menu.arc}}" data-help="Create new…" aria-label="New folder, space or Easel" m-action="menu.open" m-arg="add"><!-- icon: plus --><svg class="line-icon plus-icon" viewBox="0 0 16 16" aria-hidden="true"></svg></button>
+    </footer>
