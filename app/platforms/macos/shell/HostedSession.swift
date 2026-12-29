@@ -355,7 +355,7 @@ protocol HostedWindow: AnyObject {
     // `bring_forward`). Mechanism.
     func bringToFront()
     // Margin's start held up (its default browser not ready within `startupWait`, or its extension didn't connect):
-    // what's wrong, in Margin's words, drawn on the start screen with Try again and Continue without Safari; nil: not.
+    // what's wrong, in Margin's words, drawn on the start screen with Try Again and Continue Without Safari; nil: not.
     func setStartupStuck(_ why: String?)
     // The browser's copy asked to show its item is slow, or no longer (its loader says so; gone with the item). Mechanism.
     func setCopySlow(_ on: Bool)
@@ -1561,7 +1561,7 @@ final class HostedSession {
     // ---- the start (Tirth, 2026-11-18): the default browser first, behind "Getting you started" ----
 
     // The start screen (Tirth, 2026-11-19): while the default browser gets ready, Margin's window is the start screen
-    // alone, nothing of Margin's usable; held up, what's wrong is said with Try again and Continue without Safari. The
+    // alone, nothing of Margin's usable; held up, what's wrong is said with Try Again and Continue Without Safari. The
     // core's (core/session/start.rs); whether it's up (typed: read per key press and menu check) and Try again's count
     // read here.
     var startupShown: Bool { core.startScreen }
@@ -1570,7 +1570,7 @@ final class HostedSession {
     static let startupSlow = SessionRules.constants["startupSlow"] as? String ?? ""
     static let startupNoLink = SessionRules.constants["startupNoLink"] as? String ?? ""
 
-    // The start screen's Try again and Continue without Safari; the preparation over (ready, or not done).
+    // The start screen's Try Again and Continue Without Safari; the preparation over (ready, or not done).
     func startupRetry() { drive(core.input(["type": "startupRetry"])) }
     // A browser copy's link came up or went down (the shell's linkUp/linkDown): the core's waits for a link look again.
     /// A copy's link up or down (Safari's: the session's waits read again). `browser` at a link-up only: the core asks

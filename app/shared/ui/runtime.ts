@@ -1653,7 +1653,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // resumeLast): the start screen. `<m-startup>`, Margin's, over the whole window and everything in it, takes the
   // pointer (nothing under it can be pressed); a theme draws its loader's own marks in it, with no app's icon and no
   // words (its CSS: `> m-startup`, `::before` and `::after`, its `[m-startup-spin]` hidden), Margin's quiet spinner
-  // otherwise. Held up (host.pageStuck), it says what's wrong, with Try again and Continue without Safari.
+  // otherwise. Held up (host.pageStuck), it says what's wrong, with Try Again and Continue Without Safari.
   let startup: HTMLElement | null = null;
   function followStartup(root: HTMLElement) {
     const on = host.pageState === 'loading' && host.pageStarting === true;
@@ -1692,6 +1692,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (keysSaid.textContent !== keys) keysSaid.textContent = keys;
     }
     const stuck = host.pageStuck ?? null;
+    // (Nothing is getting ready any more: whatever turns in a theme's mark stands still, BASE_CSS.)
+    startup.toggleAttribute('m-held', !!stuck);
     let said = startup.querySelector('[m-startup-stuck]');
     if (!stuck) said?.remove();
     else if (said?.querySelector('[m-startup-text]')?.textContent !== stuck) {
@@ -1703,7 +1705,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       text.textContent = stuck;
       const actions = doc.createElement('div');
       actions.setAttribute('m-startup-actions', '');
-      for (const [action, label] of [['retry', 'Try again'], ['skip', 'Continue without Safari']] as const) {
+      for (const [action, label] of [['retry', 'Try Again'], ['skip', 'Continue Without Safari']] as const) {
         const b = doc.createElement('button');
         b.setAttribute('type', 'button');
         b.setAttribute('m-startup-action', action);

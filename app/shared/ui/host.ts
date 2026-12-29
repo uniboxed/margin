@@ -147,7 +147,7 @@ export type Host = {
   readonly pageOpeningBundleId?: string | null,
   /** Margin's start (its default browser starting first): the loader's own words ("Getting you started…"). */
   readonly pageStarting?: boolean,
-  /** Margin's start held up (its default browser not ready within its limit, or its extension didn't connect): what's wrong, in Margin's words; the start screen offers Try again and Continue without Safari. Null: not held up. */
+  /** Margin's start held up (its default browser not ready within its limit, or its extension didn't connect): what's wrong, in Margin's words; the start screen offers Try Again and Continue Without Safari. Null: not held up. */
   readonly pageStuck?: string | null,
   /** The browser's copy asked to show the item opening is slow (`loading`, not Margin's start): "Safari is taking a while…" under the loader. */
   readonly pageSlow?: boolean,
