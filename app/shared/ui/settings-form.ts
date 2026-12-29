@@ -520,6 +520,7 @@ function windowFields(s: any, f: any, ui: SettingsContext, keys: SettingsField[]
       const sp = spaces.find(x => x.id === rules[0].spaceId);
       if (sp) help = `${themeText(rules[0].pattern, 40)} opens in ${themeText(sp.name, 28)}${rules.length > 1 ? ', and ' + (rules.length - 1) + ' more' : ''}.`;
     }
+    if (id === 'searchWith') help = mac ? '“Same as Safari” uses the engine in Safari › Settings › Search for every space.' : 'Used in every space, whichever browser it opens in.';
     if (id === 'searchSuggestions') help = `What you type goes to ${S.SEARCH_WITH.find(e => e.id === s.searchWith)?.name || 'your search engine'}.`;
     if (id === 'keepHistory' && !mac) help = 'For 90 days, on this PC only.';
     const missing = r.when && !facts[r.when];
@@ -536,6 +537,7 @@ function windowFields(s: any, f: any, ui: SettingsContext, keys: SettingsField[]
     if (values.length && !values.some(([key]) => key === value)) value = r.comes;
     const options = values.map(([key, text]) => ({ id: String(key), label: !mac && id === 'searchWith' && key === DEFAULT_BROWSER ? 'Automatic' : text, selected: key === value }));
     add(field({ id, kind, label: r.button || name, title: r.button ? name : '', help, disabled, inactive: !!missing,
+      status: id === 'forgetPalette' ? help : '',
       placeholder: kind === 'list' ? 'mail.example.com' : '', options, value: String(value ?? ''), checked: value === true,
     }), at, r.retired ? 'From before' : r.group);
     if (id === 'openAtSignIn' && s.openAtSignInTurnedOff && mac) {
