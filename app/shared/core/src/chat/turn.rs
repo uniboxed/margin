@@ -486,6 +486,10 @@ impl Machine {
                     self.send(row["request"].as_str().unwrap_or_default(), about, w, out);
                     return;
                 }
+                // A blank submit leaves the current question and its restrictions untouched.
+                if text("text").trim().is_empty() {
+                    return;
+                }
                 self.saved = false;
                 let about: Vec<String> = json::array(o.get("about"))
                     .into_iter()

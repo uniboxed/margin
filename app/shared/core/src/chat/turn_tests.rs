@@ -1819,6 +1819,8 @@ fn add_ons_a_saved_question_asks_even_before_a_small_change() {
         .outcome
         .result;
     s.page(json!({"page":"ask.send","addOn": row["id"],"revision":1}));
+    // An empty send is ignored, just like no send at all. It isn't new consent.
+    s.page(json!({"page":"ask.send","text":"  "}));
     s.answer("{open}\n{\"do\":\"rename\",\"id\":\"s2\",\"name\":\"Travel\"}\n```");
     assert!(s.did().is_empty());
     s.press("question", "main".into());
