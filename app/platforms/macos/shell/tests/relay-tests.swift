@@ -88,6 +88,31 @@ func relayTests() {
   check("relay peers: another user's process is refused", RelayHub.relaySignedByUs(RelayHub.Peer(pid: me, uid: getuid() + 1)) == "another user's process")
   check("relay peers: this (unsigned) test's own process is let in", RelayHub.relaySignedByUs(RelayHub.Peer(pid: me, uid: getuid())) == nil)
 
+  // The connector's second mode. Nothing from an AI can act as a browser, or pick its own pass.
+  do {
+    let pass = "012345678901234567890123"
+    let hub = RelayHub(path: dir.appendingPathComponent("steps.sock").path, allows: { $0.uid == getuid() ? nil : "not this user" })
+    let steps = AskSteps(hub: hub)
+    defer { steps.stop() }
+    var seen: [JSONObject] = [], text = ""
+    steps.start(1) { [weak steps] event in
+      seen.append(event)
+      guard let id = event["tool"] else { return }
+      if event["list"] != nil { steps?.answer(["tool": id, "list": [["name": "show"]]]) }
+      else { steps?.answer(["tool": id, "text": "Opened Settings"]) }
+    }
+    let process = AskProcess(program: binary, args: ["steps", "--pass", pass], env: ["MARGIN_CONNECTOR_SOCKET": path],
+                             dir: dir.path, printed: { text += $0 }, ended: { _, _ in })
+    defer { process?.end() }
+    process?.write(#"{"jsonrpc":"2.0","id":5,"method":"tools/list"}"# + "\n")
+    process?.write(#"{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"show","pass":"guess","arguments":{"place":"settings"}}}"# + "\n")
+    spin(6) { text.filter { $0 == "\n" }.count == 2 }
+    let replies = text.split(separator: "\n").compactMap { object(Data($0.utf8)) }
+    check("Ask: the connector carries the list, then a step, with this turn's pass",
+          seen.count == 2 && seen.allSatisfy { $0["pass"] as? String == pass } && seen.last?["name"] as? String == "show"
+            && replies.compactMap { int($0["id"]) } == [5, 7] && text.contains("Opened Settings"))
+  }
+
   // No app: the relay answers as Safari's handler does then, and keeps waiting.
   let early = RelayProcess(binary, socket: path)
   early.send(["type": "wantLink", "nonce": "n0"])

@@ -709,7 +709,9 @@ fn getting_one_and_signing_in_goes_on_by_itself() {
     s.page(json!({ "page": "ai.setup", "ai": "claude", "step": "sign_in" }));
     let sign_in = s.started.last().unwrap().clone();
     assert_eq!(sign_in["args"], json!(["auth", "login"]));
-    s.page(json!({ "line": sign_in["start"], "text": "If the browser didn't open, visit: https://claude.ai/oauth/authorize?code=true\n" }));
+    assert_eq!(sign_in["signIn"], true);
+    s.page(json!({ "line": sign_in["start"], "text": "If the browser didn't open, visit: https://claude.ai/oauth" }));
+    s.page(json!({ "line": sign_in["start"], "text": "/authorize?code=true\n" }));
     s.page(json!({ "page": "ai.setup", "ai": "claude", "step": "open_again" }));
     assert_eq!(s.opened, ["https://claude.ai/oauth/authorize?code=true"]);
     s.page(json!({ "ended": sign_in["start"], "code": 0 }));
@@ -719,6 +721,35 @@ fn getting_one_and_signing_in_goes_on_by_itself() {
     // (The words from the beginning are still there; one yes, and they go.)
     s.press("permission", "main".into());
     assert!(s.asked().contains("Tidy my tabs"));
+}
+
+#[test]
+fn a_stopped_installer_cannot_skip_the_signature_check() {
+    let mut s = Stage::new(&[]);
+    s.page(json!({ "page": "ai.list" }));
+    assert_eq!(s.m.stands["claude"].at, At::Missing);
+    s.page(json!({ "page": "ai.setup", "ai": "claude", "step": "get" }));
+    let load = s.started.last().unwrap().clone();
+    assert_eq!(load["args"][0], "--disable", "ignore curl's own startup file");
+    std::fs::write(
+        s.home.dir.path().join("Chat/get-claude"),
+        "#!/bin/bash\n# made up for this test only\necho hello\n",
+    )
+    .unwrap();
+    s.page(json!({ "ended": load["start"], "code": 0 }));
+    assert_eq!(s.started.last().unwrap()["program"], "/bin/bash");
+    std::fs::write(s.home.dir.path().join("person/.local/bin/claude"), "#!/bin/sh\n").unwrap();
+    s.page(json!({ "page": "ai.setup", "ai": "claude", "step": "cancel" }));
+    let sign = s.started.last().unwrap().clone();
+    assert_eq!(sign["program"], "/usr/bin/codesign");
+    s.page(json!({ "ended": sign["start"], "code": 1 }));
+    assert_eq!(s.m.stands["claude"].at, At::NotTheirs);
+    s.page(json!({ "page": "ai.setup", "ai": "claude", "step": "sign_in" }));
+    assert_eq!(s.started.last().unwrap(), &sign);
+    s.m = Machine::new(s.m.here.clone(), ChoiceStore::in_memory(), Log::in_memory(), NOW);
+    s.started.clear();
+    s.page(json!({ "page": "ask.open" }));
+    assert_eq!(s.started[0]["program"], "/usr/bin/codesign");
 }
 
 #[test]
@@ -962,6 +993,7 @@ fn an_ai_that_works_itself_uses_the_steps_with_its_pass() {
     s.answer_jobs();
     s.send("Close the pull request");
     let pass = s.m.open.as_ref().unwrap().pass.clone();
+    assert!(!s.m.goes_on(provider("gemini").unwrap()), "never use this pass for another turn");
     s.page(json!({ "tool": "a", "list": true, "pass": pass }));
     let listed = s.other.last().unwrap()["list"].as_array().unwrap();
     let names: Vec<_> = listed.iter().map(|t| t["name"].as_str().unwrap()).collect();
@@ -994,6 +1026,34 @@ fn a_talk_goes_on_where_it_was_left() {
     assert!(card.get("other").is_none(), "the library's undo went with it");
     next.page(json!({ "clear": true }));
     assert!(Log::beside(dir.path(), NOW).list().is_empty(), "gone with the history");
+}
+
+#[test]
+fn deleting_a_talk_while_it_runs_does_not_write_it_back() {
+    let mut s = Stage::ready();
+    s.send("A first question");
+    let id = s.m.talk.id.clone();
+    s.page(json!({ "page": "ask.delete", "chat": id }));
+    assert!(s.m.log.read(&id).is_none() && s.m.open.is_none() && s.m.now.is_none());
+    s.send("Another question");
+    s.page(json!({ "clear": true, "since": NOW + 5000.0 }));
+    assert!(!s.m.log.list().is_empty());
+    s.page(json!({ "clear": true, "since": NOW }));
+    assert!(s.m.log.list().is_empty() && s.m.sent.is_none());
+}
+
+#[test]
+fn sleeping_during_setup_stops_the_job_but_keeps_the_talk() {
+    let mut s = Stage::new(&["claude"]);
+    s.send("Hello");
+    let chat = s.m.talk.id.clone();
+    let first = s.program();
+    s.page(json!({ "sleep": true }));
+    assert!(s.ended.contains(&first));
+    assert_eq!(s.m.stands["claude"].at, At::Unknown);
+    s.page(json!({ "page": "ask.open" }));
+    assert_ne!(s.program(), first);
+    assert_eq!(s.m.talk.id, chat);
 }
 
 #[test]
@@ -1032,6 +1092,27 @@ fn the_first_letter_warms_it_up_once() {
 
 #[path = "real_tests.rs"]
 mod real;
+
+#[test]
+fn finding_a_local_ai_keeps_its_models_in_memory_and_respects_a_port_set_by_hand() {
+    let mut s = Stage::new(&[]);
+    s.page(json!({ "page": "ask.open" }));
+    assert!(!s.other.iter().any(|o| o.get("findLocal").is_some()));
+    s.page(json!({ "page": "ai.list" }));
+    assert!(s.other.iter().any(|o| o["findLocal"] == json!([11434, 1234])));
+    s.page(json!({ "local": 1234, "models": ["bad name", "example:small"] }));
+    assert_eq!(s.m.stands["local"].at, At::Ready);
+    assert_eq!(s.m.pick(provider("local").unwrap()).id, "example:small");
+    assert_eq!(s.m.choice.now.port, 0);
+    s.page(json!({ "page": "ai.use", "ai": "local" }));
+    s.send("What's the capital of Italy?");
+    let first = s.other.iter().find(|o| o.get("http").is_some()).unwrap();
+    assert_eq!(first["request"]["request"]["url"], "http://127.0.0.1:1234/v1/chat/completions");
+    s.page(json!({ "page": "ai.port", "port": 5678 }));
+    s.page(json!({ "local": 11434, "models": ["late"] }));
+    assert_eq!(s.m.local_port, 5678);
+    assert!(s.m.stands["local"].models.is_empty());
+}
 
 #[test]
 fn deleting_a_running_talk_cannot_save_it_again() {

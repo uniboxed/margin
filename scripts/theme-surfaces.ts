@@ -851,7 +851,6 @@ export const SURFACES: readonly Surface[] = surfaces;
 /** What no headless browser can draw, and why. */
 export const NOT_DRAWN: readonly (readonly [what: string, why: string])[] = [
   ['A tab that’s unread', 'Margin has no such state: a tab is asleep, loading, playing sound or none of them.'],
-  ['Smart Intelligence’s chat', 'Margin.app draws it with the system’s own controls (SmartChat.swift), in no theme.'],
   ['The Mac’s quit question', 'Margin.app draws its own (QuitPrompt.swift); `quit` is the page of it that other systems show.'],
   ['The window’s three buttons', 'macOS’s own where a theme leaves them to it: gray dots stand in their place.'],
   ['Liquid Glass', 'A material of the system’s, which only Margin.app’s web view has: its fallback is drawn.'],

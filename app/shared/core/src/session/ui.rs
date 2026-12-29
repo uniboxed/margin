@@ -213,7 +213,13 @@ impl Core {
             }
             // Ask and the AIs (chat/mod.rs), and a theme's list of changes (library/changes.rs): their own modules say
             // where each goes, on every OS the same.
-            name if crate::chat::NAMES.contains(&name) => return crate::chat::asked(name, &payload, window),
+            name if crate::chat::NAMES.contains(&name) => {
+                // A private window's loader and card count too, even before its browser opens.
+                if window.is_some_and(|w| self.private_front(w).is_some()) {
+                    return json!({ "route": "answer", "value": { "ok": false, "code": "refused", "error": "Ask isn’t available in a private window." } });
+                }
+                return crate::chat::asked(name, &payload, window);
+            }
             name if changes::NAMES.contains(&name) => return changes::asked(name, &payload, window),
             "copyUrl" => {
                 let mut out = ok();
