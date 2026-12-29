@@ -17,6 +17,7 @@
 .linear .margin-sidebar .space-title .title-more:focus-visible { outline: none; }
 .linear .margin-sidebar .space-title .title-more:focus-visible::after { outline: 2px solid var(--ring); outline-offset: -2px; }
 .linear .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ .title-more { visibility: hidden; }
+@container (max-width: 100px) { .linear .margin-sidebar .space-title .title-more svg { display: none; } .linear .margin-sidebar .space-title .title-more { width: 0; margin-left: -8px; } }
 .arcadia.linear[m-starting] .space-title :is(.emoji, .ln-abbr) { background: var(--press); color: transparent; box-shadow: none; }
 .arcadia.linear[m-starting] .space-title .title { width: 76px; height: 10px; border-radius: 4px; background: var(--press); }
 .arcadia.linear[m-starting] .space-title .title-more { visibility: hidden; }

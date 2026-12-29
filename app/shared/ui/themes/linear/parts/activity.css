@@ -1,0 +1,17 @@
+/* Media, Downloads and the pages visited: views as the others in the Library; by themselves, a dialog. */
+@layer margin-activity {
+  .ui-bar { padding: 10px 14px; }
+  .ui-heading { margin: 10px 0 4px; padding: 0 10px; border-radius: 7px; background: var(--ln-band); color: var(--k-surface-fg); font-size: 12px; font-weight: 510; line-height: 30px; }
+  .ui-row { border-radius: 8px; }
+  .ui-row b { border-radius: 7px; background: var(--ln-soft); font-weight: 510; }
+  .docked .ui-window { border-radius: 0; background: none; box-shadow: none; }
+  .docked .ui-bar { gap: 0; padding: 0; border-bottom: 1px solid var(--k-line); }
+  .docked .ui-title { padding-left: 14px; font-size: 13px; letter-spacing: 0; line-height: 40px; }
+  .docked .ui-bar .ui-button { margin-right: 8px; }
+  .docked .ui-field { flex: 1 0 100%; height: 38px; min-height: 38px; padding: 0 14px; border-top: 1px solid var(--k-line); border-radius: 0; background: none; box-shadow: none; caret-color: var(--ring); }
+  .docked .ui-field:focus-visible { outline: none; box-shadow: none; }
+  .empty { box-sizing: border-box; width: min(100%, 300px); margin: 22% auto 0; padding: 0 24px; text-align: left; }
+  .empty button { margin: 0 0 6px; }
+  .docked .ui-button { height: 26px; min-height: 26px; padding: 0 10px; font-size: 12px; }
+  .docked .ui-foot { gap: 6px; padding: 10px 12px; border-top: 1px solid var(--k-line); }
+}

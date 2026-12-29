@@ -1,0 +1,11 @@
+/* Split View: panels side by side, a hairline round each and the violet round the one that has the keys. */
+.arcadia.linear { --pane-shadow: 0 0 0 1px var(--k-line); } /* (none where a pane reaches the display's edge: Arcadia's) */
+.arcadia.linear m-pane { --m-pane-ground: var(--frame); --folder-tint: var(--space-shown); border-radius: var(--card-radius); box-shadow: var(--pane-shadow); }
+.arcadia.linear m-divider { background: var(--frame); }
+.arcadia.linear m-divider::after { content: ""; position: absolute; left: calc(50% - 1px); top: calc(50% - 12px); width: 2px; height: 24px; border-radius: 1px; background: light-dark(#c2c2c8, #46474d); }
+.arcadia.linear m-divider[m-axis="column"]::after { left: calc(50% - 12px); top: calc(50% - 1px); width: 24px; height: 2px; }
+.arcadia.linear m-divider:hover::after { background: var(--k-muted); }
+.arcadia.linear m-divider:is(:focus-visible, [m-dragging])::after { background: var(--ring); }
+.arcadia.linear m-divider:focus-visible { outline: none; }
+.arcadia.linear m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 1.5px var(--ring); pointer-events: none; }
+.arcadia.linear > m-drop-zone { border-radius: 10px; background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 0 0 0 2px var(--ring); }
