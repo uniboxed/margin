@@ -401,6 +401,24 @@ fn the_untouched_first_space_goes_and_margins_page_is_in_the_first_new_one() {
     }
 }
 
+#[test]
+fn empty_tabs_follow_set_up_but_a_chosen_profile_keeps_personal() {
+    let mut v = new_library();
+    v["tabs"]["t-blank"] = json!({ "spaceId": "sp-1", "url": "about:blank" });
+    let s = library_values(&v);
+    assert!(untouched(&s));
+    let mut imports = Map::new();
+    let done = bring(&s, &mut imports, &sidebar(), &Choice::all("safari"));
+    assert_eq!(&*done.state.kept.get("t-blank").unwrap().space_id, "arc:w");
+    let (restored, _) = take_out(&done.state, &mut imports, &done.id);
+    assert_eq!(stored(&restored), stored(&s));
+    for (key, value) in [("profile", json!("work")), ("profiles", json!({ "chrome": "work" }))] {
+        let mut v = new_library();
+        v["spaces"]["sp-1"][key] = value;
+        assert!(!untouched(&library_values(&v)), "{key}");
+    }
+}
+
 // ---- taking out ------------------------------------------------------------------------------------------------------
 
 fn take_out(s: &LibState, imports: &mut Map<String, Value>, id: &str) -> (LibState, apply::TakenOut) {
@@ -1035,6 +1053,27 @@ fn reopen_closed_tab_brings_back_the_one_the_person_closed() {
     assert!(lib.perform("restoreLastArchive", &json!({ "windowId": "1" })).outcome.ok);
     assert_eq!(urls(&lib).len(), 2);
     assert!(urls(&lib).contains(&"https://a.test/".to_string()));
+}
+
+#[test]
+fn a_profiles_later_bookmarks_open_in_the_right_account() {
+    let mut imports = Map::new();
+    let mut plan = profiles();
+    let choice = Choice::all("chrome");
+    let first = bring(&library_values(&own_library()), &mut imports, &plan, &choice);
+    plan.spaces[0].rows.push(link("early", "https://early.test/"));
+    let early = bring(&first.state, &mut imports, &plan, &choice);
+    let (linked, records) = apply::linked(&early.state, &imports, "chrome", "Default", "work-id");
+    keep(&mut imports, &records);
+    let more = bring(&linked, &mut imports, &plan, &Choice::more(&first.id, &first.run));
+    plan.spaces[0].rows.push(link("late", "https://late.test/"));
+    let late = bring(&more.state, &mut imports, &plan, &choice);
+    let v = stored(&late.state);
+    for key in ["chrome:a", "chrome:early", "chrome:r1", "chrome:r2", "chrome:late"] {
+        assert_eq!(v["pins"][key]["target"]["profile"], "work-id", "{key}");
+    }
+    assert_eq!(v["pins"]["chrome:b"]["target"]["profile"], Value::Null);
+    assert_eq!(v["pins"]["p-1"]["target"]["profile"], "P1");
 }
 
 /// 2,000 pins in 100 folders, through the library with its files.
