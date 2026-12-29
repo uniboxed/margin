@@ -403,9 +403,9 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
       await t.test('rename: a double-click edits a folder\'s name in place; Enter saves, Escape cancels, leaving saves', async () => {
         await mount();
         await ev(() => T.rtSentClear());
-        const name = await shown('.folder-name', 0);
-        await page.mouse.dblclick(name.x, name.y);
-        // Its first click waited for the second: the folder stays as it was.
+        const name = await shown('.folder-name', 0), words = (await ev(() => T.rtRect('.folder-name', 0)))!.left + 8;
+        await page.mouse.dblclick(words, name.y);
+        // On its words, its first click waited for the second: the folder stays as it was.
         assert.deepEqual((await sent()).map(([type]) => type), []);
         assert.deepEqual((await vm()).editing, { kind: 'folder', id: 'personal-f0' });
         const focus = (await ev(() => T.rtFocus()))!;

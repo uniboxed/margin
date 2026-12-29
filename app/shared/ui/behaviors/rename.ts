@@ -9,8 +9,9 @@
 // selected. Nothing moves and nothing comes round it (Arc's; ui/render.ts,
 // tests/theme/rename.test.ts). Enter or leaving the field saves (renameFolder / renameSpace,
 // trimmed, not when empty or unchanged), and so does its row going away (another space shown); Escape
-// puts it back. It takes 40 characters, a tab's or pin's name 80, and no more. Saved, the new name shows at once (ui/runtime.ts), not the
-// old one until storage comes back. A double-click on a space's chip opens
+// puts it back. It takes 40 characters, a tab's or pin's name 80, and no more: a page's title longer than that is there to
+// be edited as much of it as a name keeps, and a letter too many is said, never swallowed. Saved, the new name shows at once
+// (ui/runtime.ts), not the old one until storage comes back. A double-click on a space's chip opens
 // the space editor (as today).
 import type { Rt } from '../runtime.ts';
 import { NAME_MAX, TITLE_MAX } from '../actions.ts';
@@ -20,6 +21,19 @@ const KEYS_BACK_MS = 250;
 /** How long a click on a folder's name waits for a second one before it opens or closes the folder. */
 export const NAME_CLICK_MS = 220;
 type RenameKind = 'folder' | 'space' | 'tab' | 'pin' | 'favorite';
+
+// Count UTF-16 units as the library does, without cutting a surrogate pair in two.
+function cut(text: string, max: number) {
+  if (text.length <= max) return text;
+  return text.slice(0, /[\ud800-\udbff]/.test(text[max - 1]) ? max - 1 : max);
+}
+
+// Start with as much of a page title as a name can keep. Prefer a word boundary near its end.
+function editableName(text: string, max: number) {
+  if (text.length <= max) return text;
+  const at = cut(text, max + 1).search(/\s+\S*$/);
+  return cut(text, at > max / 2 ? at : max).replace(/[\s,;:|·–—-]+$/, '');
+}
 
 export function installRename(rt: Rt) {
   const { view, doc, container } = rt;
@@ -63,8 +77,6 @@ export function installRename(rt: Rt) {
     return t ? { name: (t.customTitle || t.title || ''), hadCustom: !!t.customTitle } : null;
   };
   const maxOf = (kind: RenameKind) => (kind === 'tab' || kind === 'pin' ? TITLE_MAX : NAME_MAX);
-  // (Characters as they're seen: an emoji is one.)
-  const cut = (text: string, max: number) => [...text].slice(0, max).join('');
   const labelFor = (kind: RenameKind) => (kind === 'folder' ? 'Folder name' : kind === 'space' ? 'Space name' : kind === 'pin' ? 'Pin name' : kind === 'favorite' ? 'Favorite name' : 'Tab name');
 
   function start(kind: RenameKind, id: string | number) {
@@ -79,8 +91,10 @@ export function installRename(rt: Rt) {
     rt.behaviors.scroll?.reveal?.(el);
     rt.behaviors.menus?.close();
     const saved = [...el.childNodes], hidden = el.getAttribute('aria-hidden'), role = el.getAttribute('role');
-    editing = { kind, id, el, saved, hidden, role, was: info.name, hadCustom: info.hadCustom, ending: false };
-    el.replaceChildren(doc.createTextNode(info.name));
+    const name = editableName(info.name, maxOf(kind));
+    editing = { kind, id, el, saved, hidden, role, was: name, hadCustom: info.hadCustom, ending: false };
+    full = false;
+    el.replaceChildren(doc.createTextNode(name));
     try { el.contentEditable = 'plaintext-only'; } catch { el.contentEditable = 'true'; }
     if (el.contentEditable !== 'plaintext-only') el.contentEditable = 'true';
     el.spellcheck = false;
@@ -127,7 +141,7 @@ export function installRename(rt: Rt) {
     if (!e) return;
     const plain = (text: string) => text.replace(/\s+/g, ' ').trim();
     const typed = plain(e.typed), name = cut(typed, maxOf(e.kind));
-    // (Left as it was: nothing's saved, a long title neither, which would be cut to a name's length.)
+    // (Left as it was: nothing's saved, a long title stays the page's own, whole.)
     if (typed === plain(e.was)) return;
     if (!name && !e.hadCustom) return; // (nothing typed: a name of one's own given up, and only that)
     const { id } = e;
@@ -157,27 +171,43 @@ export function installRename(rt: Rt) {
     const text = event.clipboardData?.getData('text/plain');
     if (text == null) return;
     event.preventDefault();
-    doc.execCommand?.('insertText', false, cut(text.replace(/\s+/g, ' '), Math.max(0, room())));
+    const line = text.replace(/\s+/g, ' '), left = Math.max(0, room());
+    if (line.trimEnd().length > left) sayFull();
+    doc.execCommand?.('insertText', false, cut(line, left));
   }
-  // How many more characters the field takes, the ones selected in it not counted. (A page's title longer than a name:
-  // none, until some of it is typed over.)
+  // How many more characters the field takes, the ones selected in it not counted.
   function room() {
     const e = editing;
     if (!e) return 0;
     const picked = String((container as any).getSelection?.() ?? doc.getSelection?.() ?? '');
-    return maxOf(e.kind) - [...(e.el.textContent ?? '')].length + [...picked].length;
+    return maxOf(e.kind) - (e.el.textContent ?? '').length + picked.length;
   }
-  // At the limit the field takes no more: nothing typed is lost later.
+  // At the limit the field takes no more, and says so once: nothing typed is lost later, or without a word.
+  let full = false;
+  function sayFull() {
+    if (!full && editing) rt.showToast(`A name can have up to ${maxOf(editing.kind)} characters`);
+    full = true;
+  }
   function onLimit(event: InputEvent) {
     if (!editing || event.isComposing || !event.inputType.startsWith('insert') || event.inputType === 'insertCompositionText') return;
-    if ([...(event.data ?? '')].length > room()) event.preventDefault();
+    if ((event.data ?? '').length <= room()) return;
+    event.preventDefault();
+    sayFull();
   }
 
-  // A folder's name pressed: the folder opens or closes once no second press came (that one renames it), so its rows don't
-  // go and come back under the name being edited. Anywhere else on its row, and by the keyboard, at once.
+  // A folder's name pressed, its words themselves: the folder opens or closes once no second press came (that one renames
+  // it), so its rows don't go and come back under the name being edited. Anywhere else on its row, the room after the words
+  // too, and by the keyboard, at once.
   let toggling: { id: unknown, timer: ReturnType<typeof setTimeout> } | null = null;
   let spared: unknown = null; // the folder whose double-click toggled nothing: its first click was still waiting
   const holdOff = () => { const t = toggling; if (t) rt.cancel(t.timer); toggling = null; return t; };
+  /** Whether a press is on a name's own words (a little beside them too), not in the room its element has after them. */
+  function onWords(name: Element, event: MouseEvent) {
+    const words = doc.createRange();
+    words.selectNodeContents(name);
+    const box = words.getBoundingClientRect();
+    return event.clientX >= box.left - 4 && event.clientX <= box.right + 4;
+  }
 
   rt.listen(container, 'dblclick', (e: MouseEvent) => {
     if (!view.owns(e.target) || (editing && editing.el.contains((e.target as Node)))) return;
@@ -213,9 +243,11 @@ export function installRename(rt: Rt) {
 
   return {
     start,
-    /** A click on a folder's row, on its name (`target`): whether it waits for a second one (its folder toggled later). */
+    /** A click on a folder's row, on its name's words (`target`): whether it waits for a second one (its folder toggled
+     *  later). */
     waitsForSecond(folderId: unknown, target: EventTarget | null, event: MouseEvent) {
-      if (!(event.detail > 0) || view.behaviorAt(target, 'm-rename', 'folder') == null) return false;
+      const name = event.detail > 0 ? view.behaviorAt(target, 'm-rename', 'folder') : null;
+      if (!name || (toggling?.id !== folderId && !onWords(name.el, event))) return false;
       const was = holdOff();
       if (was && was.id !== folderId) rt.dispatch('folder.toggle', was.id, 'behavior');
       // (The second click: its double-click renames, and undoes what a first one long before it did.)

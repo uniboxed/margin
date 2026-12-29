@@ -113,17 +113,55 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await eventually(async () => assert.deepEqual((await sent(page, 'renameTab')).map((p) => p.name ?? p.title), ['n'.repeat(70) + 'm'.repeat(10)]), { timeout: 2000 });
       });
 
+      await t.test('a page\'s title longer than a name is edited, as much of it as a name keeps; a letter too many is said', async () => {
+        await mount(page, { names: { 3: 'The complete and unabridged history of the film camera, part one: shutters, lenses, and light meters' } });
+        const field = page.locator('.m-renaming');
+        const start = async () => { await page.locator('[data-tab-id="3"] .title').dblclick(); await field.waitFor(); };
+        const caret = (from: number | null, to = from) => field.evaluate((el, [a, b]) => { const text = el.firstChild as Text; getSelection()!.setBaseAndExtent(text, a ?? text.length, text, b ?? text.length); }, [from, to] as const);
+        await start();
+        assert.equal(await field.textContent(), 'The complete and unabridged history of the film camera, part one: shutters', 'whole words of it');
+        await page.keyboard.press('Enter');
+        assert.deepEqual(await sent(page, 'renameTab'), [], 'left as it was: still the page\'s own title');
+        await start();
+        await caret(4, 12);
+        await page.keyboard.type('whole');
+        assert.equal(await field.textContent(), 'The whole and unabridged history of the film camera, part one: shutters');
+        await caret(null);
+        await page.keyboard.type(' (read)');
+        assert.equal(await page.locator('m-toast', { hasText: 'up to 80' }).count(), 0);
+        await page.keyboard.type(' again');
+        await eventually(async () => assert.equal(await page.locator('m-toast', { hasText: 'up to 80 characters' }).count(), 1, 'the limit said'), { timeout: 2000 });
+        await page.keyboard.press('Enter');
+        const kept = 'The whole and unabridged history of the film camera, part one: shutters (read) again'.slice(0, 80).trim();
+        await eventually(async () => assert.deepEqual((await sent(page, 'renameTab')).map((p) => p.title), [kept]), { timeout: 2000 });
+      });
+
+      await t.test('a long pin title can be edited without splitting an emoji at its limit', async () => {
+        await mount(page);
+        const title = 'x'.repeat(79) + '🌕' + 'y'.repeat(20);
+        await page.evaluate((title) => T.rtPatch({ pins: T.rtState().pins.map((p) => p.id === 'p-2' ? { ...p, title } : p) }), title);
+        await page.locator('[data-pin-id="p-2"] .title').dblclick();
+        const field = page.locator('.m-renaming');
+        assert.equal(await field.textContent(), 'x'.repeat(79));
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.type('!');
+        assert.equal(await field.textContent(), 'x'.repeat(79) + '!');
+        await page.keyboard.press('Enter');
+        await eventually(async () => assert.deepEqual((await sent(page, 'renamePin')).map((p) => p.title), ['x'.repeat(79) + '!']), { timeout: 2000 });
+      });
+
       await t.test('a double-click on a folder\'s name renames it, the folder still; one click opens it', async () => {
         await mount(page);
-        await page.locator('[data-folder-id="f-open"] .title').dblclick();
+        const words = { position: { x: 5, y: 6 } };
+        await page.locator('[data-folder-id="f-open"] .title').dblclick(words);
         await page.locator('.m-renaming').waitFor();
         await elapse(400, 'long enough for a folding to be asked for');
         assert.deepEqual(await sent(page, 'setFolderOpen'), [], 'nothing folded');
         await page.keyboard.press('Escape');
-        await page.locator('[data-folder-id="f-shut"] .title').click();
+        await page.locator('[data-folder-id="f-shut"] .title').click(words);
         await eventually(async () => assert.deepEqual((await sent(page, 'setFolderOpen')).map((p) => [p.folderId, p.open]), [['f-shut', true]]), { timeout: 2000 });
         // A double-click straight after leaves it so; one whose second click is slow puts back what its first did.
-        await page.locator('[data-folder-id="f-shut"] .title').dblclick();
+        await page.locator('[data-folder-id="f-shut"] .title').dblclick(words);
         await page.locator('.m-renaming').waitFor();
         await elapse(400, 'long enough for a folding to be asked for');
         assert.equal((await sent(page, 'setFolderOpen')).length, 1, 'as the click left it');
@@ -140,6 +178,13 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         const folds = (await sent(page, 'setFolderOpen')).map((p) => p.open);
         assert.deepEqual([folds.length, folds[2]], [3, !folds[1]], `opened or closed, and back: ${folds}`);
         await page.keyboard.press('Escape');
+        // The room after the words is the row's, not the name's: nothing waits there.
+        const end = await page.locator('[data-folder-id="f-shut"] .title').evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().right; });
+        const room = await at(page, '[data-folder-id="f-shut"] .title');
+        assert.ok(room.right - end > 60, 'room after a short name');
+        await page.evaluate(() => T.rtSentClear());
+        await page.mouse.click(room.right - 10, room.y + 6);
+        assert.equal((await sent(page, 'setFolderOpen')).length, 1, 'at once');
       });
 
       await t.test('pins folded: the one in front stays; pinning a tab unfolds them', async () => {
