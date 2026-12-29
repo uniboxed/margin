@@ -27,6 +27,13 @@
 .airbnb .margin-sidebar .chip.iconless:nth-of-type(8n+6) { --by-place: var(--thing-6); }
 .airbnb .margin-sidebar .chip.iconless:nth-of-type(8n+7) { --by-place: var(--thing-7); }
 .airbnb .margin-sidebar .chip.iconless:nth-of-type(8n+8) { --by-place: var(--thing-8); }
+/* On light ground the star needs a deeper gold and the things for spaces with no icon a little more shade.
+   Apply it to the visible square to keep the filter off the strip of eighteen drawings. */
+.airbnb:not([m-appearance="dark"]) .margin-sidebar .chip.iconless .air-thing { filter: brightness(.88); }
+.airbnb:not([m-appearance="dark"]) .margin-sidebar .chip .air-thing:is([data-thing="star"], [data-thing="⭐"], [data-thing="⭐️"], [data-thing="★"], [data-thing="☆"], [data-thing="🌟"], [data-thing="✨"], [data-thing="💫"], [data-thing="🎉"], [data-thing="🎂"]) { filter: brightness(.7) saturate(1.4); }
+@media (prefers-color-scheme: dark) {
+  .arcadia.airbnb:not([m-appearance="light"]) .margin-sidebar .chip .air-thing { filter: none; }
+}
 /* More than fit: the row scrolls, the one in front brought into it. */
 .airbnb .margin-sidebar .spaces[m-crowded] { overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
 .airbnb .margin-sidebar .spaces[m-crowded] .chip { flex: 0 0 32px; }

@@ -65,8 +65,6 @@ for (const [name, engine] of ENGINES) test(`seven spaces, and eighteen: each in 
 
 /** Those looked at for what follows. */
 const READ = ['arcadia', 'material', 'one-ui', 'metro', 'carbon', 'dots', 'blocks', 'pixel', 'shadcn', 'linear', 'vercel', 'airbnb', 'duolingo', 'teenage-engineering', 'raycast', 'liquid-glass'];
-/** Its things are drawn, not characters: a yellow star with its shade is seen on a pale green, whatever its number says. */
-const DRAWN = ['airbnb'];
 const PALE = { colors: ['#a9d8bf', '#f0d5c4'], appearance: 'light', texture: 'grain', amount: 0.3, intensity: 0.5 };
 
 /** The most distinct ink (2% of the pixels in 20 px round the middle) against the most frequent shade there.
@@ -170,7 +168,6 @@ for (const [name, engine] of ENGINES) test(`a space is seen on a pale ground, it
         if (gap < 4) wrong.push(`${as}: the name is only ${gap} px clear of the favorites`);
         if (over && rows !== 1) wrong.push(`${as}: ${rows} rows of favorites`);
       }
-      if (DRAWN.includes(id)) continue;
       const seen = await contrast(stage.page, chips);
       if (seen.some((r) => r < 3)) wrong.push(`${as}: a space's mark is under 3 to 1 on its ground (${seen.map((r) => r.toFixed(1)).join(', ')})`);
     }
