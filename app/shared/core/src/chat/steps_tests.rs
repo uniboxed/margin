@@ -192,6 +192,7 @@ fn every_steps_example_is_a_step() {
     let home = Home::new();
     let ids = ids();
     let examples = [
+        json!({ "do": "add_on", "name": "Work", "steps": [{ "do":"open", "what":["s2"] }] }),
         json!({ "do": "open", "what": ["t2", "example.com", "bread"], "where": "background" }),
         json!({ "do": "close", "ids": ["t2"] }),
         json!({ "do": "move", "ids": ["t2", "p1"], "to": "f1" }),
@@ -257,6 +258,8 @@ fn every_steps_example_is_a_step() {
                     "historyClear",
                     "historyDelete",
                     "paletteForget",
+                    "addOn.save",
+                    "addOn.remove",
                     "duplicateTab",
                 ]
                 .contains(&r.kind.as_str());

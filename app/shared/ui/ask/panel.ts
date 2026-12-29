@@ -391,6 +391,11 @@ export function askPanel(at: AskAt): AskPanel {
       if (what === 'words') return stream();
       if (paint !== undefined) { clearTimeout(paint); paint = undefined; }
       if (chat !== talk.chat) field.value = talk.draft;
+      // A saved question starts in the working bar. A connection or permission card stays full size.
+      if (face === 'talk' && talk.busy && !talk.waiting && !saved.small && message.add.some((a: any) => a?.turn?.addOn === true)) {
+        minimize();
+        return;
+      }
       if (saved.small && (was || waiting) && !talk.busy && !talk.waiting) saved.unread = true;
       if (was && !talk.busy || talk.waiting) live.textContent = talk.status.text;
       else if (!was && talk.busy) live.textContent = 'Ask is working';
