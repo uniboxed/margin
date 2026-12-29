@@ -70,6 +70,13 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       html = html.replace(area, '').replace(address, area + address);
       const css = '.tab-viewport{flex: 1 1 auto;max-height:480px}.tabs-section{padding-bottom:6px}';
       const wish = 'Move tabs to the top, remove Forward and put a new Refresh button in its place';
+      const before = await Stage.open(browser, 'arcadia', 'light');
+      await before.mount();
+      const fault = await before.page.evaluate((piece) => (window as any).__rt.theme.draw(piece).fault, {
+        part, html, css: css + '.new-one{width:20px;height:20px}', remove: ['nav.forward'], wish,
+      });
+      await before.close();
+      assert.match(fault, /Refresh.*size.*neighbo/);
       const stage = await Stage.open(browser, 'arcadia', 'light', saved({ part, html, css, remove: ['nav.forward'], wish }));
       await stage.mount();
       const { page } = stage;

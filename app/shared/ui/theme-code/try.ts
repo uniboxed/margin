@@ -10,7 +10,7 @@ import { buildViewModel } from '../view-model.ts';
 import { look, needs, overlaps, type Words } from './measure.ts';
 import { LIMIT, MARK } from './piece.ts';
 
-export type Control = { name: string, action: string, visible: boolean, hit: boolean, size: number, outside: boolean };
+export type Control = { name: string, action: string, visible: boolean, hit: boolean, size: number, outside: boolean, mismatch?: string };
 export type Reading = { controls: Control[], faults: string[], page: number[] };
 export function faults(before: Reading, after: Reading, remove: string[], elapsed: number) {
   const out = after.faults.filter((s) => !before.faults.includes(s));
@@ -21,6 +21,7 @@ export function faults(before: Reading, after: Reading, remove: string[], elapse
     const index = left.findIndex((x) => c.action === x.action && x.name === c.name);
     const original = index < 0 ? null : left.splice(index, 1)[0];
     const what = c.name || c.action;
+    if (!original && c.mismatch) out.push(`${what} needs the same size as its neighbors (${c.mismatch}). Use their button classes.`);
     if (!c.name && !original) out.push(`${what} has no name.`);
     if (!c.visible && original?.visible !== false) out.push(`${what} is hidden.`);
     if (!c.hit && original?.hit !== false) out.push(`${what} is covered.`);
@@ -67,6 +68,21 @@ function colors(doc: Document, dark: boolean) {
   };
 }
 
+// Only a run of like-sized buttons sets a size. A label beside an icon or a gap between groups doesn't.
+function buttonSize(e: Element, r: DOMRect) {
+  if (e.localName !== 'button') return;
+  const prev = e.previousElementSibling, next = e.nextElementSibling;
+  if (!prev?.matches('button') && !next?.matches('button')) return;
+  const a = prev?.matches('button') ? prev : next?.nextElementSibling;
+  const b = next?.matches('button') ? next : prev?.previousElementSibling;
+  if (!a?.matches('button') || !b?.matches('button')) return;
+  const x = a.getBoundingClientRect(), y = b.getBoundingClientRect();
+  const alike = (p: DOMRect, q: DOMRect) => Math.abs(p.width - q.width) <= 1 && Math.abs(p.height - q.height) <= 1;
+  if (x.width < 18 || x.height < 18 || x.width > x.height * 1.5 || !alike(x, y) || alike(r, x)) return;
+  if (Math.abs(x.y - y.y) > 1 || r.bottom <= x.top || r.top >= x.bottom) return;
+  return `${Math.round(x.width)} × ${Math.round(x.height)} px`;
+}
+
 function read(doc: Document, view: View, mode: Scheme, context: ActionContext): Reading {
   const win = doc.defaultView!, controls: Control[] = [], faults: string[] = [];
   const ratio = colors(doc, mode === 'dark');
@@ -101,7 +117,7 @@ function read(doc: Document, view: View, mode: Scheme, context: ActionContext): 
     const visible = !!r.width && !!r.height && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })
       && !e.closest('[aria-hidden=true],[inert]') && win.getComputedStyle(e).pointerEvents !== 'none';
     const hit = visible && !!top && e.contains(top) && (top === e || !view.actions.has(top));
-    controls.push({ action, name, visible, hit, size: Math.min(r.width, r.height),
+    controls.push({ action, name, visible, hit, size: Math.min(r.width, r.height), mismatch: buttonSize(e, r),
       outside: r.left < -1 || r.right > win.innerWidth + 1 || r.top < -1 || r.bottom > win.innerHeight + 1 });
   }
   const page = view.pageEl?.getBoundingClientRect();

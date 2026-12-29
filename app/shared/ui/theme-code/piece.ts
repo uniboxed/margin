@@ -90,7 +90,7 @@ export function guide(tree: Tree, css: string, part: string, wish: string) {
   return [
     `Parts: ${[...named.keys()].join(' ')}. Classes here: ${[...classes].join(' ')}. Variables: ${[...vars].join(' ')}.`,
     'Return draw_theme with the same part and a short name for the change. html replaces the shown element. Keep data-keep spans whole, move them for layout. css adds simple class rules. Use light-dark() for colors. No scripts, requests, style attributes, animation or hidden controls.',
-    'Keep actions, arguments, inputs, lists and labels. New buttons need aria-label and m-action, m-arg for its argument. For example <button m-action="nav.reload" aria-label="Reload">↻</button>. A menu uses m-action="menu.open" and its name in m-arg.',
+    'Keep actions, arguments, inputs, lists and labels. New buttons need aria-label and m-action, m-arg for its argument. Use the same classes and size as the buttons beside them, including the icon class. Let their existing CSS handle narrow windows. A menu uses m-action="menu.open" and its name in m-arg.',
     `Actions: ${actions.join(' ')}. Menus: ${MENUS.join(' ')}. Allowed to remove (give in remove): ${allowedRemovals(wish).join(' ') || 'none'}.`,
     html,
   ].join('\n');

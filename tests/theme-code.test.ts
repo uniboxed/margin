@@ -52,6 +52,7 @@ test('the description comes from the package and never includes a guarded form o
   assert.match(text, /data-keep="settings-/);
   assert.doesNotMatch(text, /--other|<input/);
   assert.match(text, /nav.forward/);
+  assert.match(text, /same classes and size/);
   const html = text.slice(text.indexOf('\n<') + 1);
   const next = change(tree, { part: 'window sidebar top', html }, '');
   assert.deepEqual(next.tree, { children: tree.children });
