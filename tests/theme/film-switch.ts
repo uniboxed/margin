@@ -1,5 +1,5 @@
 // What a switch between two spaces of one theme looks like, measured frame by frame with the page's clock held, for any theme:
-//   node tests/theme/film-switch.ts [--themes a,b] [--side docked,peek] [--dark] [--width 264] [--tour name,name] [--player] [--out folder] [--strips]
+//   node tests/theme/film-switch.ts [--themes a,b] [--side docked,peek] [--dark] [--width 264] [--tour name,name] [--player] [--backgrounds] [--out folder] [--strips]
 // A tour of switches (`TOUR`: by swipe, click and key, forward and back, turned back half way, past the ends), from a long list scrolled half
 // way to a short one and an empty one. For each it says what a person would see go wrong, by the pixels:
 //   start    what changes as the slide begins, nothing having moved yet (an edge cut, a shadow gone, a row's height)
@@ -15,6 +15,7 @@ import { holdClock, sheetOf } from './film-spaces.ts';
 import { decodePng, type Pixels } from './page-card.ts';
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 import { icon } from '../ui/fixtures.ts';
+import { backgroundOf } from '../../extension/shared/space-background.ts';
 
 /** One switch of the tour: `at` the space it begins in, `way` how, `to` where it should end. */
 type Leg = { name: string, at: string, to: string, way: 'swipe' | 'flick' | 'click' | 'key' | 'back' | 'past', dir?: 1 | -1, scrolled?: boolean };
@@ -96,15 +97,15 @@ const inside = (page: Page, b: Box) => page.evaluate((b) => {
   return [...seen].slice(0, 3).join(' | ');
 }, b);
 
-type Options = { side: 'docked' | 'peek', dark: boolean, width?: number, player?: boolean, tour?: string[], out?: string | null, strips?: boolean };
+type Options = { side: 'docked' | 'peek', dark: boolean, width?: number, player?: boolean, backgrounds?: boolean, tour?: string[], out?: string | null, strips?: boolean };
 /** A theme's tour: its faults, and the pictures for its sheet. */
-export async function tour(browser: Browser, theme: string, { side, dark, width, player = false, tour: names, out = null, strips = false }: Options) {
+export async function tour(browser: Browser, theme: string, { side, dark, width, player = false, backgrounds = false, tour: names, out = null, strips = false }: Options) {
   const faults: Fault[] = [], sheet: { ms: number, png: Buffer }[] = [];
   const context = await browser.newContext({ viewport: WINDOW, colorScheme: dark ? 'dark' : 'light', reducedMotion: 'no-preference' });
   const page = await context.newPage();
   const legs = TOUR.filter((l) => !names || names.includes(l.name));
   try {
-    const errors = await mountSpaces(page, { spaces: SPACES(theme), at: legs[0].at, crowded: true, dark, settings: { pageToolbar: false, sidebarPinnedOpen: side === 'docked', ...(width ? { sidebarWidth: width, themes: { [theme]: { sidebarWidth: width } } } : {}) } });
+    const errors = await mountSpaces(page, { spaces: SPACES(theme).map((s) => backgrounds ? { ...s, background: backgroundOf({ colors: [s.color!], appearance: dark ? 'dark' : 'light' }) } : s), at: legs[0].at, crowded: true, dark, settings: { pageToolbar: false, sidebarPinnedOpen: side === 'docked', ...(width ? { sidebarWidth: width, themes: { [theme]: { sidebarWidth: width } } } : {}) } });
     // (The page's place as the app's window has it: one color, no page's own changes in it.)
     await page.evaluate(() => document.fonts.ready.then(() => 0));
     await holdClock(page);
@@ -181,7 +182,14 @@ export async function tour(browser: Browser, theme: string, { side, dark, width,
       const after = await shoot(page);
       const see = decodePng;
       const [pb, pz, pl, pd, pa] = [see(before), see(zero), see(last), see(landed), see(after)];
-      const say = async (what: Fault['what'], a: Pixels, b: Pixels) => { for (const box of apart(a, b, WINDOW.width, WINDOW.height).slice(0, 5)) add(what, `${box.x},${box.y} ${box.w}×${box.h}`, `${box.n} px: ${await inside(page, box)}`); };
+      const say = async (what: Fault['what'], a: Pixels, b: Pixels) => {
+        for (const box of apart(a, b, WINDOW.width, WINDOW.height).slice(0, 5)) {
+          const there = await inside(page, box);
+          // (A click's and a key's: the space's icon is marked from the press on.)
+          if (what === 'start' && (leg.way === 'click' || leg.way === 'key') && there.split(' | ').every((n) => /chip|spaces|space-dot/.test(n))) continue;
+          add(what, `${box.x},${box.y} ${box.w}×${box.h}`, `${box.n} px: ${there}`);
+        }
+      };
       await say('start', pb, pz);
       await say('landing', pl, pd);
       await say('after', pd, pa);
@@ -218,7 +226,7 @@ if (import.meta.filename === process.argv[1]) {
   const jobs = themes.flatMap((theme) => sides.map((side) => ({ theme, side }))), all: Fault[] = [];
   await Promise.all(Array.from({ length: Number(arg('jobs') ?? 4) }, async () => {
     for (let job = jobs.shift(); job; job = jobs.shift()) {
-      const { faults, sheet } = await tour(browser, job.theme, { side: job.side, dark: has('dark'), width: Number(arg('width')) || undefined, player: has('player'), tour: arg('tour')?.split(','), out, strips: has('strips') });
+      const { faults, sheet } = await tour(browser, job.theme, { side: job.side, dark: has('dark'), width: Number(arg('width')) || undefined, player: has('player'), backgrounds: has('backgrounds'), tour: arg('tour')?.split(','), out, strips: has('strips') });
       all.push(...faults);
       if (sheet.length) writeFileSync(join(out, `${job.theme}-${job.side}${has('dark') ? '-dark' : ''}.png`), await sheetOf(sheet, { across: 4, width: 420, clip: { x: 0, y: 0, width: 420, height: 800 } }));
       console.log(`== ${job.theme} ${job.side}: ${faults.length}\n${faults.map((f) => `  ${f.leg} ${f.what} ${f.where} ${f.note}`).join('\n')}`);

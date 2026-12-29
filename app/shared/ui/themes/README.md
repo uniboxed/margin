@@ -1317,6 +1317,17 @@ Classes and variables Margin sets for you to style:
   to this one's moving parts;
 - `data-swipe-box` on an element inside the `m-swipe` one, around everything a swipe moves: the slide is cut at its edges, and
   the space beside it is a slot of its width away. For a part that stays beside the list while spaces slide (a rail);
+- `data-swipe-cut` around one of those moving parts: that part alone is cut at its edges (a name running across a display, one
+  beside buttons that stay), the rest as before;
+- `data-swipe-swap` on what the window says of its space where nothing slides (a name in a title bar, a count, the crumb in the
+  address): from half way on the coming space's own is there in its place (`m-swapped`), fading in, back again if the swipe turns round.
+  On the words alone, not on what's pressed;
+- `m-space-coming`, from half way on, on every part of the `m-swipe` element that doesn't slide: name it beside `.m-swipe-ghost`
+  wherever you give the copy its colours (`:is(.m-swipe-ghost, .m-space-coming)`), and your bar and favorites turn to the space
+  with the slide, softly, not all at once as it lands. Never in a rule about the copy's place or size. What's on your root or the
+  sidebar itself (an edge, a wash) goes by `m-space-blend-past` or `--space-shown`;
+- the space shown is `active` in `spaces` from half way on too, from the press on with a click or a key, and the copy has its front row
+  marked: give neither a rule that waits for the landing;
 - Arc's ends: set `--m-swipe-ends: arc` on your `m-swipe` element (with Arc's or Dia's feel) and Margin's swipe reaches
   past the first space to `library` and past the last to Create a Space (docs/ARC-SIDEBAR.md "The ends of the
   spaces"). Toward the Library nothing moves with the fingers: your root has `m-library-swipe` and
@@ -1664,7 +1675,8 @@ compiled template to prepare only the adjacent spaces. Keep fixed controls outsi
 don't need a copy. Try reversing a swipe before it settles, including with a long list of tabs.
 
 Margin slides the sidebar's rows as they come and go (ui/row-motion.ts: the rows after a new one make its room and it
-fades in; after one that went they close up). Set `--m-rows-feel: arc` on your root for Arc's own instead (Arcadia
+fades in; after one that went they close up), and what stands between them in the `m-scroll="tabs"` element: Today's line, New Tab, a
+heading, a box with a ground of its own around some rows. Set `--m-rows-feel: arc` on your root for Arc's own instead (Arcadia
 does): its measured curves for opening and closing, and new rows coming out from under the row above them, as a folder's
 do in Arc.
 
