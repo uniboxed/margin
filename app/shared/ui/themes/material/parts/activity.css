@@ -6,21 +6,19 @@
   .ui-row:hover { background: var(--k-hover); }
   .ui-heading { margin-left: 12px; }
   .docked .ui-window { background: none; box-shadow: none; }
-  .docked .ui-title { font-size: 24px; line-height: 32px; }
-  .docked .ui-window { box-sizing: border-box; border: solid transparent; border-width: var(--lib-room); }
-  .docked .ui-bar { row-gap: 11px; padding: 10px 0 12px; }
-  .docked .ui-title { padding-left: 6px; }
-  .docked .ui-list { padding-left: 0; padding-right: 0; }
+  /* (Each day's in one card, as the archive's.) */
+  .docked .ui-list { padding: 0 0 16px; border-radius: 20px 20px 0 0; }
+  .docked .ui-heading { align-items: flex-end; height: 42px; margin: 0; padding: 0 6px 8px; color: inherit; line-height: 20px; opacity: 1; }
+  .docked .row { margin-bottom: 2px; border-radius: 6px; background: var(--item); color: var(--on-surface); }
+  .docked .ui-heading + .row { border-top-left-radius: 20px; border-top-right-radius: 20px; }
+  .docked .row:is(:last-child, :has(+ .ui-heading)) { border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
+  .docked .ui-row { min-height: 60px; gap: 14px; padding: 0 10px; border-radius: inherit; font-weight: 500; font-size: 14.5px; line-height: 20px; }
+  .docked .ui-row small { margin: 0; font-size: 12.5px; font-weight: 400; line-height: 17px; }
+  .docked .ui-row b { width: 40px; height: 40px; border-radius: 20px; }
   .docked .ui-foot { padding-left: 0; padding-right: 0; }
-  .docked .ui-field { box-sizing: border-box; min-height: 48px; padding: 0 18px; border-radius: 24px; background: var(--k-field); font-size: 15px; }
   .docked .ui-foot { gap: 6px; }
   .docked .ui-button { min-height: 32px; padding: 0 12px; border-radius: 16px; font-size: 13.5px; }
-  .docked .empty { position: relative; margin: 36% 12px 0; }
-  @media (max-height: 720px) { .docked .empty { margin-top: 8%; } }
-  .docked .empty::before { content: ""; display: block; width: 104px; height: 104px; margin: 0 auto 16px; border-radius: 36px 52px 36px 52px; background: var(--tertiary-container); }
-  .docked .empty::after { content: ""; position: absolute; top: 28px; left: calc(50% - 24px); width: 48px; height: 48px; background: var(--on-tertiary-container); clip-path: path("M24 3c3 14 7 18 21 21-14 3-18 7-21 21-3-14-7-18-21-21 14-3 18-7 21-21z"); }
-  .docked .empty:has(> .primary)::after { clip-path: path(evenodd, "M10 7h28a5 5 0 0 1 5 5v24a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5V12a5 5 0 0 1 5-5zM10 11a1 1 0 0 0-1 1v24a1 1 0 0 0 1 1h28a1 1 0 0 0 1-1V12a1 1 0 0 0-1-1zM13 33l8-11 6 8 3-4 5 7z"); }
-  .docked .empty:has(> .primary + button)::after { clip-path: path("M22 7h4v19l7-7 3 3-12 12-12-12 3-3 7 7zM8 32h4v5h24v-5h4v5a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4z"); }
+  .docked .empty svg { box-sizing: border-box; width: 104px; height: 104px; margin: 0 0 20px; padding: 28px; border-radius: 36px 52px 36px 52px; background: var(--tertiary-container); color: var(--on-tertiary-container); opacity: 1; }
   .docked .empty strong { font-size: 22px; font-weight: 500; line-height: 28px; letter-spacing: 0; }
   .docked .empty small { font-size: 14px; line-height: 20px; }
   .docked .empty .ui-button { min-height: 40px; margin-top: 8px; padding: 0 20px; border-radius: 20px; font-size: 14px; }

@@ -1,0 +1,13 @@
+/* Easels, Link Routing and Boosts in the Library: each a card, as an archived tab. */
+@layer margin-library-panels {
+  :host { padding: 6px 0 10px; }
+  form { padding: 0 12px 4px; }
+  .ui-list { padding: 2px 12px; }
+  .ui-row { min-height: 52px; margin-bottom: 10px; padding: 0 8px 0 10px; border-radius: 12px; background: var(--k-page-card); box-shadow: var(--card-shadow); line-height: 19px; }
+  section { padding-left: 14px; }
+  .item:hover { background: light-dark(#f7f7f8, #3e3e43); }
+  .item:active { background: light-dark(#ebebed, #48484d); }
+  .item i { width: 24px; height: 24px; border-radius: 6px; }
+  .item svg { width: 18px; height: 18px; }
+  .ui-foot { margin: 0 12px; }
+}

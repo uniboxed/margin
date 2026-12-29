@@ -20,6 +20,9 @@
 }
 .pixel[data-side="right"] .look-ground { left: auto; right: 0; }
 .pixel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .look-ground { display: none; }
+/* (From a hidden sidebar and back to one: as far as the page has left it bare.) */
+.pixel[m-library-over][m-library-swipe] .look-ground { clip-path: inset(0 max(0px, calc(-1 * var(--card-shift))) 0 0); }
+.pixel[data-side="right"][m-library-over][m-library-swipe] .look-ground { clip-path: inset(0 0 0 max(0px, calc(-1 * var(--card-shift)))); }
 .pixel .px-hills { position: absolute; left: 0; bottom: 0; width: 512px; height: 88px; shape-rendering: crispEdges; }
 .pixel .px-far { fill: color-mix(in srgb, var(--space-shown) 16%, var(--frame)); }
 .pixel .px-near { fill: color-mix(in srgb, var(--space-shown) 30%, var(--frame)); }
@@ -47,8 +50,10 @@
 .pixel[m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { right: calc(var(--card-inset) - var(--card-shift)); }
 .pixel[data-side="right"][m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: calc(var(--card-inset) - var(--card-shift)); right: var(--card-left); }
 .pixel[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { --m-library-follow: 1; translate: var(--m-library-offset, none); }
+.arcadia.pixel[m-library-over]:not([m-library-over="back"])[m-page-slides][m-library-swipe] :is(.page, .card-edge, .launcher-slot, .page-loader) { margin-bottom: calc(-1 * var(--m-library-tall, 0px)); translate: var(--m-library-offset, 0px) var(--lib-up) !important; }
+.arcadia.pixel[m-library-over="back"][m-page-slides] :is(.page, .card-edge, .launcher-slot, .page-loader) { translate: round(calc(var(--m-library-x, 0px) * var(--lib-p)), 1px) round(calc(var(--m-library-y, 0px) * var(--lib-p)), 1px); }
 .pixel[m-library-clipped] :is(.page, .card-edge)::before { content: ""; position: absolute; inset: var(--m-library-clip); box-shadow: inherit; pointer-events: none; clip-path: inset(0 -100vw 0 calc(100% - var(--card-radius))); }
 .pixel[m-library-clipped][data-side="right"] :is(.page, .card-edge)::before { clip-path: inset(0 calc(100% - var(--card-radius)) 0 -100vw); }
-.pixel[m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: var(--width); right: var(--card-inset); transform: translateX(var(--card-shift)); }
-.pixel[data-side="right"][m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: var(--card-inset); right: var(--width); transform: translateX(calc(-1 * var(--card-shift))); }
+.pixel[m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: var(--width); right: calc(var(--card-inset) - var(--m-library-more, 0px)); transform: translateX(var(--card-shift)); }
+.pixel[data-side="right"][m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: calc(var(--card-inset) - var(--m-library-more, 0px)); right: var(--width); transform: translateX(calc(-1 * var(--card-shift))); }
 .pixel[m-page-slides].library-wide:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { opacity: calc(1 - var(--lib-p)); }

@@ -74,7 +74,7 @@
   display: flex; align-items: center; gap: 2px; padding: 0 8px; border-radius: var(--card-radius) var(--card-radius) 0 0;
 }
 .arcadia.look-lid[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { right: var(--card-left); left: calc(100% - 100vw + max(0px, var(--card-far) - var(--k-slid))); }
-.arcadia[m-page-slides]:is(.look-side, .look-lid):not([m-sidebar-fixed]) { --k-slid: var(--card-shift); }
+.arcadia[m-page-slides]:is(.look-side, .look-lid):not([m-sidebar-fixed]) { --k-slid: calc(var(--card-shift) + var(--m-library-more, 0px)); }
 .arcadia.look-side[m-page-slides]:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed]) .margin-sidebar > .side { transform: translateX(var(--card-shift)); }
 .arcadia.look-side[data-side="right"][m-page-slides]:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed]) .margin-sidebar > .side { transform: translateX(calc(-1 * var(--card-shift))); }
 .arcadia:is(.look-side, .look-lid)[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > :is(.side, .lid) { translate: var(--m-library-offset, none); }
@@ -111,4 +111,4 @@
 .arcadia.look.look-strip:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip,
 .arcadia.look:is(.look-side, .look-lid):is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > :is(.side, .lid),
 .arcadia.look.look-foot:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar,
-.arcadia.look.look-bar:is(.look-foot, .look-side):is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar > :is(.top, .address-bar) { opacity: 1; visibility: visible; }
+.arcadia.look.look-bar:is(.look-foot, .look-side):is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar > :is(.top, .address-bar) { opacity: var(--bars, 1); visibility: visible; }

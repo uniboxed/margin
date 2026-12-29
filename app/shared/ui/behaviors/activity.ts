@@ -6,6 +6,11 @@ import { easelLink } from '../easel-art.ts';
 import { checkIconUrl } from '../sanitize.ts';
 import * as V from '../../../../extension/shared/view.ts';
 import type { State } from '../../../../types/margin';
+import { drawMark } from '../look-marks.ts';
+import { LIBRARY_SHAPES } from '../library-shapes.ts';
+import { dayLabel, daysAgo, noResults } from '../view-model.ts';
+import { listKeys, type ListKeys } from './list-keys.ts';
+import type { LibraryPart } from './library-panels.ts';
 import { downloadWords, fileSize, progressBar, PROGRESS_STYLE, type Download } from './downloads.ts';
 
 type Activity = { kind: string, title: string, at: number, url?: string, id?: string, size?: number };
@@ -31,33 +36,35 @@ section{flex:1;min-height:0;overflow:auto;padding:0 12px 12px}
 .row>button:first-child{flex:1;min-width:0;gap:12px;justify-content:flex-start;text-align:left;padding:10px}
 .row>button+button{position:absolute;right:6px;display:none;padding:6px;min-height:30px}
 .row:is(:hover,:focus-within)>button+button{display:inline-flex}
-.row:is(:hover,:focus-within)>button:not(:last-child){background:var(--m-line);padding-right:44px}
+.row:is(:hover,:focus-within)>button:not(:last-child){background:var(--m-line)}
+.row:is(:hover,:focus-within)>button:not(:last-child)>span{padding-right:32px}
 .row .bar{margin-top:6px}
 strong,small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 span{flex:1;min-width:0}
+small i{font-style:inherit}
+.row b svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
 b{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:var(--m-r);background:color-mix(in srgb,var(--m-tint) 38%,var(--m-surface));font-size:18px}
 h3{font-size:12px;margin:16px 10px 6px;opacity:.86}
 p{margin:15% 20px;text-align:center}
 footer{border-top:var(--m-edge)}
 dialog.docked[open]{display:flex;position:absolute;inset:0;margin:0;background:none;padding:0;color:inherit;--m-line:color-mix(in srgb,currentColor 11%,transparent)}
 .docked main{width:100%;height:100%;border:0;background:none;border-radius:0;box-shadow:none}
-dialog.docked header,dialog.docked nav{background:none;box-shadow:none;padding:9px 10px;gap:4px;border:0}
-.docked header strong{flex:1;font-size:17px;letter-spacing:-.4px;padding-left:6px}
-.docked header input{flex:1 0 100%;min-width:0;background:color-mix(in srgb,currentColor 8%,transparent);border:0;font-weight:400;padding:9px 12px}
-.docked header input::placeholder{color:light-dark(color-mix(in srgb,currentColor 74%,transparent),color-mix(in srgb,currentColor 94%,transparent));opacity:1}
-.docked header input:focus-visible{outline:1.5px solid color-mix(in srgb,currentColor 26%,transparent);outline-offset:-1px}
-.docked section{padding:0 8px;overscroll-behavior:contain}
-.docked .row>button:first-child{font-size:14px;gap:10px;padding:9px}
-.docked section strong{font-weight:540}
-.docked section small{margin-top:2px}
-.docked b{width:29px;height:31px;font-weight:500;border-radius:8px;background:var(--m-line)}
-.docked h3{margin:12px 8px 3px}
-.docked :is(header,nav,footer) button{font-size:12px;min-height:27px;padding:5px 7px}
+dialog.docked nav{background:none;box-shadow:none;gap:4px;border:0;flex-wrap:nowrap;padding:6px 9px 0}
+.docked nav small{flex:1 1 0;min-width:0}
+.docked nav button{flex:none;white-space:nowrap}
+.docked section{padding:0 8px 12px;overscroll-behavior:contain}
+.docked .row>button:first-child{min-height:56px;gap:8px;padding:0 9px 0 8px;font-size:14px;font-weight:400;line-height:17px}
+.docked .row strong{font-weight:inherit}
+.docked :is(h3,section small){color:var(--own-note,color-mix(in srgb,currentColor 86%,transparent));opacity:1}
+.docked section small{margin-top:2px;line-height:15px}
+.docked b{width:28px;height:28px;font-weight:500;border-radius:8px;background:var(--m-line)}
+.docked h3{display:flex;align-items:center;height:28px;margin:0;padding:0 4px;font-weight:600}
+.docked :is(nav,footer) button{font-size:12px;min-height:27px;padding:5px 7px}
 .docked footer{padding:9px;gap:2px}
 .docked footer output{display:block;flex-basis:100%;padding:4px 7px}
-.docked nav small{min-width:55px}
 .docked output:empty{display:none}
-.docked nav{order:1}
+.docked footer>.more{order:1;margin-left:auto;padding:5px 9px;letter-spacing:1px}
+.docked .off{visibility:hidden}
 .visit{position:relative}
 .visit>button{width:100%;justify-content:flex-start;gap:12px;padding:8px 44px 8px 10px;text-align:left}
 .visit>.remove{position:absolute;right:8px;top:50%;translate:0 -50%;justify-content:center;width:28px;height:28px;min-height:0;padding:0;font-size:13px;opacity:0}
@@ -67,7 +74,7 @@ dialog.docked header,dialog.docked nav{background:none;box-shadow:none;padding:9
 .docked main{overflow:auto}
 .docked section{min-height:92px}
 [hidden]{display:none}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px;padding:0 2px 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(112px,calc(50% - 6px)),1fr));gap:6px;padding:0 0 8px}
 .grid>button{position:relative;display:block;aspect-ratio:1;width:100%;min-height:0;padding:0;border:0;border-radius:9px;overflow:hidden;background:var(--m-line,color-mix(in srgb,currentColor 11%,transparent))}
 .grid>button:focus-visible{outline:2px solid var(--accent,#2876dc);outline-offset:1px}
 .grid img{display:block;width:100%;height:100%;object-fit:cover}
@@ -78,18 +85,23 @@ dialog.docked header,dialog.docked nav{background:none;box-shadow:none;padding:9
 .empty small{white-space:normal;margin-bottom:14px}
 .empty button{margin:0 auto 6px;display:flex}
 .empty button:not(.primary){font-size:12px;opacity:.9}
+.empty svg{display:block;width:42px;height:42px;margin:0 auto 14px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;opacity:.72}
+.docked .empty{box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100%;margin:0;padding:20px;text-wrap:balance}
+.docked .empty button{margin:0 0 6px}
 .note{display:flex;align-items:center;gap:8px;margin:4px 2px 8px;padding:9px 11px;border-radius:9px;background:var(--m-line);font-size:12px;line-height:1.35}
 .note button{flex:none;font-size:12px;min-height:26px;padding:4px 8px;background:var(--m-surface)}
 `;
+
+const PICTURE = 'M4 5h16v14H4zM5 18l5-6 4 4 2-2 3.5 3.5M15 9a1 1 0 1 1 2 0 1 1 0 1 1-2 0';
 
 export function installActivity(rt: Rt) {
   let close: (() => void) | null = null, docked = false; // (the open one is the Library's own)
   // The last list of the folders' pictures, and their thumbnails: shown at once, the folders read again behind it.
   const kept = { pictures: null as Media[] | null, refused: [] as string[], thumbs: new Map<string, string>() };
   const { doc, win } = rt;
-  const dock = (downloads: boolean, node: HTMLElement) => { let field: HTMLInputElement | null = null; open(downloads, node, (f) => { field = f; }); return field; };
+  const dock = (downloads: boolean, node: HTMLElement) => { let part: LibraryPart | null = null; open(downloads, node, (p) => { part = p; }); return part; };
   /** `visits`: every page visited (View History), beside the media and the downloads. */
-  function open(downloads: boolean, dock?: HTMLElement, drawn?: (search: HTMLInputElement) => void, visits = false, query = '') {
+  function open(downloads: boolean, dock?: HTMLElement, drawn?: (part: LibraryPart) => void, visits = false, query = '') {
     if (close && docked && !dock) close();
     if (close || rt.behaviors.easels.busy() || rt.behaviors.boosts.busy()) return false;
     rt.behaviors.menus.close();
@@ -100,7 +112,8 @@ export function installActivity(rt: Rt) {
       return node;
     };
     const host = el('div');
-    host.setAttribute('data-activity', '');
+    // (Which of the Library's it is, for a theme with a picture of each.)
+    host.setAttribute('data-activity', dock ? (downloads ? 'downloads' : 'media') : '');
     const shadow = panelRoot(host, rt, 'activity', style);
     const dialog = el('dialog');
     panelTheme(dialog, rt.themeInfo, rt.state?.settings);
@@ -108,6 +121,9 @@ export function installActivity(rt: Rt) {
     followAppearance(dialog, rt);
     const main = el('main'), header = el('header'), nav = el('nav'), footer = el('footer'), list = el('section');
     const search = el('input'), status = el('output'), folder = el('small');
+    // (In the Library the search is the theme's own field, over every section: ui/behaviors/ends.ts.)
+    const typed = () => (dock ? String(rt.ui.library?.query ?? '') : search.value).trim();
+    const field = () => (dock ? rt.view.input('library-search') as HTMLInputElement | null : search);
     const folders = !!rt.host.platform.features?.mediaFolders;
     let files: Activity[] = [], rows: Activity[] = [];
     let version = 0, timer = 0, filter = 'all', off = false, loadingFiles = false;
@@ -146,7 +162,7 @@ export function installActivity(rt: Rt) {
       const ticket = ++version;
       const res = await send('media', p);
       if (ticket !== version || !host.isConnected) return;
-      if (!res) { status.textContent = 'Couldn’t read your folders. Try Refresh.'; if (!pictures) list.replaceChildren(); return; }
+      if (!res) { if (!pictures) list.replaceChildren(hint('Couldn’t read your folders', '', button('Try Again', () => void readMedia()))); return; }
       mediaAllowed = res.allowed === true;
       const same = JSON.stringify(res.rows) === JSON.stringify(pictures) && !!list.querySelector('.grid');
       pictures = Array.isArray(res.rows) ? res.rows : [];
@@ -158,10 +174,30 @@ export function installActivity(rt: Rt) {
     }
     function sayMedia() {
       status.textContent = '';
-      folder.textContent = !mediaAllowed ? '' : !pictures ? 'Desktop, Documents and Downloads' : pictures.length + (pictures.length === 1 ? ' picture or video' : ' pictures and videos');
+      folder.textContent = !mediaAllowed ? '' : !pictures ? 'Desktop, Documents and Downloads' : pictures.length + (pictures.length === 1 ? ' item' : ' items');
       rt.view.help(folder, 'From Desktop, Documents and Downloads');
-      nav.hidden = !mediaAllowed;
       forget.hidden = !mediaAllowed;
+      arrange();
+    }
+    // In the Library what shows is what's of use now: no filter where there's nothing yet to look through (its room is
+    // kept: nothing moves as it comes), and the folder's own row behind the foot's •••.
+    function arrange() {
+      const about = mediaMode ? mediaAllowed : downloads && folders && filter !== 'pages' && shows === 'yes';
+      if (!dock) { nav.hidden = mediaMode ? !mediaAllowed : !folders || visits || shows === 'ask' || shows === null; return; }
+      footer.classList.toggle('off', mediaMode && !mediaAllowed);
+      more.hidden = !about;
+      nav.hidden = !about || more.getAttribute('aria-expanded') !== 'true';
+    }
+    // Nothing to list, and why.
+    function hint(title: string, text: string, ...buttons: HTMLElement[]) {
+      const box = el('div');
+      box.className = 'empty';
+      const its = downloads ? 'downloads' : 'media';
+      box.append(drawMark(doc, rt.themeInfo.marks, 'panel', its) ?? shape(LIBRARY_SHAPES[its]));
+      if (title) box.append(el('strong', title));
+      if (text) box.append(el('small', text));
+      box.append(...buttons);
+      return box;
     }
     // (macOS asks once; after a Don't Allow only System Settings changes it.)
     function refusedNote(names: string[]) {
@@ -170,25 +206,35 @@ export function installActivity(rt: Rt) {
       note.append(el('span', 'macOS isn’t letting Margin read ' + list + '.'), button('Open System Settings', () => void send('folderPrivacy', {})));
       return note;
     }
+    // Nothing found, said as the archive says it.
+    const nothing = () => { const box = hint('', noResults(typed())); box.classList.add('none'); return box; };
+    // The list drawn anew. What has the keys in it keeps them: the same button of the same row, else of the one in its place.
+    function put(...nodes: Node[]) {
+      const rowsIn = () => [...list.querySelectorAll<HTMLElement>('[data-key]')], buttons = (row: HTMLElement) => (row.matches('button') ? [row] : [...row.querySelectorAll<HTMLElement>('button')]);
+      const at = shadow.activeElement as HTMLElement | null, row = at && list.contains(at) ? at.closest<HTMLElement>('[data-key]') : null;
+      const place = row ? rowsIn().indexOf(row) : -1, which = row ? buttons(row).indexOf(at!) : -1, top = list.scrollTop;
+      list.replaceChildren(...nodes);
+      list.scrollTop = top;
+      if (!row) return;
+      const now = rowsIn(), to = now.find((r) => r.dataset.key === row.dataset.key) ?? now[Math.min(place, now.length - 1)];
+      (to ? buttons(to)[which] ?? buttons(to)[0] : field())?.focus({ preventScroll: true });
+    }
     function drawMedia() {
       seen.disconnect();
-      const query = search.value.trim().toLowerCase();
+      const query = typed().toLowerCase();
       const result = doc.createDocumentFragment();
       if (mediaAllowed && kept.refused.length) result.append(refusedNote(kept.refused));
       if (!mediaAllowed) {
-        const box = el('div');
-        box.className = 'empty';
-        const allow = button('Show Media from These Folders', () => void readMedia({ allow: true }));
+        const allow = button('Show My Media', () => void readMedia({ allow: true }));
         allow.className = 'primary';
-        box.append(el('strong', 'Nothing here yet!'), el('small', 'Save media to your Documents, Desktop, and Download Folders to see them here.'), allow);
-        list.replaceChildren(box);
+        put(hint('Your pictures and videos, here', 'See what’s in your Desktop, Documents and Downloads folders, the newest first.', allow));
         return;
       }
       const found = (pictures ?? []).filter(m => (filter === 'all' || (filter === 'images' ? m.kind === 'image' : m.kind === 'video'))
         && m.title.toLowerCase().includes(query));
       let previous = '', grid: HTMLElement | null = null;
       for (const m of found) {
-        const day = new Date(m.at).toLocaleDateString(undefined, { dateStyle: 'medium' });
+        const day = dayLabel(m.at, Date.now());
         if (day !== previous || !grid) {
           result.append(el('h3', day));
           grid = el('div');
@@ -201,9 +247,10 @@ export function installActivity(rt: Rt) {
         // (Opened in its app; with ⌘, shown in the Finder.)
         tile.onclick = async (e) => {
           const res = await send('media', e.metaKey ? { reveal: m.id } : { open: m.id });
-          if (!res?.ok) status.textContent = 'File unavailable. Refresh the list.';
+          // (Said once the folders are read again: the reading says how many there are.)
+          if (!res?.ok) { await readMedia(); status.textContent = 'That file isn’t there any more.'; }
         };
-        tile.dataset.id = m.id;
+        tile.dataset.id = tile.dataset.key = m.id;
         tile.setAttribute('aria-label', m.title + (m.kind === 'video' ? ', video' : ''));
         rt.view.help(tile, m.title);
         const known = thumbs.get(m.id);
@@ -213,14 +260,9 @@ export function installActivity(rt: Rt) {
         if (m.local && !known) seen.observe(tile);
         grid!.append(tile);
       }
-      if (!found.length && kept.refused.length < 3) {
-        const box = el('div');
-        box.className = 'empty';
-        box.append(el('strong', query || filter !== 'all' ? 'No matches' : 'Nothing here yet!'),
-          el('small', query || filter !== 'all' ? '' : 'Save media to your Documents, Desktop, and Download Folders to see them here.'));
-        result.append(box);
-      }
-      list.replaceChildren(result);
+      if (!found.length && kept.refused.length < 3) result.append(query ? nothing() : filter !== 'all' ? hint(filter === 'images' ? 'No pictures' : 'No videos', '')
+        : hint('Nothing here yet!', 'Pictures and videos in your Desktop, Documents and Downloads folders show here.'));
+      put(result);
     }
     const send = async (type: string, payload: object) => {
       try { return await rt.host.send(type, payload); } catch { return null; }
@@ -229,6 +271,7 @@ export function installActivity(rt: Rt) {
       win.clearTimeout(timer);
       win.clearTimeout(thumbTimer);
       seen.disconnect();
+      win.removeEventListener('focus', again);
       unfollow();
       version++;
       if (!dock) dialog.close();
@@ -248,6 +291,19 @@ export function installActivity(rt: Rt) {
     rt.view.help(choose, 'Choose another folder');
     const forget = button('Stop Showing', () => void (mediaMode ? readMedia({ forget: true }) : refreshFiles({ forget: true })));
     const refresh = button('Refresh', () => { void read(); void refreshFiles({}); });
+    const more = button('•••', () => { more.setAttribute('aria-expanded', String(more.getAttribute('aria-expanded') !== 'true')); arrange(); });
+    more.className = 'more';
+    more.setAttribute('aria-label', 'Folder options');
+    more.setAttribute('aria-expanded', 'false');
+    rt.view.help(more, 'Folder options');
+    // In the Library the list keeps itself right: read again as its window or the pointer comes back to it.
+    let readAt = 0;
+    const again = () => {
+      if (Date.now() - readAt < 2000) return;
+      readAt = Date.now();
+      void read();
+      void refreshFiles({});
+    };
     const done = button('Done', dismiss);
     done.className = 'primary';
     header.append(visited, media, saved, search, done);
@@ -256,7 +312,7 @@ export function installActivity(rt: Rt) {
     search.type = 'search';
     // Today and yesterday by name, a day before them by its date.
     function dayName(date: Date) {
-      const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(date).setHours(0, 0, 0, 0)) / 86_400_000);
+      const days = daysAgo(date.getTime(), Date.now());
       return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
     }
     // A page visited: opened in a new tab (behind with ⌘), or deleted from the history as the command bar's ✕ does.
@@ -295,13 +351,25 @@ export function installActivity(rt: Rt) {
       line.append(b, remove);
       return line;
     }
-    const glyphs: Record<string, string> = { video:'▶', audio:'♫', music:'♫', movie:'▶', image:'▧', request:'↓' };
+    // (The look's own icons where it has them.)
+    const KINDS: Record<string, [string, string]> = {
+      video: ['play', 'M8 5.5v13l10.5-6.5z'], audio: ['sound', 'M9 17.5V6l10-2v11.5M9 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM19 15.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z'],
+      image: ['photo', PICTURE], request: ['downloads', LIBRARY_SHAPES.downloads], file: ['note', 'M7 3h7l5 5v11q0 2-2 2H7q-2 0-2-2V5q0-2 2-2ZM14 3v5h5'],
+    };
+    const kindIcon = (kind: string) => {
+      const [name, d] = KINDS[kind === 'music' ? 'audio' : kind === 'movie' ? 'video' : kind] ?? KINDS.file;
+      return drawMark(doc, rt.themeInfo.marks, 'panel', name) ?? shape(d);
+    };
     // One row: what pressing it does, and for a file a button beside it that shows it in the Finder (as ⌘ does).
-    function rowOf(kind: string, title: string, detail: string, help: string, run: (e: MouseEvent) => void) {
-      const row = el('div'), b = el('button'), text = el('span'), glyph = el('b', glyphs[kind] ?? '▤');
+    function rowOf(kind: string, title: string, detail: string, help: string, run: (e: MouseEvent) => void, id = false) {
+      const row = el('div'), b = el('button'), text = el('span'), glyph = el('b');
+      glyph.append(kindIcon(kind));
       row.className = 'row';
       b.onclick = run;
-      text.append(el('strong', title), el('small', detail));
+      const small = el('small', detail), cut = detail.indexOf(' · ');
+      // (Its size apart, for a theme with one line to a row and no room for it.)
+      if (id && cut > 0) { const size = el('i', detail.slice(0, cut + 3)); small.replaceChildren(size, detail.slice(cut + 3)); }
+      text.append(el('strong', title), small);
       glyph.setAttribute('aria-hidden', 'true');
       b.append(glyph, text);
       rt.view.help(b, help);
@@ -315,6 +383,7 @@ export function installActivity(rt: Rt) {
     const comingRow = (d: Download) => {
       const row = rowOf('request', d.title || 'Downloading…', downloadWords(d), d.title || 'Downloading', () => {});
       row.dataset.coming = d.id;
+      row.dataset.key = 'coming ' + d.id;
       const b = row.querySelector('button')!;
       b.disabled = true;
       b.style.opacity = '1';
@@ -325,7 +394,7 @@ export function installActivity(rt: Rt) {
     // What's coming, on top: moved on in place, the list read again as one is done.
     const unfollow = rt.behaviors.downloads.follow(() => {
       if (!downloads || !folders || filter !== 'all' || shows === null) return;
-      const query = shows === 'yes' ? search.value.trim().toLowerCase() : '';
+      const query = shows === 'yes' ? typed().toLowerCase() : '';
       const now = coming().filter(d => d.title.toLowerCase().includes(query)), drawn = [...list.querySelectorAll<HTMLElement>('[data-coming]')];
       if (now.map(d => d.id).join() !== drawn.map(r => r.dataset.coming).join()) {
         draw();
@@ -339,77 +408,83 @@ export function installActivity(rt: Rt) {
       });
     });
     function draw() {
-      if (mediaMode) return drawMedia();
+      // The first read still has to say whether to ask. It will use whatever was typed meanwhile.
+      if (mediaMode) { if (pictures) drawMedia(); return; }
       const pages = !folders || !downloads || filter === 'pages';
-      const query = search.value.trim().toLowerCase();
+      const query = typed().toLowerCase();
       if (!visits && !pages && shows === null) return; // (being read)
       if (!visits && !pages && shows !== 'yes') return drawAsk();
       // (What history found is by the core, a page's address too: a page visited isn't asked for again here.)
       const found = visits ? [...rows] : (pages ? rows : files).filter(r => `${r.title} ${r.url ?? ''}`.toLowerCase().includes(query))
         .filter(r => downloads || filter === 'all' || (filter === 'video' ? ['video','movie'].includes(r.kind) : ['audio','music'].includes(r.kind)));
-      found
-        .sort((a,b) => b.at - a.at);
+      found.sort((a,b) => b.at - a.at);
       const result = doc.createDocumentFragment();
       const now = pages ? [] : coming().filter(d => d.title.toLowerCase().includes(query));
       if (now.length) result.append(el('h3', 'Downloading'), ...now.map(comingRow));
+      const today = Date.now(), thisYear = new Date(today).getFullYear();
       let previous = '';
       for (const row of found) {
         const date = new Date(row.at);
-        const day = visits ? dayName(date) : date.toLocaleDateString(undefined, { dateStyle: 'medium' });
+        const day = visits ? dayName(date) : dayLabel(row.at, today);
         if (day !== previous) result.append(el('h3', day));
         previous = day;
         if (visits) { result.append(visit(row, date)); continue; }
-        const time = date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        // (Under Today and the days before it, its time; under weeks and months, its day.)
+        const old = daysAgo(row.at, today) >= 7, year = date.getFullYear() !== thisYear;
+        const time = old ? date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}) }) : date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
         const id = row.id;
         if (id) {
-          const line = rowOf(row.kind, row.title, fileSize(row.size ?? 0) + ' · ' + time, row.title, e => void file(id, e.metaKey));
+          const line = rowOf(row.kind, row.title, fileSize(row.size ?? 0) + ' · ' + time, row.title, e => void file(id, e.metaKey), true);
           const show = el('button');
           show.append(finder());
           show.setAttribute('aria-label', 'Show in Finder');
           rt.view.help(show, 'Show in Finder');
           show.onclick = () => void file(id, true);
           line.append(show);
+          line.dataset.key = id;
           result.append(line);
         } else {
           const site = new URL(row.url!).hostname;
-          result.append(rowOf(row.kind, row.title || site, (dock ? site : labels[row.kind] + ' · ' + site) + ' · ' + time, 'Preview page', () => {
+          const line = rowOf(row.kind, row.title || site, (dock ? site : labels[row.kind] + ' · ' + site) + ' · ' + time, 'Preview page', () => {
             const url = easelLink(row.url ?? '');
             if (url) { if (dock) rt.behaviors.ends.closeLibrary(); else dismiss(); rt.behaviors.card.openAt({ url }); }
-          }));
+          });
+          line.dataset.key = row.at + ' ' + row.url;
+          result.append(line);
         }
       }
-      if (!found.length && !now.length) {
-        const box = el('div');
-        box.className = 'empty';
-        const [title, text] = query ? ['No matches', ''] : pages && off ? ['Nothing here yet!', 'Keep history is off in Settings, so Margin doesn’t remember these pages.']
+      if (!found.length && !now.length && query) result.append(nothing());
+      else if (!found.length && !now.length) {
+        const [title, text] = pages && off ? ['Nothing here yet!', 'Keep history is off in Settings, so Margin doesn’t remember these pages.']
           : visits ? ['Nothing here yet!', 'Pages you visit will appear here.'] : !downloads ? ['Nothing here yet!', 'Pages playing video or audio will appear here.']
           : pages ? ['Nothing here yet!', 'Pages you download a file from will appear here.'] : ['Nothing here yet!', 'Come back after you’ve found some cool stuff to save.'];
-        box.append(el('strong', title), el('small', text));
-        result.append(box);
+        result.append(hint(title, text));
       }
-      const top = list.scrollTop;
-      list.replaceChildren(result);
-      list.scrollTop = top;
+      put(result);
     }
     // No folder shown yet, or one Margin can't read: what to do about it.
     function drawAsk() {
-      const box = el('div');
-      box.className = 'empty';
       const main = (label: string, run: () => void) => { const b = button(label, run); b.className = 'primary'; return b; };
       const other = button('Choose Another Folder…', () => void refreshFiles({ choose: true }));
-      if (shows === 'refused') box.append(el('strong', 'Margin can’t see your downloads'), el('small', 'macOS isn’t letting Margin read this folder. Turn it on for Margin in System Settings, under Files & Folders.'),
-        main('Open System Settings', () => void send('folderPrivacy', {})), other);
-      else if (shows === 'missing') box.append(el('strong', 'That folder isn’t there'), el('small', 'It may have been moved, or be on a disk that isn’t connected.'), main('Show My Downloads', () => void refreshFiles({ allow: true })), other);
-      else box.append(el('strong', 'Your downloads, here'), el('small', 'See your Downloads folder in the Library, and each download as it comes in.'), main('Show My Downloads', () => void refreshFiles({ allow: true })), other);
-      list.replaceChildren(...coming().map(comingRow), box);
+      const stop = dock ? [button('Stop Showing', () => void refreshFiles({ forget: true }))] : []; // (else it's in the folder's row)
+      const box = shows === 'refused' ? hint('Margin can’t see your downloads', 'macOS isn’t letting Margin read this folder. Turn it on for Margin in System Settings, under Files & Folders.',
+        main('Open System Settings', () => void send('folderPrivacy', {})), other, ...stop)
+        : shows === 'missing' ? hint('That folder isn’t there', 'It may have been moved, or be on a disk that isn’t connected.', main('Show My Downloads', () => void refreshFiles({ allow: true })), other, ...stop)
+        : hint('Your downloads, here', 'See your Downloads folder in the Library, and each download as it comes in.', main('Show My Downloads', () => void refreshFiles({ allow: true })), other);
+      put(...coming().map(comingRow), box);
     }
-    const finder = () => {
+    function shape(d: string) {
       const ns = 'http://www.w3.org/2000/svg', svg = doc.createElementNS(ns, 'svg'), path = doc.createElementNS(ns, 'path');
       svg.setAttribute('viewBox', '0 0 24 24');
       svg.setAttribute('aria-hidden', 'true');
-      svg.setAttribute('style', 'width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round');
-      path.setAttribute('d', 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM15.2 15.2 20 20');
+      path.setAttribute('d', d);
       svg.append(path);
+      return svg;
+    }
+    // (Where the file is: its folder.)
+    const finder = () => {
+      const own = drawMark(doc, rt.themeInfo.marks, 'panel', 'folder'), svg = own ?? shape('M3.5 18V6.5Q3.5 5 5 5h4.2q.6 0 1 .4l1.6 1.7H19q1.5 0 1.5 1.5V18q0 1.5-1.5 1.5H5Q3.5 19.5 3.5 18Z');
+      svg.setAttribute('style', own ? 'width:16px;height:16px' : 'width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round');
       return svg;
     };
     async function refreshFiles(p: Record<string, boolean>) {
@@ -418,28 +493,29 @@ export function installActivity(rt: Rt) {
       const res = await send('downloads', p);
       loadingFiles = choose.disabled = forget.disabled = false;
       if (!host.isConnected) return;
+      const had = JSON.stringify([shows, files]);
       files = Array.isArray(res?.rows) ? res.rows : [];
       shows = !res || res.allowed !== true ? 'ask' : res.error === 'refused' ? 'refused' : res.error ? 'missing' : 'yes';
       for (const item of Array.isArray(res?.running) ? res.running : []) rt.behaviors.downloads.receive(item);
       if (mediaMode) return;
       sayFolder(res?.folder);
-      draw();
+      if (filter !== 'pages' && had !== JSON.stringify([shows, files])) draw(); // (else what's under the pointer stays as it is)
     }
     let folderName = '';
     function sayFolder(name?: unknown) {
       if (typeof name === 'string') folderName = name;
-      folder.textContent = shows === 'yes' ? folderName + ' · ' + files.length + (files.length === 1 ? ' file' : ' files') : '';
+      folder.textContent = shows === 'yes' ? folderName : '';
       folder.removeAttribute('data-help');
       choose.hidden = shows !== 'yes';
       forget.hidden = shows !== 'yes' && shows !== 'refused' && shows !== 'missing';
-      nav.hidden = !folders || shows === 'ask' || shows === null;
       status.textContent = '';
+      arrange();
     }
     async function read() {
       if (mediaMode) return readMedia();
       if (downloads && folders && filter !== 'pages') return;
       const ticket = ++version;
-      const answer = await send('history.activity', { kind: visits ? 'pages' : downloads ? 'downloads' : 'media', query: search.value });
+      const answer = await send('history.activity', { kind: visits ? 'pages' : downloads ? 'downloads' : 'media', query: typed() });
       if (ticket !== version || !host.isConnected) return;
       rows = Array.isArray(answer?.rows) ? answer.rows.filter((r: Activity) => !!easelLink(r.url ?? '')) : [];
       off = !!answer?.off;
@@ -455,15 +531,16 @@ export function installActivity(rt: Rt) {
       filter = 'all';
       seen.disconnect();
       choose.hidden = mediaMode;
-      nav.hidden = !folders || all;
+      readAt = Date.now();
       rows = [];
       search.value = query;
-      search.placeholder = visits ? 'Search history' : downloads ? 'Search downloads' : 'Search media';
-      search.setAttribute('aria-label', search.placeholder);
+      const over = visits ? 'history' : downloads ? 'downloads' : 'media';
+      search.setAttribute('aria-label', 'Search ' + over);
+      search.placeholder = 'Search ' + over;
       visited.setAttribute('aria-pressed', String(visits));
       media.setAttribute('aria-pressed', String(!downloads && !visits));
       saved.setAttribute('aria-pressed', String(downloads));
-      const filters: [string, string][] = visits ? [] : downloads ? (folders ? [['all', 'Files'], ['pages', 'Pages You Downloaded From']] : [])
+      const filters: [string, string][] = visits ? [] : downloads ? (folders ? [['all', 'Files'], ['pages', 'Pages']] : [])
         : mediaMode ? [['all', 'All'], ['images', 'Images'], ['videos', 'Videos']] : [['all', 'All'], ['video', 'Video'], ['audio', 'Audio']];
       footer.replaceChildren(...filters.map(([f, label]) => {
         const b = button(label, () => {
@@ -473,15 +550,18 @@ export function installActivity(rt: Rt) {
           if (downloads && f === 'pages') void read(); else draw();
         });
         b.setAttribute('aria-pressed', String(filter === f));
+        if (f === 'pages') rt.view.help(b, 'Pages you downloaded from');
         return b;
-      }), ...(dock ? [] : [refresh]), status);
+      }), dock ? more : refresh, status);
+      arrange();
       if (mediaMode && pictures) { sayMedia(); drawMedia(); } else list.replaceChildren(el('p', 'Loading…'));
       if (downloads && folders) { sayFolder(); void refreshFiles({}); } else void read();
     }
-    search.oninput = () => {
+    const look = () => {
       if (mediaMode || (downloads && folders && filter !== 'pages')) return draw(); // (the list as read: only what shows changes)
       version++; win.clearTimeout(timer); timer = win.setTimeout(read, 100);
     };
+    search.oninput = look;
     close = dismiss;
     dialog.oncancel = e => { e.preventDefault(); dismiss(); };
     dialog.onkeydown = e => e.stopPropagation();
@@ -490,17 +570,21 @@ export function installActivity(rt: Rt) {
     dialog.append(main);
     shadow.append(dialog);
     if (dock) {
-      header.replaceChildren(el('strong', downloads ? 'Downloads' : 'Media'), refresh, search);
+      main.replaceChildren(list, nav, footer);
+      const keys: ListKeys = { rows: () => [...list.querySelectorAll<HTMLElement>('.row>button:first-child:enabled,.grid>button')] };
+      drawn?.({ keys, look: () => { look(); list.scrollTop = 0; } });
+      main.onpointerenter = again;
+      win.addEventListener('focus', again);
       dialog.setAttribute('open', '');
       dialog.className = 'docked';
       host.style.display = 'contents';
       dock.append(host);
       dialog.onkeydown = e => {
         e.stopPropagation();
+        if (listKeys(e, field(), keys)) return;
         if (e.key !== 'Escape' || e.isComposing) return;
         e.preventDefault();
-        if (search.value) { win.clearTimeout(timer); search.value = ''; draw(); void read(); }
-        else rt.dispatch('library.close', undefined, 'behavior');
+        rt.behaviors.ends.back();
       };
     } else {
       placePanel(host, rt);
@@ -508,7 +592,6 @@ export function installActivity(rt: Rt) {
       rt.panelChanged();
     }
     docked = !!dock;
-    drawn?.(search);
     switchTo(downloads, visits, query);
     if (!dock) search.focus();
     return true;

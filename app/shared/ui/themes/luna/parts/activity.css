@@ -13,6 +13,7 @@
   .grid { gap: 8px; }
   .grid > button { border: 1px solid light-dark(#c4c1ae, #55679c); border-radius: 0; background: var(--x-paper); padding: 3px; }
   .grid > button:hover { border-color: light-dark(#316ac5, #9dbcff); box-shadow: 0 0 0 1px light-dark(#316ac5, #9dbcff); }
+  .empty svg { width: 56px; height: 56px; margin: 0 0 8px; opacity: 1; }
   .empty strong { color: light-dark(#0b3f9c, #b9ceff); font: 700 17px/1.2 var(--caption-font); letter-spacing: 0; }
   .empty small { color: var(--x-dim); opacity: 1; }
   .empty button { opacity: 1; }
@@ -20,9 +21,12 @@
   dialog:not(.docked) .ui-bar { flex-wrap: wrap; height: auto; min-height: 0; gap: 5px 4px; padding: 0 7px 5px; background: var(--x-title) no-repeat 0 0 / 100% 28px, var(--x-face); box-shadow: var(--x-title-edge), inset 0 -1px var(--x-line); color: var(--x-ink); font: 12px var(--k-font); text-shadow: none; }
   dialog:not(.docked) .ui-title { flex: 1 0 100%; color: #fff; font: 700 14px/28px var(--caption-font); text-shadow: var(--x-etch); }
   .docked .ui-window { border: 0; border-radius: 0; background: none; box-shadow: none; }
-  .docked .ui-bar { height: auto; padding: 0 0 6px; gap: 6px; background: none; box-shadow: none; color: var(--x-ink); font: 700 13px/26px var(--k-font); text-shadow: none; }
-  .docked .ui-title { padding-left: 2px; color: inherit; font: inherit; }
-  .docked .ui-field { padding: 0 6px 1px; border: 1px solid var(--x-field-edge); background: var(--x-field); }
+  .docked .ui-list { padding: 3px; }
+  .docked .ui-heading { height: 30px; margin: 0; padding: 5px 6px 0; }
+  .docked .grid { padding: 6px 4px 8px; }
+  .docked .ui-row { gap: 8px; min-height: 44px; padding: 0 6px 0 7px; font: 400 13px/17px var(--k-font); }
+  .docked .ui-row b { width: 22px; height: 22px; background: none; }
+  .docked .ui-row small { margin: 0; font-size: 11px; line-height: 15px; }
   .docked :is(nav, footer) { padding: 7px 0 0; border: 0; }
   .docked footer output { padding: 4px 2px 0; }
 }
