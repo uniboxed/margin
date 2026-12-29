@@ -80,6 +80,8 @@
 .arcadia.beos[m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { right: calc(var(--card-far) - var(--card-shift)); }
 .arcadia.beos[data-side="right"][m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: calc(var(--card-far) - var(--card-shift)); right: var(--card-left); }
 .arcadia.beos[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { --m-library-follow: 1; translate: var(--m-library-offset, none); }
+.arcadia.beos[m-library-over]:not([m-library-over="back"])[m-page-slides][m-library-swipe] .pane-heads { margin-bottom: calc(-1 * var(--m-library-tall, 0px)); translate: var(--m-library-offset, 0px) var(--lib-up) !important; }
+.arcadia.beos[m-library-over="back"][m-page-slides] .pane-heads { translate: round(calc(var(--m-library-x, 0px) * var(--lib-p)), 1px) round(calc(var(--m-library-y, 0px) * var(--lib-p)), 1px); }
 .arcadia.beos[m-library-clipped] .page::before { content: ""; position: absolute; inset: var(--m-library-clip); box-shadow: inherit; pointer-events: none; clip-path: inset(0 -100vw 0 100%); }
 .arcadia.beos[m-library-clipped][data-side="right"] .page::before { clip-path: inset(0 100% 0 -100vw); }
 .arcadia.beos[m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: var(--width); right: calc(var(--card-far) - var(--m-library-more, 0px)); transform: translateX(var(--card-shift)); }

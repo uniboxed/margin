@@ -1,6 +1,5 @@
 {
   "window": {
-    "[m-library-over]": "the page's rule for a slide has its room past the window's edge (--m-library-more) in every slide: none but then",
     "prefers-reduced-motion": "nothing in the window's own frame moves: tabs and stubs change in one frame",
     ".library-wide": "the Library's window over the whole desktop is drawn in library.css"
   },

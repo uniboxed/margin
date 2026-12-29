@@ -367,13 +367,6 @@ export function installSwipe(rt: Rt) {
   // frame, as it does once the Library has gone, and the Library slides off it (`back`, `ontoSidebar`). With the pointer
   // anywhere else it's put away as the Library begins to go, and nothing comes after it.
   let alone: { near: number, far: number, top: number, bottom: number, theme: string } | null = null; // the page's insets with the sidebar hidden, as last seen
-  function onSidebar() {
-    const at = rt.behaviors.peek?.kept()?.at;
-    if (!at) return true;
-    if (at.by === 'gone') return false;
-    const width = (view.marked('m-swipe', 'spaces')[0] as HTMLElement | undefined)?.offsetWidth ?? 0;
-    return (libEnd() < 0 ? at.x : container.clientWidth - at.x) <= width;
-  }
   function ontoSidebar(root: HTMLElement) {
     const shelf = root.querySelector<HTMLElement>('.library'), was = view.pageEl?.getBoundingClientRect();
     // (The Library as it is: what a theme says of its place goes by the sidebar that's docked for it.)
@@ -413,7 +406,10 @@ export function installSwipe(rt: Rt) {
       return;
     }
     const begins = !root.hasAttribute('m-library-swipe');
-    if (begins && s.libOpen && rt.behaviors.peek?.reason() === 'hover' && !onSidebar()) rt.behaviors.peek.hide();
+    if (begins && s.libOpen && rt.behaviors.peek?.reason() === 'hover') {
+      const width = (view.marked('m-swipe', 'spaces')[0] as HTMLElement | undefined)?.offsetWidth ?? 0;
+      if (!rt.behaviors.peek.overSidebar(width)) rt.behaviors.peek.hide();
+    }
     const under = begins ? sidebarUnder(rt.ui, rt.state) : 'open';
     if (under !== 'open' && !s.libOpen) { const at = edges(s); if (at) alone = { ...at, theme: rt.themeInfo.id }; }
     // (The page's place before the Library moves it: measured once, before its first progress, and before its rows are drawn, or

@@ -2757,10 +2757,10 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .arcadia[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: var(--lib-full); }
 /* (In Margin's own window the page slides with it, as for the Library (Tirth, 2026-11-26: "shift the tab content
    similarly"): its left at the panel's edge, what the panel leaves of the window showing, the rest past the window's edge.) */
-.arcadia[m-page-slides]:not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) { --card-shift: round(calc((var(--library-width) - var(--width) + (var(--lib-full) - var(--library-width)) * var(--lib-wide)) * var(--lib-p)), 1px); }
+.arcadia[m-page-slides]:not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) { --card-shift: round(calc((var(--library-width) - var(--width) + (var(--lib-full) - var(--library-width)) * var(--lib-wide)) * var(--lib-p) + var(--m-library-home, 0px) * (1 - var(--lib-p))), 1px); }
 /* (Opened from a hidden sidebar, or left for one (behaviors/swipe.ts `overPage`): the page moves from its place there and back,
    as wide as it is there; the sidebar, by its name for a look that draws its own, isn't seen meanwhile.) */
-.arcadia[m-library-over][m-library-swipe]:not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) { --bars: var(--lib-p); --card-shift: round(calc((var(--library-width) - var(--width) + (var(--lib-full) - var(--library-width)) * var(--lib-wide)) * var(--lib-p) + var(--m-library-home, 0px) * (1 - var(--lib-p))), 1px); }
+.arcadia[m-library-over][m-library-swipe]:not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) { --bars: var(--lib-p); }
 .arcadia[m-library-over][m-page-slides][m-library-swipe]:not([m-sidebar-fixed], [data-side="right"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { right: calc(var(--card-far) - var(--m-library-more, 0px)) !important; }
 .arcadia[data-side="right"][m-library-over][m-page-slides][m-library-swipe]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: calc(var(--card-far) - var(--m-library-more, 0px)) !important; }
 /* (Up to where it is without the bars a look's Library has over it, as tall all the way: its foot goes under the window's.) */

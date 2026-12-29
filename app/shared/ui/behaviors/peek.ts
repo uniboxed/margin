@@ -402,6 +402,8 @@ export function installPeek(rt: Rt, kept: PeekKept | null = null) {
     /** Out of peek without a delay (Keep open turned on or off). */
     reset,
     reason: () => reason,
+    /** Where the sidebar will stand when the Library slides off it. Its own box is out of sight until then. */
+    overSidebar: (width: number) => !!at && (atTop(at) || within(at, width)),
     /** For the runtime of the theme drawn next in this one's place; null: not out. */
     kept: (): PeekKept | null => (reason && rt.ui.sidebar === 'peek' ? { reason: reason === 'flash' || page ? 'hover' : reason, at, byTop, byKey } : null),
     busy: () => false,
