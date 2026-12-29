@@ -1,0 +1,80 @@
+/* The command bar: Raycast's window, 750 by 474, in the middle of the window. With nothing to list it's the search row alone,
+   as its compact mode. */
+.raycast .palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 55; }
+.raycast .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: transparent; }
+.raycast .palette { --row-h: 38px; --top: max(12px, calc(46% - 237px)); position: absolute; top: var(--top); left: calc(50% - var(--layer-left) / 2); transform: translateX(-50%); display: flex; flex-direction: column; width: min(750px, calc(100% + var(--layer-left) - 32px)); height: min(474px, calc(100% - var(--top) - 12px)); direction: ltr; border-radius: 26px; background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--k-shadow); color: var(--k-surface-fg); font: 500 13px/18px var(--k-font); user-select: none; -webkit-font-smoothing: antialiased; }
+.raycast .palette:not(:has(.result)) { height: 62px; }
+.raycast .palette .search { position: relative; flex: none; display: flex; align-items: center; gap: 13px; height: 62px; padding: 0 20px 0 19px; }
+.arcadia.raycast .palette .search-icon.k-i { flex: none; width: 21px; height: 21px; color: var(--k-surface-muted); }
+.raycast .palette .field-icon { flex: none; width: 22px; height: 22px; border-radius: 5px; }
+.raycast .palette .query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--k-surface-fg); caret-color: var(--accent); font: 400 18px/26px var(--k-font); letter-spacing: -.15px; }
+.raycast .palette .query::placeholder { color: var(--k-surface-muted); opacity: 1; }
+/* Searching one site, or the actions: its name on a chip before the words. */
+.raycast .palette .site-pill { flex: none; display: inline-flex; align-items: center; height: 28px; margin-left: -2px; padding: 0 10px; border-radius: 8px; background: color-mix(in srgb, var(--site) 78%, #000000); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 14%); color: #ffffff; font-size: 13px; font-weight: 600; white-space: nowrap; }
+@supports (color: oklch(from red l c h)) { .raycast .palette .site-pill { background: oklch(from var(--site) min(l, .5) c h); } }
+/* The list, and the action bar over its end. */
+.raycast .palette .results { flex: 1 1 auto; min-height: 0; padding: 0 8px 58px; overflow: hidden auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; scroll-padding: 34px 0 56px; border-radius: 0 0 26px 26px;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 72px), transparent calc(100% - 20px)); mask-image: linear-gradient(#000 calc(100% - 72px), transparent calc(100% - 20px)); }
+.raycast .palette .results::-webkit-scrollbar { display: none; }
+.raycast .palette:not(:has(.result)) :is(.results, .rc-foot) { display: none; }
+.raycast .palette .result-section { height: 30px; padding: 4px 11px 0; overflow: hidden; color: var(--k-surface-muted); font: 500 12px/24px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+.raycast .palette .result-section:not(.rc-first) { margin-top: 8px; }
+.raycast .palette .result { position: relative; display: flex; align-items: center; gap: 12px; height: var(--row-h); padding: 0 11px; border-radius: 10px; }
+.raycast .palette .result:hover { background: color-mix(in srgb, var(--k-select) 46%, transparent); }
+.raycast .palette .result[aria-selected="true"] { background: var(--k-select); }
+.raycast .palette .result:active { background: var(--k-press); }
+.raycast .palette .result.empty, .raycast .palette .result.empty:hover { justify-content: center; height: 100%; background: none; color: var(--k-surface-muted); }
+.raycast .palette .avatar { flex: none; width: 22px; height: 22px; }
+.raycast .palette img.avatar { border-radius: 5px; object-fit: contain; }
+.raycast .palette img.avatar.app { width: 26px; height: 26px; margin: 0 -2px; border-radius: 0; }
+.raycast .palette .avatar.letter { display: grid; place-items: center; border-radius: 5px; background: linear-gradient(rgb(255 255 255 / 20%), transparent), var(--letter-ground); color: #ffffff; font-size: 12px; font-weight: 600; line-height: 1; }
+.raycast .palette :is(.avatar.emoji, .avatar.search-glyph) { display: grid; place-items: center; font-size: 17px; line-height: 1; color: var(--k-surface-muted); }
+.arcadia.raycast .palette .search-glyph svg.k-i { width: 19px; height: 19px; }
+.raycast .palette .title { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.raycast .palette .detail { flex: 0 100 auto; min-width: 0; overflow: hidden; color: var(--k-surface-muted); font-weight: 400; white-space: nowrap; text-overflow: ellipsis; }
+.raycast .palette .spacer { flex: 1 0 0; margin-left: -12px; }
+.raycast .palette .badge { flex: none; max-width: 40%; overflow: hidden; color: var(--k-surface-muted); font-weight: 400; white-space: nowrap; text-overflow: ellipsis; }
+.raycast .palette .row-x { display: none; place-items: center; width: 24px; height: 24px; margin: 0 -4px 0 -4px; padding: 0; border-radius: 7px; background: none; color: var(--k-surface-muted); }
+.raycast .palette .result:is(:hover, [aria-selected="true"]) .row-x { display: grid; }
+.raycast .palette .row-x:hover { background: var(--k-select); color: var(--k-surface-fg); }
+.raycast .palette .row-x:active { background: var(--k-press); }
+.arcadia.raycast .palette .row-x svg.k-i { width: 14px; height: 14px; }
+/* One of Margin's commands: an extension's icon, its key beside its name, what it is at the end. */
+.raycast .rc-tile { --tile: #63636c; flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(rgb(255 255 255 / 24%), rgb(255 255 255 / 0%) 55%, rgb(0 0 0 / 16%)), var(--tile); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / 20%), 0 0 0 .5px rgb(0 0 0 / 22%); color: #ffffff; }
+.raycast .rc-tile img { width: 16px; height: 16px; }
+.raycast .rc-tile:is([data-glyph="pin"], [data-glyph="unpin"], [data-glyph="star"], [data-glyph="star-off"], [data-glyph="duplicate"], [data-glyph="copy"], [data-glyph="link"], [data-glyph="reload"], [data-glyph="back"], [data-glyph="forward"], [data-glyph="reset"], [data-glyph="mute"], [data-glyph="unmute"], [data-glyph="tabs"], [data-glyph="rename"]) { --tile: #2f74dd; }
+.raycast .rc-tile:is([data-glyph="space"], [data-glyph="space-new"], [data-glyph^="folder"], [data-glyph="move"], [data-glyph="collapse"], [data-glyph="expand"]) { --tile: #7a55e0; }
+.raycast .rc-tile:is([data-glyph="split"], [data-glyph="flip"], [data-glyph="close-pane"], [data-glyph="separate"], [data-glyph="sidebar"], [data-glyph="window"], [data-glyph="pip"], [data-glyph="quick-tab"]) { --tile: #17826a; }
+.raycast .rc-tile:is([data-glyph="boost"], [data-glyph="easel"], [data-glyph="appearance"], [data-glyph="themes"], [data-glyph="brief"]) { --tile: #c9542a; }
+.raycast .rc-tile:is([data-glyph="close"], [data-glyph="clear"]) { --tile: #cf3539; }
+.raycast .palette .cmd-title { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.raycast .palette .cmd-words { flex: none; }
+.raycast .palette .cmd-chip { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 5px; min-width: 0; height: 22px; padding: 0 8px 0 6px; border-radius: 6px; background: var(--k-select); font-size: 12px; }
+.raycast .palette .cmd-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.raycast .palette .cmd-chip-icon { flex: none; font-size: 12px; }
+.raycast .palette .cmd-chip-dot { flex: none; width: 9px; height: 9px; border-radius: 3px; background: var(--capsule, #63636c); }
+.arcadia.raycast .palette .cmd-chip-folder.k-i { flex: none; width: 14px; height: 14px; color: var(--capsule, currentColor); }
+.raycast .palette .keys { flex: none; display: inline-flex; gap: 3px; }
+.raycast .palette .rc-cap { color: var(--k-surface-muted); }
+.raycast .palette .result[aria-disabled="true"]:is(:hover, :active) { background: none; }
+.raycast .palette .result.disabled > * { opacity: .5; }
+.raycast .palette .result.disabled[aria-selected="true"] { background: var(--k-behind); }
+.raycast .palette .result svg { pointer-events: none; }
+/* Its action bar. */
+.raycast .palette .rc-foot { position: absolute; z-index: 1; left: 9px; right: 9px; bottom: 9px; display: flex; align-items: center; pointer-events: none; }
+.raycast .palette :is(.rc-pill, .rc-where) { pointer-events: auto; }
+.raycast .palette .rc-where { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 34px; box-sizing: border-box; padding: 0 14px 0 9px; border-radius: 17px; background: var(--rc-pill); box-shadow: var(--rc-pill-edge); color: var(--k-surface-muted); font: 500 12px/16px var(--k-font); }
+.raycast .palette .rc-where-name { min-width: 0; max-width: 180px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.raycast .palette .rc-space { width: 18px; height: 18px; border-radius: 5px; font-size: 11px; line-height: 18px; }
+.raycast .palette .rc-space.iconless { font-size: 0; }
+.raycast .palette .rc-space.iconless::before { content: ""; width: 7px; height: 7px; border-radius: 4px; background: #ffffff; }
+.raycast .palette .rc-first:hover { color: var(--k-fg); }
+.raycast .palette .rc-first:hover::before { background: none; }
+/* (Nothing found, nothing to open.) */
+.raycast .palette:has(.result.empty) .rc-return { display: none; }
+.arcadia.raycast[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
+.arcadia.raycast[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
+@media (max-height: 430px) { .raycast .palette { --row-h: 34px; } .raycast .palette .search { height: 50px; } }
+@media (prefers-contrast: more) { .raycast .palette .result[aria-selected="true"] { box-shadow: inset 0 0 0 1.500px var(--k-surface-fg); } }
+@media (prefers-reduced-motion: no-preference) { .raycast .palette { animation: raycast-palette 130ms cubic-bezier(.2, .8, .3, 1); } }
+@keyframes raycast-palette { from { opacity: 0; transform: translateX(-50%) scale(.975); } }

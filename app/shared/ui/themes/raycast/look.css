@@ -1,31 +1,136 @@
-/* Raycast's look on Arcadia's window (looks/base.css): its colours, type and corners. */
+/* Raycast (DESIGN.md): the sidebar is one window of frosted dark glass, floating over the space's color as Raycast floats
+   over the desktop: a search on top without a box, one list in sections, and a bar of actions over the list's end. The
+   window's ground and the panel are here with the tokens; each part's own rules are in parts/. */
 .arcadia.raycast {
   --space-default: #ff6363;
   --k-font: Inter, system-ui, sans-serif;
-  --k-tint: 0%;
-  --k-base-light: #f3f3f4;
-  --k-base-dark: #151517;
+  /* What the window floats on: the space's color, deep in dark, pale in light. */
+  --k-tint: 13%;
+  --k-tint-dark: 11%;
+  --k-base-light: #dfdfe3;
+  --k-base-dark: #0b0b0d;
+  /* What's chosen, a caret, a drop: one warm red, sparingly. Switches and check boxes are blue, as Raycast has them. */
+  --k-accent: light-dark(#d02a2f, #ff6363);
   --k-own: 0%;
-  --k-accent: light-dark(#b32626, #ff8f8f);
-  --k-fg: light-dark(#1b1b1d, #f4f4f6);
-  --k-muted: light-dark(#5e5e64, #9f9fa6);
-  --k-hover: color-mix(in srgb, var(--k-fg) 7%, transparent);
-  --k-active: color-mix(in srgb, var(--k-fg) 12%, transparent);
-  --k-behind: color-mix(in srgb, var(--k-fg) 5%, transparent);
-  --k-line: light-dark(#dcdce0, #303034);
-  --k-field: light-dark(#ffffff, #1f1f22);
-  --k-field-hover: light-dark(#ffffff, #1f1f22);
-  --k-surface: light-dark(#ffffff, #1f1f22);
-  --k-surface-fg: light-dark(#1b1b1d, #f4f4f6);
-  --k-surface-muted: light-dark(#5e5e64, #9f9fa6);
-  --k-select: light-dark(#b32626, #ff8f8f);
-  --k-select-fg: light-dark(#ffffff, #101012);
-  --k-page: light-dark(#f3f3f4, #151517);
-  --k-page-card: light-dark(#ffffff, #1f1f22);
-  --k-shadow: 0 0 0 1px var(--k-line), 0 6px 18px rgb(0 0 0 / 12%);
-  --k-r: 8px;
-  --k-r-field: 8px;
-  --k-r-card: 12px;
-  --own-paper: light-dark(#f3f3f4, #151517); --own-ink: light-dark(#1b1b1d, #f4f4f6); --own-surface: light-dark(#ffffff, #1f1f22); --own-line: light-dark(#dcdce0, #303034);
-  --own-key: light-dark(#b32626, #ff8f8f); --own-r: 12px; --own-font: Inter, system-ui, sans-serif;
+  --rc-blue: light-dark(#1f74e0, #4c9bf5);
+  --k-fg: light-dark(#19191b, #f4f4f6);
+  --k-muted: light-dark(#606066, #a0a0a8);
+  --k-hover: light-dark(rgb(0 0 0 / 4.5%), rgb(255 255 255 / 5.5%));
+  --k-press: light-dark(rgb(0 0 0 / 11%), rgb(255 255 255 / 15%));
+  --k-active: light-dark(rgb(0 0 0 / 8.5%), rgb(255 255 255 / 11%));
+  --k-active-muted: light-dark(#55555b, #b4b4bc);
+  --k-behind: light-dark(rgb(0 0 0 / 4%), rgb(255 255 255 / 5%));
+  --k-line: light-dark(rgb(0 0 0 / 11%), rgb(255 255 255 / 11%));
+  --k-field: light-dark(rgb(0 0 0 / 4%), rgb(255 255 255 / 5%));
+  --k-field-hover: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 9%));
+  /* What floats, and a page of Margin's own. */
+  --k-surface: light-dark(#f8f8fa, #1d1d20);
+  --k-surface-fg: light-dark(#19191b, #f4f4f6);
+  --k-surface-muted: light-dark(#606066, #a0a0a8);
+  --k-surface-line: light-dark(rgb(0 0 0 / 11%), rgb(255 255 255 / 11%));
+  --k-select: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 10%));
+  --k-select-fg: var(--k-surface-fg);
+  --k-page: light-dark(#f4f4f6, #131315);
+  --k-page-card: light-dark(#ffffff, #1b1b1e);
+  /* Raycast's sizes: rows of 36, icons of 20, a slab 8 in from the window's edge with corners of 9. */
+  --k-row: 36px;
+  --k-gap: 0px;
+  --k-r: 9px;
+  --k-r-field: 10px;
+  --k-r-card: 14px;
+  --k-size: 13px;
+  --k-weight: 500;
+  --k-active-weight: 500;
+  --k-row-pad: 8px;
+  --k-icon: 20px;
+  --k-icon-gap: 11px;
+  --k-tile: 36px;
+  --k-mark: 18px;
+  --k-mark-s: 14px;
+  --panel-in: 8px;
+  --panel-r: 20px;
+  --pad: 16px;
+  --frame-radius: 14px;
+  --float-inset: 8px;
+  --float-radius: 20px;
+  /* The list's end goes on under the action bar this far. */
+  --under: 50px;
+  /* The glass: lighter where the light falls, at its top left, near black at its foot. Drawn, not blurred: what's under it
+     is one color. */
+  --rc-sheen: radial-gradient(130% 62% at 4% 0, light-dark(rgb(255 255 255 / 85%), rgb(255 255 255 / 11.5%)), light-dark(rgb(255 255 255 / 0%), rgb(255 255 255 / 0%)));
+  --rc-body: light-dark(rgb(246 246 248 / 90%), rgb(19 19 21 / 90%));
+  --rc-glass: var(--rc-sheen), linear-gradient(var(--rc-body), var(--rc-body));
+  --rc-edge: inset 0 0 0 1px light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 9%)), inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 15%)), 0 0 0 1px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 70%));
+  --rc-lift: 0 2px 6px light-dark(rgb(0 0 0 / 6%), rgb(0 0 0 / 34%));
+  --k-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 80%)), 0 14px 44px light-dark(rgb(0 0 0 / 20%), rgb(0 0 0 / 52%)), 0 3px 10px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 30%));
+  /* What floats is solid (a page may be under it): the same glass, its light the same. */
+  --rc-sheet: radial-gradient(120% 70% at 4% 0, light-dark(#ffffff, #2b2b2f), light-dark(#f6f6f8, #19191b));
+  --rc-rim: inset 0 0 0 1px light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 10%)), inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 9%));
+  /* A pill of darker glass over the list. */
+  --rc-pill: light-dark(#ffffff, #232326);
+  --rc-pill-edge: inset 0 0 0 1px light-dark(rgb(0 0 0 / 9%), rgb(255 255 255 / 11%)), 0 2px 8px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 38%));
+  /* A key: a line round it, no fill. */
+  --rc-cap-line: light-dark(rgb(0 0 0 / 22%), rgb(255 255 255 / 20%));
+  --focus: 0 0 0 2px light-dark(#19191b, #f4f4f6);
+  --danger: light-dark(#c8222b, #ff6b6b);
+  --rc-ok: light-dark(#1f8a4c, #59d499);
+}
+
+/* The panel under a docked sidebar (its own box stays clear, so a slide between spaces can be cut to the panel). */
+.raycast .rc-ground { position: absolute; top: 0; bottom: 0; left: 0; width: var(--width); overflow: clip; pointer-events: none; }
+.raycast[data-side="right"] .rc-ground { left: auto; right: 0; }
+.raycast:is([data-sidebar="hidden"], [data-sidebar="peek"]) .rc-ground { display: none; }
+.raycast .rc-panel { position: absolute; inset: var(--panel-in); border-radius: var(--panel-r); background: var(--rc-glass); box-shadow: var(--rc-edge), var(--rc-lift); }
+.arcadia.raycast:is(.library-open, [m-library-swipe]) .rc-panel { opacity: calc(1 - var(--lib-p)); }
+/* The page: a second window beside it, the same bright line round it. */
+.raycast .card-edge { box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 11%), rgb(255 255 255 / 12%)), 0 2px 8px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 40%)); }
+
+/* The window's three lamps, flat: their signs with the pointer near, plain grey while another window is in front. */
+.arcadia.raycast .window-controls { flex: 0 1 60px; min-width: 54px; display: flex; justify-content: flex-start; margin: 0; padding: 0; }
+.raycast .lamp { position: relative; flex: 1 1 20px; min-width: 18px; max-width: 20px; display: grid; place-items: center; height: 28px; padding: 0; outline: 0; --lamp: light-dark(rgb(0 0 0 / 16%), rgb(255 255 255 / 20%)); }
+.raycast .lamp svg { display: block; width: 12px; height: 12px; border-radius: 6px; background: var(--lamp); fill: none; stroke: rgb(0 0 0 / 70%); stroke-width: 1.300; stroke-linecap: round; stroke-linejoin: round; }
+.raycast .lamp path { opacity: 0; }
+.raycast .window-controls:is([data-front], :hover) .lamp-close { --lamp: #ff5f57; }
+.raycast .window-controls:is([data-front], :hover) .lamp-small { --lamp: #febc2e; }
+.raycast .window-controls:is([data-front], :hover) .lamp-full { --lamp: #2ac840; }
+.raycast .window-controls:is(:hover, :has(:focus-visible)) .lamp path { opacity: 1; }
+.raycast .lamp:active svg { background: linear-gradient(rgb(0 0 0 / 28%), rgb(0 0 0 / 28%)), var(--lamp); }
+.raycast .lamp:focus-visible svg { box-shadow: 0 0 0 2px var(--k-base-dark), var(--focus); }
+.raycast .window-controls[data-full] .grow, .raycast .window-controls:not([data-full]) .shrink { display: none; }
+
+/* What several parts share: a key, a section's heading, a site's letter, an extension's icon. */
+.raycast .rc-cap { display: inline-grid; place-items: center; min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 4px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--rc-cap-line); color: var(--k-muted); font: 500 11px/18px var(--k-font); }
+.raycast .rc-caps { flex: none; display: inline-flex; gap: 3px; }
+/* (Windows has other keys.) */
+.raycast .rc-key[data-os="windows"] { display: none; }
+.raycast .rc-heading { color: var(--k-muted); font: 500 11.5px/16px var(--k-font); }
+.raycast .rc-count { flex: none; color: color-mix(in srgb, var(--k-muted) 82%, transparent); font: 500 11.5px/16px var(--k-font); font-variant-numeric: tabular-nums; }
+.raycast :is(input, textarea)::selection { background: color-mix(in srgb, var(--rc-blue) 40%, transparent); }
+.raycast .letter { --letter-ground: color-mix(in srgb, var(--letter, #6a6a72) 62%, #000000); }
+@supports (color: oklch(from red l c h)) { .raycast .letter { --letter-ground: oklch(from var(--letter, #6a6a72) min(l, .5) c h); } }
+@keyframes raycast-fade { from { opacity: 0; } }
+@keyframes raycast-gone { to { opacity: 0; } }
+/* As Raycast comes up: nearly there already, and there at once. */
+@keyframes raycast-pop { from { opacity: 0; transform: scale(.975); } }
+@keyframes raycast-up { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+@keyframes raycast-turn { to { transform: rotate(360deg); } }
+@keyframes raycast-breathe { from { opacity: .35; } }
+
+/* What Margin draws itself (themes/README.md): Raycast's window again. */
+.arcadia.raycast {
+  --own-paper: light-dark(#f8f8fa, #1d1d20);
+  --own-ink: var(--k-surface-fg);
+  --own-line: var(--k-surface-line);
+  --own-surface: light-dark(#ffffff, #29292d);
+  --own-key: light-dark(#c8222b, #ff7a7a);
+  --own-lift: var(--k-shadow);
+  --own-r: 16px;
+  --own-font: var(--k-font);
+}
+
+@media (prefers-contrast: more) {
+  .arcadia.raycast { --rc-body: light-dark(#ffffff, #0c0c0d); --rc-sheen: linear-gradient(transparent, transparent); --rc-edge: 0 0 0 1px light-dark(rgb(0 0 0 / 70%), rgb(255 255 255 / 70%)); --rc-rim: inset 0 0 0 1px light-dark(rgb(0 0 0 / 70%), rgb(255 255 255 / 70%)); --rc-pill-edge: inset 0 0 0 1px light-dark(rgb(0 0 0 / 70%), rgb(255 255 255 / 70%)); --rc-cap-line: currentColor; --k-active: light-dark(rgb(0 0 0 / 14%), rgb(255 255 255 / 22%)); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .arcadia.raycast { --rc-body: light-dark(#f4f4f6, #151517); }
 }

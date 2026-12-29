@@ -1,0 +1,68 @@
+/* Create a Space, in the space's place: Raycast's form (as Create Extension or New Snippet has it): a small gray label over
+   each outlined field, and at the foot its action bar, Create Space in white. */
+.raycast .new-space { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 4px -8px 16px; padding: 0 8px; overflow: hidden auto; scrollbar-width: none; color: var(--k-fg); font: 400 13px/18px var(--k-font); }
+.raycast .margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.raycast .margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+/* Three extensions' icons. */
+.raycast .ns-art { flex: none; display: flex; justify-content: center; gap: 10px; margin: 22px 0 16px; }
+.raycast .ns-card { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(rgb(255 255 255 / 24%), rgb(255 255 255 / 0%) 55%, rgb(0 0 0 / 16%)), #1f8a6d; box-shadow: inset 0 0 0 .5px rgb(255 255 255 / 24%), 0 0 0 .5px rgb(0 0 0 / 28%), var(--rc-lift); font-size: 21px; line-height: 1; }
+.raycast .ns-card:nth-child(2) { background-color: #2f74dd; }
+.raycast .ns-card:last-child { background-color: #cf4a3b; }
+.raycast .ns-title { flex: none; margin: 0; font: 600 16px/22px var(--k-font); letter-spacing: -.1px; text-align: center; }
+.raycast .ns-text { flex: none; margin: 4px 8px 18px; color: var(--k-muted); text-align: center; text-wrap: balance; }
+.raycast .ns-field { flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 9px; min-height: 36px; margin-bottom: 8px; padding: 0 10px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--rc-cap-line); }
+.raycast .ns-name { padding-left: 5px; }
+.raycast .ns-name:focus-within { box-shadow: inset 0 0 0 1.500px var(--k-fg); }
+.raycast .ns-icon-box { position: relative; flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--k-active); color: var(--k-muted); }
+.raycast .ns-icon-box:hover { background: var(--k-press); color: var(--k-fg); }
+.arcadia.raycast .margin-sidebar .ns-icon-box .ns-plus { width: 14px; height: 14px; pointer-events: none; }
+.raycast .ns-emoji { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 7px; outline: 0; background: transparent; color: var(--k-fg); font: 400 15px/26px var(--k-font); text-align: center; caret-color: transparent; cursor: default; }
+.raycast .ns-emoji:focus { box-shadow: var(--focus); }
+.raycast .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) .ns-plus { display: none; }
+.raycast .ns-input { flex: 1; min-width: 0; height: 34px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--k-fg); caret-color: var(--accent); font: 400 13px/18px var(--k-font); }
+.raycast :is(.ns-input, .ns-emoji)::placeholder { color: var(--k-muted); opacity: 1; }
+.arcadia.raycast .margin-sidebar .ns-field svg.ns-row-icon { flex: none; width: 16px; height: 16px; color: var(--k-muted); }
+/* (The word goes in a sidebar too narrow for it and the profile's name.) */
+.raycast .ns-label { flex: none; max-width: clamp(0px, (100% - 150px) * 999, 90px); overflow: hidden; color: var(--k-muted); white-space: nowrap; }
+.raycast .ns-chip { flex: 0 1 auto; display: flex; align-items: center; gap: 4px; min-width: 0; height: 26px; margin: 0 -5px 0 auto; padding: 0 6px 0 9px; border-radius: 7px; background: var(--k-active); color: inherit; font: 500 12px/16px var(--k-font); outline: 0; }
+.raycast .ns-chip:hover { background: var(--k-press); }
+.raycast .ns-chip:active { background: var(--k-press); }
+.raycast .ns-chip:focus-visible { box-shadow: var(--focus); }
+.raycast .ns-chip-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.raycast .margin-sidebar .ns-chip svg.k-i { flex: none; width: 13px; height: 13px; }
+.raycast .ns-info { display: none; }
+.raycast .ns-colors { flex-wrap: wrap; gap: 4px 0; padding: 6px; }
+/* (Eight in a row where they fit, else four and four.) */
+.raycast :is(.new-space, .editor) .swatch { flex: 0 0 clamp(12.5%, (196px - 100%) * 999, 25%); display: grid; place-items: center; height: 28px; padding: 0; border-radius: 8px; background: none; box-shadow: none; outline: 0; }
+.raycast :is(.new-space, .editor) .swatch::before { content: ""; width: 20px; height: 20px; border-radius: 6px; background: linear-gradient(rgb(255 255 255 / 24%), rgb(255 255 255 / 0%) 60%, rgb(0 0 0 / 14%)), var(--chip-color); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / 22%), 0 0 0 .5px rgb(0 0 0 / 24%); }
+.raycast :is(.new-space, .editor) .swatch:hover { background: var(--k-hover); }
+.raycast :is(.new-space, .editor) .swatch:active::before { transform: scale(.9); }
+.raycast :is(.new-space, .editor) .swatch[aria-checked="true"]::before { box-shadow: 0 0 0 2px var(--rc-ring-in, light-dark(#f4f4f6, #171719)), 0 0 0 4px var(--k-fg); }
+.raycast :is(.new-space, .editor) .swatch:focus-visible { box-shadow: inset var(--focus); }
+.raycast .ns-actions { flex: none; display: flex; flex-direction: row-reverse; gap: 8px; margin-top: auto; padding: 12px 0 0; }
+.raycast .ns-actions button { flex: 1 1 0; min-width: 0; height: 34px; padding: 0 8px; border-radius: 17px; background: var(--rc-pill); box-shadow: var(--rc-pill-edge); color: var(--k-muted); font: 500 12.500px/16px var(--k-font); white-space: nowrap; outline: 0; }
+.raycast .ns-actions .ns-create.ready { background: light-dark(#19191b, #f4f4f6); box-shadow: none; color: light-dark(#ffffff, #19191b); }
+.raycast .ns-actions .ns-create.ready:hover { background: light-dark(#323236, #ffffff); }
+.raycast .ns-actions .ns-cancel { color: var(--k-fg); }
+.raycast .ns-actions .ns-cancel:hover { background: light-dark(#f0f0f2, #2e2e32); }
+.raycast .ns-actions button:active { transform: scale(.98); }
+.raycast .ns-actions button:focus-visible { box-shadow: var(--focus); }
+/* A pull past the last space: a round button with a plus comes in from the edge, white once letting go makes a space. */
+.raycast .pull-new { display: none; position: absolute; z-index: 5; inset: 0; overflow: hidden; pointer-events: none; }
+.raycast .margin-sidebar:is([m-pull], [m-pull-leaving]) .pull-new { display: block; }
+.raycast .pull-glow { position: absolute; top: 25%; bottom: 25%; right: 8px; width: 48px; background: radial-gradient(100% 50% at 100% 50%, var(--space-shown), transparent); opacity: calc(var(--m-pull-progress, 0) * .5); }
+.raycast .pull-button { position: absolute; top: calc(50% - 20px); right: -44px; width: 40px; height: 40px; border-radius: 20px; background: var(--rc-pill); box-shadow: var(--rc-pill-edge); color: var(--k-fg); transform: translateX(calc(-1 * min(64px, var(--m-pull, 0px) * 2.4))); }
+.raycast .pull-button svg { display: block; width: 40px; height: 40px; }
+.raycast .pull-dot { fill: none; }
+.raycast .pull-ring { fill: none; stroke: var(--k-fg); stroke-width: 1.500; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: calc((1 - var(--m-pull-progress, 0)) * 100); transform: rotate(-90deg); transform-origin: 15px 15px; }
+.raycast :is(.pull-plus, .pull-plus-armed) { fill: none; stroke: currentColor; stroke-width: 1.600; stroke-linecap: round; }
+.raycast .pull-plus-armed, .raycast .margin-sidebar[m-pull-armed] .pull-plus { display: none; }
+.raycast .margin-sidebar[m-pull-armed] .pull-plus-armed { display: inline; }
+.raycast .margin-sidebar[m-pull-armed] .pull-button { background: light-dark(#19191b, #f4f4f6); color: light-dark(#ffffff, #19191b); }
+.raycast .margin-sidebar[m-pull-armed] .pull-ring { stroke: none; }
+.raycast .margin-sidebar[m-pull-leaving] .pull-button { transform: none; transition: transform 180ms ease-in; }
+.arcadia.raycast[data-side="right"] .pull-glow { right: auto; left: 8px; transform: scaleX(-1); }
+.arcadia.raycast[data-side="right"] .pull-button { right: auto; left: -44px; transform: translateX(min(64px, var(--m-pull, 0px) * 2.4)); }
+.arcadia.raycast[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-button { transform: none; }
+@media (max-height: 640px) { .raycast .ns-art { margin: 8px 0; } }
+@media (prefers-reduced-motion: reduce) { .raycast .pull-new *, .raycast .ns-actions button { transition: none !important; } }

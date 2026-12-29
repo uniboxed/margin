@@ -1,0 +1,83 @@
+/* Raycast's window as a column: its top row, the search, the spaces, one list, and the action bar floating over the list's
+   end. */
+.raycast .margin-sidebar { --pad: clamp(13px, var(--width) * .08, 16px); position: absolute; z-index: 0; top: 0; left: 0; width: var(--width); height: 100%; display: flex; flex-direction: column; padding: 0 var(--pad); background: none; color: var(--k-fg); -webkit-font-smoothing: antialiased; }
+.raycast[data-side="right"] .margin-sidebar { left: auto; right: 0; }
+.raycast .margin-sidebar > :is(.top, .address-bar, .spaces, .favorites, .favorites-drop, .mini-player, .release-slot, .downloads-slot, .bar) { position: relative; z-index: 2; }
+.raycast .margin-sidebar .space-pane { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; margin-bottom: calc(-1 * var(--under)); }
+.raycast .downloads-slot { flex: none; --download-r: 12px; }
+/* (A slide between spaces, cut to the panel.) */
+.raycast .margin-sidebar.m-swiping { overflow: clip; }
+.arcadia.raycast:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar.m-swiping { clip-path: inset(var(--panel-in) round var(--panel-r)); }
+.raycast .margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.raycast .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.arcadia.raycast.creating .margin-sidebar .space-pane { display: none; }
+
+/* Out over the page: the panel is the sidebar itself, solid. */
+.arcadia.raycast:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
+  --pad: 8px; top: var(--float-inset); left: var(--float-inset); height: calc(100% - 2 * var(--float-inset)); border-radius: var(--float-radius); background: var(--rc-glass), var(--frame);
+  box-shadow: var(--rc-edge), var(--k-shadow); transform: translateX(calc(-100% - 2 * var(--float-inset))); visibility: hidden; transition: transform 220ms var(--peek-spring), visibility 0s linear 220ms;
+}
+.arcadia.raycast[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--float-inset); }
+.arcadia.raycast[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 2 * var(--float-inset))); }
+.arcadia.raycast[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 220ms var(--peek-spring); }
+.arcadia.raycast.m-resizing .margin-sidebar { transition: none; }
+/* …over a space's own background: the same glass over it (above the background Margin draws in it, under the rows). */
+.arcadia.raycast[m-background]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: var(--ground); }
+.arcadia.raycast[m-background]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--rc-glass); pointer-events: none; }
+
+/* Under the Library: it gives way as that comes in. */
+.arcadia.raycast:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { opacity: max(0, calc(1 - var(--lib-p) / .55)); transform: translateX(calc(var(--lib-p) * 24px)); }
+.arcadia.raycast[data-side="right"]:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: translateX(calc(var(--lib-p) * -24px)); }
+.arcadia.raycast[m-sidebar-fixed]:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: none; }
+.arcadia.raycast.library-open:not([m-library-swipe]) .margin-sidebar { visibility: hidden; }
+
+/* Its edge, to make it wider: a short grip in the gap to the page. */
+.raycast .resizer { position: absolute; z-index: 3; top: 0; right: -2px; width: 12px; height: 100%; cursor: col-resize; touch-action: none; }
+.raycast[data-side="right"] .resizer { right: auto; left: -2px; }
+.raycast .resizer::after { content: ""; position: absolute; left: 4px; top: calc(50% - 20px); width: 4px; height: 40px; border-radius: 2px; background: var(--k-fg); opacity: 0; }
+.raycast .resizer:is(:hover, .m-resizing)::after { opacity: .4; }
+.arcadia.raycast:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
+.raycast:not([data-side="right"]) .margin-sidebar:has(.tab-scroller[m-scrolling]) .resizer::after { opacity: 0; }
+
+/* The spaces: extension icons side by side under the search, a rounded square of the space's color each with its emoji on
+   it (a white dot with none); the one in front on a slab. */
+.raycast .spaces { flex: none; display: flex; align-items: center; gap: 2px; height: 32px; margin: 8px 0 4px; }
+.raycast .margin-sidebar .chip { position: static; flex: 0 1 32px; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 26px; height: 32px; padding: 0; background: none; outline: 0; }
+.raycast .chip-face { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; height: 32px; }
+.raycast .chip-face::before { content: ""; position: absolute; inset: 0 max(0px, calc((100% - 32px) / 2)); border-radius: 9px; }
+.raycast .chip:not(.active):hover .chip-face::before { background: var(--k-hover); }
+.raycast .chip:not(.active):active .chip-face::before { background: var(--k-press); }
+.raycast .chip.active .chip-face::before { background: var(--k-active); }
+.raycast .chip:focus-visible .chip-face::before { box-shadow: inset var(--focus); }
+.raycast .chip.m-drop-into .chip-face::before { background: var(--k-active); box-shadow: inset 0 0 0 2px var(--accent); }
+.raycast .chip-face::after, .raycast .chip-icon { grid-area: 1 / 1; }
+.raycast .chip-face::after { content: ""; z-index: -1; width: 20px; height: 20px; border-radius: 5.500px; background: linear-gradient(rgb(255 255 255 / 26%), rgb(255 255 255 / 0%) 60%, rgb(0 0 0 / 14%)), var(--chip-color, #6a6a72); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / 22%), 0 0 0 .5px rgb(0 0 0 / 24%); }
+.raycast .chip-face { isolation: isolate; }
+.raycast .chip-face::before { z-index: -2; }
+.raycast .chip-icon { position: relative; display: grid; place-items: center; width: 20px; height: 20px; color: #ffffff; font-size: 12px; line-height: 20px; }
+.raycast .chip.iconless .chip-icon { font-size: 0; }
+.raycast .chip.iconless .chip-icon::before { content: ""; width: 8px; height: 8px; border-radius: 4px; background: #ffffff; box-shadow: 0 0 0 .5px rgb(0 0 0 / 20%); }
+.raycast .chip.making { --chip-color: var(--space-shown); pointer-events: none; }
+/* Too many: the one in front whole, the others bars of their colors, each its icon under the pointer. */
+.raycast .margin-sidebar .spaces[m-crowded] { gap: 0; }
+.raycast .margin-sidebar .spaces[m-crowded] .chip { flex: 1 1 0; min-width: 0; }
+.raycast .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex: 0 0 32px; }
+.raycast .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::after { width: calc(100% - 3px); max-width: 14px; height: 6px; border-radius: 3px; }
+.raycast .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { visibility: hidden; }
+.arcadia.raycast[m-starting] .spaces::before { content: ""; width: 96px; height: 20px; border-radius: 6px; background: var(--k-hover); }
+/* Its name and its key, under it. */
+.raycast .chip-tip { position: absolute; z-index: 6; left: 0; top: calc(100% + 6px); max-width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 7px 0 11px; border-radius: 9px; background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--k-shadow); color: var(--k-surface-fg); font: 500 12px/16px var(--k-font); white-space: nowrap; visibility: hidden; opacity: 0; pointer-events: none; }
+.raycast .chip-tip:not(:has(.tip-keys)) { padding-right: 11px; }
+.raycast .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.raycast .tip-profile { flex: none; color: var(--k-surface-muted); }
+.raycast .tip-keys { flex: none; display: flex; gap: 3px; }
+.raycast .tip-key { display: grid; place-items: center; min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 4px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--rc-cap-line); color: var(--k-surface-muted); font: 500 11px/18px var(--k-font); }
+.raycast .chip:is([m-hover-hint], :focus-visible) .chip-tip { visibility: visible; opacity: 1; }
+.raycast .chip:active .chip-tip { visibility: hidden; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .raycast .resizer::after { transition: opacity 120ms ease-out; }
+  .raycast .chip-face::after, .raycast .chip-icon { transition: transform 240ms var(--row-press); }
+  .raycast .chip:active :is(.chip-icon), .raycast .chip:active .chip-face::after { transform: scale(.88); }
+  .raycast .chip[m-hover-hint] .chip-tip { transition: opacity 100ms ease-out 470ms, visibility 0s linear 470ms; }
+}
+@media (prefers-reduced-motion: reduce) { .raycast .margin-sidebar { transition: none !important; } }

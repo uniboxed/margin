@@ -1,0 +1,23 @@
+    <!-- The search: no box round it, the address of the tab in front in it; a click opens the command bar. At its end the key
+         that opens it, and under the pointer Copy URL and Site Boosts. The line under it is where a page on its way runs. -->
+    <div class="address-bar">
+      <button class="address" title="{{address.url}}" aria-label="Search or enter address" m-action="palette.open">
+        <span class="rc-find" aria-hidden="true"><!-- icon: search --><svg></svg></span>
+        <m-if test="address.host">
+          <span class="host">{{address.host}}</span>
+          <m-else><span class="host hint">Search or Enter URL…</span></m-else>
+        </m-if>
+        <span class="rc-caps rc-key" m-attr:data-os="{{platform.os}}" aria-hidden="true"><kbd class="rc-cap">⌘</kbd><kbd class="rc-cap">L</kbd></span>
+      </button>
+      <m-if test="address.host">
+        <span class="address-tools">
+          <button class="address-tool" data-help="Copy URL" aria-label="Copy URL" m-action="tab.copyUrl">
+            <!-- icon: link --><svg class="line-icon addr-link"></svg><!-- icon: check --><svg class="line-icon copy-check"></svg>
+          </button>
+          <button class="address-tool site" data-help="Site Boosts" aria-label="Site Boosts" m-action="boost.open">
+            <!-- icon: boost --><svg class="line-icon addr-boost"></svg>
+          </button>
+        </span>
+      </m-if>
+      <span class="rc-line" aria-hidden="true"><i></i></span>
+    </div>

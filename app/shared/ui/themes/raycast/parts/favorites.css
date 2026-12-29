@@ -1,0 +1,41 @@
+/* Favorites, the first section. Five or fewer: a row each, as every row in the list. More: Raycast's grid of icons on small
+   tiles, so the list under them keeps its room. */
+.raycast .favorites { position: relative; flex: none; display: flex; flex-wrap: wrap; gap: 0; max-height: 228px; margin: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 10px; }
+.raycast .favorites::-webkit-scrollbar { display: none; }
+.raycast .favorites > .rc-heading { flex: 0 0 100%; padding: 6px 8px 6px; }
+.raycast .favorite-tile { position: relative; flex: 0 0 100%; display: flex; align-items: center; gap: var(--k-icon-gap); min-width: 0; height: var(--k-tile); padding: 0 var(--k-row-pad); border-radius: var(--k-r); color: var(--k-fg); outline: 0; font: var(--k-weight) var(--k-size)/18px var(--k-font); }
+.raycast .favorite-tile > .avatar { flex: none; width: var(--k-icon); height: var(--k-icon); border-radius: 5px; object-fit: contain; }
+.raycast .favorite-tile > .avatar.app { width: calc(var(--k-icon) * 1.200); height: calc(var(--k-icon) * 1.200); margin: calc(var(--k-icon) * -.1); border-radius: 0; }
+.raycast .favorite-tile > .avatar.letter { display: grid; place-items: center; background: linear-gradient(rgb(255 255 255 / 20%), transparent), var(--letter-ground); color: #ffffff; font: 600 11px/1 var(--k-font); }
+.raycast .rc-words { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; height: 18px; overflow: hidden; }
+.raycast .rc-words > .title { flex: 0 1 auto; max-width: 100%; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* (What's gray beside a title goes when there's no room for all of it.) */
+.raycast .rc-sub { flex: 0 0 auto; height: 18px; color: var(--k-muted); font-weight: 400; white-space: nowrap; }
+.raycast .favorite-tile:hover { background: var(--k-hover); }
+.raycast .favorite-tile:active { background: var(--k-press); }
+.raycast .favorite-tile.active, .raycast .favorite-tile.active:hover { --k-muted: var(--k-active-muted); background: var(--k-active); }
+.raycast .favorite-tile:focus-visible { box-shadow: inset var(--focus); }
+/* Open: a dot at the row's end. */
+.raycast .favorite-tile.open::after { content: ""; flex: none; width: 5px; height: 5px; margin-right: 3px; border-radius: 3px; background: var(--k-muted); }
+.raycast .favorite-tile.active::after { background: var(--k-fg); }
+.raycast .favorite-tile.muted > .avatar { opacity: .55; }
+.raycast .favorite-tile > .drift-dot { position: absolute; left: calc(var(--k-row-pad) + var(--k-icon) - 5px); top: calc(50% - 13px); width: 8px; height: 8px; border-radius: 4px; background: var(--accent); box-shadow: 0 0 0 2px light-dark(#f0f0f2, #1c1c1f); }
+.raycast .favorite-tile > .fav-sound { order: 1; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-right: -4px; padding: 0; border-radius: 7px; background: none; color: var(--k-muted); outline: 0; }
+.arcadia.raycast .margin-sidebar .fav-sound svg.k-i { width: 15px; height: 15px; }
+.raycast .fav-sound:not(.muted) .k-off, .raycast .fav-sound.muted .k-i:not(.k-off) { display: none; }
+.raycast .favorite-tile > .fav-sound:hover { background: var(--k-active); color: var(--k-fg); }
+.raycast .favorite-tile > .fav-sound:active { background: var(--k-press); }
+.raycast .favorite-tile > .fav-sound:focus-visible { box-shadow: inset var(--focus); }
+/* Six or more: tiles, as many beside each other as there's room for. */
+.raycast .favorites { container-type: inline-size; }
+.raycast .favorite-tile:nth-child(2):nth-last-child(n + 6), .raycast .favorite-tile:nth-child(2):nth-last-child(n + 6) ~ .favorite-tile { flex: 0 0 calc((100% - 5 * 6px) / 6); justify-content: center; height: calc(var(--k-tile) + 6px); margin: 0 6px 6px 0; padding: 0; background: var(--k-field); }
+.raycast .favorite-tile:nth-child(2):nth-last-child(n + 6) ~ .favorite-tile:nth-child(6n + 1) { margin-right: 0; }
+.raycast .favorite-tile:nth-child(2):nth-last-child(n + 6) > .rc-words, .raycast .favorite-tile:nth-child(2):nth-last-child(n + 6) ~ .favorite-tile > .rc-words { display: none; }
+.raycast .favorites.m-drop-into { box-shadow: inset 0 0 0 2px var(--accent); }
+/* None yet: while a tab is dragged, a place to drop it, over the list's top. */
+.raycast .favorites-drop { display: none; }
+.arcadia.raycast:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
+.raycast .favorites-drop-zone { position: absolute; left: 0; right: 0; top: 0; display: grid; place-items: center; height: 44px; border-radius: 10px; background: var(--rc-sheet); box-shadow: inset 0 0 0 1px var(--k-line), var(--rc-lift); }
+.raycast .favorites-drop-zone::before { content: "Add to Favorites"; color: var(--k-surface-muted); font: 500 12.500px/16px var(--k-font); }
+.raycast .favorites-drop.m-drop-into .favorites-drop-zone { box-shadow: inset 0 0 0 2px var(--accent), var(--rc-lift); }
+.arcadia.raycast.creating .margin-sidebar .favorites { display: none; }
