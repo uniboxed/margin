@@ -756,7 +756,9 @@ impl Machine {
         }
         // (What Margin got itself is looked at before it's ever started.)
         let first = if s.got && self.here.system == System::Mac { Job::Signer } else { Job::Version };
-        if !s.got {
+        // After an interrupted Get, another window can open Ask before the signature
+        // check ends. It must see the lookup in progress and not start a second one.
+        if s.at != At::Getting {
             s.at = At::Looking;
         }
         self.rows = true;

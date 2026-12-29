@@ -237,7 +237,7 @@ mod tests {
             crate::margin_library_new(root.as_ptr(), root.len(), false, std::ptr::null_mut(), None, None, None, None)
         };
         let about =
-            json!({ "root": root, "now": 1.0e12, "home": "/Users/mia", "user": "mia", "version": "1.0", "folders": [] })
+            json!({ "root": root, "now": 1.0e12, "home": root, "user": "mia", "version": "1.0", "folders": [] })
                 .to_string();
         // SAFETY: a readable text; not freed twice below.
         let chat = unsafe { margin_chat_new(about.as_ptr(), about.len()) };
@@ -289,8 +289,31 @@ mod tests {
         }
         assert!(call(chat, std::ptr::null(), &json!({ "type": "take" }))["error"].is_string());
         assert!(call(std::ptr::null_mut(), library, &json!({}))["error"].is_string());
+        // The app restarted during Get. Opening Ask in two windows must request one
+        // signature check, and must not start the unverified program in either window.
+        std::fs::create_dir_all(dir.path().join("Chat")).unwrap();
+        std::fs::write(dir.path().join("Chat/get-claude.verify"), []).unwrap();
+        std::fs::write(dir.path().join("claude"), "#!/bin/sh\n").unwrap();
+        let again = json!({ "root": root, "now": 1.0e12, "home": root, "folders": [root] }).to_string();
+        // SAFETY: readable JSON, freed once below.
+        let again = unsafe { margin_chat_new(again.as_ptr(), again.len()) };
+        let open = |window: i32| {
+            call(
+                again,
+                library,
+                &json!({ "type": "take", "window": window, "now": 1.0e12, "events": [{ "page": "ask.open" }] }),
+            )
+        };
+        let programs: Vec<Value> = [open(1), open(2)]
+            .iter()
+            .flat_map(|reply| reply["out"].as_array().unwrap())
+            .filter_map(|o| o.get("program").cloned())
+            .collect();
+        assert_eq!(programs, vec![json!("/usr/bin/codesign")]);
+
         // SAFETY: made above, freed once.
         unsafe {
+            margin_chat_free(again);
             assert!(margin_chat_new(b"{}".as_ptr(), 2).is_null());
             margin_chat_free(chat);
             crate::margin_library_free(library);
