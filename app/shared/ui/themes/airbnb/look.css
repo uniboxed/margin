@@ -59,7 +59,6 @@
   --k-shadow: var(--a-lift-3);
   --k-row: 30px;
   --row-two: max(calc(var(--k-row) + 8px), calc(var(--k-size) * 2.4));
-  --row-fold: calc(var(--k-row) + 2px);
   --k-gap: 1px;
   --k-row-pad: 6px;
   --k-r: 10px;

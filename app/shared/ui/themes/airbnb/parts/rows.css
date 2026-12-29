@@ -28,10 +28,11 @@
 .arcadia.airbnb .margin-sidebar :is(.tab, .pin)[m-selected] { --row: var(--a-fill); box-shadow: inset 0 0 0 2px var(--a-edge); }
 .airbnb .margin-sidebar :is(.tab, .pin, .folder):focus-visible { outline: 2px solid var(--a-ring); outline-offset: 1px; }
 .airbnb .margin-sidebar .pin { --h: var(--row-two); }
-.airbnb .margin-sidebar :is(.pin.lone, .folder) { --h: var(--row-fold); }
+.airbnb .margin-sidebar :is(.pin.lone, .folder) { --h: var(--k-row); }
 .airbnb .margin-sidebar .split-row { --h: 36px; }
 .airbnb .margin-sidebar .tab { padding-left: 11px; gap: 15px; }
 .airbnb .air-pic { position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--a-fill); }
+.airbnb .margin-sidebar :is(.pin.lone, .folder) .air-pic { width: 26px; height: 26px; margin: 0 1px; }
 .airbnb .margin-sidebar :is(.tab, .pin):is(:hover, .active) .air-pic { background: var(--a-raised); }
 .airbnb .margin-sidebar :is(.tab, .pin, .split-pane-btn) .avatar { flex: none; width: var(--k-icon); height: var(--k-icon); margin: 0; border-radius: 5px; object-fit: contain; }
 .airbnb .margin-sidebar :is(.tab, .pin, .split-pane-btn) .avatar.app { width: calc(var(--k-icon) * 1.4); height: calc(var(--k-icon) * 1.4); border-radius: 0; }

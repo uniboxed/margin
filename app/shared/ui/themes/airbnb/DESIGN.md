@@ -18,7 +18,7 @@ pictures or words. The 3D things and the line icons are Margin's own.
   section (a space's name); 26/30 and 32/36 at 600 for a page's title. Second lines are regular, in gray. No capitals.
 - **Grid**: 4 px, 16 at the sidebar's sides, 24 in cards and sheets. The header is 64 high (52 with the page's own toolbar), the round search 48,
   opened 66; category tabs 66 with their names, 46 without. Tabs are 30 high, 1 px apart; pins, with their site under the name, 38; folders
-  and apps 32; menus' rows 36; favorites 40; the tab bar 52; buttons 48, small ones 34 to 36. The site itself is roomier: these are its
+  and apps as tabs; menus' rows 36; favorites 40; the tab bar 52; buttons 48, small ones 34 to 36. The site itself is roomier: these are its
   proportions at the size of a sidebar, so that a day's tabs still fit.
 - **Corners**: pills are whole. A row 10, a button 8 to 12, a favorite 14, the page 16, a menu 12, cards 16 to 20, the
   opened search's card, sheets and windows 32 (24 where they're small).
