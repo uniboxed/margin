@@ -17,7 +17,7 @@
 import { markCopied } from './copied-mark.ts';
 import { newSpaceTheme, spaceDark, spaceScheme, spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
 import { chosenOf } from './theme-options.ts';
-import { arcadiaBuilt, PACKAGE_THEMES } from './themes/packages.ts';
+import { arcadiaBuilt, isPackaged, PACKAGE_THEMES } from './themes/packages.ts';
 import { hexToRgb } from './color.ts';
 import { knowsGround, themeGround, type ThemeGround } from './theme-grounds.ts';
 import type { ArtOf } from './ground-art.ts';
@@ -1178,6 +1178,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       settings = resolveSettings(theme.manifest, own);
       // (Its type or its sizes changed: whether the spaces' buttons fit is read again.)
       if (theme.setSettings?.(own)) behaviors.fit?.check();
+      if (theme.outgrown?.(own)) host.redrawTheme?.();
     }
   }
 
@@ -1211,7 +1212,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const target = host.getState()?.spaces?.[space.index];
     // Even with identical themes, the sidebar can still name the old profile
     // and its Developer Mode colours. Reuse the mounted sheets in that case.
-    const next = pageTheme ?? (space.id !== model.space.id && PACKAGE_THEMES.includes(themeInfo.id) && confirmed(themeInfo.id) ? theme : null);
+    const next = pageTheme ?? (space.id !== model.space.id && isPackaged(themeInfo.id) && confirmed(themeInfo.id) ? theme : null);
     if (!next) {
       // Don't put a new address in the previous Space's controls while the
       // host is sending the package or its fonts are still being checked.

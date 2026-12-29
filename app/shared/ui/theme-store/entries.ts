@@ -3,6 +3,7 @@
 // what order, and which spaces use each. No page, no DOM: tests/theme-store.test.ts.
 import { BUILTIN_FACTS, THEME_GROUPS, type ThemeFacts, type ThemeGroup } from './catalogue.ts';
 import { BUILTIN_PICTURES, type PictureFacts } from './pictures.ts';
+import { yourThemes } from '../made-themes.ts';
 import { storeRows, userThemeList } from '../settings-form.ts';
 import { spaceThemeId, themeChoices } from '../space-theme.ts';
 import type { Side } from '../sidebar-side.ts';
@@ -10,9 +11,11 @@ import type { Side } from '../sidebar-side.ts';
 export type StoreRow = ReturnType<typeof storeRows>[number];
 export type StoreTheme = {
   id: string, name: string, tagline: string, description: string, author: string, version: string,
-  /** Where it comes from: Margin's own, the theme store, a copy (a file or a folder imported), a folder followed. */
-  from: 'margin' | 'store' | 'copy' | 'folder',
-  group: ThemeGroup | 'people',
+  /** Where it comes from: Margin's own, made here, the theme store, a copy (a file or a folder imported), a folder followed. */
+  from: 'margin' | 'made' | 'store' | 'copy' | 'folder',
+  group: ThemeGroup | 'people' | 'yours',
+  /** What one made here is drawn on (ui/made-themes.ts); every other is itself. */
+  base?: string,
   /** It's on this computer: a space can use it. (A store theme not here yet can only be tried.) */
   here: boolean,
   /** What Margin knows of its own themes; null for the others. */
@@ -29,12 +32,16 @@ export type StoreTheme = {
   bytes: number, savedAt: number,
 };
 
-/** Every theme there is to show, Margin's own first, in the order every list of themes has them. */
+/** Every theme there is to show: those made here, the last one first, then Margin's own in the order every list has them. */
 export function storeThemes(features: Record<string, any> | null | undefined): StoreTheme[] {
   const rows = storeRows(features?.themeStore);
   const own: StoreTheme[] = BUILTIN_FACTS.map((f) => ({
     id: f.id, name: f.name, tagline: f.tagline, description: f.description, author: f.author, version: f.version,
     from: 'margin', group: f.group, here: true, facts: f, pictures: BUILTIN_PICTURES[f.id] ?? null, row: null, licence: f.licence, sides: f.sides, bytes: 0, savedAt: 0,
+  }));
+  const yours = yourThemes(features).map((t): StoreTheme => ({
+    id: t.id, name: t.name, tagline: t.wish, description: t.wish ? `You asked for “${t.wish}”.` : 'A theme you made.', author: 'You', version: '',
+    from: 'made', group: 'yours', base: t.base, here: true, facts: null, pictures: null, row: null, licence: null, sides: ['left', 'right'], bytes: 0, savedAt: t.at,
   }));
   const added = userThemeList(features?.userThemes).map((t): StoreTheme => {
     const row = t.store ? rows.find((r) => r.id === t.id) ?? null : null;
@@ -48,7 +55,7 @@ export function storeThemes(features: Record<string, any> | null | undefined): S
     id: r.id, name: r.name, tagline: '', description: r.description, author: r.author, version: r.version,
     from: 'store', group: 'people', here: false, facts: null, pictures: null, row: r, licence: null, sides: [], bytes: 0, savedAt: 0,
   }));
-  return [...own, ...added, ...more];
+  return [...yours, ...own, ...added, ...more];
 }
 
 export const STORE_GROUPS: readonly { id: string, name: string }[] = Object.freeze([
@@ -56,6 +63,8 @@ export const STORE_GROUPS: readonly { id: string, name: string }[] = Object.free
   ...THEME_GROUPS.map((g) => ({ id: g.id, name: g.name })),
   { id: 'people', name: 'From other people' },
 ]);
+/** The groups there are to choose from: Yours, once there's one. */
+export const groupsOf = (list: readonly StoreTheme[]) => (list.some((t) => t.from === 'made') ? [...STORE_GROUPS.slice(0, 1), { id: 'yours', name: 'Yours' }, ...STORE_GROUPS.slice(1)] : STORE_GROUPS);
 export const STORE_SORTS: readonly { id: string, name: string }[] = Object.freeze([
   { id: 'margin', name: 'Margin’s order' }, { id: 'name', name: 'By name' }, { id: 'used', name: 'In use first' },
 ]);
@@ -92,7 +101,7 @@ export function shownThemes(list: readonly StoreTheme[], { group = 'all', find =
 
 /** Where a theme comes from, in words. */
 export const FROM_WORDS: Readonly<Record<StoreTheme['from'], string>> = Object.freeze({
-  margin: 'Built into Margin', store: 'The theme store', copy: 'A file you imported', folder: 'A folder Margin follows',
+  margin: 'Built into Margin', made: 'Made by you', store: 'The theme store', copy: 'A file you imported', folder: 'A folder Margin follows',
 });
 /** The sides its sidebar can be on, in words. */
 export const sidesWords = (f: { sides: readonly Side[] }) => (f.sides.length > 1 ? 'Left or right' : f.sides[0] === 'right' ? 'Right only' : 'Left only');

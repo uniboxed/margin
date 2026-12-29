@@ -179,6 +179,8 @@ export type Host = {
   /** A theme beside the window's own, for its page in the theme store (ui/theme-store/worn.ts): as it's kept, else once it's
    *  read (null: it can't be). Held until the next one asked for, or none. */
   wearTheme?(id: string | null): LoadedTheme | null | Promise<LoadedTheme | null>,
+  /** The window's own theme read and drawn anew: another shape of window was asked for, or other icons. */
+  redrawTheme?(): void,
   // Margin.app's theme store as its page shows it (`{ state, rows, message }`), for its Report prompt.
   readonly themeStore?: any,
 };

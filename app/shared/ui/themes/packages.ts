@@ -57,7 +57,7 @@ export const BLANK_SHAPES: Look = Object.freeze({ strip: true, foot: true, side:
 /** The icon sets a made theme can have, each one a look draws already (`plain`: the ones the blank window comes with). */
 export const ICON_SETS: Readonly<Record<string, string>> = Object.freeze({ plain: 'linear', thin: 'ubuntu', round: 'duolingo', square: 'omarchy', solid: 'crowd', etched: 'nextstep', dots: 'dots', pixel: 'pixel', sketch: 'blank' });
 /** A made theme's own id: what somebody asked for, drawn on the blank window or on a built-in (its `base`). */
-export const MADE_ID = /^made-[a-z0-9]{8}$/;
+export const MADE_ID = /^made-[a-z0-9]{1,36}$/;
 /** Whether Margin's own files have theme `id`: one of the built-ins, or the window under a made one. */
 export const isPackaged = (id: unknown): boolean => typeof id === 'string' && (PACKAGE_THEMES.includes(id) || BLANK.includes(id));
 /** Whether theme `id` is drawn with Arcadia's template (Arcadia, or a look on it): what Margin draws for that template

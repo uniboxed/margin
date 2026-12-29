@@ -45,8 +45,9 @@ pub const MAX_BYTES: usize = 4_718_592;
 pub const MAX_THEMES: usize = 50;
 /// A package's files, at most.
 pub const MAX_PACKAGE_FILES: usize = 64;
-/// The built-ins' ids (app/shared/ui/themes/packages.ts `PACKAGE_THEMES`): an imported theme takes none of them.
-pub const BUILTINS: [&str; 31] = [
+/// The built-ins' ids (app/shared/ui/themes/packages.ts `PACKAGE_THEMES`), and `blank`, the window a theme made here is
+/// drawn on (`BLANK` there), which no list of themes has: an imported theme takes none of them.
+pub const BUILTINS: [&str; 32] = [
     "arcadia",
     "liquid-glass",
     "material",
@@ -78,6 +79,7 @@ pub const BUILTINS: [&str; 31] = [
     "duolingo",
     "teenage-engineering",
     "raycast",
+    "blank",
 ];
 
 /// ui/theme-schema.ts: a theme's id is 1–41 of a–z, 0–9 and `-`, starting with a letter or digit.

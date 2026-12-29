@@ -7,7 +7,7 @@ import { resolveSettings, type LoadedTheme } from './theme-loader.ts';
 import { themeOwnSettings } from './theme-schema.ts';
 import { chosenSide, sidebarSide } from './sidebar-side.ts';
 import { installSettings } from './behaviors/settings.ts';
-import { PACKAGE_THEMES } from './themes/packages.ts';
+import { isPackaged } from './themes/packages.ts';
 
 export type SettingsView = { view: View, restore(): void };
 
@@ -38,7 +38,7 @@ export function startSettingsPage(rt: Rt, slot: HTMLElement, theme: LoadedTheme,
   // layouts share this standalone slot and the inputs below.
   const target = theme.template.firstElementChild;
   const page = target?.querySelector(':scope > m-launcher');
-  if (!target || !page || !PACKAGE_THEMES.includes(theme.id)) return null;
+  if (!target || !page || !isPackaged(theme.id)) return null;
   const modelFor = () => {
     const { state, vm, ui } = rt;
     const space = vm?.spaces.find(s => s.id === spaceId);
