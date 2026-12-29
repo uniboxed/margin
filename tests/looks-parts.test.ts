@@ -30,6 +30,16 @@ test('the marks change nothing: Arcadia as its files say, and a look that owns n
   }
 });
 
+test('a taskbar keeps the shared window rules but no side dock, lid or lifted title', () => {
+  const taskbar = sharedSheets(new Set(['bottom']), { strip: true, foot: true }).join('\n');
+  assert.doesNotMatch(taskbar, /\.look-(?:side|lid|title)\b/);
+  assert.match(taskbar, /:is\(\.look-strip, \.look-foot\)/);
+  const dock = sharedSheets(new Set(['bottom']), { side: true, lid: true, title: true }).join('\n');
+  assert.match(dock, /\.look-title \.margin-sidebar/);
+  assert.match(dock, /\.look-side[^{}]*> \.side/);
+  assert.match(dock, /\.look-lid[^{}]*> \.lid/);
+});
+
 test('every part has its place in the template, or is one Margin draws', () => {
   const marked = templateParts(template);
   assert.deepEqual([...marked.keys()].sort(), PARTS.filter((p) => !LOOK_PARTS[p].css).sort());
