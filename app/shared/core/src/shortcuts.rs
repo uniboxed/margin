@@ -2106,7 +2106,7 @@ mod tests {
         let mut keys_ = AppShortcuts::new(default_bindings(Os::MacOs), KeyRepeat::default());
         assert!(fake.held.is_empty() && !keys_.is_active(), "not held at first");
         keys_.set_active(&mut fake, true);
-        let all = AppCommand::ALL.len();
+        let all = AppCommand::ALL.len() - AppCommand::LATER.len(); // (those have no key yet)
         assert!(fake.held.len() == all && keys_.is_active(), "held while active");
         keys_.set_active(&mut fake, true);
         assert_eq!(fake.registrations, all, "not registered twice");
