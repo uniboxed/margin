@@ -290,6 +290,27 @@ What holds in all of them, and what your rules must leave so:
   `tests/theme/window-buttons.test.ts` holds each look to all three, there and pressable at every width on both sides.
 - **The ground** is told in `ui/theme-grounds.ts` too, within a step of what the CSS gives.
 
+### How much room the spaces take
+
+The tab list is what the sidebar is for, so everything else in it is small. In every built-in, at 264 px, at 200 px and out over the page
+(`tests/theme/spaces-room.test.ts` holds them to it, with seven spaces in a window 1073 px high):
+
+- **All spaces together: one row, 40 px high at most, or a rail 44 px wide.** Their icons alone, evenly spaced, each at least 20 px to hit (16
+  in a sidebar under 240 px), none cut. More than fit get narrower, then the row scrolls (`overflow: auto hidden`; `m-fit="items"` brings the
+  one in front into view) or the others turn to dots, as Arcadia's do. The + stays in reach.
+- **The other spaces' names only where there's real room**: in a bar across the window, or docked from 300 px on. Else in the tooltip
+  (`.chip-tip`) and in what VoiceOver says (`s.label`).
+- **The name of the space in front once, on one line, 32 px at most.** Its place is the list's title, where it's renamed (`m-rename="space"`),
+  so not in the switcher, the address or the window's caption too. A front button in a taskbar has its picture, or its page's title.
+- **The list has at least 70% of the sidebar's height, 66% at 200 px and out over the page**, with nothing playing. Win it from what's empty,
+  said twice or only decoration, never from the rows, a target's size, or by taking a control away: move it, fold it, or show it under the
+  pointer.
+- **What plays costs 56 px at most**, its margins with it: one row, what plays and the key that stops it. The other keys come over it with
+  the pointer or the keys on it (`.mini-player:is(:hover, :has(:focus-visible))`), the deck standing on its foot, so nothing under the pointer
+  moves.
+
+A tip in a row that scrolls would be cut by it: place it from the bar (its `.chip` not positioned) or `fixed`.
+
 ### As quick as Arcadia
 
 `tests/theme/bench-motion.ts` measures it, Safari's engine first. On the sidebar's lists no `letter-spacing`, no `:has()` that
