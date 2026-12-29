@@ -57,6 +57,8 @@ const SHADOWS = {
 
 /** The room round the page card as each theme has it, in px: none for a theme whose page meets its bars. */
 const GAPS: Readonly<Record<string, number>> = { arcadia: 8, pixel: 12, 'liquid-glass': 8, material: 8, crowd: 0, 'one-ui': 12, dots: 10, metro: 0, aero: 7, platinum: 14, ubuntu: 10, beos: 12, omarchy: 10, duolingo: 10, airbnb: 8, 'teenage-engineering': 6 };
+/** Their page fills the window, and that's how it is. */
+const FILLS = new Set(['carbon', 'plasma', 'vercel']);
 /** (Its page has a hard shadow of 6 px, which stays inside the window.) */
 const LEAST_GAP: Readonly<Record<string, number>> = { pixel: 6, platinum: 8, beos: 5 };
 const MOST_GAP = 28;
@@ -146,6 +148,16 @@ export function schemeOf(settings: unknown, theme: Worn | null | undefined): 'li
 
 /** What was chosen for a theme (`settings.themes`). */
 export const chosenOf = (settings: unknown, theme: Worn): Chosen => chosenFor(theme.id, (settings as { themes?: Record<string, unknown> } | null)?.themes?.[wornId(theme)]);
+
+/** Whether any of the window is left round the page with the sidebar hidden, in `theme` as `settings` has its room there:
+ *  with none the page fills the window, as with the frame off, and the sidebar out over it is a panel of its own. (Omarchy's
+ *  page has a line of its own round it; `worn`: the name its options are kept under, where that's another than its own.) */
+export function roomRoundPage(theme: { id: string, worn?: string } | null | undefined, settings: unknown): boolean {
+  if (!theme || theme.id === 'omarchy') return true;
+  if (FILLS.has(theme.id)) return false;
+  const { id, worn = id } = theme, own = GAPS[id], gap = (settings as { themes?: Record<string, any> } | null | undefined)?.themes?.[worn]?.[optionKey('gap')];
+  return own === undefined || Math.round(typeof gap === 'number' && gap >= (LEAST_GAP[id] ?? 0) && gap <= MOST_GAP ? gap : own) > 0;
+}
 
 /** The accent chosen for theme `id` as Margin's own pages draw it: to be read on their light and their dark (a CSS color);
  *  null: none chosen, theirs. `space`: the color of the space shown. */
