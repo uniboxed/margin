@@ -7,7 +7,7 @@
 .duolingo .preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
 .duolingo :is(.preview-dim, .preview-card) { position: absolute; left: round(down, clamp(8px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(8px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(8px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(12px, 7%, calc(50% - 186px)), 1px); border-radius: 16px; }
 .duolingo .preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { bottom: auto; height: 76px; }
-.duolingo .preview-backdrop.bare > :is(.preview-dim, .preview-card) { left: round(down, clamp(10px, calc(100% - 478px), 9.5%), 1px); right: var(--beside); top: calc(10px - var(--m-bar-height, 0px)); bottom: 14px; }
+.duolingo .preview-backdrop.bare > :is(.preview-dim, .preview-card) { left: round(down, clamp(10px, calc(100% - 478px), 9.5%), 1px); right: var(--beside); top: calc(10px - var(--m-bar-height, 0px)); bottom: 10px; }
 .duolingo .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; }
 .duolingo .preview-card { display: flex; flex-direction: column; overflow: hidden; pointer-events: none; background: transparent; box-shadow: 0 0 0 2px var(--swan), 0 6px 0 var(--swan); }
 .duolingo .preview-bar { flex: none; display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: 58px; padding: 0 12px; pointer-events: auto; border-bottom: 2px solid var(--swan); background: var(--snow); color: var(--k-fg); }
@@ -59,8 +59,8 @@
 @media (max-width: 560px) { .duolingo .preview-bar { padding: 0 6px; gap: 0; } .duolingo .preview-btn { width: 32px; } .duolingo .preview-btn.primary { padding: 0 12px; } }
 @media (prefers-reduced-motion: no-preference) {
   .duolingo .preview-dim { animation: duolingo-in 130ms linear both; }
-  .duolingo .preview-card { animation: duolingo-pop 260ms linear both; }
-  .duolingo .preview-tools .preview-round { animation: duolingo-pop 260ms linear 60ms backwards; }
+  .duolingo .preview-card { animation: duolingo-pop 200ms linear both; }
+  .duolingo .preview-tools .preview-round { animation: duolingo-pop 200ms linear 60ms backwards; }
   .duolingo .preview-backdrop.closing .preview-dim { animation: duolingo-out 130ms linear both; }
   .duolingo .preview-backdrop.closing .preview-card { animation: duolingo-shrink 130ms cubic-bezier(.5, 0, .9, .4) both; }
   .duolingo .preview-backdrop:is(.morphing, .closing) .preview-round { animation: none; }

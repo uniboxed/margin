@@ -1,4 +1,5 @@
-/* Split View: cards side by side, each in its thick line; the one with the keys in a blue one. The space between them, taken
+/* Split View: cards side by side, each in its thick line; the one with the keys in a blue one,
+   strong enough to be seen on a white page (3 to 1). The space between them, taken
    hold of, shows a thick rounded handle. */
 .duolingo { --m-split-gap: 10px; }
 /* (Round at its foot only, as the page's card is under its bar.) */
@@ -6,8 +7,8 @@
 .duolingo m-page[m-split] { background: var(--snow); }
 /* (Drawn inside its edges, as the page's card cuts off what stands out of them; and out in the gap, where an app's own window
    covers what's inside.) */
-.duolingo m-pane[m-focused] { box-shadow: 0 0 0 2px var(--pick-line); }
-.duolingo m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--pick-line); pointer-events: none; }
+.duolingo m-pane[m-focused] { box-shadow: 0 0 0 2px var(--ring); }
+.duolingo m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--ring); pointer-events: none; }
 .duolingo m-divider { background: var(--snow); }
 .duolingo m-divider::after { content: ""; position: absolute; left: calc(50% - 3px); top: calc(50% - 26px); width: 6px; height: 52px; border-radius: 3px; background: var(--accent); opacity: 0; }
 .duolingo m-divider[m-axis="column"]::after { left: calc(50% - 26px); top: calc(50% - 3px); width: 52px; height: 6px; }

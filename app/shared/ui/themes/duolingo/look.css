@@ -36,6 +36,7 @@
   --pick: light-dark(color-mix(in srgb, var(--accent) 15%, #ffffff), color-mix(in srgb, var(--accent) 10%, #202f36));
   --pick-line: light-dark(color-mix(in srgb, var(--accent) 55%, #ffffff), color-mix(in srgb, var(--accent) 58%, #131f24));
   --key: light-dark(#0d6ea0, #5fcbff);
+  --ring: light-dark(#1899d6, #49c0f8);
   --lip: 4px;
   /* (A list's arrow and a box's tick: one gray and one white that hold on both grounds.) */
   --arrow: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAyNCAyNCcgZmlsbD0nbm9uZScgc3Ryb2tlPScjN2M4YTkyJyBzdHJva2Utd2lkdGg9JzMuNCcgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJyBzdHJva2UtbGluZWpvaW49J3JvdW5kJz48cGF0aCBkPSdNNiA5LjUgMTIgMTUuNSAxOCA5LjUnLz48L3N2Zz4=);
@@ -93,10 +94,10 @@
   --pane-shadow: 0 0 0 2px var(--swan);
 }
 @supports (color: oklch(from red l c h)) {
-  .arcadia.duolingo { --key: light-dark(oklch(from var(--accent) min(l, .5) c h), oklch(from var(--accent) max(l, .79) c h)); }
+  .arcadia.duolingo { --key: light-dark(oklch(from var(--accent) min(l, .5) c h), oklch(from var(--accent) max(l, .79) c h)); --ring: light-dark(oklch(from var(--accent) min(l, .62) c h), oklch(from var(--accent) max(l, .7) c h)); }
 }
 @media (prefers-contrast: more) {
-  .arcadia.duolingo { --swan: light-dark(#8a8a8a, #8ba0ab); --wolf: light-dark(#4b4b4b, #dce6ec); --eel: light-dark(#1f1f1f, #ffffff); --hare: light-dark(#6b6b6b, #b4c5cf); --pick-line: var(--key); }
+  .arcadia.duolingo { --swan: light-dark(#8a8a8a, #8ba0ab); --wolf: light-dark(#4b4b4b, #dce6ec); --eel: light-dark(#1f1f1f, #ffffff); --hare: light-dark(#6b6b6b, #b4c5cf); --pick-line: var(--key); --ring: var(--key); }
 }
 
 /* The page: a card in a thick line, its lower edge thicker, as everything here that has one. */
