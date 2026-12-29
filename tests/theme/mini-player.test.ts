@@ -47,6 +47,7 @@ const PLAYERS: Record<string, number[]> = {
   platinum: [82, 82],
   ubuntu: [60, 60],
   raycast: [48, 48],
+  'teenage-engineering': [79, 79],
 };
 
 for (const [name, engine] of ENGINES) {

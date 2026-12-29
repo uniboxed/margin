@@ -135,7 +135,11 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   vercel: look('#000000', 0, '#fafafa', '#000000'),
   airbnb: look('#ff385c', 0, '#ffffff', '#111111'),
   duolingo: look('#58cc02', 0, '#ffffff', '#131f24'),
-  'teenage-engineering': look('#ff4b14', 0, '#dcdcd8', '#1b1b1c'),
+  // (Or its body in the space's color: ui/theme-own-options.ts `inBody`.)
+  'teenage-engineering': { space: '#ff4b14', draw: (s, a, { tint: t, palette }, p) => {
+    const dark = a === 'dark', own = palette === 'space' ? rgbToHex(fromOklch(s, dark ? { L: 0.18, maxC: 0.05 } : { L: 0.72, maxC: 0.14 })) : p(dark ? '#0b0b0c' : '#bdbcb7');
+    return { ground: tinted(s, 0, own, t), under: null };
+  } },
   // What its glass floats on: the space's color, deep in dark, pale in light.
   raycast: look('#ff6363', 0.13, '#dfdfe3', '#0b0b0d', 0.11),
 };

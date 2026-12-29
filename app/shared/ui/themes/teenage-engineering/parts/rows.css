@@ -1,0 +1,164 @@
+/* The list: tracks in a sequencer. A number, the site's sign, the name, and a lamp at the end; a hairline under each. The one
+   in front is a key that stands up with its lamp lit: orange in front, blue under way, dark at rest. */
+.teenage-engineering .tab-viewport { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: clip; background: var(--face); box-shadow: var(--tile); }
+.teenage-engineering .margin-sidebar .tabs-section { flex: 1; min-height: 0; padding: 0 0 56px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.teenage-engineering .margin-sidebar :is(.pins, .tabs) { position: relative; display: flex; flex-direction: column; color: var(--k-fg); counter-reset: te-track; }
+.teenage-engineering .margin-sidebar .pins:is(:not(.expanded), :not(.has)) { display: none; }
+.teenage-engineering .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder) { position: relative; flex: none; display: flex; align-items: center; gap: var(--k-icon-gap); box-sizing: border-box; height: var(--k-row); padding: 0 28px 0 var(--k-row-pad); background: var(--row, none); box-shadow: inset 0 -1px 0 var(--k-line); color: var(--k-fg); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 18px; outline: none; }
+.teenage-engineering .margin-sidebar :is(.pin, .folder) { --deep: min(var(--depth, 0) * 18px, 34%); }
+.teenage-engineering .margin-sidebar :is(.tab, .pin, .split-row) { counter-increment: te-track; }
+.teenage-engineering .margin-sidebar .te-no { flex: none; width: 15px; color: var(--k-muted); font: 500 10px/14px var(--tech); font-variant-numeric: tabular-nums; }
+.teenage-engineering .margin-sidebar .te-no::before { content: counter(te-track, decimal-leading-zero); }
+.teenage-engineering .margin-sidebar :is(.pin.nested, .folder) > .te-no { margin-right: var(--deep); }
+.teenage-engineering .margin-sidebar .tab.child-tab > .te-no { margin-right: min(var(--tab-depth, 1) * 14px, 34%); }
+/* What a folder holds: bracketed to it by a thin line. */
+.teenage-engineering .margin-sidebar .pin.nested::before { content: ""; position: absolute; left: calc(var(--k-row-pad) + 15px + var(--k-icon-gap) + var(--deep) - 11px); top: 0; bottom: 0; width: 1px; background: var(--k-muted); opacity: .6; pointer-events: none; }
+.teenage-engineering .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):hover { --row: var(--k-hover); }
+.teenage-engineering .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder).m-pressed { --row: var(--k-press); }
+.teenage-engineering .margin-sidebar :is(.tab, .pin, .new-tab-row).active { --row: var(--k-active); z-index: 1; color: var(--k-active-fg); font-weight: var(--k-active-weight); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--seam); }
+.teenage-engineering .margin-sidebar :is(.tab, .pin).active > .te-no { color: var(--orange-ink); font-weight: 700; }
+.teenage-engineering .margin-sidebar :is(.tab, .pin).behind { --row: var(--k-behind); }
+.teenage-engineering .margin-sidebar :is(.tab, .pin).away { opacity: .6; }
+.teenage-engineering .margin-sidebar :is(.tab, .pin).asleep { color: var(--k-muted); }
+.teenage-engineering .margin-sidebar :is(.tab, .pin).asleep > .avatar { opacity: .5; }
+.teenage-engineering .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):focus-visible { box-shadow: inset 0 0 0 2px var(--orange-ink); }
+.teenage-engineering .margin-sidebar [contenteditable]::selection { background: var(--k-fg); color: var(--k-surface); }
+/* The lamp. */
+.teenage-engineering .margin-sidebar .te-led { position: absolute; top: calc(50% - 3.5px); right: 11px; width: 6px; height: 6px; border-radius: 50%; background: var(--off); box-shadow: var(--lamp-in), 0 .5px 0 var(--hi); pointer-events: none; }
+.teenage-engineering .margin-sidebar :is(.asleep, .not-open, .pin:not(.open)) > .te-led { background: none; box-shadow: inset 0 0 0 1px var(--off); }
+.teenage-engineering .margin-sidebar :is(.tab, .pin).active > .te-led { background: var(--on); box-shadow: 0 0 5px color-mix(in srgb, var(--on) 70%, transparent), inset 0 0 0 .5px rgb(0 0 0 / 25%); }
+.teenage-engineering .margin-sidebar :is(.tab, .pin).drifted:not(.active) > .te-led { background: var(--strays); }
+.teenage-engineering .margin-sidebar :is(.tab, .pin).busy > .te-led { background: var(--works); box-shadow: inset 0 0 0 .5px rgb(0 0 0 / 25%); }
+@media (prefers-reduced-motion: no-preference) { .teenage-engineering .margin-sidebar .busy > .te-led { animation: teenage-engineering-lamp 700ms linear infinite; } }
+/* Several picked. */
+.teenage-engineering .margin-sidebar :is(.tab, .pin)[m-selected] { --row: var(--k-active); outline: 1.5px solid var(--k-fg); outline-offset: -1.5px; }
+@media (prefers-contrast: more) {
+  .teenage-engineering .margin-sidebar :is(.tab, .pin, .new-tab-row, .split-row).active { outline: 2px solid currentColor; outline-offset: -2px; }
+}
+.teenage-engineering .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar { flex: none; width: 16px; height: 16px; margin: 0; }
+.teenage-engineering .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar.app { width: 20px; height: 20px; margin: 0 -2px; }
+.teenage-engineering .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar.letter { border-radius: 3px; }
+.teenage-engineering .margin-sidebar :is(.tab, .pin).busy > .avatar.letter { width: 16px; height: 16px; margin: 0; background: none; box-shadow: inset 0 0 0 1px var(--k-muted); color: transparent; }
+.teenage-engineering .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder) .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* What's done with a row: small keys at its end, in the lamp's place. */
+.teenage-engineering .margin-sidebar :is(.row-sound, .icon, .pin-home) { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 4px; background: none; color: inherit; }
+.teenage-engineering .margin-sidebar :is(.row-sound, .icon):hover { background: var(--key); box-shadow: var(--up); }
+.teenage-engineering .margin-sidebar :is(.row-sound, .icon):active { background: var(--k-press); box-shadow: var(--down); }
+.teenage-engineering .margin-sidebar :is(.row-sound, .icon, .pin-home):focus-visible { outline: var(--focus); outline-offset: -2px; }
+.teenage-engineering .margin-sidebar :is(.row-sound, .icon) svg.k-i { width: 16px; height: 16px; opacity: 1; }
+.teenage-engineering .margin-sidebar .row-sound { margin: 0 -5px; color: var(--plays); }
+.teenage-engineering .margin-sidebar .icon { position: absolute; top: calc((var(--k-row) - 24px) / 2); right: 3px; visibility: hidden; }
+.teenage-engineering .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.teenage-engineering .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) > .te-led { visibility: hidden; }
+.teenage-engineering .margin-sidebar .row-sound:not(.muted) .k-off, .teenage-engineering .margin-sidebar .row-sound.muted .k-i:not(.k-off) { display: none; }
+.teenage-engineering .margin-sidebar .row-sound.muted:not(:active) { color: var(--k-muted); }
+.teenage-engineering .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ :is(.icon, .row-sound, .pin-home) { visibility: hidden; }
+.teenage-engineering .margin-sidebar :is(.tab, .pin):has(> .m-renaming) > .te-led { visibility: hidden; }
+.teenage-engineering .margin-sidebar :is(.tab, .pin) > .title.m-renaming { margin-right: -20px; }
+.teenage-engineering .margin-sidebar .split-pane-btn > .title.m-renaming { margin-right: 0; }
+/* Away from its address: a slash after its icon, and the icon is the way back, the row saying where it goes. */
+.teenage-engineering .margin-sidebar .pin-home { position: absolute; z-index: 1; left: calc(var(--k-row-pad) + 15px + var(--k-icon-gap) + var(--deep) - 4px); width: 24px; height: 24px; }
+.teenage-engineering .margin-sidebar .pin-home:hover { box-shadow: inset 0 0 0 1.5px var(--k-fg); }
+.teenage-engineering .margin-sidebar .pin-slash { flex: none; width: 1.5px; height: 14px; margin: 0 -3px 0 -2px; background: var(--strays); transform: rotate(20deg); }
+.teenage-engineering .margin-sidebar .pin-hint { position: absolute; left: calc(var(--k-row-pad) + 15px + 2 * var(--k-icon-gap) + 24px + var(--deep)); right: 30px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--k-muted); visibility: hidden; pointer-events: none; }
+.teenage-engineering .margin-sidebar .pin-hint .apart, .teenage-engineering[m-command] .margin-sidebar .pin-hint .back { display: none; }
+.teenage-engineering[m-command] .margin-sidebar .pin-hint .apart { display: inline; }
+.teenage-engineering .margin-sidebar .pin.drifted:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { visibility: visible; }
+.teenage-engineering .margin-sidebar .pin.drifted:has(> .pin-home:is(:hover, :focus-visible)) > .title { visibility: hidden; }
+
+/* A folder: a drawer, its name a little heavier; no number (it isn't a track). */
+.teenage-engineering .margin-sidebar .folder { padding-left: calc(var(--k-row-pad) + 15px + var(--k-icon-gap) + var(--deep)); font-weight: 550; }
+.teenage-engineering .margin-sidebar .folder-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--k-icon-gap); }
+.teenage-engineering .margin-sidebar .folder-icon { --k-icon: 16px; position: relative; flex: none; color: var(--k-fg); }
+.teenage-engineering .margin-sidebar .folder .folder-icon svg.k-i.k-i { position: absolute; inset: -1px; width: 18px; height: 18px; }
+.teenage-engineering .margin-sidebar .folder:not(.open) .fold-front, .teenage-engineering .margin-sidebar .folder.open .fold-back { visibility: hidden; }
+.teenage-engineering .margin-sidebar .folder.open .fold-front svg.k-i { opacity: 1; }
+.teenage-engineering .margin-sidebar .folder .folder-mark { position: absolute; inset: 0; visibility: visible; display: grid; place-items: center; font: 14px/16px var(--k-font); color: var(--k-fg); }
+.teenage-engineering .margin-sidebar .folder-icon:has(.folder-mark) svg.k-i.k-i { visibility: hidden; }
+.teenage-engineering .margin-sidebar .folder.m-drop-into { --row: var(--on); color: var(--on-ink); }
+.teenage-engineering .margin-sidebar .folder.m-drop-into :is(.folder-icon, .folder-mark) { color: inherit; }
+
+/* Today's: a tiny word, a scale, and the key that clears them. */
+.teenage-engineering .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 26px; padding: 0 6px 0 var(--k-row-pad); box-shadow: inset 0 -1px 0 var(--k-line); background: var(--k-behind); color: var(--k-muted); }
+.teenage-engineering .margin-sidebar .te-word { flex: none; font-size: 11px; line-height: 14px; }
+.teenage-engineering .margin-sidebar .today-split .rule { flex: 1; height: 5px; background: repeating-linear-gradient(90deg, var(--off) 0 1px, transparent 1px 6px); }
+.teenage-engineering .margin-sidebar .clear { display: none; align-items: center; height: 20px; margin: 0 1px 0 0; padding: 0 8px; border-radius: 4px; background: var(--key); box-shadow: var(--up); color: var(--k-fg); font-size: 11.5px; line-height: 20px; text-transform: lowercase; }
+.teenage-engineering .margin-sidebar .clear svg { display: none; }
+.teenage-engineering .margin-sidebar:hover .clear, .teenage-engineering.m-dragging .margin-sidebar .clear, .teenage-engineering .margin-sidebar .clear:focus-visible { display: flex; }
+.teenage-engineering.m-dragging .margin-sidebar .clear { pointer-events: none; }
+.teenage-engineering .margin-sidebar .clear:hover { background: var(--key-hover); }
+.teenage-engineering .margin-sidebar .clear:active { background: var(--k-press); box-shadow: var(--down); }
+.teenage-engineering .margin-sidebar .clear:focus-visible { outline: var(--focus); outline-offset: -1px; }
+.teenage-engineering .margin-sidebar .new-tab-row { padding-left: calc(var(--k-row-pad) + 15px + var(--k-icon-gap)); }
+.teenage-engineering .margin-sidebar .new-tab-row .plus { flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
+.teenage-engineering .margin-sidebar .new-tab-row .plus svg.k-i { width: 18px; height: 18px; opacity: 1; }
+
+/* A split: one track with its pages side by side, each a small key; each as wide as the others, whatever room its × takes. */
+.teenage-engineering .margin-sidebar .split-row { position: relative; flex: none; display: grid; grid-template-columns: 21px; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: center; gap: 3px; box-sizing: border-box; height: var(--k-row); padding: 0 4px 0 var(--k-row-pad); box-shadow: inset 0 -1px 0 var(--k-line); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 18px; }
+.teenage-engineering .margin-sidebar .split-pane-btn { position: relative; min-width: 0; display: flex; align-items: center; gap: 6px; height: calc(var(--k-row) - 7px); padding: 0 6px; container-type: inline-size; border-radius: 3px; background: var(--key); box-shadow: var(--up); color: var(--k-fg); outline: none; }
+.teenage-engineering .margin-sidebar .split-pane-btn > .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.teenage-engineering .margin-sidebar .split-pane-btn:hover { background: var(--key-hover); }
+.teenage-engineering .margin-sidebar .split-pane-btn:active { background: var(--k-press); box-shadow: var(--down); }
+.teenage-engineering .margin-sidebar .split-row.active { z-index: 1; background: var(--k-active); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--seam); }
+.teenage-engineering .margin-sidebar .split-row.active > .te-no { color: var(--orange-ink); font-weight: 700; }
+.teenage-engineering .margin-sidebar .split-row.active .split-pane-btn.active { font-weight: 550; box-shadow: var(--up), inset 0 -2px 0 var(--on); }
+.teenage-engineering .margin-sidebar .split-pane-btn.asleep { color: var(--k-muted); }
+.teenage-engineering .margin-sidebar .split-pane-btn:focus-visible { box-shadow: inset 0 0 0 2px var(--orange-ink); }
+.teenage-engineering .margin-sidebar .split-pane-btn > .icon { top: calc(50% - 11px); right: 1px; width: 22px; height: 22px; }
+.teenage-engineering .margin-sidebar .split-pane-btn > .apart, .teenage-engineering[m-option] .margin-sidebar .split-pane-btn > .close { display: none; }
+.teenage-engineering[m-option] .margin-sidebar .split-pane-btn > .apart { display: grid; }
+.teenage-engineering .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.teenage-engineering .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) { padding-right: 23px; }
+/* (Too narrow for a word: its icon.) */
+@container (max-width: 58px) {
+  .teenage-engineering .margin-sidebar .split-pane-btn > .title { display: none; }
+  .teenage-engineering .margin-sidebar .split-pane-btn > .avatar { margin-inline: auto; }
+  .teenage-engineering .margin-sidebar .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
+  .teenage-engineering .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 11px); }
+  .teenage-engineering .margin-sidebar .split-pane-btn > .row-sound { width: 18px; margin: 0 auto 0 -6px; }
+  .teenage-engineering .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: auto; left: calc(50% - 20px); }
+}
+/* (A narrow machine has no room for the numbers.) */
+@container te (max-width: 212px) {
+  .teenage-engineering .margin-sidebar .te-no { display: none; }
+  .teenage-engineering .margin-sidebar :is(.folder, .pin.nested) { padding-left: calc(var(--k-row-pad) + var(--deep)); }
+  .teenage-engineering .margin-sidebar .pin.nested::before { left: calc(var(--k-row-pad) + var(--deep) - 10px); }
+  .teenage-engineering .margin-sidebar .tab.child-tab { padding-left: calc(var(--k-row-pad) + min(var(--tab-depth, 1) * 14px, 34%)); }
+  .teenage-engineering .margin-sidebar .pin-home { left: calc(var(--k-row-pad) + var(--deep) - 4px); }
+  .teenage-engineering .margin-sidebar .pin-hint { left: calc(var(--k-row-pad) + var(--k-icon-gap) + 24px + var(--deep)); }
+  .teenage-engineering .margin-sidebar .new-tab-row { padding-left: var(--k-row-pad); }
+  .teenage-engineering .margin-sidebar .split-row { grid-template-columns: none; padding-left: 4px; }
+}
+
+/* A row under way: the key itself, lifted; and where it would go: an orange line across the list. */
+.teenage-engineering .m-drag-ghost:is(.tab, .pin, .folder, .split-row):not(.active), .teenage-engineering .m-drag-ghost:is(.tab, .pin, .folder, .split-row) { opacity: 1; border-radius: 4px; background: var(--k-active); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--seam), 0 6px 16px rgb(0 0 0 / 34%); color: var(--k-fg); transition: none; will-change: transform; }
+.teenage-engineering .m-drag-ghost .te-no { visibility: hidden; }
+.teenage-engineering.m-dragging .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover:not(.m-drag-ghost, .m-drop-into, .active) { --row: none; }
+.teenage-engineering.m-dragging .margin-sidebar .icon, .teenage-engineering .margin-sidebar .m-drag-ghost .icon { visibility: hidden; }
+.arcadia.teenage-engineering .margin-sidebar .m-drop-before::before, .arcadia.teenage-engineering .margin-sidebar .m-drop-after::after, .arcadia.teenage-engineering .margin-sidebar .pins.m-drop-end::after { content: ""; position: absolute; z-index: 2; left: 0; right: 0; width: auto; height: 3px; border-radius: 0; background: var(--on); box-shadow: none; opacity: 1; transform: none; animation: none; pointer-events: none; }
+.arcadia.teenage-engineering .margin-sidebar .m-drop-before::before { top: -2px; bottom: auto; }
+.arcadia.teenage-engineering .margin-sidebar .m-drop-after::after, .arcadia.teenage-engineering .margin-sidebar .pins.m-drop-end::after { top: auto; bottom: -1px; }
+.teenage-engineering .margin-sidebar .tabs.m-drop-into { box-shadow: inset 0 0 0 2px var(--on); }
+.teenage-engineering .margin-sidebar .drop-hint { display: none; }
+.teenage-engineering.m-drag-tab .margin-sidebar .pins:not(.has) { display: block; box-sizing: border-box; height: var(--k-row); border: 1.5px dashed var(--k-fg); color: var(--k-fg); }
+.teenage-engineering.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { display: block; font-size: 12.5px; line-height: calc(var(--k-row) - 4px); text-align: center; text-transform: lowercase; }
+
+/* Back to the tab in front, once it's out of sight. */
+.teenage-engineering .margin-sidebar .scroll-jump { position: absolute; z-index: 3; left: calc(50% - 16px); display: grid; place-items: center; width: 32px; height: 28px; padding: 0; border-radius: 5px; background: var(--pad-key); box-shadow: var(--pad-up), 0 4px 10px rgb(0 0 0 / 30%); color: var(--pad-ink); }
+.teenage-engineering .scroll-jump.up { top: 7px; }
+.teenage-engineering .scroll-jump.down { bottom: 7px; }
+.teenage-engineering .margin-sidebar .scroll-jump:hover { background: var(--pad-hover); }
+.teenage-engineering .margin-sidebar .scroll-jump:active { transform: translateY(1px); box-shadow: var(--pad-down); }
+.teenage-engineering .margin-sidebar .scroll-jump:focus-visible { outline: var(--focus); outline-offset: 1px; }
+.teenage-engineering .margin-sidebar .scroll-jump svg.k-i { width: 16px; height: 16px; opacity: 1; }
+.teenage-engineering .scroll-jump[hidden], .teenage-engineering.m-dragging .scroll-jump, .teenage-engineering .m-swipe-ghost .scroll-jump { display: none; }
+/* The list's place: a fader's cap that goes a moment after the last scroll. */
+.teenage-engineering .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: 1px; width: 4px; pointer-events: none; }
+.teenage-engineering .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; top: var(--m-scroller-top, 0px); width: 4px; height: var(--m-scroller-size, 0px); background: linear-gradient(var(--on), var(--on)) 50% 50% / 4px 2px no-repeat, var(--k-fg); opacity: 0; transition: opacity 160ms linear; }
+.teenage-engineering .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: 1; transition-duration: 40ms; }
+.teenage-engineering .margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller, .teenage-engineering .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+
+/* Before the first words are known: tracks with nothing on them. */
+.teenage-engineering[m-starting] .tabs::after { content: ""; flex: none; height: 150px; background: radial-gradient(circle, var(--off) 3px, transparent 3.4px) calc(100% - 11px) 0 / 6px 30px repeat-y, repeating-linear-gradient(transparent 0 29px, var(--k-line) 29px 30px); }
+.teenage-engineering[m-starting] .tabs::after { content: ""; flex: none; height: calc(3 * var(--k-row)); background: repeating-linear-gradient(transparent 0 calc(var(--k-row) - 1px), var(--k-line) calc(var(--k-row) - 1px) var(--k-row)); }

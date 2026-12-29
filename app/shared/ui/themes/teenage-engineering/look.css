@@ -1,31 +1,142 @@
-/* Teenage Engineering's look on Arcadia's window (looks/base.css): its colours, type and corners. */
+/* Teenage Engineering (DESIGN.md): the face of a pocket instrument. Three materials and no more: the machine (gray tiles with
+   hairlines between them, keys that stand up by one edge of light), glass (a black display with thin letters) and paper (a
+   printed card with a drawn side, for what floats). One orange, for what's on. Every part is its own (parts/); here are the
+   values they share. */
 .arcadia.teenage-engineering {
   --space-default: #ff4b14;
-  --k-font: 'Hanken Grotesk', Helvetica, Arial, sans-serif;
+  --k-font: "Inter Tight", Helvetica, Arial, sans-serif;
+  --tech: "Jura", "Inter Tight", Helvetica, sans-serif;
+  --seg: "DSEG7", "Jura", "Inter Tight", monospace;
   --k-tint: 0%;
-  --k-base-light: #dcdcd8;
-  --k-base-dark: #1b1b1c;
+  --k-base-light: #bdbcb7;
+  --k-base-dark: #0b0b0c;
   --k-own: 0%;
-  --k-accent: light-dark(#a32e06, #ff8a5c);
-  --k-fg: light-dark(#1a1a1a, #ececea);
-  --k-muted: light-dark(#54544f, #a6a6a2);
-  --k-hover: color-mix(in srgb, var(--k-fg) 7%, transparent);
-  --k-active: color-mix(in srgb, var(--k-fg) 12%, transparent);
-  --k-behind: color-mix(in srgb, var(--k-fg) 5%, transparent);
-  --k-line: light-dark(#b9b9b3, #3d3d3f);
-  --k-field: light-dark(#efefec, #262627);
-  --k-field-hover: light-dark(#efefec, #262627);
-  --k-surface: light-dark(#efefec, #262627);
-  --k-surface-fg: light-dark(#1a1a1a, #ececea);
-  --k-surface-muted: light-dark(#54544f, #a6a6a2);
-  --k-select: light-dark(#a32e06, #ff8a5c);
-  --k-select-fg: light-dark(#ffffff, #101012);
-  --k-page: light-dark(#dcdcd8, #1b1b1c);
-  --k-page-card: light-dark(#efefec, #262627);
-  --k-shadow: 0 0 0 1px var(--k-line), 0 6px 18px rgb(0 0 0 / 12%);
-  --k-r: 4px;
+  --k-accent: #ff4b14;
+  --k-fg: light-dark(#121114, #ededeb);
+  --k-muted: light-dark(#53514d, #a5a5a2);
+  --k-hover: light-dark(#e7e6e3, #262628);
+  --k-press: light-dark(#cfcec9, #141415);
+  --k-active: light-dark(#f4f3f1, #323235);
+  --k-active-weight: 550;
+  --k-behind: light-dark(#e4e3df, #242426);
+  --k-line: light-dark(#c4c2bd, #303033);
+  --k-field: light-dark(#f1f0ed, #111112);
+  --k-field-hover: light-dark(#f8f7f5, #17171a);
+  /* Paper: what floats, and Margin's own pages. */
+  --k-surface: light-dark(#f4f3f0, #202022);
+  --k-surface-fg: var(--k-fg);
+  --k-surface-muted: light-dark(#5a5853, #a8a8a5);
+  --k-surface-line: light-dark(#121114, #77777c);
+  --k-select: light-dark(#121114, #ededeb);
+  --k-select-fg: light-dark(#f4f3f0, #121114);
+  --k-page: light-dark(#e5e4e1, #141415);
+  --k-page-card: light-dark(#f4f3f0, #202022);
+  --k-row: 30px;
+  --k-gap: 0px;
+  --k-r: 0px;
   --k-r-field: 4px;
-  --k-r-card: 6px;
-  --own-paper: light-dark(#dcdcd8, #1b1b1c); --own-ink: light-dark(#1a1a1a, #ececea); --own-surface: light-dark(#efefec, #262627); --own-line: light-dark(#b9b9b3, #3d3d3f);
-  --own-key: light-dark(#a32e06, #ff8a5c); --own-r: 6px; --own-font: 'Hanken Grotesk', Helvetica, Arial, sans-serif;
+  --k-r-card: 3px;
+  --k-mark: 18px;
+  --k-mark-s: 16px;
+  --k-mark-menu: 18px;
+  --k-size: 13px;
+  --k-weight: 420;
+  --k-icon-gap: 9px;
+  --k-row-pad: 10px;
+  --k-tile: 54px;
+  --k-tile-gap: 1px;
+  --k-fav-end: 0px;
+  --pad: 6px;
+  --buttons-top: 6px;
+  --frame-inset: 6px;
+  --frame-radius: 6px;
+  --float-inset: 6px;
+  --float-radius: 12px;
+  /* The machine: a tile's face, a key on it, the light on a key's upper edge and the dark under it, the gap between tiles. */
+  --face: light-dark(#dddcd8, #1c1c1e);
+  --key: light-dark(#eeedea, #2c2c2f);
+  --key-hover: light-dark(#f8f7f5, #38383c);
+  --hi: light-dark(#ffffff, #4b4b50);
+  --lo: light-dark(#a9a7a2, #000000);
+  --seam: light-dark(#8f8d88, #000000);
+  --tile: 0 0 0 1px var(--seam);
+  --up: inset 0 1px 0 var(--hi), inset 0 0 0 .5px var(--lo), 0 1px 1px var(--lo);
+  --down: inset 0 1px 2px rgb(0 0 0 / 28%), inset 0 0 0 .5px var(--lo);
+  /* The dark keys: pads, labels, the main button. */
+  --pad-key: light-dark(#2d2c2f, #434347);
+  --pad-hover: light-dark(#3c3b3f, #505055);
+  --pad-ink: #f4f3f1;
+  --pad-up: inset 0 1px 0 light-dark(#5a585d, #6a6a70), 0 1px 1px light-dark(rgb(0 0 0 / 45%), #000);
+  --pad-down: inset 0 1px 3px rgb(0 0 0 / 70%);
+  /* A lamp that's out; and what each color says: orange is in front, green plays, blue is under way, ochre is away from home. */
+  --off: light-dark(#b9b7b1, #414145);
+  --on: var(--accent);
+  --knob: var(--on);
+  --knob-mark: #ffffff;
+  --on-ink: #160a05;
+  --plays: light-dark(#138a55, #35c281);
+  --works: light-dark(#1f6fd0, #58a6ff);
+  --strays: light-dark(#a87512, #dfae4c);
+  --orange-ink: light-dark(#ad3208, #ff8a5c);
+  --lamp-in: inset 0 .5px 1px rgb(0 0 0 / 45%);
+  /* Glass. */
+  --glass: #0c0b0e;
+  --glass-2: #1c1b20;
+  --glass-hover: #141317;
+  --glass-key: #34333a;
+  --glass-tick: #6a6970;
+  --glass-tick-2: #47464c;
+  --glass-ink: #f3f2ef;
+  --glass-dim: #9b9aa0;
+  --glass-line: #37363c;
+  --glass-off: #242328;
+  --glass-lit: #ff6233;
+  --glass-edge: inset 0 0 0 1px light-dark(#000000, #3a3a3e), inset 0 2px 0 rgb(255 255 255 / 9%);
+  /* Paper's drawn side: five steps down and to the right, the last one the line. */
+  --side: light-dark(#cbc9c4, #38383c);
+  --box: inset 0 0 0 1px var(--k-surface-line), 1px 1px 0 var(--side), 2px 2px 0 var(--side), 3px 3px 0 var(--side), 4px 4px 0 var(--side), 5px 5px 0 var(--k-surface-line);
+  --k-shadow: var(--box), 0 12px 34px light-dark(rgb(0 0 0 / 20%), rgb(0 0 0 / 60%));
+  --focus: 2px solid var(--orange-ink);
+  --t: cubic-bezier(.2, .8, .2, 1);
+  --turn: cubic-bezier(.3, 1.35, .5, 1);
+}
+@supports (color: oklch(from red calc(l * 2) 0 0)) {
+  .arcadia.teenage-engineering {
+    --on-ink: oklch(from var(--accent) calc((.6 - l) * 1000) 0 0);
+    --orange-ink: light-dark(oklch(from var(--accent) min(l, .47) calc(c * .62) h), oklch(from var(--accent) max(l, .76) c h));
+    --glass-lit: oklch(from var(--accent) max(l, .7) c h);
+  }
+}
+.teenage-engineering .card-edge { box-shadow: 0 0 0 1px var(--seam); }
+@media (prefers-contrast: more) {
+  .arcadia.teenage-engineering { --seam: light-dark(#3a3936, #8d8d92); --off: light-dark(#8b8984, #6a6a70); --glass-dim: #d0cfd4; }
+}
+@keyframes teenage-engineering-in { from { opacity: 0; } }
+@keyframes teenage-engineering-drop { from { transform: translateY(-6px); opacity: 0; } }
+@keyframes teenage-engineering-rise { from { transform: translateY(8px); opacity: 0; } }
+@keyframes teenage-engineering-gone { to { opacity: 0; } }
+@keyframes teenage-engineering-lamp { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .15; } }
+@keyframes teenage-engineering-reel { to { transform: rotate(1turn); } }
+@keyframes teenage-engineering-run { from { transform: translateX(0); } to { transform: translateX(100%); } }
+
+/* What Margin draws itself (themes/README.md): paper cards, keys on them, the main one orange. */
+.arcadia.teenage-engineering {
+  --own-paper: var(--k-surface);
+  --own-ink: var(--k-fg);
+  --own-line: light-dark(#c4c2bd, #3e3e42);
+  --own-surface: light-dark(#e5e4e1, #161617);
+  --own-key: var(--orange-ink);
+  --own-on-key: light-dark(#ffffff, #160a05);
+  --own-lift: 0 12px 34px light-dark(rgb(0 0 0 / 20%), rgb(0 0 0 / 60%));
+  --own-r: 3px;
+  --own-edge: 1px solid var(--k-surface-line);
+  --own-font: var(--k-font);
+  --own-button: var(--key);
+  --own-on-button: var(--k-fg);
+  --own-main: var(--accent);
+  --own-on-main: var(--on-ink);
+  --own-button-r: 4px;
+  --own-button-edge: 1px solid light-dark(#a9a7a2, #55555a);
+  --own-bar: var(--k-surface);
+  --own-on-bar: var(--k-fg);
 }

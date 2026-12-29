@@ -1,0 +1,44 @@
+/* The first row: the window's three caps, the sidebar's key, the speaker (it moves the window), and Back, Forward and Reload
+   as round caps, each in a square tile of its own. */
+.teenage-engineering .margin-sidebar .top { position: relative; flex: none; display: flex; gap: 1px; height: 40px; }
+.teenage-engineering .margin-sidebar .top > * { background-color: var(--face); box-shadow: var(--tile); }
+.teenage-engineering .margin-sidebar .top > :first-child { border-radius: 6px 0 0 0; }
+.teenage-engineering .margin-sidebar .top > :last-child { border-radius: 0 6px 0 0; }
+.teenage-engineering .margin-sidebar .top .spacer { flex: 1 1 0; min-width: 0; box-sizing: border-box; align-self: stretch; padding: 6px 5px; background: radial-gradient(circle, light-dark(#5b5a56, #000) 1.05px, transparent 1.5px) 50% 50% / 5px 5px round content-box, var(--face); }
+.teenage-engineering .margin-sidebar .top :is(.keep-open, .nav) { position: relative; isolation: isolate; flex: 0 1 35px; min-width: 20px; display: grid; place-items: center; height: 40px; padding: 0; color: var(--k-fg); }
+/* A round cap: lit from above; pressed it goes down a point, at once. */
+.teenage-engineering .margin-sidebar .top :is(.keep-open, .nav)::before { content: ""; position: absolute; z-index: -1; inset: 5px 2.5px; border-radius: 15px; background: var(--key); box-shadow: var(--up); }
+.teenage-engineering .margin-sidebar .top :is(.keep-open, .nav):hover::before { background: var(--key-hover); }
+.teenage-engineering .margin-sidebar .top :is(.keep-open, .nav):active::before { background: var(--k-press); box-shadow: var(--down); }
+.teenage-engineering .margin-sidebar .top :is(.keep-open, .nav):active > svg { transform: translateY(1px); }
+.teenage-engineering .margin-sidebar .top :is(.keep-open, .nav):focus-visible { outline: none; }
+.teenage-engineering .margin-sidebar .top :is(.keep-open, .nav):focus-visible::before { outline: var(--focus); outline-offset: 0; }
+.teenage-engineering .margin-sidebar .top svg.k-i { width: 18px; height: 18px; opacity: 1; transition: none; }
+.teenage-engineering .margin-sidebar .top .nav-stop { position: absolute; inset: 0; margin: auto; }
+.teenage-engineering .margin-sidebar .top .nav:not(.loading) > .nav-stop, .teenage-engineering .margin-sidebar .top .nav.loading > .nav-reload { visibility: hidden; }
+
+/* The window's buttons: rubber caps, 14 across in a place of 20 by 24. */
+.teenage-engineering .window-controls { flex: none; box-sizing: border-box; display: flex; align-items: center; width: 74px; height: 40px; margin: 0; padding: 0 6px 0 8px; }
+.teenage-engineering .window-button { flex: 1 1 20px; display: grid; place-items: center; min-width: 0; height: 24px; padding: 0; border-radius: 12px; outline: 0; --cap: light-dark(#f6f5f3, #8d8d92); --cap-ink: #121114; }
+.teenage-engineering .window-close { --cap: #ff4b14; --cap-ink: #2a0b00; }
+.teenage-engineering .window-full { --cap: light-dark(#4a484c, #55555a); --cap-ink: #ffffff; }
+.teenage-engineering .window-button svg { width: 14px; height: 14px; overflow: visible; border-radius: 50%; background: var(--cap); box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), inset 0 0 0 .5px rgb(0 0 0 / 35%), 0 1px 1.5px rgb(0 0 0 / 45%); }
+.teenage-engineering .window-button .sign { fill: none; stroke: var(--cap-ink); stroke-width: 1.4; stroke-linecap: square; opacity: 0; }
+.teenage-engineering .window-controls:is(:hover, :has(:focus-visible)) .sign { opacity: 1; }
+.teenage-engineering .window-button:hover svg { box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), inset 0 0 0 .5px rgb(0 0 0 / 35%), 0 0 0 2px color-mix(in srgb, var(--k-fg) 22%, transparent); }
+.teenage-engineering .window-button:active svg { transform: translateY(1px); box-shadow: inset 0 1px 2px rgb(0 0 0 / 55%); }
+.teenage-engineering .window-button:focus-visible svg { outline: var(--focus); outline-offset: 2px; }
+.teenage-engineering .window-controls:not([data-front], :hover) .window-button { --cap: light-dark(#cbc9c4, #3a3a3e); }
+.teenage-engineering .window-controls[data-full] .grow, .teenage-engineering .window-controls:not([data-full]) .shrink { display: none; }
+@container te (max-width: 236px) {
+  .teenage-engineering .margin-sidebar .top :is(.keep-open, .nav)::before { inset: 7px 2px; }
+  .teenage-engineering .margin-sidebar .top .spacer { padding-inline: 0; }
+  .teenage-engineering .margin-sidebar .top .window-controls { width: 61px; padding: 0; }
+}
+/* (Under the Library its own are in the very same place.) */
+.teenage-engineering:is(.library-open, [m-library-swipe]):not(.library-wide, [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"]):has(> .library) .top .window-controls { visibility: hidden; }
+.teenage-engineering.creating .margin-sidebar .top .nav { display: none; }
+/* (On the right the sidebar's button is the one in the corner.) */
+.teenage-engineering[data-side="right"] .toggle-icon { scale: -1 1; }
+.teenage-engineering[data-side="right"] .margin-sidebar .top .keep-open { order: 2; border-radius: 0 6px 0 0; }
+.teenage-engineering[data-side="right"] .margin-sidebar .top .nav { border-radius: 0; }

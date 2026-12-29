@@ -81,6 +81,9 @@ export const OPTION_FINDS: Readonly<Record<string, string>> = {
   'airbnb.hearts': 'a favorite\'s heart as .air-heart',
   'airbnb.sites': 'a pin\'s site as .air-site, the height of a row with one as --row-two',
   'airbnb.accent': 'the accent as var(--accent), its red as --a-red and --a-main',
+  'teenage-engineering.palette': 'the machine\'s values as --face, --key, --hi, --lo, --seam, --off and --k-hover to --k-line, its ground as --k-base-light, #bdbcb7',
+  'teenage-engineering.button': 'the knob as var(--knob), its line as var(--knob-mark)',
+  'teenage-engineering.display': 'the display as var(--glass) and the names that start so',
   'aero.lights': 'its light as .margin-sidebar::before and .margin-sidebar .top::before',
 };
 /** What option `o` finds in theme `id`. */

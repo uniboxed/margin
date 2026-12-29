@@ -262,6 +262,11 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
     { id: 'hearts', name: 'Hearts on favorites', choices: [own(null, 'On'), own('off', 'Off', (css) => `${css}.airbnb .air-heart{display:none}`)] },
     { id: 'sites', name: 'Sites under pinned tabs', help: 'Without them, more rows fit.', choices: [own(null, 'On'), own('off', 'Off', (css) => `${decl(css, ['--row-two'], () => 'var(--k-row)')}.airbnb .margin-sidebar .air-site{display:none}.airbnb .margin-sidebar .pin .air-pic{--pic:min(26px,var(--k-row) - 4px);width:var(--pic);height:var(--pic);margin:0 calc((28px - var(--pic))/2)}`)] },
   ],
+  'teenage-engineering': [
+    { id: 'palette', name: 'Body', choices: [own(null, 'Gray'), own('black', 'Black', (css) => css + BLACK), own('space', 'In the space’s color', (css) => inBody(css))] },
+    { id: 'button', name: 'Knob', choices: [own(null, 'In the accent color'), knob('white', 'White', '#efeeeb', '#ff4b14'), knob('black', 'Black', '#2d2c2f', '#ffffff'), knob('space', 'In the space’s color', 'var(--space-color)', '#ffffff')] },
+    { id: 'display', name: 'Display', choices: [own(null, 'Black glass'), own('lcd', 'Gray LCD', lcd)] },
+  ],
   dos: [
     { id: 'palette', name: 'Colors', sample: ['#0000aa', '#55fffe', '#fffffe'], choices: [scheme(null, 'Commander'), { value: 'turbo', name: 'Turbo', paint: swap({ '#55fffe': '#ffff55' }), css: turbo },
       mono('green', 'Mono green', ['#55ff55', '#00aa00', '#005500'], ['#002b00', '#006a00', '#3a6b3a']), mono('amber', 'Mono amber', ['#ffb000', '#b87800', '#5c3c00'], ['#2e1c00', '#6b4000', '#6e5a3a']), mono('white', 'Mono white', ['#ffffff', '#aaaaaa', '#555555'], ['#000000', '#000000', '#555555'])] },
@@ -296,6 +301,28 @@ function thick(value: string, name: string, color: string, edge: string, letters
 const SIGNS = '.arcadia.airbnb :is(.chip,.lib-card) .air-thing:not(.air-large)>b{--move:airbnb-hop;--steps:cubic-bezier(.3,0,.3,1);right:0;width:auto;background:none;font-size:calc(var(--size,44px)*.56)}'
   + '.arcadia.airbnb :is(.chip,.lib-card).iconless .air-thing:not(.air-large)>b{font-size:0;background:none}.arcadia.airbnb :is(.chip,.lib-card).iconless .air-thing:not(.air-large)>b::before{content:"";width:calc(var(--size,44px)*.36);height:calc(var(--size,44px)*.36);border-radius:50%;background:var(--chip-color,var(--space-color))}';
 const NAMES = '.airbnb .margin-sidebar .spaces:not([m-crowded]) .chip{height:36px;justify-content:center;padding:0 4px;font-size:13px}.airbnb .margin-sidebar .spaces:not([m-crowded]) .chip-face{display:none}';
+/** Teenage Engineering's machine in the space's color: each of its values at its own lightness, in the light and the dark. */
+function inBody(css: string) {
+  const to: Record<string, [light: number, c: number, dark: number, c2: number]> = {
+    '--face': [0.82, 0.125, 0.27, 0.055], '--key': [0.92, 0.055, 0.36, 0.06], '--key-hover': [0.95, 0.04, 0.41, 0.06], '--hi': [0.97, 0.03, 0.5, 0.06], '--lo': [0.62, 0.11, 0.12, 0.03], '--seam': [0.53, 0.1, 0.1, 0.02],
+    '--off': [0.7, 0.09, 0.42, 0.05], '--k-hover': [0.86, 0.1, 0.32, 0.06], '--k-press': [0.77, 0.12, 0.22, 0.05], '--k-active': [0.94, 0.05, 0.4, 0.06], '--k-behind': [0.85, 0.105, 0.31, 0.055], '--k-line': [0.73, 0.11, 0.37, 0.05],
+    '--k-base-light': [0.72, 0.14, 0.72, 0.14], '--k-base-dark': [0.18, 0.05, 0.18, 0.05] };
+  const at = (l: number, c: number) => `oklch(from var(--space-color) ${l} min(c,${c}) h)`;
+  return decl(css, Object.keys(to), (_, name) => { const [l, c, l2, c2] = to[name]; return name.startsWith('--k-base') ? at(l, c) : `light-dark(${at(l, c)},${at(l2, c2)})`; });
+}
+/** Its machine black in the light too, on the same light table; what's paper stays. */
+const BLACK = '.arcadia.teenage-engineering{--seam:#000000}.arcadia.teenage-engineering :is(.margin-sidebar,.library,m-page-toolbar,m-chrome-bar,m-divider,.pick){color-scheme:dark;color:var(--k-fg)}';
+/** Its displays as gray LCDs: dark letters, no light behind them. */
+function lcd(css: string) {
+  const signs = '.teenage-engineering .palette .cmd-icon img{filter:none}.teenage-engineering .palette [aria-selected="true"] .cmd-icon img{filter:invert(1)}';
+  return Object.entries({ '--glass': '#bcc0b3', '--glass-2': '#adb1a4', '--glass-hover': '#b4b8ab', '--glass-key': '#a2a698', '--glass-tick': '#6d7064', '--glass-tick-2': '#8c9083', '--glass-ink': '#15160f', '--glass-dim': '#43463b',
+    '--glass-line': '#8f9385', '--glass-off': '#b0b4a7', '--glass-lit': '#8c2300', '--glass-edge': 'inset 0 0 0 1px light-dark(#6f7267,#4b4d45),inset 0 2px 3px rgb(0 0 0/28%)' }).reduce((now, [name, value]) => decl(now, [name], () => value), css) + signs;
+}
+/** Its knob in another color, and the line on it. */
+function knob(value: string, name: string, color: string, mark: string) {
+  return own(value, name, (css) => decl(decl(css, ['--knob'], () => color), ['--knob-mark'], () => mark));
+}
+
 /** Ubuntu's dock in the middle of its edge, 10 px from it, round, no longer than what's in it. */
 const DOCKED = '.arcadia.ubuntu:not([data-sidebar="hidden"],[data-sidebar="peek"])';
 const FLOATING = `${DOCKED}{--u-dock:calc(var(--k-tile) + 18px);--u-dock-in:calc(var(--k-tile) + 8px)}${DOCKED} .margin-sidebar>.dock{left:10px;top:calc(50% + var(--k-strip) / 2);bottom:auto;width:var(--u-dock-in);max-height:calc(100% - var(--k-strip) - 20px);translate:0 -50%;border:0;border-radius:22px}`

@@ -1,0 +1,24 @@
+/* A page on its way: a slip of glass at its top edge's middle with a scale, a needle running along it. */
+.teenage-engineering .loader { position: absolute; z-index: 4; top: 6px; left: calc((var(--card-left) + 100% - var(--card-far)) / 2 - 72px); overflow: hidden; box-sizing: border-box; width: 145px; height: 13px; border: solid var(--glass); border-width: 3px 8px 3px; border-radius: 0 0 4px 4px; background: linear-gradient(90deg, #7f7e85 1px, transparent 1px) 0 100% / 32px 7px repeat-x, linear-gradient(90deg, #57565d 1px, transparent 1px) 0 100% / 8px 4px repeat-x var(--glass); pointer-events: none; visibility: hidden; opacity: 0; transition: opacity 160ms linear, visibility 0s linear 160ms; }
+.teenage-engineering[data-side="right"] .loader { left: calc((var(--card-far) + 100% - var(--card-left)) / 2 - 72px); }
+.teenage-engineering.loading .loader { visibility: visible; opacity: 1; transition: opacity 80ms linear; }
+.teenage-engineering:is([m-page-state="loading"], [m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .loader { visibility: hidden; }
+.teenage-engineering .loader .loader-bar { height: 7px; background: linear-gradient(var(--glass-lit), var(--glass-lit)) 0 0 / 2.5px 7px no-repeat; }
+@media (prefers-reduced-motion: no-preference) { .teenage-engineering.loading .loader .loader-bar { animation: teenage-engineering-run 1.4s cubic-bezier(.4, 0, .6, 1) infinite; } }
+@media (prefers-reduced-motion: reduce) { .teenage-engineering .loader, .teenage-engineering.loading .loader { transition: none; } .teenage-engineering .loader .loader-bar { transform: translateX(50%); } }
+
+/* Back, forward and reload by the fingers: a round cap that comes in with them, orange once letting go does it. */
+.teenage-engineering .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 24px; background: var(--key); box-shadow: var(--up), 0 0 0 1px var(--seam), 0 8px 22px rgb(0 0 0 / 26%); color: var(--k-fg); pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; }
+.teenage-engineering .gesture svg.k-i { width: 24px; height: 24px; }
+.teenage-engineering .gesture.pull { top: calc(var(--gesture-top, 0px) + 10px); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2 - 24px); transform: translateY(calc((var(--g) - 1) * 60px)); }
+.teenage-engineering .gesture.pull svg.k-i { transform: rotate(calc(var(--g) * 270deg)); }
+.teenage-engineering .gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2 - 24px); }
+.teenage-engineering .gesture.swipe.back { left: calc(var(--gesture-left, 0px) + 10px); transform: translateX(calc((var(--g) - 1) * 60px)); }
+.teenage-engineering .gesture.swipe.forward { right: calc(var(--gesture-right, 0px) + 10px); transform: translateX(calc((1 - var(--g)) * 60px)); }
+.teenage-engineering .gesture.swipe.forward svg.k-i { scale: -1 1; }
+.teenage-engineering .gesture.armed { background: var(--on); color: var(--on-ink); }
+.teenage-engineering .gesture.done { opacity: 0; transition: opacity 180ms linear 120ms, translate 260ms var(--t); }
+.teenage-engineering .gesture.swipe.back.done { translate: 24px 0; }
+.teenage-engineering .gesture.swipe.forward.done { translate: -24px 0; }
+.teenage-engineering .gesture.leaving { transition: opacity 160ms linear; }
+@media (prefers-reduced-motion: reduce) { .teenage-engineering .gesture { transition: none; translate: none !important; } }

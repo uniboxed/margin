@@ -1,0 +1,5 @@
+/* A name for what's pointed at: a slip of glass in small letters, its key orange; a row's whole title a larger one. */
+.teenage-engineering m-tool-hint { position: fixed; z-index: 2147483632; pointer-events: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: max-content; max-width: min(320px, 100vw - 10px); min-height: 24px; padding: 3px 9px; border-radius: 3px; background: var(--glass); box-shadow: 0 0 0 1px light-dark(#000, #55555a), 0 3px 9px rgb(0 0 0 / 28%); color: var(--glass-ink); font: 420 12px/18px var(--k-font); text-align: center; overflow-wrap: anywhere; }
+.teenage-engineering m-tool-hint kbd { margin-left: 9px; opacity: 1; color: var(--glass-lit); font: inherit; white-space: nowrap; }
+.teenage-engineering m-tool-hint[m-kind="row"] { min-height: 30px; padding: 6px 11px; font-size: 13px; }
+@media (prefers-reduced-motion: no-preference) { .teenage-engineering m-tool-hint { animation: teenage-engineering-in 70ms linear; } }
