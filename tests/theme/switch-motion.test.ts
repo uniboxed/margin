@@ -1,143 +1,91 @@
-// A switch between two spaces of one theme, in every theme, by numbers read with the page's clock held (film-switch.ts and film-rows.ts
-// draw the same for the eye): the list slides in, docked and out over the page; the space coming in has its front row
-// marked on the way; what the window says of its space is the other's from half way on; and nothing that stays changes as it lands.
-// And the list's own changes: what's seen between the rows goes with them, nothing at its new place at once.
+// The frames a person notices, by numbers. The whole film is in film-switch.ts and film-rows.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { webkit, type Browser, type Page } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { themeDir, themesInScope } from './package.ts';
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
-import { mountSpaces, type Space } from './spaces-fixture.ts';
+import { mountSpaces } from './spaces-fixture.ts';
 import { holdClock } from './film-spaces.ts';
 import { changes } from './film-rows.ts';
+import { dragWidth, installRead, readSlide, reverse, spaces, tick } from './switch-read.ts';
 
 const THEMES = themesInScope(PACKAGE_THEMES.map((id) => [id, themeDir(id)] as const)).map(([id]) => id);
-const SPACES = (theme: string): Space[] => [
-  { id: 'home', theme, color: '#6c5ce7', name: 'Home', emoji: '🏡', tabs: 9 },
-  { id: 'trip', theme, color: '#0a9d6c', name: 'Studio trip', emoji: '🎸', tabs: 4, pins: false },
-];
-const tick = (page: Page, ms: number, n = 1) => page.evaluate(async ([ms, n]) => { for (let i = 0; i < n; i++) await (window as any).tick(ms); }, [ms, n]);
 
-/** Every theme's, a few at a time. */
-async function each<T>(read: (theme: string) => Promise<T>) {
-  const all: [string, T][] = [], left = [...THEMES];
-  await Promise.all(Array.from({ length: 4 }, async () => { for (let theme = left.shift(); theme; theme = left.shift()) all.push([theme, await read(theme)]); }));
-  return all;
-}
-
-/** Whether a person would see `a` turn into `b`: another color by more than a shade. (None at all, or clear: the ground there, which is
- *  drawn under it while a space slides; and the line over the bar, there while the list goes on under it.) */
-function turns(a: string, b: string) {
-  if (a === b || [a, b].some((v) => v === 'none' || /^(transparent|rgba\([^)]*, 0\))/.test(v))) return false;
-  const numbers = (v: string) => [...v.matchAll(/(color\(srgb|rgba?\(|oklch\()([^)]*)\)/g)].map((m) => m[2].split(/[\s,/]+/).filter(Boolean).map((n) => Number(n) * (m[1] === 'color(srgb' ? 255 : m[1] === 'oklch(' ? 100 : 1)));
-  const x = numbers(a), y = numbers(b);
-  return x.length !== y.length || x.some((c, i) => c.some((n, k) => Math.abs(n - (y[i][k] ?? n)) > 24));
-}
-
-/** The key of a space pressed with the sidebar docked, then the first one's again with it out over the page: what each looked like. */
-async function switches(browser: Browser, theme: string) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light', reducedMotion: 'no-preference' });
-  const page = await context.newPage();
+/** A few windows at a time, one browser. Report each failure under its theme. */
+async function each(read: (browser: Browser, theme: string) => Promise<void>) {
+  const browser = await webkit.launch({ headless: true }), left = [...THEMES];
+  const results = new Map<string, unknown>();
   try {
-    const errors = await mountSpaces(page, { spaces: SPACES(theme), crowded: true, dark: false, settings: { pageToolbar: false } });
-    await page.evaluate(() => document.fonts.ready.then(() => 0));
-    // (Its theme in: a switch before then starts at once, the theme's own coming is its motion.)
-    await page.waitForFunction((theme) => { const s = (window as any).marginApp.stats(); return s.themeDrawn === theme && !s.swapsPending; }, theme);
-    await holdClock(page);
-    await tick(page, 100, 6);
-    // What stays of the window: its colours, and what it says of its space.
-    await page.evaluate(() => {
-      const w = window as any, side = document.querySelector('.margin-sidebar')!;
-      const name = (e: Element) => { const path: string[] = []; for (let n: Element | null = e; n && path.length < 2 && !n.matches('.margin-sidebar'); n = n.parentElement) path.unshift([...n.classList].filter((c) => !c.startsWith('m-')).slice(0, 2).join('.') || n.localName); return path.join(' > '); };
-      w.stays = () => {
-        for (const a of document.getAnimations()) if (/Transition/.test(a.constructor.name) || (a as CSSAnimation).animationName === 'm-swapped-in') a.finish();
-        const out = new Map<Element, [string, Record<string, string>]>();
-        for (const e of side.querySelectorAll('*')) {
-          if (e.closest('[data-swipe-pane], .space-pane, .swipes, .m-swapped, [data-swipe-swap], .address-bar, svg *, .downloads-slot, .resizer') || !e.getBoundingClientRect().width) continue;
-          const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim());
-          for (const pseudo of [null, '::before', '::after']) {
-            const c = getComputedStyle(e, pseudo);
-            if (pseudo && c.content === 'none' || c.visibility === 'hidden' || c.opacity === '0') continue;
-            const has: Record<string, string> = { background: c.backgroundColor, shadow: c.boxShadow };
-            if (own && !pseudo) has.words = c.color;
-            if (c.borderTopWidth !== '0px') has.edge = c.borderTopColor;
-            if (e.matches('svg, img')) has.fill = c.fill + c.color;
-            out.set(pseudo ? { e, pseudo } as any : e, [name(e) + (pseudo ?? ''), has]);
-          }
-        }
-        return [...out.values()];
-      };
-      w.said = () => [...side.querySelectorAll<HTMLElement>('[data-swipe-swap]')].filter((e) => e.getClientRects().length).map((e) => e.textContent!.replace(/\s+/g, ' ').trim());
-      w.at = (id: string) => { const ghost = side.querySelector('.m-swipe-ghost .tab.active, .m-swipe-ghost .active'), el = document.querySelector('.m-swiping') as HTMLElement | null; return { slides: !!el, front: !!ghost, marked: [...side.querySelectorAll(`.chip[data-space-id="${id}"]`)].some((c) => c.classList.contains('active')), past: !!side.querySelector('.m-space-coming') }; };
-    });
-    // (All in one breath, pressed and held: a slide runs by the page's own clock until it's held.)
-    const go = async (id: string) => {
-    const { pressed, half, saying, last, landed, says } = await page.evaluate(async (id) => {
-      const w = window as any;
-      type At = { slides: boolean, front: boolean, marked: boolean, past: boolean };
-      type Stays = [string, Record<string, string>][];
-      w.marginApp.devDispatch('space.switch', id);
-      await w.tick(0);
-      const pressed: At = w.at(id);
-      let half: At | null = null, saying: string[] = [], last: Stays = [];
-      for (let i = 0; i < 80; i++) {
-        // (At its very end, before it lands.)
-        const all = document.getAnimations().filter((a) => /settle/.test((a as CSSAnimation).animationName ?? ''));
-        const left = Math.min(...all.map((a) => Number(a.effect!.getComputedTiming().endTime) - Number(a.currentTime)));
-        const now: At = w.at(id);
-        if (now.past) half ??= now;
-        if (all.length && left <= 10) { last = w.stays(); saying = w.said(); }
-        await w.tick(8);
-        if (i > 4 && !w.at(id).slides) break;
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      for (let theme = left.shift(); theme; theme = left.shift()) {
+        try { await read(browser, theme); results.set(theme, null); } catch (error) { results.set(theme, error); }
       }
-      for (let i = 0; i < 2; i++) await w.tick(0);
-      return { pressed, half, saying, last, landed: w.stays() as Stays, says: w.said() as string[] };
-    }, id);
-    const flips = new Set<string>();
-    if (last.length) for (const [i, [name, has]] of landed.entries()) {
-      const was = last[i];
-      if (!was || was[0] !== name) continue;
-      for (const [k, v] of Object.entries(has)) if (was[1][k] !== undefined && turns(was[1][k], v)) flips.add(`${name}: ${k} ${was[1][k]} to ${v}`);
+    }));
+  } finally { await browser.close(); }
+  return results;
+}
+
+async function check(page: Page, to: string, click = false) {
+  const { pressed, turned, blank, last, landed, leftOver, arrows, space, changes } = await readSlide(page, to, click);
+  assert.ok(pressed.slides && pressed.marked === to && (to === 'empty' || pressed.front), `to ${to}: marked from the press, its front row lit: ${JSON.stringify(pressed)}`);
+  assert.ok(turned, `to ${to}: the window turns half way`);
+  assert.deepEqual(blank, [], 'the old title is still there as the new one starts to appear');
+  assert.deepEqual([space, leftOver], [to, false]);
+  assert.deepEqual(changes, [], `to ${to}: nothing moves, changes color or changes words at landing`);
+  assert.deepEqual([last.scroll, last.more, last.facts], [landed.scroll, landed.more, landed.facts]);
+  if (landed.facts) assert.deepEqual(landed.facts.slice(1), ['work', 'empty'].includes(to) ? ['Pinned: 0', 'Folders: 0'] : ['Pinned: 3', 'Folders: 2']);
+  assert.ok(arrows.every((a) => a < .5), `a scroll arrow fades in: ${arrows.join()}`);
+}
+
+async function switches(browser: Browser, theme: string) {
+  const narrow = ['platinum', 'metro'].includes(theme);
+  const page = await browser.newPage({ viewport: { width: 1280, height: narrow ? 560 : 800 }, colorScheme: 'light', reducedMotion: 'no-preference' });
+  try {
+    const errors = await mountSpaces(page, { spaces: spaces(theme), crowded: true, dark: false, settings: { pageToolbar: false, ...(narrow ? { sharedSidebarWidth: 200 } : {}) } });
+    await page.waitForFunction((theme) => { const s = (window as any).marginApp.stats(); return s.themeDrawn === theme && !s.swapsPending; }, theme);
+    await page.evaluate(() => document.fonts.ready.then(() => 0));
+    await holdClock(page);
+    await tick(page, 100, 5);
+    await installRead(page);
+    assert.deepEqual(await reverse(page), ['work', true, 'home', 'home', false], 'past half way, then back with the fingers');
+    await check(page, 'work');
+    if (['aero', 'aqua', 'dos', 'gray', 'macintosh'].includes(theme)) {
+      await check(page, 'empty');
+      await check(page, 'home');
     }
-    return { pressed, half, flips: [...flips], saying, says, ended: last.length > 0 };
-    };
-    const docked = await go('trip');
-    // (The sidebar's own from here on: hidden, and out for the pointer.)
-    await page.evaluate(() => { const w = window as any, send = w.send; w.send = (type: string, m: any) => send(type, type === 'state' ? { state: { ...m.state, settings: { ...m.state.settings, sidebarPinnedOpen: false } } } : m); w.app.show('trip'); });
-    await page.mouse.move(500, 500);
+    const widths = await dragWidth(page);
+    assert.ok(widths.slice(1, -1).every((r, i) => r.width > widths[i].width), JSON.stringify(widths));
+    const live = widths.at(-2)!, end = widths.at(-1)!;
+    assert.ok(Math.abs(live.width - end.width) <= 5 && Math.abs(live.row - end.row) <= 2, JSON.stringify(widths));
+
+    // The other way people switch: out over the page, on a background, with one space that has no icon.
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.evaluate(() => {
+      const w = window as any, send = w.send;
+      w.send = (type: string, m: any) => send(type, type === 'state' ? { state: { ...m.state, settings: { ...m.state.settings, sidebarPinnedOpen: false } } } : m);
+      w.send('systemAppearance', { dark: true });
+      w.app.show('own');
+    });
+    await page.mouse.move(500, 450);
+    await tick(page, 100, 5);
+    await page.mouse.move(1, 450);
     await tick(page, 100, 6);
-    await page.mouse.move(1, 500);
-    await tick(page, 100, 6);
-    const out = await page.evaluate(() => document.querySelector('[data-sidebar]')?.getAttribute('data-sidebar'));
-    return { docked, peek: await go('home'), out, errors };
-  } finally { await context.close(); }
+    assert.equal(await page.locator('[data-sidebar]').first().getAttribute('data-sidebar'), 'peek');
+    await check(page, 'new', true);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
 }
 
 for (const [name, engine] of enginesInScope([['webkit', webkit]] as const)) {
-  test(`a space switched to by its key, in every theme: its list slides in as it'll be, docked and out over the page, in ${name}`, { skip: absent(engine) }, async (t) => {
-    const browser = await engine.launch({ headless: true });
-    try {
-      for (const [theme, seen] of await each((theme) => switches(browser, theme))) await t.test(theme, () => {
-        assert.deepEqual([seen.errors, seen.out], [[], 'peek']);
-        for (const side of ['docked', 'peek'] as const) {
-          const at = seen[side];
-          assert.deepEqual([at.pressed.slides, at.pressed.front, at.pressed.marked], [true, true, true], `${side}: it slides, its front row lit and its icon marked from the press on`);
-          assert.ok(at.half, `${side}: what stays turns to it half way`);
-          if (!at.ended) continue; // (MS-DOS: in steps, a letter at a time)
-          assert.deepEqual(at.saying, at.says, `${side}: what the window says of its space is said before it lands`);
-          assert.deepEqual(at.flips, [], `${side}: nothing that stays changes its color as it lands`);
-        }
-      });
-    } finally { await browser.close(); }
+  test(`a switch by key, click and two fingers, docked and out over the page in every theme, in ${name}`, { skip: absent(engine) }, async (t) => {
+    for (const [theme, error] of await each(switches)) await t.test(theme, () => { if (error) throw error; });
   });
-  test(`the list's own changes, in every theme: what stands between the rows goes with them, in ${name}`, { skip: absent(engine) }, async (t) => {
-    const browser = await engine.launch({ headless: true });
-    try {
-      const seen = await each((theme) => changes(browser, theme, { names: ['folder opened', 'folder folded', 'tab pinned'] }));
-      for (const [theme, { snaps }] of seen) await t.test(theme, () => {
-        assert.deepEqual(snaps.map((s) => `${s.change}: ${s.what}`), []);
-      });
-    } finally { await browser.close(); }
+  test(`the list's own changes, in every theme: the rows, their frames and the player move together, in ${name}`, { skip: absent(engine) }, async (t) => {
+    const seen = await each(async (browser, theme) => {
+      const { snaps } = await changes(browser, theme);
+      assert.deepEqual(snaps.map((s) => `${s.change}: ${s.what}`), []);
+    });
+    for (const [theme, error] of seen) await t.test(theme, () => { if (error) throw error; });
   });
 }
