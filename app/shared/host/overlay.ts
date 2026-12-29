@@ -442,7 +442,8 @@ function followFills() {
 // Which pointer positions the app hands in (runtime.pointer: only peek uses
 // them): none while the sidebar is docked (nothing to bring out), those in
 // the reveal zone of the theme's peek edges while it's hidden, all of them
-// while it's out over the page (to put it away once the pointer leaves).
+// while it's out over the page (to put it away once the pointer leaves: the
+// app looks where that is by itself then, too, as no move may say so).
 // Told to the app when it changes (app/platforms/macos/shell/MarginWindowController.swift pointerMoved). `over`: something of Margin's
 // is open over the page (the sidebar brought out, the command bar, a menu): in front of an app's second window there too.
 const floats = () => { const vm = runtime?.vm; return !!vm && (vm.window.sidebar === 'peek' || !!vm.palette?.open || !!(vm.menu || vm.folderCard || vm.picker || vm.editor || vm.prompt || vm.preview) || !!runtime?.panelOpen); };
