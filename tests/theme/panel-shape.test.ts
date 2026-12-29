@@ -18,7 +18,7 @@ const FLUSH = new Set(['adwaita', 'beos', 'dos', 'ubuntu']);
 const RIM: Record<string, number> = { omarchy: 2, platinum: 6 };
 /** Docked, the box of its sidebar holds the gap between the window's edge and the tile too. */
 const TILE = new Set(['omarchy']);
-const [W, H, WIDE] = [1440, 900, 264];
+const [W, H, WIDE, NARROW] = [1440, 900, 264, 160];
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const script = harnessScript();
@@ -45,10 +45,10 @@ for (const [name, engine] of ENGINES) test(`the sidebar out over the page fits t
       await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
       await page.addScriptTag({ content: script });
       await page.evaluate(([p, i]) => T.loadBuiltin(p, i), [themeForPage(themeDir(id)), id] as const);
-      const mount = async (side: 'left' | 'right', frame: boolean, pinned: boolean) => {
+      const mount = async (side: 'left' | 'right', frame: boolean, pinned: boolean, wide = WIDE) => {
         await page.evaluate(([theme, side, frame, pinned, W, H, wide]) => T.mountRuntime({ container: 'document', width: W, height: H, mode: 'fullscreen', appWindow: true,
           settings: { sidebarPinnedOpen: pinned, sidebarSide: side, frameWhenHidden: frame, sharedSidebarWidth: wide, theme },
-          platform: { browser: 'safari', os: 'mac', app: true, features: { spaceThemes: true, importThemes: true } } } as any), [id, side, frame, pinned, W, H, WIDE] as const);
+          platform: { browser: 'safari', os: 'mac', app: true, features: { spaceThemes: true, importThemes: true } } } as any), [id, side, frame, pinned, W, H, wide] as const);
         await page.evaluate(() => T.rtFrames(2));
       };
       /** Its way in, step by step: how far past where it comes to rest it goes, from the window's edge. */
@@ -96,6 +96,16 @@ for (const [name, engine] of ENGINES) test(`the sidebar out over the page fits t
           if (move.first !== null) assert.ok(move.first <= -move.wide + 1, `${what}: it comes in from out of sight, not from ${move.first}`);
         }
       }
+      // (As narrow as it goes its buttons close up: none stands out over the page.)
+      await mount('left', true, false, NARROW);
+      await page.evaluate(() => { T.rtSidebarKey(); });
+      await past('left');
+      const out = await page.evaluate(() => {
+        const x = document.querySelector('.margin-sidebar')!.getBoundingClientRect().right + 2, found = new Set<string>();
+        for (let y = 2; y < innerHeight; y += 4) { const b = document.elementFromPoint(x, y)?.closest('.margin-sidebar button'); if (b) found.add(b.getAttribute('aria-label') || b.className); }
+        return [...found];
+      });
+      assert.deepEqual(out, [], 'at its narrowest something of it stands out over the page');
     });
   }));
 });
