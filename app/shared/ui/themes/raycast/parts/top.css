@@ -17,8 +17,8 @@
 .arcadia.raycast .margin-sidebar .top .nav-stop { position: absolute; inset: 0; margin: auto; }
 .arcadia.raycast .margin-sidebar .top .nav:not(.loading) > .nav-stop, .arcadia.raycast .margin-sidebar .top .nav.loading > .nav-reload { opacity: 0; }
 .arcadia.raycast[data-side="right"] .toggle-icon { scale: -1 1; }
-/* A new space being made: nothing to go back in. */
-.arcadia.raycast.creating .margin-sidebar .top :is(.nav, .rc-pair) { display: none; }
+/* A new space being made: nothing to go back in; with the toolbar over the page they are in that. */
+.arcadia.raycast.creating .margin-sidebar .top :is(.nav, .rc-pair), .arcadia.raycast[m-page-toolbar] .margin-sidebar .top .rc-pair { display: none; }
 /* (The Library has the lamps in the very same place, over these.) */
 .arcadia.raycast:is(.library-open, [m-library-swipe]):not(.library-wide, [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"]):has(> .library) .top .window-controls { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {

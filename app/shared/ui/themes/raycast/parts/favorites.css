@@ -1,9 +1,9 @@
-/* Favorites, the first section. Five or fewer: a row each, as every row in the list. More: Raycast's grid of icons on small
-   tiles, so the list under them keeps its room. */
-.raycast .favorites { position: relative; flex: none; display: flex; flex-wrap: wrap; gap: 0; max-height: 228px; margin: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 10px; }
+/* Favorites, first in the list. Three or fewer: a section with a row each. More: Raycast's grid, an icon to a tile, so the
+   day's tabs keep their room; the one in front has the grid's bright ring. */
+.raycast .favorites { position: relative; flex: none; display: flex; flex-wrap: wrap; gap: 0; max-height: 190px; margin: 0 -3px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 10px; }
 .raycast .favorites::-webkit-scrollbar { display: none; }
-.raycast .favorites > .rc-heading { flex: 0 0 100%; padding: 6px 8px 6px; }
-.raycast .favorite-tile { position: relative; flex: 0 0 100%; display: flex; align-items: center; gap: var(--k-icon-gap); min-width: 0; height: var(--k-tile); padding: 0 var(--k-row-pad); border-radius: var(--k-r); color: var(--k-fg); outline: 0; font: var(--k-weight) var(--k-size)/18px var(--k-font); }
+.raycast .favorites > .rc-heading { flex: 0 0 100%; box-sizing: border-box; padding: 5px 11px; }
+.raycast .favorite-tile { position: relative; box-sizing: border-box; flex: 0 0 calc(100% - 6px); display: flex; align-items: center; gap: var(--k-icon-gap); min-width: 0; height: var(--k-tile); margin: 0 3px; padding: 0 var(--k-row-pad); border-radius: var(--k-r); color: var(--k-fg); outline: 0; font: var(--k-weight) var(--k-size)/18px var(--k-font); }
 .raycast .favorite-tile > .avatar { flex: none; width: var(--k-icon); height: var(--k-icon); border-radius: 5px; object-fit: contain; }
 .raycast .favorite-tile > .avatar.app { width: calc(var(--k-icon) * 1.200); height: calc(var(--k-icon) * 1.200); margin: calc(var(--k-icon) * -.1); border-radius: 0; }
 .raycast .favorite-tile > .avatar.letter { display: grid; place-items: center; background: linear-gradient(rgb(255 255 255 / 20%), transparent), var(--letter-ground); color: #ffffff; font: 600 11px/1 var(--k-font); }
@@ -26,11 +26,23 @@
 .raycast .favorite-tile > .fav-sound:hover { background: var(--k-active); color: var(--k-fg); }
 .raycast .favorite-tile > .fav-sound:active { background: var(--k-press); }
 .raycast .favorite-tile > .fav-sound:focus-visible { box-shadow: inset var(--focus); }
-/* Six or more: tiles, as many beside each other as there's room for. */
-.raycast .favorites { container-type: inline-size; }
-.raycast .favorite-tile:nth-child(2):nth-last-child(n + 6), .raycast .favorite-tile:nth-child(2):nth-last-child(n + 6) ~ .favorite-tile { flex: 0 0 calc((100% - 5 * 6px) / 6); justify-content: center; height: calc(var(--k-tile) + 6px); margin: 0 6px 6px 0; padding: 0; background: var(--k-field); }
-.raycast .favorite-tile:nth-child(2):nth-last-child(n + 6) ~ .favorite-tile:nth-child(6n + 1) { margin-right: 0; }
-.raycast .favorite-tile:nth-child(2):nth-last-child(n + 6) > .rc-words, .raycast .favorite-tile:nth-child(2):nth-last-child(n + 6) ~ .favorite-tile > .rc-words { display: none; }
+/* Four or more: tiles, as many beside each other as there's room for, four or five of them the whole row. */
+.raycast .favorites { container-type: inline-size; --across: 6; }
+.raycast .favorites > .rc-heading:has(+ .favorite-tile:nth-child(2):nth-last-child(n + 4)) { height: 4px; padding: 0; overflow: hidden; color: transparent; }
+.raycast :is(.favorite-tile:nth-child(2):nth-last-child(n + 4), .favorite-tile:nth-child(2):nth-last-child(n + 4) ~ .favorite-tile) { flex: 0 0 calc(100% / var(--across) - 6px); justify-content: center; height: calc(var(--k-tile) + 6px); margin: 0 3px 6px; padding: 0; border-radius: 10px; background: var(--k-field); }
+.raycast :is(.favorite-tile:nth-child(2):nth-last-child(n + 4):nth-last-child(-n + 5), .favorite-tile:nth-child(2):nth-last-child(n + 4):nth-last-child(-n + 5) ~ .favorite-tile) { flex-grow: 1; }
+.raycast :is(.favorite-tile:nth-child(2):nth-last-child(n + 4), .favorite-tile:nth-child(2):nth-last-child(n + 4) ~ .favorite-tile):hover { background: var(--k-active); }
+.raycast :is(.favorite-tile:nth-child(2):nth-last-child(n + 4), .favorite-tile:nth-child(2):nth-last-child(n + 4) ~ .favorite-tile):active { background: var(--k-press); }
+.raycast :is(.favorite-tile:nth-child(2):nth-last-child(n + 4), .favorite-tile:nth-child(2):nth-last-child(n + 4) ~ .favorite-tile):is(.active, .active:hover) { background: var(--k-active); box-shadow: inset 0 0 0 1.500px light-dark(#4b4b52, #d6d6da); }
+.raycast :is(.favorite-tile:nth-child(2):nth-last-child(n + 4), .favorite-tile:nth-child(2):nth-last-child(n + 4) ~ .favorite-tile) > .rc-words { display: none; }
+.raycast :is(.favorite-tile:nth-child(2):nth-last-child(n + 4), .favorite-tile:nth-child(2):nth-last-child(n + 4) ~ .favorite-tile).open::after { position: absolute; left: calc(50% - 2px); bottom: 3px; width: 4px; height: 4px; margin: 0; }
+.raycast :is(.favorite-tile:nth-child(2):nth-last-child(n + 4), .favorite-tile:nth-child(2):nth-last-child(n + 4) ~ .favorite-tile).active::after { content: none; }
+.raycast :is(.favorite-tile:nth-child(2):nth-last-child(n + 4), .favorite-tile:nth-child(2):nth-last-child(n + 4) ~ .favorite-tile) > .drift-dot { left: calc(50% + 5px); top: 5px; }
+.raycast :is(.favorite-tile:nth-child(2):nth-last-child(n + 4), .favorite-tile:nth-child(2):nth-last-child(n + 4) ~ .favorite-tile) > .fav-sound { position: absolute; right: 1px; top: 1px; width: 20px; height: 20px; margin: 0; border-radius: 6px; }
+.arcadia.raycast .margin-sidebar :is(.favorite-tile:nth-child(2):nth-last-child(n + 4), .favorite-tile:nth-child(2):nth-last-child(n + 4) ~ .favorite-tile) > .fav-sound svg.k-i { width: 12px; height: 12px; }
+.raycast :is(.favorite-tile:nth-child(2):nth-last-child(n + 4), .favorite-tile:nth-child(2):nth-last-child(n + 4) ~ .favorite-tile):focus-visible { box-shadow: inset var(--focus); }
+@container (max-width: 226px) { .raycast .favorite-tile { --across: 5; } }
+@container (max-width: 160px) { .raycast .favorite-tile { --across: 3; } .raycast :is(.favorite-tile:nth-child(2):nth-last-child(4), .favorite-tile:nth-child(2):nth-last-child(4) ~ .favorite-tile) { --across: 4; } }
 .raycast .favorites.m-drop-into { box-shadow: inset 0 0 0 2px var(--accent); }
 /* None yet: while a tab is dragged, a place to drop it, over the list's top. */
 .raycast .favorites-drop { display: none; }

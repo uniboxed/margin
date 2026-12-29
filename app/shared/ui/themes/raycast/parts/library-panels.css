@@ -1,0 +1,27 @@
+/* Easels, Link Routing and Boosts, in the Library: a title's room, a search in a line of its own, rows, gray buttons. */
+@layer margin-library-panels {
+  :host { gap: 8px; padding: 0; color: var(--k-fg); font: 500 13px/18px var(--k-font); }
+  .ui-bar { flex: none; min-height: 34px; padding: 0; background: none; }
+  .ui-title { font: 600 14px/34px var(--k-font); }
+  form { flex: none; gap: 7px; }
+  form select { flex: 1.4; }
+  :host > .ui-field, form .ui-field { height: 34px; padding: 0 13px; border-radius: 17px; background: none; color: var(--k-fg); box-shadow: inset 0 0 0 1px var(--rc-cap-line); }
+  :host > .ui-field:focus, form .ui-field:focus { box-shadow: inset 0 0 0 1.500px var(--k-fg); }
+  .ui-list { padding: 0; scrollbar-width: none; }
+  .ui-row { min-height: 46px; padding: 5px 7px 5px 9px; border: 0; border-radius: 9px; font-weight: 500; }
+  .ui-row strong { font-weight: 500; }
+  .ui-row small { margin: 0; color: var(--k-muted); font: 400 11.500px/15px var(--k-font); opacity: 1; }
+  .ui-switch { margin-right: 4px; }
+  .item { gap: 11px; }
+  .item i { flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--k-active); color: var(--k-fg); }
+  .item:hover { background: var(--k-hover); }
+  .item:active { background: var(--k-press); }
+  .item:focus-visible { outline: 0; box-shadow: inset var(--focus); }
+  label { opacity: 1; color: var(--k-muted); font-size: 12px; }
+  .ui-tool { min-width: 26px; height: 26px; padding: 0 5px; }
+  .ui-foot { gap: 7px; padding: 0 0 8px; border: 0; }
+  .ui-foot .ui-button { min-width: 0; }
+  .empty svg { width: 52px; height: 52px; margin-bottom: 8px; padding: 13px; border-radius: 14px; background: linear-gradient(rgb(255 255 255 / 22%), rgb(255 255 255 / 0%) 55%, rgb(0 0 0 / 18%)), #c9542a; box-shadow: inset 0 0 0 .5px rgb(255 255 255 / 24%), 0 0 0 .5px rgb(0 0 0 / 24%); color: #ffffff; opacity: 1; }
+  .empty strong { font: 600 14px/20px var(--k-font); }
+  .empty small { color: var(--k-muted); font: 400 13px/18px var(--k-font); opacity: 1; }
+}

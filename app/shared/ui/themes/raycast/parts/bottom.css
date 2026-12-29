@@ -3,31 +3,30 @@
 .raycast .margin-sidebar .bar { position: relative; flex: none; display: flex; align-items: center; gap: 6px; height: 34px; margin: 8px 0 16px; padding: 0; background: none; border: 0; box-shadow: none; container-type: inline-size; }
 .arcadia.raycast .margin-sidebar > .bar { z-index: 5; }
 .arcadia.raycast:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { margin-bottom: 8px; }
-.raycast .rc-gap { flex: 1; }
 .raycast .margin-sidebar .bar .bar-button { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 17px; background: var(--rc-pill); box-shadow: var(--rc-pill-edge); color: var(--k-muted); outline: 0; }
 .raycast .margin-sidebar .bar .bar-button::before { content: none; }
 .raycast .margin-sidebar .bar .bar-button:hover { background: light-dark(#f0f0f2, #2e2e32); color: var(--k-fg); }
 .raycast .margin-sidebar .bar .bar-button:is(:active, [aria-expanded="true"]) { background: light-dark(#e2e2e6, #3b3b40); color: var(--k-fg); }
 .raycast .margin-sidebar .bar .bar-button:focus-visible { box-shadow: var(--focus); }
 .arcadia.raycast .margin-sidebar .bar .bar-button svg.k-i { width: 17px; height: 17px; opacity: 1; }
-.raycast .rc-pill { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; height: 34px; border-radius: 17px; background: var(--rc-pill); box-shadow: var(--rc-pill-edge); }
-.raycast .rc-act { position: relative; flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 10px 0 13px; background: none; color: var(--k-fg); font: 500 12px/16px var(--k-font); white-space: nowrap; outline: 0; }
+.raycast .rc-pill { flex: 0 1 auto; margin-left: auto; min-width: 0; display: flex; align-items: center; height: 34px; border-radius: 17px; background: var(--rc-pill); box-shadow: var(--rc-pill-edge); }
+.raycast .rc-act { position: relative; flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 5px; height: 34px; padding: 0 8px 0 12px; background: none; color: var(--k-fg); font: 500 12px/16px var(--k-font); white-space: nowrap; outline: 0; }
 .raycast .rc-act::before { content: ""; position: absolute; inset: 4px 3px; border-radius: 13px; }
 .raycast .rc-act > * { position: relative; }
 .raycast .rc-act-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.raycast .rc-act + .rc-act { padding-left: 11px; color: var(--k-muted); }
+.raycast .rc-act + .rc-act { padding-left: 9px; color: var(--k-muted); }
 .raycast .rc-act + .rc-act::after { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background: var(--k-line); }
 .raycast .rc-act:hover { color: var(--k-fg); }
 .raycast .rc-act:hover::before { background: var(--k-hover); }
 .raycast .rc-act:active::before { background: var(--k-press); }
 .raycast .rc-act:focus-visible::before { box-shadow: var(--focus); }
 .arcadia.raycast .margin-sidebar .rc-act svg.k-i { flex: none; width: 14px; height: 14px; }
-.raycast .rc-act .rc-cap { flex: none; padding: 0 5px; }
+.raycast .rc-act .rc-cap { flex: none; padding: 0 4px; }
 /* (Its key first, then the arrows, then what Copy URL says: Actions stays.) */
-@container (max-width: 299px) { .arcadia.raycast .margin-sidebar .rc-more svg.k-i { display: none; } .raycast .rc-more { padding-right: 14px; } }
-@container (max-width: 279px) { .raycast .rc-act .rc-cap { display: none; } }
-@container (max-width: 238px) { .raycast .rc-act.rc-first:not(:only-child) { display: none; } }
-@container (max-width: 160px) { .raycast .rc-act-words { display: none; } .raycast .rc-act { padding: 0 10px; } }
+@container (max-width: 299px) { .arcadia.raycast .margin-sidebar .rc-more svg.k-i { display: none; } .raycast .rc-more { padding-right: 12px; } }
+@container (max-width: 262px) { .raycast .rc-act .rc-cap { display: none; } }
+@container (max-width: 226px) { .raycast .rc-act.rc-first:not(:only-child) { display: none; } }
+@container (max-width: 160px) { .raycast .rc-act { padding: 0 9px; } .raycast .rc-more .rc-act-words { display: none; } .arcadia.raycast .margin-sidebar .rc-more svg.k-i { display: block; } .raycast .rc-more { padding: 0 10px; } }
 /* A download on its way: a line filling at the Library's foot. */
 .raycast .receiving { position: absolute; left: 9px; right: 9px; bottom: 4px; height: 2px; overflow: hidden; border-radius: 1px; background: var(--k-line); }
 .raycast .receiving::before { content: ""; position: absolute; inset: 0; background: var(--accent); transform-origin: 0 50%; transform: scaleX(var(--received, 0)); }

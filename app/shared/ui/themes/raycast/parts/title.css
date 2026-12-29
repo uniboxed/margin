@@ -1,6 +1,6 @@
 /* The space, as the list's next section: its name and how much is in it, small and gray. Its fold and its menu come with the
    pointer. */
-.raycast .space-title { position: relative; flex: none; display: flex; align-items: center; gap: 6px; height: 28px; margin: 6px 0 0; padding: 0 2px 0 8px; border-radius: 8px; color: var(--k-muted); font: 500 11.500px/16px var(--k-font); }
+.raycast .space-title { position: relative; flex: none; display: flex; align-items: center; gap: 6px; height: 26px; margin: 3px 0 0; padding: 0 2px 0 8px; border-radius: 8px; color: var(--k-muted); font: 500 11.500px/16px var(--k-font); }
 .raycast .space-title > .emoji { display: none; }
 .raycast .space-title > .title { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .raycast .space-title > :is(.title-chevron, .title-more) { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 7px; background: none; color: var(--k-muted); opacity: 0; outline: 0; }

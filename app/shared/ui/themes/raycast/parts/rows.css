@@ -1,8 +1,8 @@
 /* The list: one row like the next, right under each other, the slab of the one in front soft and gray. It fades as it goes out
-   under the action bar (a mask on the list's own box, never on the window). */
+   under the action bar, and what's scrolled to stops clear of that (a mask on the list's own box, never on the window). */
 .raycast .tab-viewport { container-type: inline-size; position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.raycast .tabs-section { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 -8px; padding: 0 8px calc(var(--under) + 14px); scroll-padding: 4px 0 calc(var(--under) + 6px); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(#000 calc(100% - var(--under) - 22px), transparent calc(100% - 14px)); mask-image: linear-gradient(#000 calc(100% - var(--under) - 22px), transparent calc(100% - 14px)); }
+.raycast .tabs-section { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 -8px; padding: 0 8px calc(var(--under) + 12px); scroll-padding: 4px 0 calc(var(--under) + 12px); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - var(--under) - 8px), transparent calc(100% - var(--under) + 24px)); mask-image: linear-gradient(#000 calc(100% - var(--under) - 8px), transparent calc(100% - var(--under) + 24px)); }
 .raycast .tabs-section::-webkit-scrollbar { display: none; }
 .raycast .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: var(--under); right: -7px; width: 4px; pointer-events: none; }
 .raycast .tab-scroller::before { content: ""; position: absolute; left: 0; right: 0; top: var(--m-scroller-top, 0px); height: var(--m-scroller-size, 0px); border-radius: 2px; background: var(--k-fg); opacity: 0; }
@@ -61,7 +61,7 @@
 .raycast .margin-sidebar .m-renaming[contenteditable] ~ :is(.icon, .rc-sub) { visibility: hidden; }
 .raycast .margin-sidebar .rc-words > .m-renaming[contenteditable] { flex: 1 1 100%; }
 /* Today, the next section; Clear at its end with the pointer in the sidebar. */
-.raycast .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: center; gap: 8px; height: 28px; margin: 6px 0 0; padding: 0 2px 0 8px; }
+.raycast .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: center; gap: 8px; height: 26px; margin: 3px 0 0; padding: 0 2px 0 8px; }
 .raycast .today-split > .rule { flex: 1; height: 1px; }
 .raycast .margin-sidebar .clear { flex: none; display: none; align-items: center; gap: 4px; height: 24px; padding: 0 7px; border-radius: 7px; background: none; color: var(--k-muted); font: 500 11.500px/16px var(--k-font); outline: 0; }
 .raycast .margin-sidebar:hover .clear, .raycast .margin-sidebar .clear:focus-visible, .raycast.m-dragging .margin-sidebar .clear { display: flex; }
@@ -126,7 +126,7 @@
 .arcadia.raycast.m-drag-tab .margin-sidebar .pins:not(.has) { display: flex; align-items: center; justify-content: center; height: var(--k-row); border-radius: var(--k-r); background: var(--k-hover); box-shadow: inset 0 0 0 1px var(--k-line); }
 .arcadia.raycast.m-drag-tab .margin-sidebar .pins.m-drop-into:not(.has) { background: var(--k-active); box-shadow: inset 0 0 0 2px var(--accent); }
 .arcadia.raycast.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { display: block; color: var(--k-muted); font: 500 12.500px/18px var(--k-font); }
-.arcadia.raycast[m-starting] .tabs::after { content: ""; flex: none; height: 20px; margin: 8px; border-radius: 5px; background: var(--k-hover); box-shadow: 0 36px 0 var(--k-hover), 0 72px 0 var(--k-hover); }
+.arcadia.raycast[m-starting] .tabs::after { content: ""; flex: none; height: 20px; margin: 8px; border-radius: 5px; background: var(--k-hover); box-shadow: 0 32px 0 var(--k-hover), 0 64px 0 var(--k-hover); }
 @media (prefers-contrast: more) {
   .raycast .margin-sidebar :is(.tab, .pin, .new-tab-row, .favorite-tile).active, .raycast .margin-sidebar .split-row.active .split-pane-btn.active { box-shadow: inset 0 0 0 1.500px var(--k-fg); }
 }

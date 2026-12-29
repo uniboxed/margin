@@ -13,7 +13,7 @@
 .raycast .folder-tab > .avatar.letter { display: grid; place-items: center; background: linear-gradient(rgb(255 255 255 / 20%), transparent), var(--letter-ground); color: #ffffff; font-size: 11.500px; font-weight: 600; }
 .raycast .folder-words { flex: 1; display: flex; align-items: baseline; gap: 9px; min-width: 0; }
 .raycast .folder-words > * { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.raycast .folder-words > small { flex: 0 20 auto; color: var(--k-surface-muted); font: 400 13px/17px var(--k-font); }
+.raycast .folder-words > small { flex: 0 100 auto; color: var(--k-surface-muted); font: 400 13px/17px var(--k-font); }
 .raycast .folder-tab:active { background: var(--k-press); }
 .arcadia.raycast .folder-tab[m-chosen] { background: var(--k-select); }
 .raycast .folder-none { margin: 0; padding: 18px 14px; color: var(--k-surface-muted); text-align: center; }

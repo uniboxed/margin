@@ -1,7 +1,7 @@
 /* The search, as Raycast's: large words straight on the glass, no box; a line under it, faded at both ends, where a page on
    its way runs. */
-.raycast .margin-sidebar .address-bar { position: relative; flex: none; height: 50px; margin: 0 -8px; }
-.raycast .margin-sidebar .address { display: flex; align-items: center; gap: 11px; width: 100%; height: 50px; padding: 0 15px 0 16px; border-radius: 12px; outline: 0; background: none; color: var(--k-fg); font: 400 16.500px/22px var(--k-font); letter-spacing: -.1px; text-align: left; }
+.raycast .margin-sidebar .address-bar { position: relative; flex: none; height: 46px; margin: 0 -8px; }
+.raycast .margin-sidebar .address { display: flex; align-items: center; gap: 11px; width: 100%; height: 46px; padding: 0 15px 0 16px; border-radius: 12px; outline: 0; background: none; color: var(--k-fg); font: 400 16.500px/22px var(--k-font); letter-spacing: -.1px; text-align: left; }
 .raycast .address .rc-find { flex: none; display: grid; place-items: center; width: 20px; color: var(--k-muted); }
 .arcadia.raycast .margin-sidebar .address .rc-find svg.k-i { width: 19px; height: 19px; }
 .raycast .address .host { position: relative; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -11,7 +11,7 @@
 .raycast .address:hover .host::before { opacity: 1; }
 .raycast .address:active { background: var(--k-hover); }
 .raycast .address:focus-visible { box-shadow: inset var(--focus); }
-.raycast .margin-sidebar .address-tools { position: absolute; top: 11px; right: 11px; display: flex; gap: 2px; visibility: hidden; }
+.raycast .margin-sidebar .address-tools { position: absolute; top: 9px; right: 11px; display: flex; gap: 2px; visibility: hidden; }
 .raycast .margin-sidebar .address-bar:is(:hover, :has(:focus-visible)) .address-tools { visibility: visible; }
 .raycast .margin-sidebar .address-bar:is(:hover, :has(:focus-visible)) .address:has(+ .address-tools) .rc-key { visibility: hidden; }
 .raycast .margin-sidebar .address-bar:is(:hover, :has(:focus-visible)) .address:has(+ .address-tools) { padding-right: 71px; }

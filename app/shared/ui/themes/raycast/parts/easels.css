@@ -1,0 +1,21 @@
+/* An easel: its bar the search row, its tools in the action bar's pill over its foot, its cards tiles. */
+@layer margin-easels {
+  .ui-bar { min-height: 50px; padding: 0 10px 0 18px; border: 0; box-shadow: inset 0 -1px 0 var(--own-line); }
+  .ui-title { flex: 0 1 auto; margin-right: auto; font: 600 15px/20px var(--k-font); }
+  header:has(> strong) > .ui-field { flex: 0 1 240px; }
+  output { color: var(--k-surface-muted); }
+  .ui-select { border: 0; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--rc-cap-line); }
+  .more summary { height: 28px; border-radius: 8px; }
+  .more > div { border: 0; border-radius: 14px; background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--k-shadow); }
+  .ui-foot { border: 0; border-radius: 23px; padding: 5px; background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--k-shadow); }
+  .ui-foot .ui-tool { min-height: 36px; border-radius: 18px; }
+  .ui-foot .ui-tool[aria-pressed="true"] { background: var(--k-surface-fg); color: var(--k-surface); }
+  article, figure { border: 0; border-radius: 12px; box-shadow: 0 0 0 1px rgb(0 0 0 / 12%), 0 6px 18px rgb(0 0 0 / 14%); }
+  article textarea { font: 400 14px/20px var(--k-font); }
+  .grid { padding: 16px; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr)); }
+  .grid button { min-height: 128px; border: 0; border-radius: 12px; background: var(--k-select); }
+  .grid button:hover { background: var(--k-press); }
+  .grid button:focus-visible { outline: 0; box-shadow: var(--focus); }
+  .grid strong { font: 500 13px/18px var(--k-font); }
+  .empty strong { font: 600 16px/22px var(--k-font); }
+}

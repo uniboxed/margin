@@ -41,7 +41,7 @@
 
 /* The spaces: extension icons side by side under the search, a rounded square of the space's color each with its emoji on
    it (a white dot with none); the one in front on a slab. */
-.raycast .spaces { flex: none; display: flex; align-items: center; gap: 2px; height: 32px; margin: 8px 0 4px; }
+.raycast .spaces { flex: none; display: flex; align-items: center; gap: 2px; height: 32px; margin: 5px 0 3px; }
 .raycast .margin-sidebar .chip { position: static; flex: 0 1 32px; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 26px; height: 32px; padding: 0; background: none; outline: 0; }
 .raycast .chip-face { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; height: 32px; }
 .raycast .chip-face::before { content: ""; position: absolute; inset: 0 max(0px, calc((100% - 32px) / 2)); border-radius: 9px; }

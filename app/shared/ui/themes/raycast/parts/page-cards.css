@@ -1,0 +1,10 @@
+/* What Margin stands in the page's place: a page that takes long, one that can be brought back. */
+@layer margin-page-cards {
+  :host > [m-slow-label] { padding: 8px 15px; border-radius: 17px; background: var(--rc-sheet); color: var(--k-surface-fg); box-shadow: var(--rc-rim), var(--k-shadow); font: 500 13px/18px var(--k-font); }
+  :host > [m-restore-detail] { opacity: 1; color: var(--k-surface-muted); font: 400 13px/19px var(--k-font); }
+  :host > [m-restore-action], m-pane-retry { height: 34px; min-width: 96px; padding: 0 18px; border: 0; border-radius: 10px; background: var(--k-surface-fg); box-shadow: none; color: var(--k-surface); font: 500 13px/18px var(--k-font); }
+  [m-startup-action] { padding: 0 18px; border-radius: 10px; }
+  :host > [m-restore-action]:hover, m-pane-retry:is(:hover, [m-hover]) { background: color-mix(in srgb, var(--k-surface-fg) 86%, var(--k-surface)); }
+  :host > [m-restore-action]:active, m-pane-retry:active { opacity: .76; }
+  :host > [m-restore-action]:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--k-page), 0 0 0 4px var(--k-surface-fg); }
+}
