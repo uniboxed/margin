@@ -44,6 +44,7 @@ test('each is asked with its argument checked, and nothing else goes with it', (
     ['ask.typing', undefined, {}], ['ask.stop', null, {}], ['ask.press', { card: '13.1', button: 'undo' }, { card: '13.1', button: 'undo' }],
     ['ask.press', { card: '13.1', button: 'ok', fields: { name: 'Work', big: true, n: 2 } }, { card: '13.1', button: 'ok', fields: { name: 'Work', big: true, n: 2 } }], ['ask.sent', undefined, {}],
     ['ask.drawing', { id: 'd-2', fits: true }, { id: 'd-2', fits: true }],
+    ['ask.drawing', { id: 'd-2', fits: true, seen: 'div 0,0 10×10', x: 1 }, { id: 'd-2', fits: true, seen: 'div 0,0 10×10' }],
     ['ai.list', undefined, {}], ['ai.usage', { ai: 'here' }, { ai: 'here' }], ['ai.port', { port: 8080, x: 1 }, { port: 8080 }], ['ai.port', { port: 0 }, { port: 0 }], ['ai.use', { ai: 'here' }, { ai: 'here' }], ['ai.model', { ai: 'here', model: 'small-2.1' }, { ai: 'here', model: 'small-2.1' }],
     ['ai.setup', { ai: 'here', step: 'code', code: ' ab-12 ' }, { ai: 'here', step: 'code', code: 'ab-12' }], ['ai.stop', { ai: 'here' }, { ai: 'here' }],
     ['theme.changes', { theme: 'made-a1b2c3d4' }, { theme: 'made-a1b2c3d4' }], ['theme.look', { theme: 'arcadia' }, { theme: 'arcadia' }], ['theme.look', { theme: 'arcadia', without: ['r1'] }, { theme: 'arcadia', without: ['r1'] }],
@@ -64,7 +65,7 @@ test('each is asked with its argument checked, and nothing else goes with it', (
   assert.deepEqual([...new Set(good.map(([name]) => name))].sort(), Object.keys(lists).sort(), 'every name has its line here');
   for (const [name, arg, sent] of good) assert.deepEqual(lists[name](arg), sent, name);
   const bad: [string, any][] = [
-    ['ask.drawing', { id: 'd-2', fits: true, fault: 'hidden' }], ['ask.drawing', { id: 'd-2', fits: false }],
+    ['ask.drawing', { id: 'd-2', fits: true, fault: 'hidden' }], ['ask.drawing', { id: 'd-2', fits: false }], ['ask.drawing', { id: 'd-2', fits: true, seen: 'x'.repeat(32 * 1024 + 1) }],
     ['ask.pick', {}], ['ask.pick', { chat: '../x' }], ['ask.send', { text: '   ' }], ['ask.send', { text: 'x'.repeat(20_001) }], ['ask.send', { text: 'x', about: 't3' }], ['ask.press', { card: 'a' }],
     ['ask.press', { card: 'a', button: 'b', fields: { x: { y: 1 } } }], ['ask.press', { card: 'a', button: 'b', fields: [] }], ['ai.use', { ai: 5 }], ['ai.usage', {}], ['ai.port', { port: 70_000 }], ['ai.port', { port: '8080' }], ['ai.model', { ai: 'here' }], ['ai.setup', { ai: 'here', step: 'code', code: '' }],
     ['theme.changes', undefined], ['theme.look', { theme: 'a', without: ['r'], only: ['r'] }], ['theme.look', { theme: 'a', only: [{}] }], ['theme.turn', { rows: [], on: true }], ['theme.turn', { rows: ['r1'] }],

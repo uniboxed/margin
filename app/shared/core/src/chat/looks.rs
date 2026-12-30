@@ -293,8 +293,24 @@ mod tests {
         let result = make(&h, &step, wish);
         assert_eq!(result["values"], json!({"ground":"#1f4d35","accent":"#f6ecd4","tabs":"books"}));
         step.insert("from".into(), "Windows XP".into());
-        let based = make(&h, &step, wish);
-        assert_eq!(based["base"], "luna");
-        assert!(based["values"].get("tabs").is_none());
+        // (A copy of that one as it is now, and then only what was said.)
+        let (ids, world) = (Ids::default(), h.world());
+        let checked = check(&step, &ids, &world).unwrap();
+        let based = plan(&checked, &Names { ids: &ids, new: None }, &world, wish, "chat").unwrap();
+        let kinds: Vec<&str> = based.requests.iter().map(|r| r.kind.as_str()).collect();
+        assert_eq!(kinds, ["theme.make", "theme.change"]);
+        assert_eq!(based.requests[0].payload["copy"], "luna");
+        let parts = based.requests[1].payload["parts"].to_string();
+        assert!(parts.contains("ground") && !parts.contains("tabs"), "{parts}");
+        // (One of their own, by its name.)
+        assert!(crate::library::fields::set(crate::library::fields::tests::FIXTURE));
+        let own = h.library.perform("theme.make", &json!({"name":"Cut Paper","base":"luna","values":{}})).outcome;
+        assert!(own.ok, "{own:?}");
+        let world = h.world();
+        let id = world.theme_called("cut paper").expect("their own").0;
+        assert!(id.starts_with("made-") && world.theme_names()[0] == "Cut Paper");
+        step.insert("from".into(), "Windows 95".into());
+        let why = check(&step, &ids, &world).err().unwrap();
+        assert!(why.contains("no theme called Windows 95") && why.contains("Windows XP"), "{why}");
     }
 }

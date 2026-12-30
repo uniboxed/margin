@@ -1031,8 +1031,11 @@ fn theme_drawings_are_named_rows_and_switch_independently_even_in_one_turn() {
 fn theme_drawings_survive_the_made_theme_and_ignore_ordinary_field_support() {
     let w = World::new();
     let made = w.ask("theme.make", json!({"name":"Cut Paper","base":null,"values":{"ground":"slate"}}));
-    let text = json!({"part":"tab","css":".tab{border-radius:8px}"}).to_string();
-    for theme in ["luna", "macintosh", "dos", made["theme"].as_str().unwrap()] {
+    let rounder = json!({"part":"tab","css":".tab{border-radius:8px}"}).to_string();
+    // (Parts taken out, with nothing else: a whole change too.)
+    let without = json!({"part":"spaces","remove":["spaces"],"wish":"hide the spaces buttons"}).to_string();
+    let themes = ["luna", "macintosh", "dos", made["theme"].as_str().unwrap()];
+    for (theme, text) in themes.iter().flat_map(|t| [(*t, &rounder), (*t, &without)]) {
         let ask = json!({"theme": theme, "by":"asked","name":"Round tabs","wish":"round the tabs",
             "parts":[{"what":"drawing","to":text}]});
         let row = w.ask("theme.change", ask);
@@ -1041,7 +1044,7 @@ fn theme_drawings_survive_the_made_theme_and_ignore_ordinary_field_support() {
         assert!(part.get("gone").is_none());
         assert_eq!(part["to"], true);
         let values = w.kept(theme);
-        assert!(values.as_object().unwrap().iter().any(|(k, v)| k.starts_with("marginDrawing") && v == &text));
+        assert!(values.as_object().unwrap().iter().any(|(k, v)| k.starts_with("marginDrawing") && v == text));
         w.ask("theme.turn", json!({"rows":[row["change"]],"on":false}));
         assert!(!w.kept(theme).to_string().contains("marginDrawing"));
     }

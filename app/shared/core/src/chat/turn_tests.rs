@@ -1777,6 +1777,18 @@ fn what_follows_a_design_belongs_to_it_unless_it_is_about_something_else() {
 }
 
 #[test]
+fn a_wish_that_only_sounds_like_a_design_can_be_a_setting() {
+    let mut s = with_choice();
+    s.page(json!({"page":"ai.model","ai":"claude","model":"sonnet"}));
+    s.send("Put the tabs on the right side");
+    assert!(s.asked().contains("Theme design only") && s.asked().contains("sidebarSide"));
+    let step = "{open}\n{\"do\":\"change_setting\",\"setting\":\"sidebarPinnedOpen\",\"value\":\"off\"}\n```";
+    s.answer(step);
+    assert!(!s.asked().contains("Theme design only") && s.asked().contains("Put the tabs on the right side"));
+    assert!(s.m.now.as_ref().unwrap().drawing.is_none() && s.done.is_empty());
+}
+
+#[test]
 fn a_part_written_before_it_was_seen_is_shown_first() {
     let mut s = design();
     trial(&mut s, true);
@@ -1784,6 +1796,24 @@ fn a_part_written_before_it_was_seen_is_shown_first() {
     assert_eq!(piece["part"], "tab");
     assert!(piece.get("css").is_none() && piece.get("name").is_none());
     assert!(s.m.now.is_some());
+}
+
+#[test]
+fn asked_why_it_answers_in_words_and_shows_no_card_again() {
+    let mut s = design();
+    let id = trial(&mut s, false);
+    s.page(json!({"page":"ask.drawing","id":id,"guide":"one tab, invented"}));
+    s.answer("{open}\n{\"do\":\"offer\",\"card\":\"feature\",\"title\":\"A timer\",\"text\":\"A timer.\",\"why\":\"A theme only shows what is there, so nothing in it can count.\"}\n```");
+    assert!(s.turns.values().any(|t| t == "A theme only shows what is there, so nothing in it can count."));
+    // "why" is no design, whatever came before it.
+    s.send("why can’t you do that?");
+    assert!(!s.asked().contains("Theme design only"));
+    let cards = s.cards.len();
+    s.answer("{open}\n{\"do\":\"offer\",\"card\":\"feature\",\"title\":\"A timer\",\"text\":\"A timer.\"}\n```");
+    assert_eq!(s.cards.len(), cards, "no card for a question");
+    assert!(s.asked().contains("Answer it in words"));
+    s.answer("A theme can’t count. The clock can stay beside it.");
+    assert!(s.m.now.is_none());
 }
 
 #[test]
@@ -1845,6 +1875,10 @@ fn what_may_go_is_named_without_writing_the_part_again() {
     s.page(json!({"page":"ask.drawing","id":asked["id"],"fits":true}));
     assert_eq!(s.done.len(), 1);
     assert_eq!(s.done[0].1["name"], "No favorites");
+    // (And the library, which the stage stands in for, takes it.)
+    assert!(crate::library::fields::set(crate::library::fields::tests::FIXTURE));
+    let kept = s.home.library.perform("theme.change", &s.done[0].1).outcome;
+    assert!(kept.ok, "{kept:?}");
 }
 
 /// A big change that fits, and how it came out.

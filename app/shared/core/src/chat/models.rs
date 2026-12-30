@@ -121,15 +121,40 @@ pub fn drawing_requested(wish: &str) -> bool {
     matches!(job(wish), Job::Drawing)
 }
 
+/// Words that want an answer, not something done: "why can't you do that?", but not "how about hiding it?".
+pub fn is_question(wish: &str) -> bool {
+    let lower = wish.trim().to_lowercase().replace('’', "'");
+    let lower = ["ok, ", "ok ", "but ", "so ", "and ", "wait ", "wait, ", "huh, "]
+        .iter()
+        .fold(lower.as_str(), |rest, start| rest.strip_prefix(start).unwrap_or(rest));
+    [
+        "why",
+        "how come",
+        "how do ",
+        "how can i ",
+        "how to ",
+        "what is ",
+        "what's ",
+        "what do you mean",
+        "what does ",
+        "what can ",
+        "where ",
+        "who ",
+        "when ",
+        "explain ",
+    ]
+    .iter()
+    .any(|start| lower.starts_with(start))
+}
+
 /// Whether words right after a worn design go on from it. "Open my mail" doesn't, "a bit wider" does. A guess made too often
 /// costs one more question: what isn't about looks is asked again as any other (turn.rs `step`).
 pub fn goes_on(wish: &str) -> bool {
     let lower = wish.to_lowercase();
     let words: Vec<&str> = lower.split(|c: char| !c.is_alphanumeric()).collect();
     let has = |all: &[&str]| all.iter().any(|s| words.contains(s));
-    if ["how do ", "how can i ", "how to ", "what ", "where ", "who ", "when ", "why ", "explain "]
-        .iter()
-        .any(|start| lower.trim_start().starts_with(start))
+    if is_question(wish)
+        || lower.trim_start().starts_with("what ")
         || has(&["open", "close", "search", "find", "summarize", "translate", "undo", "email", "timer", "remind"])
     {
         return false;

@@ -12,8 +12,10 @@ pub(super) struct Drawing {
     pub(super) waiting: Option<Trial>,
     pub(super) part: Option<String>,
     pub(super) failures: u8,
-    /// It goes on from a design that changed nothing yet, whatever its words are.
-    pub(super) follows: bool,
+    /// The AI asked for it, having seen the wish as a plain question.
+    pub(super) asked: bool,
+    /// The names of the themes there are.
+    pub(super) themes: Vec<String>,
     /// The person's words the window checks a removal against, as kept with it.
     pub(super) wish: String,
     /// A big change that fits, while the AI looks over how it came out. It's worn whatever comes of that.
@@ -35,22 +37,19 @@ impl Machine {
         let drawing = now.drawing.as_ref()?;
         let wish = self.open.as_ref()?.opening.clean(&now.wish);
         let whole = format!(
-            "Theme design only. The current theme is {}. Start a new theme with make_theme and its fields. \
-             Unless they name a theme to copy, omit from so all fields work. Use foot for scenery along the bottom. If it also needs a drawing, include a draw_theme request in the same answer. For an edit use change_theme if the fields suffice. \
+            "Theme design only. The current theme is {}. \
+             First see whether it is a setting or a plain step, and then give only that, alone, now: \
+             the sidebar with its tabs on the right or left side is change_setting with setting sidebarSide and value right or left; opening, closing, moving or finding something has its own step. Start a new theme with make_theme and its fields. \
+             A copy of a theme, or one like it with changes, is make_theme with that theme in from: it starts as that one is now, and a draw_theme after it changes the copy. Otherwise omit from so all fields work. Use foot for scenery along the bottom. If it also needs a drawing, include a draw_theme request in the same answer. For an edit use change_theme if the fields suffice. \
              For anything else, including a new shape, button or layout, ask draw_theme for the current template first, then give draw_theme the replacement. \
              Parts include window, sidebar, top, address, favorites, title, rows, tabs, tab, player, bottom, spaces. \
              Use \"window sidebar top rows\" to open several parts together, and open only those you need: a smaller part is done sooner. Never write code outside a step. Do only what the person asks. \
              You have the whole template: move, rearrange, resize, restyle or rebuild any of it, the page's place too. Give a big wish a complete, finished design, not one small touch: its colors, shapes, spacing and the page's frame. \
              Colors, font and corners for the whole window are change_theme fields: give that step beside draw_theme when both are needed. \
              To take something away, give its action or part in remove, or hide what has no action with display:none. If you can't tell which thing they mean, ask with a few choices named by what is in the template. People name what they see: the address shows the open page's name, such as Themes or Settings. \
-             {}\
-             A template shows what Margin has. It can't count, fetch or run anything, so for a timer, the weather or the like use offer and say in one sentence that Margin can't do that yet.{}\nThe person says\n{wish}",
+             A template shows what Margin has. It can't count, fetch or run anything, so for a timer, the weather or the like use offer, with why. Never offer for something that can be hidden, moved, resized or restyled.{}{}\nThe person says\n{wish}",
             drawing.theme,
-            if drawing.follows {
-                "If they now ask for something else than how the window looks, use the step for that, alone. "
-            } else {
-                ""
-            },
+            self.names_of_themes(),
             self.asked_before()
         );
         Some(Question { whole, wish, ..Question::default() })
@@ -71,6 +70,12 @@ impl Machine {
         let turns = &self.talk.turns;
         let own = turns[..turns.len().saturating_sub(2)].iter().rev().filter(|t| t.who == "person").take(3);
         own.take_while(|t| t.about.is_empty()).map(|t| cut(&open.opening.clean(&t.text), 300)).collect()
+    }
+
+    /// Those a new one can start from.
+    fn names_of_themes(&self) -> String {
+        let names = &self.now.as_ref().and_then(|n| n.drawing.as_ref()).map(|d| d.themes.clone()).unwrap_or_default();
+        if names.is_empty() { String::new() } else { format!(" The themes: {}.", names.join(", ")) }
     }
 
     fn asked_before(&self) -> String {

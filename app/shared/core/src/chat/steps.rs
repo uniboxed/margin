@@ -442,9 +442,10 @@ pub const STEPS: &[Step] = &[
             ("card", Holds::OneOf(&["feature", "problem", "set_up_browser", "allow_access", "default_browser"]), true),
             ("title", Holds::Text(80), false),
             ("text", Holds::Text(1200), false),
+            ("why", Holds::Text(240), false),
             ("browser", Holds::Browser, false),
         ],
-        line: r#"{"do":"offer","card":"feature|problem","title":"…","text":"…"}   a card to write to {app}'s makers; no names or addresses in it"#,
+        line: r#"{"do":"offer","card":"feature|problem","title":"…","text":"…","why":"…"}   only when no other step can do even a part of it: a card to write to {app}'s makers; no names or addresses in it. why tells the person in one plain sentence what is missing and what comes closest"#,
         back: Back::Nothing,
     },
 ];
@@ -625,9 +626,13 @@ fn whole(step: &Checked, world: &World) -> Result<(), String> {
         "make_space" | "change_space" | "make_theme" => {
             for key in ["theme", "from"] {
                 if let Some(name) = step.text(key)
-                    && world.facts.theme(name).is_none()
+                    && world.theme_called(name).is_none()
                 {
-                    return Err(format!("There's no theme called {}.", cut(&plain(name), 40)));
+                    return Err(format!(
+                        "There's no theme called {}. There are: {}. If none is it, ask which they mean.",
+                        cut(&plain(name), 40),
+                        world.theme_names().join(", ")
+                    ));
                 }
             }
             if let Some(color) = step.text("color")

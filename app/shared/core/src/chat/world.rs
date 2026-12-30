@@ -8,7 +8,7 @@ use crate::library::Library;
 use crate::session::LiveRow;
 use crate::session::app_settings::SETTINGS;
 
-use super::facts::Facts;
+use super::facts::{Facts, Kind, squeezed};
 
 pub struct World<'a> {
     pub library: &'a Library,
@@ -104,6 +104,24 @@ impl World<'_> {
 
     pub fn is_open(&self, item: &str) -> bool {
         self.live.iter().any(|r| r.item == item)
+    }
+
+    /// The theme called that, one of the person's own first: its id and its name.
+    pub fn theme_called(&self, name: &str) -> Option<(String, String)> {
+        let asked = squeezed(name);
+        let own = self.own_themes().find(|(id, name)| squeezed(name) == asked || *id == name.trim());
+        own.or_else(|| self.facts.theme(name).map(|t| (t.id.clone(), t.name.clone())))
+    }
+
+    /// What the themes there are are called, the person's own first.
+    pub fn theme_names(&self) -> Vec<String> {
+        self.own_themes().map(|(_, name)| name).chain(self.facts.of(Kind::Theme).map(|t| t.name.clone())).collect()
+    }
+
+    fn own_themes(&self) -> impl Iterator<Item = (String, String)> {
+        crate::library::made_themes::listed(self.library)
+            .into_iter()
+            .filter_map(|v| Some((v.get("id")?.as_str()?.to_owned(), v.get("name")?.as_str()?.to_owned())))
     }
 
     /// The person's settings (only what isn't as it comes).

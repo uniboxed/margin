@@ -92,7 +92,7 @@ export function guide(tree: Tree, css: string, part: string, wish: string, drawn
   return [
     `Parts: ${[...named.keys()].join(' ')}. Classes here: ${[...classes].join(' ')}. Variables: ${[...vars].join(' ')}.`,
     'Return draw_theme with the same part and a short name for the change. Often css and remove are enough: send html only when elements must move, go or be added, as the whole shown element. Arrange it as freely as they ask, with your own elements, classes and inline SVG. Keep data-keep spans whole and move them for layout. The page may move and change its size, down to half the window. The theme\'s styles still hold for its classes, some only inside their old parent: when you move something or rename its parent, set display, size and place again. css is a stylesheet for the template: classes, > + ~, :hover, :active, :focus-within, :first-child, :last-child, :nth-child(), :not(.x), [attributes], ::before and ::after with content:"", --variables of your own, gradients, shadows, transform, backdrop-filter and transition up to 1s (not of sizes). Use light-dark() for colors, for both to be readable. No scripts, addresses, @-rules, style attributes or keyframes.',
-    ...(/--card-left\b/.test(css) ? ['The page and the sidebar are placed by lengths on the window\'s own element: --card-left, --card-top, --card-far (its right) and --card-inset (its bottom) are the page\'s distances from the window\'s edges, --card-radius its corners, --width the sidebar\'s (take from the person\'s own: calc(var(--m-sidebar-width) - 40px)). Setting those moves the page with css alone; no html is needed for it, nor for turning the sidebar into a bar along an edge.'] : []),
+    ...(/--card-left\b/.test(css) ? ['The page and the sidebar are placed by lengths on the window\'s own element: --card-left, --card-top, --card-far (its right) and --card-inset (its bottom) are the page\'s distances from the window\'s edges, --card-radius its corners, --width the sidebar\'s (take from the person\'s own: calc(var(--m-sidebar-width, 260) * 1px - 40px)). Setting those moves the page with css alone; no html is needed for it, nor for turning the sidebar into a bar along an edge.'] : []),
     'What holds the page or Settings takes background, color, border, radius, padding, gap, font and grid or flex rules only. Keep the actions with their arguments, the inputs and the lists; their names and looks are yours, and a list may be shown twice. A new button needs aria-label and m-action, m-arg for its argument, and a visible icon or words. A menu uses m-action="menu.open" and its name in m-arg.',
     'To take something away, give its action or its part in remove: that alone is enough, and it is gone with all in it. What has no action, such as a clock, is left out of html or hidden with display:none.',
     ...(icons.length ? [`SVG classes by placeholder: ${icons.join(' ')}. Use the classes shared by neighboring icons.`] : []),
@@ -105,19 +105,24 @@ export function guide(tree: Tree, css: string, part: string, wish: string, drawn
 // What nobody could do without: the tabs and spaces themselves, Settings, Undo and the window's own buttons. Anything else
 // has another way in (keys, a menu, the command bar) and may go, when they want something gone or a whole design. The words
 // decide whether, never the model's reason, and what they want kept is kept ("hide Forward but keep Back").
-const STAYS = /^(?:tab\.activate|pin\.open|favorite\.open|folder\.toggle|space\.switch|private\.show|split\.focus|settings\.open|window\..+|undo|toast\.run|notice\..+|prompt\..+|menu\.(?:run|close)|palette\.(?:run|close))$/;
-const STAY_PARTS = new Set(['window', 'sidebar', 'tabs', 'rows', 'tab', 'spaces']);
+const STAYS = /^(?:tab\.activate|pin\.open|favorite\.open|folder\.toggle|private\.show|split\.focus|settings\.open|window\..+|undo|toast\.run|notice\..+|prompt\..+|menu\.(?:run|close)|palette\.(?:run|close))$/;
+const STAY_PARTS = new Set(['window', 'sidebar', 'tabs', 'rows', 'tab']);
+// The spaces' own buttons go only when they are what's meant: a swipe, the keys and the command bar switch spaces too.
+const SPACES = ['spaces', 'space.switch'];
+const MEANT = /\b(?:spaces?|bottom)\b/i;
 const called: Record<string, string> = {
   'nav.back': 'back', 'nav.forward': 'forward', 'nav.reload': 'reload|refresh', 'nav.reloadOrStop': 'reload|refresh', 'tab.copyUrl': 'copy (?:url|address|link)',
   'tab.new': 'new tab', 'library.open': 'library', library: 'library', 'tab.pin': 'pin tab', 'folder.new': 'new folder', 'palette.open': 'address|url|search', address: 'address|url|search',
-  'boost.open': 'boosts?', 'space.new': 'new space', 'themes.open': 'themes?', favorites: 'favou?rites?', player: '(?:media |mini )?player|music', title: 'title|space name', bottom: 'bottom bar', top: 'top bar|toolbar',
+  'boost.open': 'boosts?', 'space.new': 'new space', 'themes.open': 'themes?', favorites: 'favou?rites?', player: '(?:media |mini )?player|music', title: 'title|space name', bottom: 'bottom bar', spaces: 'spaces?(?: buttons?| icons?| bar| row| switcher)?', 'space.switch': 'spaces?(?: buttons?| icons?| bar| row| switcher)?', top: 'top bar|toolbar',
   'sidebar.toggle': 'sidebar button', 'tab.close': 'close buttons?', 'ask.toggle': 'ask',
 };
 export function allowedRemovals(wish: string) {
   const text = wish.replace(/’/g, "'");
   if (/\b(?:do not|don't|dont|never) (?:remove|hide|drop|delete|lose|take|get rid)\b/i.test(text)) return [];
   const near = (verb: string, name: string) => new RegExp('\\b(?:' + verb + ') (?:the |my |this |that |all )?(?:' + called[name] + ')\\b', 'i').test(text);
-  const names = [...Object.keys(ACTIONS).filter((a) => !STAYS.test(a) && !BEHAVIOR_ONLY.has(a)), ...Object.keys(called).filter((a) => !a.includes('.'))];
+  const meant = MEANT.test(text);
+  const names = [...Object.keys(ACTIONS).filter((a) => !STAYS.test(a) && !BEHAVIOR_ONLY.has(a)), ...Object.keys(called).filter((a) => !a.includes('.'))]
+    .filter((a) => !SPACES.includes(a) || meant);
   const known = names.filter((a) => Object.hasOwn(called, a)), kept = known.filter((a) => near('keep|leave', a));
   const named = known.filter((a) => near('remove|hide|drop|delete|take away|without|get rid of|no', a));
   const gone = /\b(?:remove|hide|drop|delete|lose|without|get rid of|no more|take .{0,40}(?:away|off|out)|invisible|(?:do not|don't|dont) (?:like|want|need)|display:? none|less|fewer|simpler)\b|\bvisib/i.test(text);
@@ -132,11 +137,11 @@ function removable(tree: Tree, wish: string) {
 }
 
 /** The tree without what may go: a part with all in it, or each element with that action. Nothing with the page or a guarded
- *  part in it goes, nor a list of the tabs or spaces. */
+ *  part in it goes, nor a list of the tabs, nor of the spaces unless it's what goes. */
 function cut(tree: Tree, remove: string[]) {
   if (!remove.length) return tree;
-  const named = parts(tree), goes = new Set<CleanElement>();
-  const essential = (e: CleanElement) => { let holds = fixed(e); walk(e, (x) => { holds ||= fixed(x) || ['space.switch', 'settings.open', 'undo'].includes(attr(x, 'm-action') ?? '') || /^window\./.test(attr(x, 'm-action') ?? '') || x === named.get('tabs') || x === named.get('spaces'); }); return holds; };
+  const named = parts(tree), goes = new Set<CleanElement>(), spaces = SPACES.some((s) => remove.includes(s));
+  const essential = (e: CleanElement) => { let holds = fixed(e); walk(e, (x) => { holds ||= fixed(x) || ['settings.open', 'undo'].includes(attr(x, 'm-action') ?? '') || (!spaces && attr(x, 'm-action') === 'space.switch') || /^window\./.test(attr(x, 'm-action') ?? '') || x === named.get('tabs') || (!spaces && x === named.get('spaces')); }); return holds; };
   for (const name of remove) {
     if (name.includes('.')) { walk(tree, (e, parents) => { if (attr(e, 'm-action') === name && !fixed(e) && !parents.some(fixed)) goes.add(e); }); continue; }
     const part = named.get(name);

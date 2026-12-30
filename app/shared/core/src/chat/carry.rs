@@ -632,8 +632,8 @@ pub fn plan(step: &Checked, names: &Names, world: &World, wish: &str, chat: &str
             if let Some(c) = step.text("color").and_then(color) {
                 o["color"] = c.into();
             }
-            if let Some(t) = step.text("theme").and_then(|t| world.facts.theme(t)) {
-                o["theme"] = t.id.clone().into();
+            if let Some((id, _)) = step.text("theme").and_then(|t| world.theme_called(t)) {
+                o["theme"] = id.into();
             }
             if let Some(b) = step.text("browser") {
                 o["browser"] = b.into();
@@ -684,9 +684,9 @@ pub fn plan(step: &Checked, names: &Names, world: &World, wish: &str, chat: &str
                 o["color"] = c.into();
                 said.push("color".into());
             }
-            if let Some(t) = step.text("theme").and_then(|t| world.facts.theme(t)) {
-                o["theme"] = t.id.clone().into();
-                said.push(format!("theme {}", t.name));
+            if let Some((id, name)) = step.text("theme").and_then(|t| world.theme_called(t)) {
+                o["theme"] = id.into();
+                said.push(format!("theme {name}"));
             }
             if !said.is_empty() {
                 send("renameSpace", o);
@@ -1089,7 +1089,7 @@ pub fn plan(step: &Checked, names: &Names, world: &World, wish: &str, chat: &str
         }
         "make_theme" => {
             let name = step.text("name").unwrap_or("My Theme");
-            let base = step.text("from").and_then(|t| world.facts.theme(t)).map(|t| t.id.clone());
+            let base = step.text("from").and_then(|t| world.theme_called(t)).map(|(id, _)| id);
             let mut values = Object::new();
             for part in parts(step) {
                 if let Some(what) = json::string(part.get("what")) {
@@ -1102,10 +1102,25 @@ pub fn plan(step: &Checked, names: &Names, world: &World, wish: &str, chat: &str
             if base.is_none() {
                 world.facts.recipes.complete(name, wish, &mut values);
             }
-            send(
-                "theme.make",
-                json!({ "windowId": w, "space": world.space(), "base": base, "values": values, "name": name, "by": "asked", "wish": wish, "chat": chat }),
-            );
+            if let Some(base) = base {
+                // (As it is now, with what they changed in it, and then the rest.)
+                send(
+                    "theme.make",
+                    json!({ "windowId": w, "space": world.space(), "copy": base, "name": name, "by": "asked", "wish": wish, "chat": chat }),
+                );
+                let parts = parts(step);
+                if !parts.is_empty() {
+                    send(
+                        "theme.change",
+                        json!({ "windowId": w, "theme": result(0, "theme"), "parts": parts, "by": "asked", "wish": wish, "chat": chat }),
+                    );
+                }
+            } else {
+                send(
+                    "theme.make",
+                    json!({ "windowId": w, "space": world.space(), "base": null, "values": values, "name": name, "by": "asked", "wish": wish, "chat": chat }),
+                );
+            }
             p.back = vec![Request {
                 kind: "theme.delete".into(),
                 payload: json!({ "windowId": w, "theme": result(0, "theme") }),

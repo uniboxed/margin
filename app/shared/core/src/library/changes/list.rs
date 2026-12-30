@@ -772,8 +772,11 @@ impl Library {
                 || how.wish.is_none()
                 || !BUILTINS.contains(&list.base.as_str())
                 || !theme_value(&format!("marginDrawing{number}"), &one["to"])
-                || !serde_json::from_str::<Value>(text)
-                    .is_ok_and(|v| v["part"].is_string() && (v["css"].is_string() || v["html"].is_string()))
+                || !serde_json::from_str::<Value>(text).is_ok_and(|v| {
+                    // (Parts taken out are a whole change by themselves.)
+                    let gone = v["remove"].as_array().is_some_and(|a| !a.is_empty() && a.iter().all(Value::is_string));
+                    v["part"].is_string() && (gone || v["css"].is_string() || v["html"].is_string())
+                })
             {
                 return Err("invalid theme drawing");
             }

@@ -54,7 +54,9 @@ export const ASK: Readonly<Record<string, Check>> = Object.freeze({
     if (!id(a?.id) || [a.guide, a.fault, a.fits].filter((v) => v !== undefined).length !== 1) return null;
     if (words(a.guide, 96 * 1024)) return { id: a.id, guide: a.guide };
     if (words(a.fault, 800)) return { id: a.id, fault: a.fault };
-    return a.fits === true ? { id: a.id, fits: true } : null;
+    // (`seen`: how a big change came out, for the AI to look over once.)
+    if (a.fits !== true || (a.seen !== undefined && !words(a.seen, 32 * 1024))) return null;
+    return { id: a.id, fits: true, ...(a.seen !== undefined && { seen: a.seen }) };
   },
   'ai.list': nothing,
   'ai.usage': (a) => (id(a?.ai) ? { ai: a.ai } : null),

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { sanitizeTemplate } from '../app/shared/ui/sanitize.ts';
 import { allowedRemovals, change, guide, LIMIT, FRAME, marked, MARK, namesIn, ownCss, type Piece } from '../app/shared/ui/theme-code/piece.ts';
 import { faults, weak, type Reading, type Paper } from '../app/shared/ui/theme-code/try.ts';
+import { ASK } from '../app/shared/ui/ask/messages.ts';
 import { checkDrawing, turnOffFailed } from '../app/shared/ui/theme-code/ask.ts';
 import { dress, savedDrawings } from '../app/shared/ui/theme-code/wear.ts';
 
@@ -45,7 +46,7 @@ test('only an explicit request with a second way in releases a button, and the o
   assert.deepEqual(allowedRemovals('make the tabs round'), []);
   for (const wish of ['i don’t like that section on the left bottom, can we remove it?', 'can you just change the visiblity to none please?', 'hide it but keep Back']) {
     const allowed = allowedRemovals(wish);
-    assert.ok(allowed.includes('palette.open') && allowed.includes('library.open') && !allowed.includes('space.switch') && !allowed.includes('window.close'), wish);
+    assert.ok(allowed.includes('palette.open') && allowed.includes('library.open') && allowed.includes('space.switch') === /bottom/.test(wish) && !allowed.includes('window.close'), wish);
     assert.equal(allowed.includes('nav.back'), !wish.includes('keep'));
   }
   assert.equal(ownCss('.u-clock{display:none !important}'), ownCss('.u-clock{display:none}'));
@@ -55,6 +56,19 @@ test('only an explicit request with a second way in releases a button, and the o
   assert.doesNotMatch(JSON.stringify(result.tree), /nav.back/);
   assert.match(JSON.stringify(tree), /nav.back/);
   assert.throws(() => change(tree, { part: 'top', html: '<header></header>', remove: ['window.close'] }, 'hide Close'));
+});
+
+test('the buttons of the spaces go when they are what is meant, and never by the way', () => {
+  for (const wish of ['i wanted to remove where it shows all the spaces buttons in the bottom left below the toolbar', 'hide the spaces', 'remove that row at the bottom']) {
+    const allowed = allowedRemovals(wish);
+    assert.ok(allowed.includes('spaces') && allowed.includes('space.switch') && !allowed.includes('settings.open') && !allowed.includes('tab.activate'), wish);
+  }
+  for (const wish of ['a minimal layout', 'remove the clock', 'hide the favorites', 'remove Forward but keep the spaces'])
+    assert.ok(!allowedRemovals(wish).includes('spaces'), wish);
+  const own = sanitizeTemplate(`<div><m-page></m-page><aside class="margin-sidebar">${top}<footer class="bar"><button m-action="library.open" aria-label="Library"></button><nav class="spaces"><m-for each="spaces" as="s"><button m-action="space.switch" m-arg="{{s.id}}" aria-label="{{s.name}}"></button></m-for></nav></footer></aside></div>`).tree!;
+  const next = JSON.stringify(change(own, { part: 'spaces', remove: ['spaces'] }, 'hide the spaces').tree);
+  assert.ok(!next.includes('space.switch') && next.includes('library.open'));
+  assert.throws(() => change(own, { part: 'bottom', remove: ['bottom'] }, 'hide the bottom bar but keep the spaces'), /must stay/);
 });
 
 test('a design may use the whole of CSS that is safe, and what holds the page only what cannot hide it', () => {
@@ -166,6 +180,14 @@ test('an old change failing the new checks is left unworn and kept, the rest sti
   assert.match((told.draw({ part: 'top', wish: '' }) as { guide: string }).guide, /How it is drawn now.*\ndiv 0,0 10×10\n</);
   assert.equal('seen' in told.draw({ part: 'top', css: '.top{color:blue}', wish: '' }), false);
   assert.match((told.draw({ part: 'top', html: top, css: '.top{color:blue;letter-spacing:1px}', wish: '' }) as { seen: string }).seen, /^Left out of the css: .*letter-spacing.*\ndiv/);
+});
+
+test('what the window measured of a big change reaches the app whole', async () => {
+  const sent: unknown[] = [];
+  const host = { ask: async (name: string, data: unknown) => { sent.push(ASK[name](data as never)); return { ok: true as const, result: {} }; } };
+  const loaded = { id: 'blank', worn: 'made-abc', refusedDrawings: [], draw: () => ({ value: 'kept here', seen: 'div 0,0 10×10' }) };
+  await checkDrawing(host, () => loaded, { id: 'd-1', theme: 'made-abc', piece: { part: 'tab', html: '<a></a>' }, wish: '' });
+  assert.deepEqual(sent, [{ id: 'd-1', fits: true, seen: 'div 0,0 10×10' }]);
 });
 
 test('the window returns a verdict, never replacement code, and turns off just the failing row of the worn copy', async () => {

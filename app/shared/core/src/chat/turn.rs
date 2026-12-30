@@ -257,6 +257,8 @@ pub struct Machine {
     /// The talk whose last answer was a design that changed nothing yet (it asked which part, or gave up): what's said
     /// next belongs to it, unless the model says otherwise.
     designing: Option<String>,
+    /// The question being asked again is not about a design, whatever its words.
+    plain: bool,
     /// The talk whose last design is worn: what follows may go on from it, if its words are about how things look.
     designed: Option<String>,
     /// This question goes on from a worn design. Only while it's asked.
@@ -318,6 +320,7 @@ impl Machine {
             retry: false,
             drawing_again: false,
             designing: None,
+            plain: false,
             designed: None,
             restyles: false,
             stands: PROVIDERS.iter().map(|p| (p.id, Standing::default())).collect(),
@@ -1873,8 +1876,10 @@ impl Machine {
         // text from a page, so only an unused one is safe to keep.
         let last = self.talk.turns.last().map_or("", |t| t.text.as_str());
         self.restyles = self.designed.take().is_some_and(|id| id == self.talk.id) && models::goes_on(last);
-        let follows = self.designing.take().is_some_and(|id| id == self.talk.id) || self.restyles;
-        let drawing = self.pick(p).limits.full_theme
+        let follows =
+            self.designing.take().is_some_and(|id| id == self.talk.id) && !models::is_question(last) || self.restyles;
+        let drawing = !std::mem::take(&mut self.plain)
+            && self.pick(p).limits.full_theme
             && self.talk.turns.last().is_some_and(|t| {
                 t.about.is_empty() && (self.drawing_again || follows || models::drawing_requested(&t.text))
             })
@@ -1905,7 +1910,12 @@ impl Machine {
             && self.can_draw()
             && let Some(now) = self.now.as_mut()
         {
-            now.drawing = Some(drawing::Drawing { theme: w.theme.id.clone(), follows, ..Default::default() });
+            now.drawing = Some(drawing::Drawing {
+                theme: w.theme.id.clone(),
+                asked: self.drawing_again,
+                themes: w.theme_names(),
+                ..Default::default()
+            });
             self.designing = Some(self.talk.id.clone());
         }
         let q = self.drawing_question().unwrap_or_else(|| self.worded(&before, w));
@@ -2197,8 +2207,8 @@ impl Machine {
         if now.drawing.is_some()
             && !matches!(step.name, "needs_drawing" | "draw_theme" | "change_theme" | "make_theme" | "ask" | "offer")
         {
-            // (What followed a design was about something else: the same words again, as any question.)
-            if now.drawing.as_ref().is_some_and(|d| d.follows && d.part.is_none())
+            // (Its words only sounded like a design: the same ones again, as any question.)
+            if now.drawing.as_ref().is_some_and(|d| !d.asked && d.part.is_none())
                 && now.steps == 1
                 && let Some(p) = now.ai
             {
@@ -2246,7 +2256,7 @@ impl Machine {
         self.end(out);
         self.now = None;
         self.talk.turns.pop();
-        (self.designing, self.designed) = (None, None);
+        (self.designing, self.designed, self.plain) = (None, None, true);
         self.question(p, w, out);
     }
 
@@ -2339,6 +2349,12 @@ impl Machine {
             }
             "offer" => {
                 let problem = step.text("card") == Some("problem");
+                // (They want to know something: a card to write to somebody is no answer to that.)
+                if !problem && now.drawing.is_none() && models::is_question(&now.wish) {
+                    let why = "No card for a question. Answer it in words: the reason, and the closest thing you can do with your steps. If there is a step for it, offer to do that.";
+                    self.told(&todo, why.into(), w, out);
+                    return;
+                }
                 let private = draft::private(&w.library.state());
                 let title = draft::clean(step.text("title").unwrap_or(""), &private);
                 let what = draft::clean(step.text("text").unwrap_or(""), &private);
@@ -2347,9 +2363,12 @@ impl Machine {
                     cards::offer(&format!("offer-{n}"), problem, &title, &what),
                     Some(Waits::Offer { problem }),
                 );
-                // (What a design can't do is offered instead: nothing of it failed. Its own words are never shown.)
+                // (What a design can't do is offered instead: nothing of it failed. Of its own words only the plain reason is shown.)
                 let app = &self.here.app;
-                let words = if problem {
+                let said = draft::clean(step.text("why").unwrap_or(""), &private);
+                let words = if !said.is_empty() && !said.contains(['<', '>', '{', '}', '`']) {
+                    said
+                } else if problem {
                     format!("That looks like a problem in {app}.")
                 } else {
                     format!("{app} can’t do that yet.")
