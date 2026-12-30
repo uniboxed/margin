@@ -306,6 +306,7 @@ enum DefaultBrowser {
 protocol HostedWindow: AnyObject {
     var id: Int { get }
     var openedFrom: Int? { get } // opened by ⌘N from that window (its id), nil: not
+    var isNew: Bool { get } // opened over another one, nothing picked in it yet
     var number: Int { get } // the window server's
     var isFullScreen: Bool { get }
     var hostedPlacement: HostPlacement? { get } // the page area and the display's area while hosting; nil until measured
@@ -412,6 +413,7 @@ extension HostedWindow {
 
 extension HostedWindow {
     var openedFrom: Int? { nil }
+    var isNew: Bool { false }
     var pageFrame: (page: OpaquePointer?, content: CGRect, display: CGRect?)? { nil }
     func layoutMark() -> Int? { nil }
     func drawnThrough(_ mark: Int) -> Bool { true }
@@ -1142,6 +1144,7 @@ final class HostedSession {
         case .clearCover?: held(w)?.cover(nil)
         case .hasHostedPlacement?: return held(w)?.hostedPlacement != nil ? 1 : 0
         case .hasIdlePlacement?: return held(w)?.idlePlacement != nil ? 1 : 0
+        case .windowIsNew?: return held(w)?.isNew == true ? 1 : 0
         case .preparesOutOfSight?: return 0 // (nothing is made ready out of sight on macOS 27: the core's prepare never asked)
         case .marginActive?: return marginActive() ? 1 : 0
         case .activateMargin?: activateMargin()

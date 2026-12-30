@@ -615,6 +615,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   let hostBand = 0;
   // Safari's windows have no toolbar (Margin.app's `hostBare`, SafariBare.swift): no band above a stacked Safari pane.
   let hostBare = false;
+  let smallWindow = false; // a new window, smaller than the display, nothing picked in it yet (Margin.app's `smallWindow`)
   const withStrip = (): Record<string, HostChromeCovers> => {
     if (!(appWindow && pageHosted && hostStrip > 0)) return {};
     const bar = { bar: hostStrip };
@@ -930,6 +931,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     get paneBand() { return hostBand; },
     /** Safari's windows have no toolbar (Margin.app took it off): a stacked Safari pane has no band above it. */
     get safariBare() { return hostBare; },
+    get smallWindow() { return smallWindow; },
     get appMinimums() { return appMinimums; },
     /** A line in Margin.app's log. */
     note(text: string) { note(text); },
@@ -1557,6 +1559,13 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           const next = appWindow ? (pt(msg.height, 200) ?? 0) : 0;
           if (next === hostBand) return;
           hostBand = next;
+          return emit();
+        }
+        case 'smallWindow': {
+          // (⌘N's, over the window it came from till something's picked in it: MarginWindowController `isNew`.)
+          const next = appWindow && msg.on === true;
+          if (next === smallWindow) return;
+          smallWindow = next;
           return emit();
         }
         case 'hostBare': {

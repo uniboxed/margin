@@ -668,7 +668,8 @@ extension Shell {
     // `private_keeps`), as they aren't in a page of that same browser's. By which window is shown, not only by whose it is:
     // told anew as that changes with the same app in front.
     var privateFront: Bool {
-        guard let host, let id = host.shown, let h = host.hosts[id] else { return false }
+        // (Never with a new window of Margin's in use, small over the one that shows it.)
+        guard marginWindows?.front?.isNew != true, let host, let id = host.shown, let h = host.hosts[id] else { return false }
         return h.isPrivate && h.pid == apps.frontPid
     }
     private func privateInFront() {

@@ -1808,4 +1808,28 @@ private func foundHere() {
         r.pass(4)
         check("several windows: what's under the one in use isn't raised over it", !r.world.calls.dropFirst(from).contains { $0.hasPrefix("raise") }, "\(r.world.calls.dropFirst(from))")
     }
+    // Shown behind a new window of Margin's, small over it and in use (⌘N): picked by its Dock icon or ⌘Tab, what shows it is in
+    // use again (it stayed behind the new one, 2026-12-30). In front by itself, or with the one it's in in use: nothing to turn to.
+    for (way, turns) in [("by its Dock icon", true), ("by ⌘Tab", true), ("by itself", false), ("by ⌘Tab, its window the one in use", false)] {
+        let r = HostRig()
+        r.has(["Notes"])
+        r.later(1)
+        var turned: [String] = []
+        r.engine.inUse = { !way.hasSuffix("in use") ? false : true }
+        r.engine.onTurn = { turned.append(r.name($0)) }
+        r.margin.wantsKeys = true // (the new one's: Margin in front gives them to no app)
+        r.world.comesFront(FakeHostWorld.own)
+        r.pass(3)
+        turned = []
+        switch way {
+        case "by its Dock icon": r.world.openFromOutside(r.pid("Notes"))
+        case "by itself": r.world.comesFront(r.pid("Notes"))
+        default:
+            r.world.command(true)
+            r.world.personTabs(to: r.pid("Notes"))
+            r.world.command(false)
+        }
+        r.pass(0.5)
+        check("a new window over it, the app shown picked \(way): \(turns ? "its own window in use again, told once" : "no turn")", turned == (turns ? ["Notes"] : []), "\(turned) \(r.front)")
+    }
 }

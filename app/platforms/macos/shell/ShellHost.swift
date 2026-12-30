@@ -85,7 +85,7 @@ extension Shell {
         let desktop = windows.desktop // (none in a harness: the Dock, the menu bar and the Desktops there are the person's)
         desktop?.ours = { [weak engine] pid in pid == ProcessInfo.processInfo.processIdentifier || engine?.pids.contains(pid) == true }
         windows.heldWindows = { [weak engine] in engine?.heldWindows ?? [] }
-        desktop?.home = { [weak windows] in windows?.front?.window.screen.map { ScreenGeometry.appKitRect($0.frame) } }
+        desktop?.home = { [weak windows] in windows?.covering?.window.screen.map { ScreenGeometry.appKitRect($0.frame) } }
         windows.secondWindows = { [weak engine] in engine?.seconds ?? [] }
         windows.smallWindows = { [weak engine] in engine?.small ?? [] }
         windows.standsWith = { [weak engine] n in engine?.standsWith(n) }
@@ -98,7 +98,7 @@ extension Shell {
         }
         engine.stays = { [weak engine, weak desktop, weak windows] in
             guard let engine, let desktop else { return }
-            desktop.stage.update(engine.marked, base: windows?.front?.window.windowNumber)
+            desktop.stage.update(engine.marked, base: windows?.covering?.window.windowNumber)
             desktop.swipe?.listen(engine.hearsSwipes, on: desktop.home() ?? .null, keys: { let b = engine.besides; return DesktopKey.now(left: b.left, right: b.right) }())
         }
         if let desktop {
@@ -130,9 +130,15 @@ extension Shell {
             return nil
         }
         engine.itemOpen = { [weak self] item in self?.hosted.map { $0.open[item] != nil } ?? true }
-        engine.onTurn = { [weak self] id in if let w = self?.marginWindows?.front { self?.hosted?.pressedHost(id, in: w, fronted: true) } }
+        // (With a new one in use, small over the one all this is shown in: that one is in use again.)
+        let shows = { [weak self, weak windows] () -> MarginWindowController? in
+            guard let f = windows?.front, f.isNew, let n = self?.hosted?.hostingWindow, let w = windows?.controllers.first(where: { $0.id == n }) else { return windows?.front }
+            windows?.uses(w)
+            return w
+        }
+        engine.onTurn = { [weak self] id in if let w = shows() { self?.hosted?.pressedHost(id, in: w, fronted: true) } }
         engine.inUse = { [weak windows, weak engine] in windows?.front.map { $0.window.windowNumber == engine?.marginWindow } ?? true }
-        engine.turnsTo = { [weak self] id in if let w = self?.marginWindows?.front { self?.hosted?.pressedHost(id, in: w) } }
+        engine.turnsTo = { [weak self] id in if let w = shows() { self?.hosted?.pressedHost(id, in: w) } }
         engine.turnsOut = { [weak windows] in windows.flatMap { w in w.front.map { w.turns(from: $0) } } ?? false }
         engine.askedFor = { [weak self] in Set(self?.hosted?.requested.values.map { $0 } ?? []) }
         engine.expects = { [weak windows] in windows?.front?.expect($0); windows?.leaving?.expect($0) } // (the one still in view too: its hole is the one the new app comes under)

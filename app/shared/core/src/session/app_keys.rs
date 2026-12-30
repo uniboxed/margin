@@ -62,6 +62,12 @@ impl Core {
     /// (2026-12-18: ⌘T in the first window, the second hosting, opened the second's palette and took them there).
     pub(crate) fn key_window(&self) -> Option<i64> {
         let hosting = self.hosting();
+        // (A new window lies over the one that hosts, which stays as it is until something's shown in the new one: the person is
+        // in the new one, and as what they picked there is on its way.)
+        let ahead = |w: &i64| Some(*w) != hosting && (self.ports.window_is_new(*w) || self.requested_in(*w).is_some());
+        if let Some(w) = self.ports.window(None).filter(ahead) {
+            return Some(w);
+        }
         let shown = self.pip.borrow().presence.as_ref().map(|p| p.shown.clone()).unwrap_or_default();
         if !shown.is_empty() && hosting.is_none_or(|h| !shown.contains(&h)) {
             let front = self.ports.window(None).filter(|w| shown.contains(w));
@@ -100,6 +106,18 @@ impl Core {
     /// (nothing, or the preview card closed here), its words for the log.
     pub(crate) fn app_key(&self, key: AppKey, at: &KeyWindow) -> Value {
         let w = self.key_window();
+        // (A new window, small over the one that hosts: the app behind it can still be the front one, whichever of its windows
+        // has the keys. The person is in the new one.)
+        if let Some(n) = w.filter(|n| self.ports.window_is_new(*n)) {
+            let act = match key {
+                AppKey::CloseTab => "closeTab",
+                AppKey::CloseWindow => "closeWindow",
+                AppKey::Minimize => "minimize",
+                AppKey::FullScreen => "fullPage",
+                _ => return json!({ "done": "in a new window: nothing" }),
+            };
+            return json!({ "do": act, "window": n });
+        }
         match (key, at) {
             // (The preview card has the keys: the card closes, never the item under it.)
             (AppKey::CloseTab, KeyWindow::Hosted(id)) if id.ends_with("#card") => {

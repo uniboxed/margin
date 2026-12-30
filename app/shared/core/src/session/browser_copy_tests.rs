@@ -520,3 +520,96 @@ fn safari_is_made_ready_behind_another_browsers_page_as_behind_an_app() {
     assert!(at("ask hostShow").is_some() && at("ask hostShow") < at("engine start"), "{all:?}: {:?}", s.done());
     assert_eq!(s.core().shown_in(1).as_deref(), Some("c"));
 }
+
+// ---- a new window's first pick (macOS's ⌘N): small over the one that hosts, that one in view behind it ----
+
+/// `n` shown in window 1, window 2 opened over it with nothing picked in it yet.
+fn new_window_over(s: &Session, world: &World, lib: &TestLibrary, held: &mut dyn FnMut(&Command) -> Option<Value>) {
+    s.input(&json!({ "type": "options", "options": { "readyAhead": true } }));
+    pump_holding(s, world, pick(s, "n", 1), 10, held);
+    assert_eq!((s.core().shown_in(1).as_deref(), s.core().hosting()), (Some("n"), Some(1)), "{:?}", s.done());
+    lib.put("windows", "2", json!({ "spaceId": "s1" }));
+    *world.windows.borrow_mut() = vec![2, 1];
+    world.new_windows.borrow_mut().push(2);
+    acts(world);
+}
+
+fn keys_in(s: &Session) -> Value {
+    s.input(&json!({ "type": "runKey", "name": "palette", "repeat": false })).reply.unwrap_or(Value::Null)["window"]
+        .clone()
+}
+
+#[test]
+fn a_new_windows_page_waits_for_its_browser_behind_its_own_loader_the_window_under_it_left() {
+    for linked in [true, false] {
+        let (s, world, lib) = world("chrome");
+        let mut held = |c: &Command| match c {
+            Command::Waker { op, .. } if op == "ensureLinked" => None,
+            c => Some(opens(&s, c)),
+        };
+        new_window_over(&s, &world, &lib, &mut held);
+        let (seen, waits) = pump_holding(&s, &world, pick(&s, "c", 2), 10, &mut held);
+        let a = acts(&world);
+        let its: Vec<Value> = named(&a, "setShowing").into_iter().filter(|v| v[1] == json!(2)).collect();
+        assert!(
+            !its.is_empty() && its.iter().all(|v| v[2] == json!("Last page")),
+            "its loader at once, never off: {its:?}"
+        );
+        assert_eq!(
+            kinds(&seen).iter().filter(|k| *k == "engine parkShown").count(),
+            1,
+            "the app under it put away once"
+        );
+        assert_eq!((s.core().hosting(), s.core().elsewhere_in(1).as_deref()), (Some(2), Some("n")));
+        assert_eq!(keys_in(&s), json!(2), "Margin's keys its own while it waits");
+        let said = if linked {
+            json!({ "linked": true, "profile": "p-1" })
+        } else {
+            json!({ "linked": false, "why": "start" })
+        };
+        pump_holding(&s, &world, s.answer(waits[0].0, said), 10, &mut held);
+        if linked {
+            assert_eq!((s.core().shown_in(2).as_deref(), s.core().hosting()), (Some("c"), Some(2)), "{:?}", s.done());
+        } else {
+            assert_eq!(s.core().card_item(2).as_deref(), Some("c"), "{:?}", s.done());
+            assert_eq!(s.core().hosting(), None);
+        }
+        assert_eq!(keys_in(&s), json!(2));
+    }
+}
+
+#[test]
+fn a_new_windows_pick_has_the_keys_while_its_on_its_way_and_when_it_cant_be_shown() {
+    let (s, world, lib) = world("chrome");
+    let m = json!({ "spaceId": "s1", "lastUsed": 1, "title": "Mail", "target": app("com.apple.mail", "Mail") });
+    lib.put("tabs", "m", m);
+    let mut held = |c: &Command| match c {
+        Command::Engine { op, args } if op == "open" && args["target"]["bundle"] == json!("com.apple.mail") => None,
+        c => Some(opens(&s, c)),
+    };
+    new_window_over(&s, &world, &lib, &mut held);
+    let out = pick(&s, "m", 2);
+    assert_eq!(keys_in(&s), json!(2), "from the pick on");
+    let (_, waits) = pump_holding(&s, &world, out, 10, &mut held);
+    assert_eq!(keys_in(&s), json!(2), "as it opens");
+    pump_holding(&s, &world, s.answer(waits[0].0, json!({ "failed": "launch", "why": "words" })), 10, &mut held);
+    assert_eq!(s.core().card_item(2).as_deref(), Some("m"), "{:?}", s.done());
+    assert_eq!((s.core().hosting(), keys_in(&s)), (None, json!(2)), "never the window under it again");
+    assert_eq!(s.core().elsewhere_in(1).as_deref(), Some("n"), "whose app is there once it's in front");
+}
+
+#[test]
+fn a_space_switched_to_in_a_new_window_shows_nothing_until_something_is_picked() {
+    let (s, world, lib) = world("chrome");
+    let mut held = |c: &Command| Some(opens(&s, c));
+    new_window_over(&s, &world, &lib, &mut held);
+    let to = |s: &Session| {
+        s.input(&json!({ "type": "library", "request": { "type": "setSpace", "spaceId": "s1", "item": "n", "windowId": 2 } }))
+    };
+    let (seen, _) = pump_holding(&s, &world, to(&s), 10, &mut held);
+    assert!(kinds(&seen).is_empty(), "{seen:?}");
+    assert_eq!((s.core().shown_in(1).as_deref(), s.core().hosting()), (Some("n"), Some(1)), "that one as it was");
+    assert_eq!((s.core().shown_in(2), world.new_windows.borrow().clone()), (None, vec![2]), "small still");
+    pump_holding(&s, &world, pick(&s, "n", 2), 10, &mut held);
+    assert_eq!((s.core().shown_in(2).as_deref(), s.core().hosting()), (Some("n"), Some(2)), "{:?}", s.done());
+}

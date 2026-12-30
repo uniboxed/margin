@@ -112,6 +112,20 @@ func stayPutTests() {
     pull(core, out, f, from: inBar, by: CGPoint(x: 200, y: 60), goes: 0.006)
     check("stay put: a pull at the title bar: only the press and its release go on, both where it was pressed", out.at == [inBar, inBar] && f.frame == w && f.backs.isEmpty && out.pressed == 1, "\(out.at)")
 
+    // (Behind a new window of Margin's, small over it: the same, but what's pressed in the new one is that one's.)
+    f = StandInWindow(); f.under = .ground("AXToolbar<AXWindow", sure: true)
+    (core, out) = made(f)
+    if var scene = core.current {
+        (scene.behind, scene.panels, scene.new) = (scene.panels, [], CGRect(x: 500, y: 300, width: 700, height: 500))
+        core.update(scene)
+        pull(core, out, f, from: inBar, by: CGPoint(x: 200, y: 60), goes: 0.006)
+        check("stay put: behind a new window: a pull at its title bar is held as ever", out.at == [inBar, inBar] && f.frame == w && out.pressed == 1, "\(out.at)")
+        check("stay put: ...a press on that Margin window's own UI isn't handed to it: macOS's, which brings it in front", PanelPress.target(CGPoint(x: 100, y: 500), scene: scene, otherButtons: false) == nil)
+        out.at = []
+        pull(core, out, f, from: inPage, by: CGPoint(x: 200, y: 0))
+        check("stay put: ...a press in the new window is none of its", out.at.count == 12 && out.at[1].x == inPage.x + 20 && out.pressed == 1, "\(out.at) \(out.pressed)")
+    }
+
     f = StandInWindow(); f.under = .control
     (core, out) = made(f)
     pull(core, out, f, from: inBar, by: CGPoint(x: 100, y: 0))

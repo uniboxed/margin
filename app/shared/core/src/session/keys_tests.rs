@@ -64,6 +64,46 @@ fn margins_keys_go_to_the_window_hosting_else_in_front_never_while_starting() {
     assert_eq!(s.done().last().map(String::as_str), Some("palette: not now, the start screen is up"));
 }
 
+/// macOS's ⌘N: a small window over the one that hosts, that one's app live behind it.
+#[test]
+fn a_new_window_over_the_one_hosting_has_the_keys_and_leaves_that_one_as_it_is() {
+    let (s, world, _lib) = session();
+    *world.windows.borrow_mut() = vec![2, 1];
+    world.new_windows.borrow_mut().push(2);
+    s.input(&json!({ "type": "options", "options": { "readyAhead": true } }));
+    set(&s, json!({ "hostingWindow": { "put": [[1]] }, "shown": { "put": [[1, "a"]] } }));
+    s.input(&json!({ "type": "presence", "front": "margin", "shown": [1, 2] }));
+    let to = |s: &Session, k: &str| run(s, k, false)["window"].clone();
+    assert_eq!((to(&s, "palette"), to(&s, "new-window")), (json!(2), json!(2)), "the new one's");
+    let close = |s: &Session| app(s, AppKey::CloseTab, json!({ "kind": "hosted", "host": "app:com.a" }));
+    assert_eq!(close(&s), json!({ "do": "closeTab", "window": 2 }), "⌘W too, the app behind it still the front one");
+    // (Whatever window of that app has the keys: a second one, a card's, a private one. Those are behind.)
+    for at in [
+        json!({ "kind": "other", "number": 77 }),
+        json!({ "kind": "hosted", "host": "app:com.a#card" }),
+        json!({ "kind": "hosted", "host": "private:safari:1" }),
+        json!({ "kind": "unread" }),
+    ] {
+        let does = |k: AppKey| app(&s, k, at.clone());
+        assert_eq!(does(AppKey::CloseTab), json!({ "do": "closeTab", "window": 2 }), "{at}");
+        assert_eq!(does(AppKey::CloseWindow), json!({ "do": "closeWindow", "window": 2 }), "{at}");
+        assert_eq!(does(AppKey::Minimize), json!({ "do": "minimize", "window": 2 }), "{at}");
+        assert_eq!(does(AppKey::FullScreen), json!({ "do": "fullPage", "window": 2 }), "{at}");
+        assert_eq!(does(AppKey::CloseOthers), json!({ "done": "in a new window: nothing" }), "{at}");
+    }
+    // (In front with nothing to show: nothing is left for it.)
+    let out = s.input(&json!({ "type": "windowFocused", "window": 2 }));
+    assert!(!out.ready);
+    assert_eq!((s.core().hosting(), s.core().shown_in(1).as_deref()), (Some(1), Some("a")));
+    // (The other one picked again: its keys.)
+    *world.windows.borrow_mut() = vec![1, 2];
+    assert_eq!((to(&s, "palette"), close(&s)), (json!(1), json!({ "do": "closeTab", "window": 1 })));
+    // (Grown, it's as any window: the one hosting is left for it.)
+    *world.windows.borrow_mut() = vec![2, 1];
+    world.new_windows.borrow_mut().clear();
+    assert!(s.input(&json!({ "type": "windowFocused", "window": 2 })).ready);
+}
+
 #[test]
 fn a_hosted_apps_window_keys_by_which_of_its_windows_has_them() {
     let (s, world, _lib) = session();

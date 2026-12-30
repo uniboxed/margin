@@ -402,6 +402,49 @@ func glueScenario() async {
     plain.window.close()
     _ = await until(2) { plain.isClosed }
   }
+
+  // ---- ⌘N with another window there: a small one to see, over the display once something's shown in it (2026-12-30) ----
+  do {
+    var small = MarginWindowController.Options()
+    (small.front, small.frame) = (made.options.front, CGRect(x: HostedMargin.frame.minX + 80, y: HostedMargin.frame.minY + 60, width: 900, height: 620))
+    func opens() async -> MarginWindowController? {
+      let w = made.open(small, from: c.id, palette: true, new: true)
+      w.visible = { true }
+      return await until(15) { w.isReady } ? w : nil // (a test's is never revealed)
+    }
+    func third(_ w: MarginWindowController, is name: String) async -> Bool {
+      await waitJS(w.webView, "return document.querySelectorAll('.margin-sidebar .window-controls button')[2]?.getAttribute('aria-label') === '\(name)'")
+    }
+    guard let w = await opens() else { return check("⌘N: its page drawn", false) }
+    let layer = w.panel.contentView?.layer
+    check("⌘N: a small window, round, with a shadow, nothing of its own behind it; nothing hosted in it", w.isNew && w.panel.frame.size == CGSize(width: 900, height: 620)
+            && (layer?.cornerRadius ?? 0) > 0 && layer?.masksToBounds == true && w.panel.hasShadow && !w.window.isOpaque && w.panel.backgroundColor == .clear && w.pageState == .empty && w.hole == nil,
+          "\(w.isNew) \(w.panel.frame) \(layer?.cornerRadius ?? -1) \(w.panel.hasShadow) \(w.window.isOpaque) \(w.pageState)")
+    check("... its command bar open in it", await waitJS(w.webView, "return document.activeElement?.closest?.('[m-panel=\"palette\"], .palette') != null || !!document.querySelector('[m-input=\"palette\"]')"))
+    let named = await third(w, is: "Enter Full Screen")
+    check("... its page told it's small: its third button makes it large", named && w.pushed.contains { $0.contains(#""smallWindow""#) && $0.contains("true") })
+    await pressWindowButton(w, 2, number: 8301)
+    let grown = await until(3) { !w.isNew && !w.isGrowing }
+    let whole = await third(w, is: "Enter Full Page")
+    check("... pressed: over the display as every window of Margin's, its corners and its shadow gone, its page told", grown && whole && layer?.cornerRadius == 0 && layer?.masksToBounds == false
+            && !w.panel.hasShadow && w.window.isOpaque && w.panel.backgroundColor == .windowBackgroundColor, "\(grown) \(whole) \(layer?.cornerRadius ?? -1) \(w.panel.hasShadow)")
+    w.window.close()
+    // Something shown in it: large by itself.
+    if let other = await opens() {
+      let before = other.isNew
+      other.setHosting(true)
+      check("... something shown in one: over the display by itself", before && !other.isNew)
+      other.setHosting(false)
+      other.window.close()
+    }
+    // Nothing picked in it: ⌘W closes it, no other.
+    if let last = await opens() {
+      let open = made.controllers.count
+      last.run(.closeTab)
+      let gone = await until(2) { last.isClosed }
+      check("... nothing picked in it: Close Tab (⌘W) closes it, no other", gone && made.controllers.count == open - 1 && !c.isClosed, "\(gone) \(made.controllers.count) of \(open)")
+    }
+  }
   let pickMark = c.pageStates.count
 
   // ---- an app picked in the palette: an item, the app's window laid over Margin's page area ----
@@ -1032,6 +1075,33 @@ func glueScenario() async {
         paletteClosed && keysBack && c.keyLets == letsBefore + 1 && !c.hasKeys && !c.panel.allowKey && !c.panel.canBecomeKey && c.activations.count == paletteMargin
           && c.handBacks.last == calcPid && world.keys == calcWindow && c.panel.ignoresMouseEvents,
         "closed \(paletteClosed) hand-backs \(c.handBacks.suffix(2)) lets \(c.keyLets - letsBefore) has \(c.hasKeys) allow \(c.panel.allowKey) Margin active \(c.activations.suffix(2)) keys \(String(describing: world.keys)) ignoring \(c.panel.ignoresMouseEvents)")
+  // ---- ⌘N with the app shown: a small window over it, that one's app live behind it (2026-12-30) ----
+  do {
+    var small = MarginWindowController.Options()
+    (small.front, small.frame) = (made.options.front, CGRect(x: HostedMargin.frame.minX + 80, y: HostedMargin.frame.minY + 60, width: 900, height: 620))
+    let w = made.open(small, from: c.id, palette: true, new: true)
+    w.visible = { true }
+    _ = await until(15) { w.isReady }
+    made.uses(w)
+    let field = await until(5) { w.pageWantsKeyboard }
+    check("⌘N over a hosted app: the new one in use, its command bar's field with the keys; the app shown behind it as it was", field && made.front === w && w.isNew && w.hasKeys
+            && c.hosted == calcWindow && c.pageState == .shown && shell.hosted?.hostingWindow == c.id, "\(field) \(w.hasKeys) \(String(describing: c.hosted)) \(c.pageState)")
+    let behind = await until(2) { made.isBehindNew(c) && c.panelScene == nil && c.behindScene != nil }
+    check("... presses on its sidebar are macOS's to give, its app's window stays put all the same", behind)
+    let hands = c.handBacks.count + w.handBacks.count, asks = w.homeAsks
+    key(w.panel, "\u{1b}", code: 53)
+    let home = await until(3) { !w.pageWantsKeyboard && w.homeAsks > asks }
+    check("... Escape: the keys are Margin's from then on, never the app's behind it", home && c.handBacks.count + w.handBacks.count == hands && w.isNew && !w.hasKeys, "\(home) \(c.handBacks.suffix(2)) \(w.handBacks)")
+    // The app behind it the front one still, its own key pressed: ⌘W is the new one's.
+    await h.front(calcPid)
+    let open = made.controllers.count
+    shell.runAppKey(.closeTab)
+    let gone = await until(3) { w.isClosed }
+    check("... ⌘W with the app behind it in front: the new window closed, that app's item open as before", gone && made.controllers.count == open - 1 && !c.isClosed && c.hosted == calcWindow, "\(gone) \(shell.hostedKeysRun.suffix(2))")
+    made.uses(c)
+    let back = await until(2) { made.front === c && c.panelScene != nil && c.behindScene == nil }
+    check("... and the one behind it is in use again", back && c.pageState == .shown)
+  }
   // The WebKit bridge receives a tool request before the menu's focus release.
   // Simulate that order without pressing any real toolbar button.
   let beforeTool = c.keysGivenBack

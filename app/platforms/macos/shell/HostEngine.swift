@@ -3368,6 +3368,14 @@ final class HostEngine {
             let known = openedOutside.removeValue(forKey: pid) != nil
             if known || !turnsPast(h) { onTurn?(h.id) }
         }
+        // (Shown behind a new window of Margin's, small over it (⌘N), and picked by its Dock icon or ⌘Tab: what shows it is in use
+        // again. In front by itself, or by Margin's own doing: that window stays in use.)
+        if !held, seen, inUse?() == false, let h = visible.keys.compactMap({ hosts[$0] }).first(where: { $0.pid == pid }),
+           sys.now() - (openedOutside[pid] ?? -10) < 2 || sys.now() - max(changedAt, fronted[pid] ?? -10) > 1 && sys.commandKey(within: 0.5) {
+            openedOutside[pid] = nil
+            note("\(h.id): picked, shown behind a new window of Margin's: that window in use again")
+            onTurn?(h.id)
+        }
         // (One still starting that nobody waits for any more: what was picked since has the keys. Its window isn't held yet.)
         if !held, !seen, let id = starting[pid], hosts[id] == nil, opening[id]?.picks == 0, !switching, sys.now() - (openedOutside[pid] ?? -10) > 2 { Task { await afterLoss() }; return }
         guard !held, !seen, !hosts.isEmpty, let h = order().lazy.compactMap({ n in self.hosts.values.first { $0.window == n && $0.pid == pid } }).first ?? hosts.values.first(where: { $0.pid == pid }) else { return }

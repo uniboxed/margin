@@ -187,7 +187,11 @@ impl Core {
     /// A Margin window brought in front with nothing of its own to show (a new one, the start page, Settings): the one that
     /// hosts is left for it, its item on its card, and nothing is shown. (Still the one shown to the engine, its apps lay under
     /// this window and were put back over it at each look, and one of them that came in front had the keys unseen, 2026-12-25.)
-    fn nothing_here(&self, window: i64) {
+    pub(crate) fn nothing_here(&self, window: i64) {
+        // (A new one, small and over the one that hosts: that one is in view behind it, and stays as it is.)
+        if self.ports.window_is_new(window) {
+            return;
+        }
         let left = move |c: &Core| {
             c.hosting().filter(|o| {
                 *o != window
@@ -205,12 +209,39 @@ impl Core {
             let Some(other) = left(&c) else { return };
             c.leaves(other);
             c.set_hosting(None);
-            c.engine(EngineOp::ParkShown, json!({ "why": "the Margin window in use shows nothing" })).await;
-            if let Some(o) = c.left.take() {
-                c.card_left(o);
-            }
+            c.left_parked("the Margin window in use shows nothing").await;
             c.ports.changed();
         });
+    }
+
+    /// What the window just left (`leaves`) shows, put away at once: the one in use shows nothing, or has a while to wait first.
+    async fn left_parked(&self, why: &str) {
+        self.engine(EngineOp::ParkShown, json!({ "why": why })).await;
+        if let Some(o) = self.left.take() {
+            self.card_left(o);
+        }
+    }
+
+    /// `w` hosts from here on, its loader (`its`) up at once, for something that takes a while to be there: a browser to start.
+    /// Another window that hosts is left for it if `w` is the one in use (a new one's first pick: the other was in view behind it
+    /// until now). False: it isn't, and nothing's changed.
+    pub(crate) async fn hosts_waiting(&self, w: i64, its: impl Fn()) -> bool {
+        let other = self.hosting().filter(|h| *h != w);
+        if let Some(o) = other {
+            if !self.options.borrow().ready_ahead || self.ports.window(None) != Some(w) {
+                return false;
+            }
+            self.leaves(o);
+        }
+        if self.hosting() != Some(w) {
+            self.set_hosting(Some(w));
+            self.ports.window_set_hosting(w, true);
+        }
+        its();
+        if other.is_some() {
+            self.left_parked("the Margin window in use waits for a browser").await;
+        }
+        true
     }
 
     /// An engine that puts one window in another's place in one step (`ready_ahead`): Margin's window `other` left for the

@@ -86,6 +86,64 @@ func marginWindowTests() {
               && name(.changed) == nil && name([], .changed) == nil && name([]) == nil && name(.stationary) == nil)
     }
 
+    // ---- ⌘N: a window of its own over the ones there (2026-12-30) ----
+    do {
+        let area = CGRect(x: 0, y: 0, width: 1512, height: 949)
+        let first = MarginWindowGeometry.newFrame(in: area, beside: [])
+        check("a new window: smaller than the display, in its middle", first.width == 1089 && first.height == 721 && abs(first.midX - area.midX) <= 1 && abs(first.midY - area.midY) <= 1, "\(first)")
+        let second = MarginWindowGeometry.newFrame(in: area, beside: [first])
+        check("the next one a step down and to the right (AppKit's y goes up)", second == first.offsetBy(dx: 28, dy: -28), "\(second)")
+        check("one closed: its place is the next one's", MarginWindowGeometry.newFrame(in: area, beside: [second]) == first)
+        for (name, area) in [("a laptop's", area), ("a small one", CGRect(x: 0, y: 0, width: 1024, height: 640)), ("one beside the main one, below it", CGRect(x: -2560, y: -300, width: 2560, height: 1410))] {
+            var all: [CGRect] = []
+            for _ in 0..<12 { all.append(MarginWindowGeometry.newFrame(in: area, beside: all)) }
+            check("a dozen new windows stay on the display, none too small: \(name)", all.allSatisfy { area.contains($0) && $0.width >= 640 && $0.height >= 420 }, "\(all)")
+            check("...each seen beside the one before it: \(name)", zip(all, all.dropFirst()).allSatisfy { $0 != $1 }, "\(all)")
+        }
+        let tiny = CGRect(x: 0, y: 0, width: 600, height: 400)
+        check("a display smaller than a window can be: all of it", MarginWindowGeometry.newFrame(in: tiny, beside: []) == tiny && MarginWindowGeometry.newFrame(in: tiny, beside: [tiny]) == tiny)
+
+        func kept(_ p: CGRect, _ area: CGRect) -> CGRect? { MarginWindowGeometry.newKept(p, in: area) }
+        check("one stays where it was left", kept(first, area) == first && kept(second, area) == second)
+        let less = CGRect(x: 0, y: 0, width: 1000, height: 600), fits = kept(first, less)
+        check("its display smaller by now: no larger than that, all of it on it", fits == less, "\(String(describing: fits))")
+        let low = CGRect(x: 0, y: 0, width: 1512, height: 760), under = kept(first.offsetBy(dx: 0, dy: 60), low)
+        check("...its top never over the display's", under == CGRect(x: first.minX, y: low.maxY - first.height, width: first.width, height: first.height), "\(String(describing: under))")
+        let aside = kept(first.offsetBy(dx: 1130, dy: 0), area)
+        check("mostly past the edge: enough of it in view to take hold of", aside.map { area.maxX - $0.minX >= 120 && $0.size == first.size } == true, "\(String(describing: aside))")
+        check("nothing of it there any more: another place", kept(first.offsetBy(dx: 3000, dy: 0), area) == nil && kept(first.offsetBy(dx: 0, dy: -900), area) == nil)
+
+        typealias W = MarginWindows.Lying
+        let d = CGRect(x: 0, y: 0, width: 1512, height: 982), e = d.offsetBy(dx: 1512, dy: 0), full = area, far = area.offsetBy(dx: 1512, dy: 0)
+        func over(_ id: Int, _ all: [W], leaving: Int? = nil) -> Int? { MarginWindows.over(id, all, leaving: leaving) }
+        // A, then B over it, then N small over B.
+        let a = W(id: 1, display: d, place: full, usedAt: 1), b = W(id: 2, display: d, place: full, usedAt: 2), n = W(id: 3, display: d, place: first, covers: false, usedAt: 3)
+        check("two over the display: the one used last covers the other", over(1, [a, b]) == 2 && over(2, [a, b]) == nil)
+        check("...the one left stays in view till the other's app is there", over(1, [a, b], leaving: 1) == nil && over(2, [a, b], leaving: 1) == 1)
+        check("a new one covers none, and none covers it", over(1, [a, b, n]) == 2 && over(2, [a, b, n]) == nil && over(3, [a, b, n]) == nil)
+        check("a new one lies on the one used before it", MarginWindows.under(3, [a, b, n]) == 2)
+        var b2 = b
+        b2.usedAt = 4
+        check("the one behind it pressed: that one covers it", over(3, [a, b2, n]) == 2 && MarginWindows.under(3, [a, b2, n]) == 1)
+        let m = W(id: 4, display: d, place: second, covers: false, usedAt: 5)
+        check("two new ones: each on the one before, both seen", MarginWindows.under(4, [a, b, n, m]) == 3 && MarginWindows.under(3, [a, b, n, m]) == 2 && over(3, [a, b, n, m]) == nil && over(4, [a, b, n, m]) == nil)
+        let grown = W(id: 3, display: d, place: full, covers: false, usedAt: 3)
+        check("one just grown, its page not drawn yet: the one in view stays so", over(2, [a, b, grown]) == nil && over(3, [a, b, grown]) == nil)
+        let there = W(id: 3, display: d, place: full, usedAt: 3)
+        check("...and then it's in front", over(2, [a, b, there]) == 3 && over(1, [a, b, there]) == 3 && over(3, [a, b, there]) == nil)
+        let other = W(id: 5, display: e, place: far, usedAt: 9), onOther = W(id: 6, display: e, place: first.offsetBy(dx: 1512, dy: 0), covers: false, usedAt: 10)
+        check("another display's: never over it or under it", over(3, [a, b, n, other]) == nil && MarginWindows.under(6, [a, b, n, other, onOther]) == 5 && MarginWindows.under(3, [a, b, n, other, onOther]) == 2)
+        // The one behind closed: never a small one over a bare Desktop.
+        func bare(_ gone: Int, _ all: [W]) -> Int? { MarginWindows.bare(without: gone, all) }
+        let small = { (w: W) -> W in var w = w; w.small = true; return w }
+        let (n1, m1, o1) = (small(n), small(m), small(onOther))
+        check("the only one behind a new one closed: the new one is over the display, of two the one used last", bare(2, [b, n1]) == 3 && bare(2, [b, n1, m1]) == 4)
+        check("...not with another one behind it still, nor as a new one itself closes", bare(2, [a, b, n1]) == nil && bare(3, [b, n1, m1]) == nil && bare(2, [a, b]) == nil && bare(2, [b]) == nil)
+        check("...by display; with none left anywhere the one there is", bare(2, [b, other, o1]) == nil && bare(5, [b, n1, other, o1]) == 6 && bare(2, [b, o1]) == 6)
+        let next = { MarginWindows.next(after: $0, [a, b, n, other]) }
+        check("⌘` goes round all of a display's, new ones too", next(1) == 2 && next(2) == 3 && next(3) == 1 && next(5) == nil)
+    }
+
     // ---- its Space shown again (2026-11-20: back from another app's full screen, the app shown wasn't the active one) ----
     do {
         func back(space: Bool = true, full: Bool = true, shown: Bool = true, front: Bool = true, field: Bool = false, other: Bool = false, modal: Bool = false, bar: Bool = false) -> Bool {

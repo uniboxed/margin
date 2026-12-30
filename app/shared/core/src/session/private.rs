@@ -301,7 +301,11 @@ impl Core {
             self.private_drop(item);
             return false;
         } else {
-            self.showing(w, Some(&p.name()), app, Pace::Usual);
+            // (Another window hosts still, this one a new one's first pick: that one is left before the wait, as for a page's.)
+            let loader = || self.showing(w, Some(&p.name()), app, Pace::Usual);
+            if self.hosting().is_none_or(|h| h == w) || !self.hosts_waiting(w, loader).await {
+                loader();
+            }
             if let Err(why) = self.private_ready(w, &p).await {
                 if !self.superseded(w, item) {
                     self.showing(w, None, None, Pace::Usual);

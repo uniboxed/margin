@@ -180,6 +180,7 @@ enum PortKind {
     FrontWindow = 71,
     LeaveWindow = 72,
     SetFailed = 73,
+    WindowIsNew = 74,
 }
 
 const NONE: i64 = i64::MIN;
@@ -522,6 +523,9 @@ impl Ports for SwiftPorts {
     }
     fn has_idle_placement(&self, window: i64) -> bool {
         self.act(PortKind::HasIdlePlacement, "hasIdlePlacement", window, false) == 1
+    }
+    fn window_is_new(&self, window: i64) -> bool {
+        self.act(PortKind::WindowIsNew, "windowIsNew", window, false) == 1
     }
     fn prepares_out_of_sight(&self) -> bool {
         self.act(PortKind::PreparesOutOfSight, "preparesOutOfSight", 0, false) == 1

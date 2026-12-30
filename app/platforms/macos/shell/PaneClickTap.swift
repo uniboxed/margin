@@ -102,6 +102,10 @@ nonisolated struct PaneClickScene: Equatable, Sendable {
         var page = false // a browser's page: nothing in it moves its window, only its corners size it
     }
     var stay: [Stay] = []
+    // Behind a new window of Margin's, small over them (⌘N): their panels, for what they show to stay put, and where the new one
+    // lies: a press there is none of theirs. A press on their own UI is as macOS has it: it brings them in front.
+    var behind: [Panel] = []
+    var new: CGRect?
 }
 
 // A press on Margin's own panel (docs/SIDEBAR-PRESS.md): its way, the core's (core/page/press.rs `press_way`), and the
@@ -339,7 +343,7 @@ nonisolated final class PaneClickCore: @unchecked Sendable {
     var zooms: @Sendable () -> Bool = { StayPut.zooms() }
     // A left press that goes on to a hosted window: its pull minded from here on. True: the press isn't passed on.
     private func holds(_ p: Press, clicks: Int, _ scene: PaneClickScene?) -> Bool {
-        guard let scene, !scene.stay.isEmpty, let panel = scene.panels.first(where: { $0.content.contains(p.point) }),
+        guard let scene, !scene.stay.isEmpty, scene.new?.contains(p.point) != true, let panel = (scene.panels + scene.behind).first(where: { $0.content.contains(p.point) }),
               PassThrough.pageGets(p.point, panel.slot), let its = scene.stay.last(where: { $0.hole.contains(p.point) }),
               let origin = focuser.windowBounds(its.window), origin.contains(p.point) else { return false }
         onPress?(its.window)

@@ -205,6 +205,11 @@ pub trait Ports {
     fn clear_cover(&self, window: i64);
     fn has_hosted_placement(&self, window: i64) -> bool;
     fn has_idle_placement(&self, window: i64) -> bool;
+    /// `window` was opened over the one that hosts and nothing has been picked in it yet (macOS's ⌘N): smaller, that one still in
+    /// view behind it, its app live.
+    fn window_is_new(&self, _window: i64) -> bool {
+        false
+    }
     /// The engine can make a window ready with nothing seen (`preparesOutOfSight`).
     fn prepares_out_of_sight(&self) -> bool;
     /// Margin the active app (`marginActive`), and made so again (`activateMargin`).

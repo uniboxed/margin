@@ -647,6 +647,8 @@ impl Core {
                     self.show_ended(w, item, failing).await;
                 }
                 self.settle_hosting();
+                // (In use with nothing of its own there after all: a window that still hosts under it is left, as at its turn.)
+                self.nothing_here(w);
                 // (Given up for the window in use now: asked for again once this one is in front.)
                 if self.left_since(w) && self.card_item(w).is_none() && self.ports.window(Some(w)).is_some() {
                     self.showing(w, None, None, Pace::Usual);
@@ -727,7 +729,7 @@ impl Core {
                     let ended = || self.wait_ended(w, hosts, self.show_gone(w, item).is_some());
                     let linked = self.ports.profiles(&browser);
                     if linked.is_empty() || !(named.is_empty() || linked.contains(&named)) {
-                        self.starts_for(w, item, &browser);
+                        self.starts_for(w, item, &browser).await;
                     }
                     let copy = self.browser_copy(&browser, &named, &ended).await;
                     if !matches!(copy, BrowserCopy::Linked(_)) && !self.superseded(w, item) {

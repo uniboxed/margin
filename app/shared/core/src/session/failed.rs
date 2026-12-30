@@ -177,20 +177,19 @@ impl Core {
     /// A browser with a window per item isn't linked yet, so it's started first, for up to half a minute: `w`'s loader
     /// meanwhile, for the page picked. (Nothing was seen of the pick until its copy had linked; asked again from its card,
     /// the card stood there as if nothing had been pressed.)
-    pub(crate) fn starts_for(&self, w: i64, item: &str, browser: &str) {
+    pub(crate) async fn starts_for(&self, w: i64, item: &str, browser: &str) {
         // (At Margin's start its loader is there from its first frame: start.rs `resume_last`. Another page picked since
         // has its own: the one shown last isn't given up yet, and its words stayed for as long as the browser took.)
         let resumed = self.resuming() == Some(w) && self.start(|s| s.first.as_deref() == Some(item));
-        if self.hosting().is_some_and(|h| h != w) || resumed || self.ports.window(Some(w)).is_none() {
+        if resumed || self.ports.window(Some(w)).is_none() {
             return;
         }
         let label = self.title_of(item).unwrap_or_else(|| browsers::name(browser).into());
-        if self.hosting().is_none() {
-            self.set_hosting(Some(w));
-            self.ports.window_set_hosting(w, true);
-        }
-        self.showing(w, Some(&label), browsers::mac_bundle(browser), crate::page::Pace::Usual);
-        self.clear_cards(w); // (once it hosts: straight to the loader, never its launcher for a frame)
+        self.hosts_waiting(w, || {
+            self.showing(w, Some(&label), browsers::mac_bundle(browser), crate::page::Pace::Usual);
+            self.clear_cards(w); // (once it hosts: straight to the loader, never its launcher for a frame)
+        })
+        .await;
     }
 
     /// A browser ended with a page of its shown (the engine's `quitByUser`), which Margin didn't ask of it: that page's card
