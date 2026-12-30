@@ -6,6 +6,26 @@ Since 2026-12-23 Margin's window and those it hosts are ordinary ones on a Deskt
 
 Since 2026-12-27 there's no Neubrutalism, and Pixel, Material and Liquid Glass are looks on Arcadia's window with Margin's own color picker. An older check that names Neubrutalism, or a theme's own picker, is one for the kit's example, imported (`npm run theme:pack skills/margin-theme/template ~/Desktop/my-theme.margintheme`).
 
+## Ask on open pages (2026-12-29, manual on Mac)
+
+Use a test profile, an approved AI and ordinary HTTPS test pages with invented data in Safari. Use a second
+supported browser for the comparison. Keep account and private pages out of the trial.
+
+- [ ] Ask to remove the space buttons below the toolbar. Check that tabs and keyboard space switching still work.
+  Undo. Ask why something failed and check for an explanation without another feature card.
+- [ ] Paste a reference picture in a draft. Verify that only colors and their positions appear. Edit before sending.
+- [ ] Compare two tables and ask who pays return postage. Deny the second page. Check that work stops.
+  Try again and allow both. Check quote context, change the text, then press Recheck Locally.
+  Verify that See What’s Sent has no second excerpt. A missing passage can be outside the excerpt.
+- [ ] Ask about a selection. Ask for a screenshot on an ordinary article. Check the preview, Cancel, Copy Image
+  and Send Text separately. Check the clipboard after Copy Image and the outgoing text after Send Text.
+- [ ] Ask to expand details, fill an empty search field, choose an option and scroll. Review the site and exact
+  value at each prompt. Try Stop, switching tabs, replacing the element and reloading before approval.
+  Verify that a refused or expired action stays undone. Check that an edited field is never overwritten.
+- [ ] Check a matching open copy and the last tab displaced by an outside link. Swap one partner of a split
+  and Undo. Check possible unfinished edits on a tab with edit tracking and an unavailable one.
+  The text typed in a field must never appear in the reply or outgoing excerpt.
+
 ## Windows on Margin's own Desktop (2026-12-23)
 
 docs/WINDOWED-HOSTING.md. macOS 27 or later. Needs the person's OK: `npm run safari` installs Margin and quits the one

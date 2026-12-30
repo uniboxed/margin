@@ -703,6 +703,39 @@ pub fn plan(step: &Checked, names: &Names, world: &World, wish: &str, chat: &str
         "split" => {
             let shape = step.text("shape").unwrap_or("columns");
             let ids = step.list("ids");
+            if shape == "keep" {
+                let keep = item_for(ids[0])?;
+                let next = item_for(ids[1])?;
+                if next == keep
+                    || [&keep, &next].iter().any(|id| {
+                        state.kept.get(id.as_str()).is_none_or(|k| {
+                            *k.space_id != world.space() || k.pinned_by.is_some() || k.favorite_id.is_some()
+                        })
+                    })
+                {
+                    return Err("Choose two different, unpinned tabs in this space.".into());
+                }
+                if state.splits.iter().any(|g| g.panes.iter().any(|p| **p == next)) {
+                    return Err("That second tab already belongs to a split.".into());
+                }
+                if let Some(group) = state.splits.iter().find(|g| g.panes.iter().any(|p| **p == keep)) {
+                    if group.panes.len() != 2 {
+                        return Err("Choose a two-pane split.".into());
+                    }
+                    let replace = group.panes.iter().find(|p| ***p != keep).ok_or("Missing second pane.")?;
+                    send(
+                        "addToSplit",
+                        json!({"windowId":w,"splitId":&*group.id,"tabId":next,"nextTo":keep,"replace":&**replace}),
+                    );
+                } else {
+                    send(
+                        "createSplit",
+                        json!({"windowId":w,"panes":[keep,next],"spaceId":world.space(),"axis":"horizontal","focus":keep}),
+                    );
+                }
+                p.say = format!("Kept {} beside {}", title(Is::Tab, &keep), title(Is::Tab, &next));
+                return Ok(p);
+            }
             let whole = ids.iter().find_map(|id| match names.real(id) {
                 Some((Is::Split, real)) => state.splits.iter().find(|s| *s.id == *real).cloned(),
                 Some((is, real)) if shape == "apart" => {

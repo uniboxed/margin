@@ -201,11 +201,13 @@ impl Core {
                 json::string(r.get("pattern")).unwrap_or("").to_string(),
             ))
         });
+        let before = self.shown_in(w);
         let out = self.perform("newTab", object(json!({ "windowId": w, "url": url })));
         let item = if out.ok { out.result.get("tabId").and_then(Value::as_str).map(str::to_string) } else { None };
         let Some(item) = item else {
             return self.note(format!("link: no item made ({})", out.error.as_deref().unwrap_or("?")));
         };
+        self.before_link.replace(before.filter(|id| id != &item).map(|id| (w, id)));
         let moved = match (&rule, &here) {
             (Some((space, _)), Some(here)) => space != here,
             _ => false,

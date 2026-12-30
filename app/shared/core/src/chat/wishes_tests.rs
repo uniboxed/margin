@@ -127,6 +127,9 @@ fn play(facts: &Facts, row: &Value, first: &Value) {
         assert!(s.done.is_empty(), "{ask}");
         s.press("question", "other".into());
     } else if matches!(kind, "help" | "find" | "read_page") {
+        if kind == "read_page" {
+            s.press("question", "main".into());
+        }
         assert!(s.questions() > questions + 1, "{ask}: {:?}", s.cards);
         let result = s.asked();
         assert!(!result.contains("Not done.") && result.contains(kind), "{ask}: {result}");

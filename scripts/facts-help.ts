@@ -109,7 +109,14 @@ export function chapters(lines: Fact[], actions: string[], browsers: PageBrowser
   missing('linux', /^linux$/i, 'Linux version', 'run linux ubuntu', 'There is no Linux build.');
   missing('print', /^(?:print|page\.print|cmd:print)$/i, 'Printing in Ask', 'print page paper', 'Use Print in the app or browser showing the page.');
   missing('find', /^(?:findOnPage|page\.find|cmd:find)$/i, 'Find text on a page in Ask', 'find word search page', 'Use Find in the app or browser showing the page.');
-  missing('fill', /fillForm|page\.type|page\.press/i, 'Acting inside a website', 'buy book type submit fill form purchase', 'Ask cannot fill forms or click buttons on sites. Complete the task on the page yourself.');
+  if (has('ask')) {
+    topic('fill', 'ask tab.activate', 'Acting inside a website', 'buy book type submit fill form purchase scroll click choose', 'Inspect visible controls first. With permission, scroll, follow a simple link on this site, open details, fill an empty text field with the person’s words or choose an option. Leave submission, purchases and sensitive pages to the person.');
+    topic('page-excerpts', 'ask tab.activate', 'Compare pages and check the deciding line', 'find catch summarize extract table headings selection screenshot cite verify sources', 'Identify the open tabs first. With permission, read bounded excerpts or tables and quote the exact passage supporting each claim. Point out missing evidence. A screenshot uses local text recognition. Pasting a reference picture gives a palette.');
+    topic('resume', 'ask tab.activate', 'Before the interruption', 'outside link return previous before interrupted', 'Find before_link for the last tab displaced by an outside link in this window, then open that tab if requested.');
+    topic('copies', 'ask tab.activate', 'Other copies', 'duplicate copies open address browsers', 'Find other_copies for other open tabs with this exact address. Keep their browser and space separate.');
+    topic('draft', 'ask tab.activate', 'Unfinished typing', 'unsaved edits draft unsent', 'Read the draft flag for a supported open tab. This reports possible unfinished edits without reading what was typed.');
+    topic('keep-side', 'ask createSplit', 'Keep this side', 'replace swap split keep pane', 'Use split with shape keep. Give the tab to keep first and the new partner second.');
+  }
   missing('files', /deleteDownload|file\.delete/i, 'Deleting downloaded files', 'trash remove file download', 'Show the file in its folder and remove it there yourself.');
   missing('browser-history', /clearBrowserHistory|deleteCookies/i, 'Clearing a browser’s own history', 'erase wipe cookies', 'Clear the browser’s own history and cookies in that browser. Clearing Margin’s history is separate.');
   return out;

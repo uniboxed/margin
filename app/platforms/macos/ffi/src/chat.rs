@@ -133,6 +133,10 @@ impl MarginChat {
                 if let Some(lists) = json::object(o.get("lists")) {
                     self.lists.clone_from(lists);
                 }
+                self.lists.remove("beforeLink");
+                if let Some(item) = session.and_then(|s| s.before_link(window)).filter(|id| library.keeps(id)) {
+                    self.lists.insert("beforeLink".into(), item.into());
+                }
                 let world = World {
                     library,
                     facts: &facts,

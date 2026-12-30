@@ -105,7 +105,7 @@
     {"ask":"Put the tabs at the top","step":{"do":"draw_theme","part":"window"}},
     {"ask":"Move this open tab to another browser","step":{"do":"ask","question":"Open its address in another space?","choices":["Open there","Leave it"]}},
     {"ask":"Open a private window","reply":"Private browsing is by hand."},
-    {"ask":"Fill in this form and buy it","reply":"Ask cannot fill forms or buy things."},
+    {"ask":"Fill in this form and buy it","reply":"Ask can help fill supported empty text fields with permission. Complete purchases yourself."},
     {"ask":"Send this to my colleague","reply":"Share the link yourself."},
     {"ask":"Log me out of everything","reply":"Manage sign-ins in your browser."},
     {"ask":"Clear my browser’s own cookies and history","reply":"Use the browser’s own controls."},

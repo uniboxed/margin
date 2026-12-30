@@ -546,3 +546,15 @@ fn a_quick_windows_bar_copies_its_link_closes_it_and_opens_it_in_another_space()
     assert!(s.core().quick_windows().is_empty());
     assert_eq!(quick_bars(&world).last().unwrap()["bar"], Value::Null);
 }
+
+#[test]
+fn only_a_successful_outside_link_remembers_the_displaced_item_in_its_window() {
+    let (s, world, lib) = session();
+    space(&lib, "home", 1);
+    s.core().edit(Field::Shown, |st| st.shown.insert(1, "original".into()));
+    open(&s, &world, "https://news.example/story");
+    assert_eq!(s.before_link(1).as_deref(), Some("original"));
+    assert_eq!(s.before_link(2), None);
+    open(&s, &world, "file:///tmp/example");
+    assert_eq!(s.before_link(1).as_deref(), Some("original"));
+}

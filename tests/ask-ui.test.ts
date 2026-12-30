@@ -9,6 +9,7 @@ import { smallState, W } from './ui/fixtures.ts';
 
 import { ASK } from '../app/shared/ui/ask/messages.ts';
 import { modelOf, answeredBy, pickerName } from '../app/shared/ui/ask/models.ts';
+import { palette, reference } from '../app/shared/ui/ask/reference.ts';
 import { Talk } from '../app/shared/ui/ask/talk.ts';
 
 const platform = { browser: 'safari', os: 'mac', features: { ask: true, themeChanges: true, briefAi: {} } } as const;
@@ -86,4 +87,16 @@ test('a long talk starts at its last fifty messages and can show what came befor
   assert.equal(talk.shown.length, 105);
   pick('two');
   assert.equal(talk.shown.length, 50);
+});
+
+
+test('a pasted picture gives editable colors and relative placement without the picture', async () => {
+  const pixels = new Uint8ClampedArray(36);
+  pixels.set([255, 0, 0, 255, 255, 0, 0, 255, 0, 0, 255, 255, 12, 13, 14, 0]);
+  const draft = palette(pixels, 3);
+  assert.match(draft, /first\) #ff0000 #0000ff\n/);
+  assert.match(draft, /bottom\) #ff0000 #ff0000 #0000ff \/ clear clear clear/);
+  assert.doesNotMatch(draft, /0c0d0e/);
+  assert.throws(() => palette(new Uint8ClampedArray(36), 3));
+  await assert.rejects(reference(new File(['<svg>'], 'image.svg', { type: 'image/svg+xml' })));
 });

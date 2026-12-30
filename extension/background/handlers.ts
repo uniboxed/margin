@@ -5,6 +5,7 @@
 // copy's retirement, step f): Margin's library (margin-core) has them. What's left: its pages' own requests, Margin.app's
 // requests for the windows it hosts, the import of what the copy stored, the settings its pages read, and the themes.
 import { upgradeWhenIdle } from './upgrade.ts';
+import { askPage, type PageJob, type PageResult } from './ask-page.ts';
 import { chatExcerpt } from './chat-excerpt.ts';
 import { capabilities } from '../shared/capabilities.ts';
 import * as V from '../shared/view.ts';
@@ -497,8 +498,25 @@ export const handlers = {
     if (!sender?.app) throw new Error('the app\'s request only');
     return hostedTabs.retag(message);
   },
-  async hostChatText(message: { itemId?: string, page?: boolean, compare?: string, expected?: string }, sender: BrowserMessageSender) {
+  async hostChatText(message: { itemId?: string, page?: boolean, compare?: string, expected?: string, job?: PageJob }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('Only Margin can ask for an excerpt');
+    if (message.job != null) {
+      const { job, expected, itemId } = message;
+      if (message.page !== true || message.compare != null || typeof expected !== 'string' || typeof itemId !== 'string') return { text: null };
+      const foreground = !['text', 'table', 'outline', 'draft'].includes(job.mode);
+      const result = await hostedTabs.askPage(itemId, expected, foreground, async (tabId, windowId) => {
+        const run = async (work: PageJob): Promise<PageResult | null> => {
+          const rows = await api.scripting.executeScript({ target: { tabId }, func: askPage, args: [expected, work] });
+          return rows?.[0]?.result as PageResult | null;
+        };
+        const first = await run(job);
+        if (job.mode !== 'picture' || !first?.view) return first;
+        const shot = await hostedTabs.picture({ itemId, windowId, tabId, url: expected, screenshot: true });
+        if (!shot?.data || shot.data.length > 4 * 1024 * 1024 || (await run({ mode: 'picture', view: first.view }))?.text !== 'Ready') return null;
+        return { picture: shot.data };
+      });
+      return result ?? { text: null };
+    }
     if (message.page !== true || message.compare != null || message.expected != null) return { text: null };
     const text = await hostedTabs.chatText(message.itemId, async (tabId, url) => {
       const rows = await api.scripting.executeScript({

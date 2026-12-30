@@ -37,7 +37,7 @@
 import { isNewTabPage } from '../shared/view.ts';
 import { appLog } from './switch-log.ts';
 
-type Tab = { incognito?: boolean, id?: number, windowId?: number, width?: number, height?: number, url?: string, pendingUrl?: string, active?: boolean, status?: string, mutedInfo?: { muted: boolean } };
+type Tab = { discarded?: boolean, incognito?: boolean, id?: number, windowId?: number, width?: number, height?: number, url?: string, pendingUrl?: string, active?: boolean, status?: string, mutedInfo?: { muted: boolean } };
 /** The mini player's buttons on a hosted item's page (`hostMedia`; content/media.ts). */
 const MEDIA_COMMANDS = new Set(['toggle', 'prev', 'next', 'mute']);
 /** Picture in picture's commands for an item's page (`hostPip`; content/pip.ts). */
@@ -1081,6 +1081,24 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
         }
       }
       return { tags: out };
+    },
+    // Approval is for this tagged tab, in a known hosted window and at
+    // the exact address reviewed in the app. Never wake or activate a tab.
+    async askPage<T>(itemId: unknown, expected: string, foreground: boolean,
+      read: (id: number, windowId: number) => Promise<T>): Promise<T | null> {
+      if (typeof itemId !== 'string' || !ITEM.test(itemId) || itemId === CARD_ITEM || !/^https:\/\//i.test(expected)) return null;
+      const id = byItem.get(itemId);
+      if (id == null) return null;
+      const current = async () => {
+        const tab = await tabs().get(id).catch(() => null);
+        return tab?.id === id && byItem.get(itemId) === id && (!foreground || tab.active === true) && tab.incognito === false &&
+          !tab.discarded && !tab.pendingUrl && tab.status !== 'loading' && tab.windowId != null && shownIn.has(tab.windowId) &&
+          tab.url === expected ? tab.windowId : null;
+      };
+      const win = await current();
+      if (win == null) return null;
+      const answer = await read(id, win).catch(() => null);
+      return await current() === win ? answer : null;
     },
     // Read only an already-tagged foreground item, never search other windows by address.
     async chatText(itemId: unknown, read: (tabId: number, url: string) => Promise<unknown>): Promise<string | null> {

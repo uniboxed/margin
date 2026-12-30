@@ -7,7 +7,7 @@
 //!   words: an AI can't word the question, press it, or see it.
 //! - Every action Margin has, the page's and the library's, has a place ([`PLACES`]): the step that reaches it, or that
 //!   it's the person's own hand's only, or never an AI's. A new action without one fails a test.
-//! - Never in the list: passwords, cookies, keys and sign-ins, anything typed, pressed or run in a page, sharing,
+//! - Never in the list: passwords, cookies, keys and sign-ins, arbitrary page code, submission, sharing,
 //!   installing, files, private windows, Margin's own questions, and the AI's own settings.
 
 use std::collections::HashSet;
@@ -125,6 +125,8 @@ pub const STEPS: &[Step] = &[
                 Holds::OneOf(&[
                     "tabs",
                     "open_tabs",
+                    "other_copies",
+                    "before_link",
                     "pins",
                     "favorites",
                     "folders",
@@ -146,7 +148,7 @@ pub const STEPS: &[Step] = &[
             ("unused_hours", Holds::Whole(0, 8760), false),
             ("limit", Holds::Whole(1, 200), false),
         ],
-        line: r#"{"do":"find","list":"tabs|pins|favorites|folders|archive|history|downloads|apps|easels|link_rules|site_looks","words":"…"?,"space":"s2"?,"unused_hours":24?}"#,
+        line: r#"{"do":"find","list":"tabs|open_tabs|other_copies|before_link|pins|favorites|folders|splits|archive|history|downloads|apps|easels|link_rules|site_looks|media|windows","words":"…"?,"space":"s2"?,"unused_hours":24?}"#,
         back: Back::Nothing,
     },
     Step {
@@ -157,8 +159,28 @@ pub const STEPS: &[Step] = &[
     },
     Step {
         name: "read_page",
-        fields: &[("id", Holds::Id(ANY_ROW), true)],
-        line: r#"{"do":"read_page","id":"t4"}"#,
+        fields: &[
+            ("id", Holds::Id(ANY_ROW), true),
+            ("mode", Holds::OneOf(&["text", "outline", "selection", "table", "controls", "picture", "draft"]), false),
+        ],
+        line: r#"{"do":"read_page","id":"t4","mode":"text|outline|selection|table|controls|picture|draft"?}   First identify all tabs. Cite each source. picture is local OCR, draft a flag. Only approved page steps after reading."#,
+        back: Back::Nothing,
+    },
+    Step {
+        name: "act",
+        fields: &[
+            ("id", Holds::Id(ANY_ROW), true),
+            ("op", Holds::OneOf(&["up", "down", "press", "fill", "choose"]), true),
+            ("ref", Holds::Text(8), false),
+            ("value", Holds::Text(200), false),
+        ],
+        line: r#"{"do":"act","id":"t4","op":"up|down|press|fill|choose","ref":"r1"?,"value":"…"?}   Inspect controls before each. Scroll without ref. Fill only user words. Never submit."#,
+        back: Back::Never,
+    },
+    Step {
+        name: "quote",
+        fields: &[("id", Holds::Id(ANY_ROW), true), ("words", Holds::Text(400), true)],
+        line: r#"{"do":"quote","id":"t4","words":"…"}   Check exact words in an excerpt before citing a deciding clause."#,
         back: Back::Nothing,
     },
     Step {
@@ -245,9 +267,9 @@ pub const STEPS: &[Step] = &[
                 ),
                 true,
             ),
-            ("shape", Holds::OneOf(&["columns", "rows", "grid", "main", "apart"]), false),
+            ("shape", Holds::OneOf(&["columns", "rows", "grid", "main", "apart", "keep"]), false),
         ],
-        line: r#"{"do":"split","ids":["t4","t9"],"shape":"columns|rows|grid|main|apart"}   main: the first one large"#,
+        line: r#"{"do":"split","ids":["t4","t9"],"shape":"columns|rows|grid|main|apart|keep"}   keep: first tab stays, replace only the opposite side with second tab"#,
         back: Back::Library,
     },
     Step {
@@ -596,6 +618,12 @@ fn whole(step: &Checked, world: &World) -> Result<(), String> {
     let some = |keys: &[&str]| keys.iter().any(|k| step.args.contains_key(*k));
     match step.name {
         "add_on" => super::add_ons::edit(step, world).map(|_| ()),
+        "act"
+            if some(&["ref"]) != matches!(step.text("op"), Some("press" | "fill" | "choose"))
+                || some(&["value"]) != matches!(step.text("op"), Some("fill" | "choose")) =>
+        {
+            Err("Wrong fields for this page operation.".into())
+        }
         "rename" if !some(&["name", "icon"]) => Err("rename needs a name or an icon.".into()),
         "change_space" if step.args.len() < 2 => Err("change_space needs something to change.".into()),
         "change_theme" if step.args.is_empty() => Err("change_theme needs at least one of the theme's fields.".into()),
@@ -603,6 +631,9 @@ fn whole(step: &Checked, world: &World) -> Result<(), String> {
             Err("site_look needs something to change.".into())
         }
         "take_back" if !some(&["changes", "to"]) => Err("take_back needs changes, or to.".into()),
+        "split" if step.text("shape") == Some("keep") && step.list("ids").len() != 2 => {
+            Err("Keep takes two tabs.".into())
+        }
         "split" if step.text("shape") != Some("apart") && step.list("ids").len() < 2 => {
             Err("split needs two things or more.".into())
         }
@@ -915,16 +946,8 @@ pub fn asks(step: &Checked, ids: &Ids, world: &World, said: &Said) -> Option<Que
                 yes: format!("Delete {n}"),
             })
         }
-        "read_page" => {
-            let id = step.text("id").unwrap_or("");
-            let item = super::carry::item_of(id, ids, world)?;
-            let title = state.kept.get(item.as_str()).map(|k| cut(&k.title, 60)).unwrap_or_default();
-            let pointed = said.about.contains(&item) || words_named(&said.typed, &title);
-            if world.front() == Some(item.as_str()) || pointed {
-                return None;
-            }
-            ask(format!("Read “{title}”?"), "Its text goes to the AI you chose.", "Read It")
-        }
+        // turn::pages binds the approval to the actual document and operation.
+        "read_page" | "act" => ask("Allow page access?".into(), "Review the current page first.", "Review"),
         "find" if step.text("list") == Some("downloads") => {
             ask("Show the names of your downloads?".into(), "They go to the AI you chose.", "Show Them")
         }
@@ -949,14 +972,6 @@ pub fn asks(step: &Checked, ids: &Ids, world: &World, said: &Said) -> Option<Que
         }
         _ => None,
     }
-}
-
-/// The person wrote a good part of its title: they mean it.
-fn words_named(typed: &str, title: &str) -> bool {
-    let typed = super::facts::words(typed);
-    let title = super::facts::words(title);
-    let hit = title.iter().filter(|w| typed.contains(w)).count();
-    hit > 0 && hit * 2 >= title.len()
 }
 
 /// What one entry of `open` names.

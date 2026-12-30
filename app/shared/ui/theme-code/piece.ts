@@ -120,7 +120,7 @@ export function allowedRemovals(wish: string) {
   const text = wish.replace(/’/g, "'");
   if (/\b(?:do not|don't|dont|never) (?:remove|hide|drop|delete|lose|take|get rid)\b/i.test(text)) return [];
   const near = (verb: string, name: string) => new RegExp('\\b(?:' + verb + ') (?:the |my |this |that |all )?(?:' + called[name] + ')\\b', 'i').test(text);
-  const meant = MEANT.test(text);
+  const meant = MEANT.test(text) || /\b(?:hide|remove) (?:everything|all) (?:except|but) (?:the |my )?tabs\b/i.test(text);
   const names = [...Object.keys(ACTIONS).filter((a) => !STAYS.test(a) && !BEHAVIOR_ONLY.has(a)), ...Object.keys(called).filter((a) => !a.includes('.'))]
     .filter((a) => !SPACES.includes(a) || meant);
   const known = names.filter((a) => Object.hasOwn(called, a)), kept = known.filter((a) => near('keep|leave', a));

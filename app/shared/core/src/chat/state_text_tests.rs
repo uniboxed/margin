@@ -121,3 +121,18 @@ fn a_window_switch_never_names_the_hidden_page_still_in_front() {
     let text = told(&home, &mut Ids::default(), &["s-secret"], Form::Usual);
     assert!(!text.contains("scan") && !text.contains("clinic"), "{text}");
 }
+
+#[test]
+fn an_exact_copy_and_the_previous_tab_respect_visibility() {
+    let mut home = Home::new();
+    let mut ids = Ids::default();
+    home.lists.insert("beforeLink".into(), "t-home".into());
+    assert!(found(&home, &mut ids, &[], json!({"list":"before_link"})).contains("Bread"));
+    assert!(!found(&home, &mut ids, &["s-home"], json!({"list":"before_link"})).contains("Bread"));
+    let mut tab = home.library.item("tabs", "t-pull").unwrap();
+    tab["url"] = home.library.item("tabs", "t-plan").unwrap()["url"].clone();
+    home.library.apply(&[json!({"collection":"tabs","id":"t-pull","value":tab})], 4.0);
+    let words = found(&home, &mut ids, &[], json!({"list":"other_copies"}));
+    assert!(words.contains("Pull request") && !words.contains("token="));
+    assert!(!found(&home, &mut ids, &["s-work"], json!({"list":"other_copies"})).contains("Pull request"));
+}

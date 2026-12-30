@@ -50,6 +50,13 @@ final class ShellAsk {
     private var apps: [[String: String]] = []
     private var scan: Int?
     private var acting = false
+    private weak var pageSheet: NSWindow?
+    private var pageGeneration: UInt64 = 0 {
+        didSet {
+            if let sheet = pageSheet { sheet.sheetParent?.endSheet(sheet, returnCode: .cancel) }
+            pageSheet = nil
+        }
+    }
     private static let accounts = ["anthropic": "Anthropic", "openai": "OpenAI", "google": "Google", "openrouter": "OpenRouter"]
 
     init(_ shell: Shell) {
@@ -177,6 +184,9 @@ final class ShellAsk {
     // result of the last one and a whole paragraph's pushes come out in revision order.
     @discardableResult func take(_ events: [JSONObject], in target: Int? = nil) -> Any? {
         guard !finished, let shell, let session = shell.hosted, let machine else { return nil }
+        if events.contains(where: { ["ask.stop", "ask.send", "ask.new", "ask.pick", "ask.delete"].contains($0["page"] as? String ?? "") || $0["sleep"] != nil || $0["clear"] != nil || ["step", "turn"].contains($0["timer"] as? String ?? "") }) {
+            pageGeneration &+= 1
+        }
         queue.append((target ?? window, changes + events))
         changes.removeAll()
         guard !sending else { return nil }
@@ -224,6 +234,36 @@ final class ShellAsk {
         return result
     }
 
+    // The screenshot stays in the app. The person can copy it themselves,
+    // or check the local transcription before sharing it with the chosen AI.
+    private static func pictureReview(_ image: NSImage, words: String, site: String) -> NSAlert {
+        let alert = NSAlert()
+        alert.messageText = "Screenshot of \(site)"
+        alert.informativeText = words.isEmpty ? "No text was recognized. You can copy the picture." :
+            "Check the recognized text for private details. Only Send Text shares it with your AI. Copy Image ends the task."
+        let send = alert.addButton(withTitle: "Send Text")
+        send.isEnabled = !words.isEmpty
+        send.keyEquivalent = ""
+        alert.addButton(withTitle: "Copy Image")
+        alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
+        let box = NSView(frame: NSRect(x: 0, y: 0, width: 400, height: 340))
+        let picture = NSImageView(frame: NSRect(x: 0, y: 156, width: 400, height: 184))
+        picture.image = image
+        picture.imageScaling = .scaleProportionallyDown
+        box.addSubview(picture)
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 400, height: 148))
+        scroll.hasVerticalScroller = true
+        let text = NSTextView(frame: NSRect(origin: .zero, size: scroll.contentSize))
+        text.isEditable = false
+        text.isVerticallyResizable = true
+        text.autoresizingMask = .width
+        text.string = words
+        scroll.documentView = text
+        box.addSubview(scroll)
+        alert.accessoryView = box
+        return alert
+    }
+
     private func perform(_ key: String, _ name: String, _ payload: JSONObject, from here: MarginWindowController?) {
         func done(_ answer: JSONObject?) {
             var event: JSONObject = ["did": key, "ok": answer?["ok"] as? Bool == true]
@@ -237,16 +277,62 @@ final class ShellAsk {
         switch name {
         case "page.read":
             guard let item = payload["tabId"] as? String, let session = shell.hosted,
-                  session.hostingWindow == here.id, session.shown[here.id] == item,
-                  let open = session.open[item], let profile = open.profile, shell.host?.hosts[open.host]?.phase == .shown, shell.host?.hosts[open.host]?.isPrivate == false,
-                  let page = shell.library.chatItem(item) else { return done(nil) }
+                  let expected = payload["expected"] as? String, let job = payload["job"] as? JSONObject,
+                  let mode = job["mode"] as? String, let open = session.open[item], let profile = open.profile,
+                  payload["windowId"] as? Int == here.id else { return done(nil) }
+            let generation = pageGeneration
+            let front = !["text", "outline", "table", "draft"].contains(mode)
+            // Reading a second tab is explicit. Never activate it or wake it.
+            // A control, screenshot or selection must still be in front.
+            func current() -> Bool {
+                !finished && pageGeneration == generation && !here.isClosed && !shell.askIsPrivate(here.id)
+                    && session.open[item]?.profile == profile && session.open[item]?.host == open.host
+                    && shell.host?.hosts[open.host]?.isPrivate == false
+                    && shell.library.chatItem(item)?["url"] as? String == expected
+                    && (!front || (here.panel.isVisible && !here.panel.isMiniaturized && session.hostingWindow == here.id && session.shown[here.id] == item
+                        && shell.host?.hosts[open.host]?.phase == .shown))
+            }
             Task {
-                let read = await session.links.request(profile: profile, "hostChatText", ["itemId": item, "page": true])
-                guard !finished, !here.isClosed, session.hostingWindow == here.id, session.shown[here.id] == item,
-                      session.open[item]?.profile == profile, shell.host?.hosts[open.host]?.phase == .shown, shell.host?.hosts[open.host]?.isPrivate == false,
-                      shell.library.chatItem(item)?["url"] as? String == page["url"] as? String,
-                      let text = read.result?["text"] as? String, !text.isEmpty else { return done(nil) }
-                done(["ok": true, "result": ["title": page["title"] as? String ?? "", "text": text]])
+                guard current() else { return done(nil) }
+                let read = await session.links.request(profile: profile, "hostChatText",
+                    ["itemId": item, "expected": expected, "page": true, "job": job])
+                guard current(), let result = read.result else { return done(nil) }
+                if let error = result["error"] as? String { return done(["ok": false, "error": error]) }
+                if mode == "picture" {
+                    guard let data = result["picture"] as? String, data.count <= 4 * 1024 * 1024,
+                          let comma = data.firstIndex(of: ","), ["data:image/jpeg;base64", "data:image/png;base64"].contains(String(data[..<comma])),
+                          let bytes = Data(base64Encoded: String(data[data.index(after: comma)...])),
+                          let image = NSImage(data: bytes) else {
+                        return done(["ok": false, "error": "Couldn't read this picture. Try selecting text instead."])
+                    }
+                    let lines = await Task.detached(priority: .userInitiated) { PageText.lines(in: bytes) }.value
+                    guard current(), here.panel.attachedSheet == nil, !shell.options.harness else { return done(nil) }
+                    let words = String((lines ?? []).joined(separator: "\n").prefix(11000))
+                    let review = Self.pictureReview(image, words: words, site: URL(string: expected)?.host ?? "")
+                    pageSheet = review.window
+                    let choice = await review.beginSheetModal(for: here.panel)
+                    guard current() else { return done(nil) }
+                    pageSheet = nil
+                    if choice == .alertFirstButtonReturn, !words.isEmpty {
+                        return done(["ok": true, "result": ["text": words]])
+                    }
+                    if choice == .alertSecondButtonReturn {
+                        NSPasteboard.general.clearContents()
+                        let copied = NSPasteboard.general.writeObjects([image])
+                        return done(["ok": true, "result": ["copied": copied]])
+                    }
+                    return done(["ok": true, "result": ["declined": true]])
+                }
+                guard let text = result["text"] as? String, !text.isEmpty else {
+                    return done(["ok": false, "error": "The tab is unavailable or changed. Check it before trying again."])
+                }
+                var answer: JSONObject = ["text": text]
+                answer["documentToken"] = result["documentToken"]
+                if mode == "controls" {
+                    answer["view"] = result["view"]
+                    answer["targets"] = result["targets"]
+                }
+                done(["ok": true, "result": answer])
             }
             return
         case "newWindow":

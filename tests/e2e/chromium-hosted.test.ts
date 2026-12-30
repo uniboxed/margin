@@ -104,7 +104,7 @@ test('Chrome hosted: a marked window, an item shown in it, its picture, full scr
       assert.equal(reply.ok, true, `${type}: ${reply.error ?? ''}`);
       return reply.result;
     };
-    const tabsOf = (windowId: number) => worker.evaluate((w: number) => chrome.tabs.query({ windowId: w }).then((ts) => ts.map((t) => ({ id: t.id, url: t.url || t.pendingUrl || '', title: t.title ?? '' }))), windowId);
+    const tabsOf = (windowId: number) => worker.evaluate((w: number) => chrome.tabs.query({ windowId: w }).then((ts) => ts.map((t) => ({ id: t.id, status: t.status, url: t.url || t.pendingUrl || '', title: t.title ?? '' }))), windowId);
     const stateOf = (windowId: number) => worker.evaluate((w: number) => chrome.windows.get(w).then((x) => x.state), windowId);
 
     // A window made for the app, marked: its tab's title carries the mark (what Windows finds it by).
@@ -304,6 +304,36 @@ test('Chrome hosted: a marked window, an item shown in it, its picture, full scr
     const its2 = await ask('newWindow', { itemId: 't-e2eblank', windowType: 'popup', url: `${page.url}?blank`, hosted: true });
     assert.deepEqual((await tabsOf(its2.windowId)).map((t: any) => t.id), [blank]);
     assert.equal(its2.there, true);
+
+    // Through the built extension's isolated world and the real app link.
+    const expected = 'https://menu.example/options';
+    await context.route('https://menu.example/**', (r: import('playwright').Route) => r.fulfill({ contentType: 'text/html',
+      body: '<main><h1>Menu</h1><table><tr><td>Lunch</td><td>$12</td></tr></table><input type="search" aria-label="Filter"><a href="/next">Next page</a></main>' }));
+    await item.goto(expected);
+    await until(async () => (await tabsOf(back.windowId)).some((t: any) => t.id === shown.tabId && t.status === 'complete' && t.url === expected),
+      { timeout: 8000, interval: 50, what: 'the chosen page loaded' });
+    const work = (job: object) => ask('hostChatText', { itemId: 't-e2eitem', expected, page: true, job });
+    assert.match((await work({ mode: 'table' })).text, /row 1 cell 2 .*12/);
+    const controls = await work({ mode: 'controls' });
+    assert.match(controls.text, /r1 fill/);
+    const fill = { mode: 'act', op: 'fill', ref: 'r1', value: 'pie', view: controls.view };
+    assert.match((await work(fill)).text, /entered/);
+    assert.ok((await work(fill)).error);
+    assert.equal(await item.locator('input').inputValue(), 'pie');
+    await item.locator('input').evaluate((e: Element) => e.remove());
+    const captured = await work({ mode: 'picture' });
+    assert.match(captured.picture?.slice(0, 28) ?? '', /^data:image\/jpeg;base64,/);
+    assert.equal(captured.text, undefined);
+    const links = await work({ mode: 'controls' });
+    assert.match(links.text, /r1 press .*Next page/);
+    const next = 'https://menu.example/next';
+    await Promise.all([item.waitForURL(next, { timeout: 8000 }), work({ mode: 'act', op: 'press', ref: 'r1', view: links.view })]);
+    assert.equal((await work({ mode: 'text' })).text, null, 'the previous address cannot read the next page');
+    await until(async () => (await tabsOf(back.windowId)).some((t: any) => t.id === shown.tabId && t.status === 'complete' && t.url === next),
+      { timeout: 8000, interval: 50, what: 'next page loaded' });
+    const newExcerpt = await ask('hostChatText', { itemId: 't-e2eitem', expected: next, page: true, job: { mode: 'outline' } });
+    assert.equal(newExcerpt.text, 'Menu');
+    assert.notEqual(newExcerpt.documentToken, links.documentToken);
 
     // Closed from Margin's sidebar, then the window let go.
     assert.deepEqual(await ask('hostClose', { itemId: 't-e2eitem2' }), { closed: true });

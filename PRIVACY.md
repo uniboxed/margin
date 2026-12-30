@@ -14,9 +14,19 @@ Brief updates. Installing or updating a provider’s program can download softwa
   That can include space and folder names, shortened tab titles, site names, app names, pins, the theme and
   changed settings. The summary uses sites in place of full web addresses. Text you type or ask it to read
   can contain addresses or personal details. Use **See What’s Sent** to inspect the context.
-- **When it needs more.** A question can look up matching tabs, archive or history entries, or read text from
-  a page you ask about. Margin asks before sharing download names or reading a page that is neither in front
-  nor named in your request. Private windows stay out of Ask. Ask has no access to passwords or cookies.
+- **When it needs more.** A question can look up matching tabs, archive or history entries. Margin asks
+  before sharing download names. Private windows stay out of Ask. Ask has no access to the password store or cookies.
+- **On a website.** Approve a page for this task before your AI receives excerpts, headings or tables.
+  Selected text, visible control labels and possible unfinished edits each need separate permission.
+  The edits check reports a flag only. Recheck Locally looks again for quoted words on that page without
+  sending another question. A page can contain private information even when sensitive fields are skipped.
+  Keep banking, sign-in pages, codes and personal details out of Ask.
+- **Acting on a page.** After you allow controls, Ask can scroll. Review each supported link, disclosure,
+  fill or choice before it runs. The site can receive input or save a choice immediately. Stop cancels
+  remaining work. It cannot undo a request a site already received. Complete submissions yourself.
+- **Pictures.** A screenshot uses the browser extension to capture the visible page. Review it locally.
+  Copy Image puts it on your clipboard. Send Text shares the recognized words with the AI. Pasting a
+  reference picture into Ask adds editable colors to the draft. The AI receives no image in either case.
 - **Conversations.** Margin saves chats and a record of changes on this computer. Closing the panel keeps the
   conversation. Chats expire after 90 days without a new message, or sooner if you clear the corresponding
   history or reach the limit of 200 chats. The oldest messages can be dropped from a long chat. Margin keeps

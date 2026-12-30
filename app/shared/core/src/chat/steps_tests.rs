@@ -154,10 +154,10 @@ fn margin_asks_before_what_cant_be_taken_back_or_is_big() {
     {
         assert_eq!(ask(json!({ "do": "open", "what": [known] })), None, "{known}");
     }
-    // Reading a page: the one in front and one that was named, no other.
-    assert_eq!(ask(json!({ "do": "read_page", "id": "t1" })), None);
-    assert_eq!(ask(json!({ "do": "read_page", "id": "t3" })), None);
-    assert_eq!(ask(json!({ "do": "read_page", "id": "t2" })).as_deref(), Some("Read “Pull request 12”?"));
+    // Even a named page in front requires task consent.
+    for id in ["t1", "t2", "t3"] {
+        assert!(ask(json!({"do":"read_page","id":id})).is_some());
+    }
     // After a page was read, a search is asked about too, unless the person wrote it.
     let said = Said { read: true, ..said };
     let step = check(&object(json!({ "do": "open", "what": ["quarterly plan sell more boats"] })), &ids, &home.world())
@@ -216,7 +216,7 @@ fn every_steps_example_is_a_step() {
         json!({ "do": "take_back", "changes": ["c1"] }),
         json!({ "do": "put_back", "changes": ["c2"] }),
     ];
-    let looks = ["draw_theme", "find", "help", "read_page", "undo", "ask", "offer", "needs_drawing"];
+    let looks = ["draw_theme", "find", "help", "read_page", "act", "quote", "undo", "ask", "offer", "needs_drawing"];
     for s in STEPS.iter().filter(|s| !looks.contains(&s.name)) {
         assert!(examples.iter().any(|e| e["do"] == s.name), "no example of {}", s.name);
     }

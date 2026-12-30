@@ -59,7 +59,7 @@ test('only an explicit request with a second way in releases a button, and the o
 });
 
 test('the buttons of the spaces go when they are what is meant, and never by the way', () => {
-  for (const wish of ['i wanted to remove where it shows all the spaces buttons in the bottom left below the toolbar', 'hide the spaces', 'remove that row at the bottom']) {
+  for (const wish of ['i wanted to remove where it shows all the spaces buttons in the bottom left below the toolbar', 'hide the spaces', 'remove that row at the bottom', 'hide everything except the tabs']) {
     const allowed = allowedRemovals(wish);
     assert.ok(allowed.includes('spaces') && allowed.includes('space.switch') && !allowed.includes('settings.open') && !allowed.includes('tab.activate'), wish);
   }

@@ -1591,3 +1591,27 @@ test('browserPage: Settings needs no open site and cannot open an arbitrary addr
   assert.deepEqual(await h.browserPage({ page: 'settings', url: 'chrome://settings/' }, w), { windowId: 500 });
   assert.deepEqual(w.made, [{ type: 'popup', url: 'chrome://settings/', focused: true, width: 860, height: 680 }]);
 });
+
+test('Ask never wakes or activates a comparison tab, or uses unknown privacy or a changed URL', async () => {
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
+  const h = createHostedTabs(() => f.api);
+  const url = 'https://one.example/';
+  await h.show({ windowId: 9, itemId: 't-aaaa', url });
+  const tab = f.tabs.get(100)!;
+  let visits = 0;
+  const read = async () => ++visits;
+  const ask = (front = false) => h.askPage('t-aaaa', url, front, read);
+  f.calls.length = 0;
+  assert.equal(await ask(), null);
+  Object.assign(tab, { active: false, incognito: true });
+  assert.equal(await ask(), null);
+  Object.assign(tab, { incognito: false, discarded: true });
+  assert.equal(await ask(), null);
+  Object.assign(tab, { discarded: false });
+  assert.equal(await ask(true), null);
+  assert.equal(await ask(), 1);
+  assert.equal(await h.askPage('t-aaaa', url, false, async () => { tab.url += 'moved'; return 5; }), null);
+  assert.equal(await ask(), null);
+  assert.equal(visits, 1);
+  assert.deepEqual(f.calls, []);
+});

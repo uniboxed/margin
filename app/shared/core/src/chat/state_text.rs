@@ -448,11 +448,37 @@ impl Teller<'_, '_> {
         let within = |id: &str| !hidden.contains(id) && space.as_deref().is_none_or(|s| s == id);
         let mut rows: Vec<String> = Vec::new();
         match list {
-            "tabs" | "open_tabs" => {
+            "before_link" => {
+                if let Some(item) = world
+                    .lists
+                    .get("beforeLink")
+                    .and_then(Value::as_str)
+                    .and_then(|id| state.kept.get(id))
+                    .filter(|item| within(&item.space_id))
+                {
+                    rows.push(format!(
+                        "{} before the last outside link. Open this ID to return to its current layout.",
+                        self.item_row(item, Form::Usual)
+                    ));
+                }
+            }
+            "tabs" | "open_tabs" | "other_copies" => {
+                let current = world
+                    .front()
+                    .and_then(|id| state.kept.get(id))
+                    .filter(|k| !hidden.contains(&*k.space_id) && matches!(k.target, LibTarget::Web { .. }));
+
                 let mut found: Vec<_> = state
                     .kept
                     .values()
                     .filter(|k| within(&k.space_id))
+                    .filter(|k| list == "tabs" || world.is_open(&k.id))
+                    .filter(|k| {
+                        list != "other_copies"
+                            || current.is_some_and(|front| {
+                                front.id != k.id && front.url == k.url && matches!(k.target, LibTarget::Web { .. })
+                            })
+                    })
                     .filter(|k| unused.is_none_or(|t| k.last_active < t && world.front() != Some(&*k.id)))
                     .filter(|k| fits(&[&k.title, k.custom_title.as_deref().unwrap_or(""), &k.url]))
                     .cloned()
@@ -460,7 +486,15 @@ impl Teller<'_, '_> {
                 found.sort_by(|a, b| b.last_active.total_cmp(&a.last_active).then(a.id.cmp(&b.id)));
                 for k in found {
                     let there = self.ids.of(Is::Space, &k.space_id);
-                    rows.push(format!("{}, {there}, {}", self.item_row(&k, Form::Usual), ago(now, k.last_active)));
+                    let browser = match &k.target {
+                        LibTarget::Web { browser, .. } if list == "other_copies" => format!(", {browser}"),
+                        _ => String::new(),
+                    };
+                    rows.push(format!(
+                        "{}, {there}{browser}, {}",
+                        self.item_row(&k, Form::Usual),
+                        ago(now, k.last_active)
+                    ));
                 }
             }
             "pins" => {

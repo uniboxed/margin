@@ -12,6 +12,7 @@ import { drawCard, type Controls } from './cards.ts';
 import { button, el, mark, redraw } from './elements.ts';
 import { renderText, appendWords } from './markdown.ts';
 import { Talk, rowsOf, words } from './talk.ts';
+import { reference } from './reference.ts';
 import { STYLE } from './style.ts';
 
 export type Face = 'talk' | 'edit' | 'changes';
@@ -64,6 +65,28 @@ export function askPanel(at: AskAt): AskPanel {
     talk.draft = field.value;
     if (!warmed && talk.draft.trim()) { warmed = true; void ui.ask('ask.typing'); }
     fit();
+  });
+  field.title = 'Paste a reference image to add its colors to your draft';
+  field.addEventListener('paste', async (event) => {
+    if (!event.isTrusted) return;
+    const file = Array.from(event.clipboardData?.files ?? []).find(f => f.type.startsWith('image/'));
+    if (!file) return;
+    event.preventDefault();
+    const chat = talk.chat, before = field.value, start = field.selectionStart, end = field.selectionEnd;
+    const same = () => !gone && chat === talk.chat && field.isConnected && !composer.hidden;
+    try {
+      const colors = await reference(file);
+      if (!same()) return;
+      const text = (start ? '\n' : '') + colors + '\n';
+      if (before !== field.value || before.length - (end - start) + text.length > field.maxLength) {
+        return warn('The draft changed or is full. Paste the picture again in a shorter draft.');
+      }
+      field.setRangeText(text, start, end, 'end');
+      field.dispatchEvent(new Event('input'));
+      live.textContent = 'Colors added to the draft. The picture stays on this device.';
+    } catch {
+      if (same()) warn('Couldn’t sample colors. Paste a PNG, JPEG or WebP up to 8 MB.');
+    }
   });
   field.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;

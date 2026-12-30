@@ -1094,6 +1094,8 @@ pub(crate) struct Core {
     page_settings: RefCell<Option<Value>>,
     /// The link from another app a rule moved to another space, the `link-routed` notice is about (links.rs).
     link_routed: RefCell<Option<links::Routed>>,
+    // One local return point for the last outside link, for this session only.
+    before_link: RefCell<Option<(i64, String)>>,
     /// The window whose space is set quietly as it opens (window_space.rs): its `setSpace` ask let go.
     quiet_space: Cell<Option<i64>>,
     /// The last Margin window the person closed this run, none other open then: the next window shows its space.
@@ -1202,6 +1204,7 @@ impl Session {
             suggest: RefCell::new(suggest::Suggest::default()),
             page_settings: RefCell::new(None),
             link_routed: RefCell::new(None),
+            before_link: RefCell::new(None),
             quiet_space: Cell::new(None),
             last_closed: Cell::new(None),
             left: Cell::new(None),
@@ -1327,6 +1330,11 @@ impl Session {
     }
     pub fn open_row(&self, item: &str) -> Option<i64> {
         self.0.open_row(item)
+    }
+
+    /// A previous item can be closed or hidden. Ask rechecks it against the current library.
+    pub fn before_link(&self, window: i64) -> Option<String> {
+        self.0.before_link.borrow().as_ref().filter(|(w, _)| *w == window).map(|(_, id)| id.clone())
     }
 
     /// The open items the UI draws (`kept`: the library's snapshot keeps it as a tab in a space).

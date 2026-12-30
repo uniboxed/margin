@@ -39,10 +39,16 @@ final class PageShare: NSObject, NSSharingServicePickerDelegate, NSSharingServic
 nonisolated enum PageText {
     // Its lines, top to bottom; none: no words in it; nil: the picture can't be read.
     static func lines(in picture: Data) -> [String]? {
+        // Vision's accurate recognizer can fail to create a compute operation
+        // even for a valid image. A successful blank result is still final.
+        recognize(picture, level: .accurate) ?? recognize(picture, level: .fast)
+    }
+
+    private static func recognize(_ picture: Data, level: VNRequestTextRecognitionLevel) -> [String]? {
         let words = VNRecognizeTextRequest()
-        words.recognitionLevel = .accurate
+        words.recognitionLevel = level
         words.usesLanguageCorrection = true
-        words.automaticallyDetectsLanguage = true
+        words.automaticallyDetectsLanguage = level == .accurate
         guard (try? VNImageRequestHandler(data: picture).perform([words])) != nil else { return nil }
         return (words.results ?? []).compactMap { $0.topCandidates(1).first?.string }
     }
