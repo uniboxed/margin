@@ -21,7 +21,7 @@ test('no answer can write script, ask for a resource, reach a protected part or 
     ...['@import "https://outside.example/"; .tab{color:red}', '.tab{background:url(https://outside.example/x)}',
       '.tab{background:image-set("https://outside.example/x" 1x)}', '.tab{filter:drop-shadow(0 0 2px black)}',
       '.tab{transition:width 5s}', '.tab{animation:fly 5s}', '.tab{letter-spacing:2px}', '.tab{--mine:1}',
-      '.tab:has(.row){padding:1px}', '.tab{display:none}', ':host{color:red}', '.tab{position:fixed}', 'x'.repeat(LIMIT.css + 1)].map((css) => ({ part: 'tab', css })),
+      '.tab:has(.row){padding:1px}', ':host{color:red}', '.tab{position:fixed}', 'x'.repeat(LIMIT.css + 1)].map((css) => ({ part: 'tab', css })),
     { part: 'settings', html: top }, { part: 'top', html: top.replace(back, '') }, { part: 'top', html: top.replace('aria-label="Back"', '') },
     { part: 'top', html: top.replace(back, ''), remove: ['nav.back'] }, { part: 'top', html: 'é'.repeat(LIMIT.html / 2 + 1) },
     { part: 'window', html: '<div></div>' },
@@ -40,6 +40,16 @@ test('only an explicit request with a second way in releases a button, and the o
   assert.deepEqual(allowedRemovals('remove the Forward button'), ['nav.forward']);
   assert.deepEqual(allowedRemovals('hide Forward but keep Back'), ['nav.forward']);
   assert.deepEqual(allowedRemovals('hide Forward but keep Forward'), []);
+  assert.deepEqual(allowedRemovals('Don’t remove anything'), []);
+  assert.deepEqual(allowedRemovals('make the tabs round'), []);
+  for (const wish of ['i don’t like that section on the left bottom, can we remove it?', 'can you just change the visiblity to none please?', 'hide it but keep Back']) {
+    const allowed = allowedRemovals(wish);
+    assert.ok(allowed.includes('palette.open') && allowed.includes('library.open') && !allowed.includes('space.switch') && !allowed.includes('window.close'), wish);
+    assert.equal(allowed.includes('nav.back'), !wish.includes('keep'));
+  }
+  assert.equal(ownCss('.u-clock{display:none !important}'), ownCss('.u-clock{display:none}'));
+  assert.match(ownCss('.u-clock{display:none}'), /display:none!important/);
+  assert.ok(change(tree, { part: 'top', css: '.back{display:none}', remove: ['nav.back'] }, 'hide Back').css);
   const result = change(tree, { part: 'top', html: top.replace(back, ''), remove: ['nav.back'] }, 'remove Back');
   assert.doesNotMatch(JSON.stringify(result.tree), /nav.back/);
   assert.match(JSON.stringify(tree), /nav.back/);

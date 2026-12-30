@@ -106,3 +106,4 @@ Things to revisit. Remove an item once it's done.
 - **From a space with no background to one of another theme** its plain color stands for about five frames, then goes with the rest
   (decisions/2026-12-29-smooth-from-theme-to-theme.md; seen from Carbon).
 - 2026-12-29: In Chromium (Margin on Windows) the Aero sidebar, open over the page on the left, changes a few pixels of the frame round the page card (`tests/theme/panel-shape.test.ts`, chromium). In WebKit it doesn't.
+- Ask's panel in Chromium's engine (Margin on Windows): in a window made narrow and then wide again it keeps the narrow place and width (`tests/theme/ask-panel.test.ts`, "in a narrow window it takes the width of the page"; WebKit passes). Seen on 2026-12-29, at `21134dc76` too.

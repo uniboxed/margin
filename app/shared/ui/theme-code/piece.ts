@@ -91,7 +91,7 @@ export function guide(tree: Tree, css: string, part: string, wish: string) {
   const actions = Object.entries(ACTIONS).filter(([k]) => !BEHAVIOR_ONLY.has(k) && typeof ACTIONS[k as keyof typeof ACTIONS] === 'string').map(([k, v]) => v === 'none' ? k : `${k}(${v})`);
   return [
     `Parts: ${[...named.keys()].join(' ')}. Classes here: ${[...classes].join(' ')}. Variables: ${[...vars].join(' ')}.`,
-    'Return draw_theme with the same part and a short name for the change. html replaces the shown element. Keep data-keep spans whole, move them for layout. css adds simple class rules. Use light-dark() for colors. No scripts, requests, style attributes, animation or hidden controls.',
+    'Return draw_theme with the same part and a short name for the change. html replaces the shown element. Keep data-keep spans whole, move them for layout. css adds simple class rules. Use light-dark() for colors. No scripts, requests, style attributes, animation. To take something away, hide its class with display:none, or visibility:hidden where the others would move into its place. Quicker than writing the part again. If buttons go with it, give their actions in remove.',
     'Keep actions, arguments, inputs, lists and labels. New buttons need aria-label and m-action, m-arg for its argument. Use the same classes and size as the buttons beside them, including the icon class. Let their existing CSS handle narrow windows. A menu uses m-action="menu.open" and its name in m-arg.',
     ...(icons.length ? [`SVG classes by placeholder: ${icons.join(' ')}. Use the classes shared by neighboring icons.`] : []),
     `Actions: ${actions.join(' ')}. Menus: ${MENUS.join(' ')}. Allowed to remove (give in remove): ${allowedRemovals(wish).join(' ') || 'none'}.`,
@@ -99,18 +99,22 @@ export function guide(tree: Tree, css: string, part: string, wish: string) {
   ].join('\n');
 }
 
-// Only commands with another way in (keys or the command bar). The permission comes from the person's
-// words, never the model's reason. Requiring the name beside the verb avoids "hide Forward but keep Back".
+// Only commands with another way in (keys, a menu or the command bar). The permission comes from the person's words,
+// never the model's reason: the ones they name beside the verb ("hide Forward but keep Back"), or any of these when they
+// want something gone that has no name here ("remove that thing on the left"), which the model finds in the template.
 const otherWays: Record<string, string> = {
   'nav.back': 'back', 'nav.forward': 'forward', 'nav.reload': 'reload|refresh', 'nav.reloadOrStop': 'reload|refresh', 'tab.copyUrl': 'copy (?:url|address|link)',
-  'tab.new': 'new tab', 'library.open': 'library', 'tab.pin': 'pin tab', 'folder.new': 'new folder',
+  'tab.new': 'new tab', 'library.open': 'library', 'tab.pin': 'pin tab', 'folder.new': 'new folder', 'palette.open': 'address|url|search', 'boost.open': 'boosts?', 'space.new': 'new space',
+  'themes.open': 'themes?',
 };
 export function allowedRemovals(wish: string) {
-  if (/\b(?:not|never|don’t|don't)\b/i.test(wish)) return [];
-  return Object.keys(otherWays).filter((action) => {
-    const near = (verb: string) => new RegExp('\\b(?:' + verb + ') (?:the )?(?:' + otherWays[action] + ')\\b', 'i').test(wish);
-    return near('remove|hide|drop|take away|without|get rid of') && !near('keep|leave');
-  });
+  const text = wish.replace(/’/g, "'");
+  if (/\b(?:do not|don't|dont|never) (?:remove|hide|drop|delete|lose|take|get rid)\b/i.test(text)) return [];
+  const near = (verb: string, action: string) => new RegExp('\\b(?:' + verb + ') (?:the |my |this |that )?(?:' + otherWays[action] + ')\\b', 'i').test(text);
+  const all = Object.keys(otherWays), named = all.filter((a) => near('remove|hide|drop|delete|take away|without|get rid of', a));
+  const kept = all.filter((a) => near('keep|leave', a));
+  if (!named.length && /\b(?:remove|hide|drop|delete|lose|without|get rid of|take .{0,40}(?:away|off|out)|invisible|(?:do not|don't|dont) (?:like|want|need)|display:? none)\b|\bvisib/i.test(text)) named.push(...all);
+  return named.filter((a) => !kept.includes(a));
 }
 
 function contract(tree: Tree) {
@@ -187,7 +191,8 @@ function replace(tree: Tree, piece: Piece) {
     }
     if (fresh) fresh.count -= old.count;
   }
-  for (const action of piece.remove ?? []) if (!removed.has(action)) throw Error('Nothing removed: ' + action + '.');
+  // (Hidden by a rule instead: the trial sees which are gone, and that they were given here.)
+  if (!piece.css) for (const action of piece.remove ?? []) if (!removed.has(action)) throw Error('Nothing removed: ' + action + '.');
   for (const { action, label, count } of b.controls.values()) {
     if (count > 0 && (!Object.hasOwn(ACTIONS, action) || !label.trim())) throw Error('New control needs an action and a name: ' + action + '.');
   }
@@ -196,11 +201,11 @@ function replace(tree: Tree, piece: Piece) {
 
 // One flat rule at a time. Rebuild every selector and declaration after sanitizing: no nesting, late @-rule,
 // generated text, animation, network, per-row variable, or expensive selector can get into the extra layer.
-const property = /^(?:color|background(?:-color)?|border(?:-[a-z-]+)?|box-shadow|outline(?:-[a-z-]+)?|font(?:-family|-size|-style|-weight)?|text-align|text-decoration|line-height|fill|stroke(?:-width)?|display|position|inset|top|right|bottom|left|align-(?:items|self|content)|justify-(?:content|items|self)|flex(?:-direction|-wrap|-grow|-shrink|-basis)?|order|gap|(?:column|row)-gap|grid-(?:template-columns|template-rows|column|row|auto-flow)|(?:min-|max-)?(?:width|height)|box-sizing|(?:margin|padding)(?:-\w+)?|overflow(?:-x|-y)?|white-space|text-overflow|object-fit)$/;
+const property = /^(?:color|background(?:-color)?|border(?:-[a-z-]+)?|box-shadow|outline(?:-[a-z-]+)?|font(?:-family|-size|-style|-weight)?|text-align|text-decoration|line-height|fill|stroke(?:-width)?|display|visibility|position|inset|top|right|bottom|left|align-(?:items|self|content)|justify-(?:content|items|self)|flex(?:-direction|-wrap|-grow|-shrink|-basis)?|order|gap|(?:column|row)-gap|grid-(?:template-columns|template-rows|column|row|auto-flow)|(?:min-|max-)?(?:width|height)|box-sizing|(?:margin|padding)(?:-\w+)?|overflow(?:-x|-y)?|white-space|text-overflow|object-fit)$/;
 export function ownCss(source: string) {
   if (!source.trim()) return '';
   if (bytes(source) > LIMIT.css) throw Error('CSS exceeds 8192 bytes.');
-  const sheet = sanitizeCss(source);
+  const sheet = sanitizeCss(source.replace(/\s*!\s*important\b/gi, '')); // (each rule here has it already)
   const issue = sheet.removed[0];
   if (issue) throw Error(`${issue.name}: ${issue.reason}`);
   if (sheet.errors.length) throw Error(sheet.errors[0]);
@@ -215,7 +220,7 @@ export function ownCss(source: string) {
     });
     const rules = m[2].split(';').filter(Boolean).map((rule) => {
       const colon = rule.indexOf(':'), k = rule.slice(0, colon).trim(), v = rule.slice(colon + 1).trim();
-      if (!property.test(k) || !v || /[^\w#%., ()+-]/.test(v) || k === 'display' && !/^(?:inline-)?(?:flex|grid|block|inline)$/.test(v)
+      if (!property.test(k) || !v || /[^\w#%., ()+-]/.test(v) || k === 'visibility' && v !== 'hidden' || k === 'display' && !/^(?:inline-)?(?:flex|grid|block|inline)$|^none$/.test(v)
         || k === 'position' && !['static', 'relative', 'absolute'].includes(v) || /\d{5}|\de[+-]?\d/i.test(v.replace(/#[\da-f]+/gi, ''))
         || (k === 'box-shadow' && (!v.startsWith('inset ') || /\d{3}/.test(v)))) throw Error(`Unsafe or slow style: ${rule}.`);
       return `${k}:${v}!important`;

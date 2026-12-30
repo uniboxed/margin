@@ -387,7 +387,7 @@ pub const STEPS: &[Step] = &[
             ("css", Holds::Text(8192), false),
             ("remove", Holds::Texts(12, 60), false),
         ],
-        line: r#"{"do":"draw_theme","part":"…","name":"…"?,"html":"…"?,"css":"…"?,"remove":[]?}   part alone asks for its template. Then the same part with changes and a short plain name."#,
+        line: r#"{"do":"draw_theme","part":"…","name":"…"?,"html":"…"?,"css":"…"?,"remove":[]?}   hides, moves, adds or restyles anything drawn in the window: a bar, section, button, clock, icon. For a change to the window that no other step makes, however small, use this first and alone, before saying it can't be done. part alone asks for its template. Then the same part with changes and a short plain name."#,
         back: Back::Kept,
     },
     Step {

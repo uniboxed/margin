@@ -31,6 +31,9 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           return {
             refused: theme.refusedDrawings,
             hidden: check('.tab{height:1px;min-height:1px;max-height:1px}'),
+            gone: check('.tab{display:none}'),
+            noSpaces: theme.draw({ part: 'bottom', css: '.spaces{display:none}', remove: ['library.open'], wish: 'Remove that at the bottom' }),
+            noLibrary: theme.draw({ part: 'bottom', css: '.archive{visibility:hidden}', remove: ['library.open'], wish: 'I don’t like that at the bottom, remove it' }),
             tinyWords: check('.tab .title{font-size:0}'),
             unreadable: check('.tab .title{background-color:#fff;color:light-dark(#000,#fff)}'),
             covered: check('.ticket{position:absolute;inset:0;width:100%;height:100%}'),
@@ -46,6 +49,9 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.equal(result.radius, '9px');
         assert.equal(result.original, true);
         assert.match(result.hidden.fault, /small|covered|cut off|hidden/);
+        assert.match(result.gone.fault, /hidden/);
+        assert.match(result.noSpaces.fault, /hidden/);
+        assert.ok(result.noLibrary.value, result.noLibrary.fault);
         assert.match(result.tinyWords.fault, /too small to read/);
         assert.match(result.unreadable.fault, /dark:.*contrast/);
         assert.match(result.covered.fault, /covered/);

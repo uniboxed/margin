@@ -254,6 +254,9 @@ pub struct Machine {
     retry: bool,
     /// Only while Automatic restarts a quick answer as a drawing. Never saved.
     drawing_again: bool,
+    /// The talk whose last answer was a design that changed nothing yet (it asked which part, or gave up): what's said
+    /// next belongs to it, unless the model says otherwise.
+    designing: Option<String>,
     open: Option<Open>,
     /// Each program's working files, until the platform says the program is gone.
     runs: HashMap<u64, (PathBuf, &'static str)>,
@@ -310,6 +313,7 @@ impl Machine {
             usage_after_list: None,
             retry: false,
             drawing_again: false,
+            designing: None,
             stands: PROVIDERS.iter().map(|p| (p.id, Standing::default())).collect(),
             open: None,
             runs: HashMap::new(),
@@ -1861,12 +1865,11 @@ impl Machine {
     fn question(&mut self, p: &'static Provider, w: &World, out: &mut Outs) {
         // A drawing starts with the person's words alone. Even a reused process could have seen
         // text from a page, so only an unused one is safe to keep.
+        let follows = self.designing.take().is_some_and(|id| id == self.talk.id);
         let drawing = self.pick(p).limits.full_theme
-            && self
-                .talk
-                .turns
-                .last()
-                .is_some_and(|t| t.about.is_empty() && (self.drawing_again || models::drawing_requested(&t.text)))
+            && self.talk.turns.last().is_some_and(|t| {
+                t.about.is_empty() && (self.drawing_again || follows || models::drawing_requested(&t.text))
+            })
             && !self.choice.now.hidden.contains(&w.space());
         let goes_on = self.goes_on(p) && (!drawing || self.open.as_ref().is_none_or(|o| o.turns == 0));
         if !goes_on {
@@ -1894,7 +1897,8 @@ impl Machine {
             && self.can_draw()
             && let Some(now) = self.now.as_mut()
         {
-            now.drawing = Some(drawing::Drawing { theme: w.theme.id.clone(), ..Default::default() });
+            now.drawing = Some(drawing::Drawing { theme: w.theme.id.clone(), follows, ..Default::default() });
+            self.designing = Some(self.talk.id.clone());
         }
         let q = self.drawing_question().unwrap_or_else(|| self.worded(&before, w));
         if self.drawing_again
@@ -2175,6 +2179,20 @@ impl Machine {
         if now.drawing.is_some()
             && !matches!(step.name, "needs_drawing" | "draw_theme" | "change_theme" | "make_theme" | "ask" | "offer")
         {
+            // (What followed a design was about something else: the same words again, as any question.)
+            if now.drawing.as_ref().is_some_and(|d| d.follows && d.part.is_none())
+                && now.steps == 1
+                && let Some(p) = now.ai
+            {
+                if todo.tool.is_some() {
+                    self.reply(&todo, "This goes on in a new session.", w, out);
+                }
+                self.end(out);
+                self.now = None;
+                self.talk.turns.pop();
+                self.designing = None;
+                return self.question(p, w, out);
+            }
             return self.refused(&todo, "Only theme steps are available for this design.", w, out);
         }
         if now.ai.is_some() && steps::hidden(&step, &self.ids, w, &self.choice.now.hidden) {
@@ -2306,6 +2324,18 @@ impl Machine {
                     cards::offer(&format!("offer-{n}"), problem, &title, &what),
                     Some(Waits::Offer { problem }),
                 );
+                // (What a design can't do is offered instead: nothing of it failed. Its own words are never shown.)
+                let app = &self.here.app;
+                let words = if problem {
+                    format!("That looks like a problem in {app}.")
+                } else {
+                    format!("{app} can’t do that yet.")
+                };
+                if let Some(now) = self.now.as_mut().filter(|n| n.drawing.is_some()) {
+                    now.asked = true;
+                    self.add.push(json!({ "n": now.n, "text": format!("{}{words}", now.before) }));
+                    now.words = words;
+                }
                 self.reply(&todo, "The card is shown.", w, out);
             }
             "undo" => {

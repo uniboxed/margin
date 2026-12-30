@@ -219,10 +219,8 @@ fn job(wish: &str) -> Job {
         "statusbar",
         "widget",
         "widgets",
-        "visibility",
-        "visible",
-        "invisible",
-    ]) || lower.contains("status bar")
+    ]) || lower.contains("visib")
+        || lower.contains("status bar")
         || lower.contains("bottom bar")
         || lower.contains("start button");
     let move_part = has(&moving);

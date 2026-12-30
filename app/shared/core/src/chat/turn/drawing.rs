@@ -9,6 +9,10 @@ pub(super) struct Drawing {
     pub(super) waiting: Option<Trial>,
     pub(super) part: Option<String>,
     pub(super) failures: u8,
+    /// It goes on from a design that changed nothing yet, whatever its words are.
+    pub(super) follows: bool,
+    /// The person's words the window checks a removal against, as kept with it.
+    pub(super) wish: String,
 }
 
 pub(super) struct Trial {
@@ -29,22 +33,39 @@ impl Machine {
              For anything else, including a new shape, button or layout, ask draw_theme for the current template first, then give draw_theme the replacement. \
              Parts include window, sidebar, top, address, favorites, title, rows, tabs, tab, player, bottom, spaces. \
              Use \"window sidebar top rows\" to open several parts together. Never write code outside a step. Do only what the person asks. \
-             To take something away, open the part it is in and leave it out, or hide it with a rule. If you can't tell which thing they mean, ask with a few choices named by what is in the template. \
+             To take something away, open the part it is in and leave it out, or hide its class with display:none. If you can't tell which thing they mean, ask with a few choices named by what is in the template. People name what they see: the address shows the open page's name, such as Themes or Settings. \
+             {}\
              A template shows what Margin has. It can't count, fetch or run anything, so for a timer, the weather or the like use offer and say in one sentence that Margin can't do that yet.{}\nThe person says\n{wish}",
             drawing.theme,
+            if drawing.follows {
+                "If they now ask for something else than how the window looks, use the step for that, alone. "
+            } else {
+                ""
+            },
             self.asked_before()
         );
         Some(Question { whole, wish, ..Question::default() })
     }
 
-    /// The person's own words just before these ("can you just hide it?" says nothing alone). Theirs only: no answer,
-    /// and nothing that came with a page or a tab.
-    fn asked_before(&self) -> String {
-        let Some(open) = self.open.as_ref() else { return String::new() };
+    /// What they asked, these words first: "yes, that one" alone doesn't say that something may go.
+    fn wished(&self) -> String {
+        let now = self.now.as_ref().map_or("", |n| n.wish.as_str());
+        let mut words = vec![cut(now, 160)];
+        words.extend(self.earlier());
+        words.join(". ").chars().take(280).collect()
+    }
+
+    /// The person's own words just before these ("can you just hide it?" says nothing alone), the last first. Theirs
+    /// only: no answer, and nothing that came with a page or a tab.
+    fn earlier(&self) -> Vec<String> {
+        let Some(open) = self.open.as_ref() else { return vec![] };
         let turns = &self.talk.turns;
         let own = turns[..turns.len().saturating_sub(2)].iter().rev().filter(|t| t.who == "person").take(3);
-        let words: Vec<String> =
-            own.take_while(|t| t.about.is_empty()).map(|t| cut(&open.opening.clean(&t.text), 300)).collect();
+        own.take_while(|t| t.about.is_empty()).map(|t| cut(&open.opening.clean(&t.text), 300)).collect()
+    }
+
+    fn asked_before(&self) -> String {
+        let words = self.earlier();
         if words.is_empty() {
             return String::new();
         }
@@ -57,6 +78,7 @@ impl Machine {
     }
 
     pub(super) fn draw(&mut self, todo: Todo, mut step: Checked, w: &World, out: &mut Outs) {
+        let wished = self.wished();
         let Some(now) = self.now.as_mut() else { return };
         let Some(drawing) = now.drawing.as_mut() else {
             return self.no_drawing(&todo, w, out);
@@ -73,8 +95,9 @@ impl Machine {
             return self.wrong_drawing(&todo, "Give the change a short plain name.", w, out);
         }
         let id = format!("d-{}", random_word(20));
+        drawing.wish.clone_from(&wished);
         out.push(json!({ "page": { "type":"ask.draw", "id": id, "theme": drawing.theme,
-            "wish": now.wish, "piece": step.args } }));
+            "wish": wished, "piece": step.args } }));
         drawing.waiting = Some(Trial { id, window: w.window, step, todo });
         self.doing_words(Some(if writing { "Checking the theme…" } else { "Looking at the theme…" }));
         out.push(timer("drawing", 8000.0));
@@ -127,7 +150,7 @@ impl Machine {
             let mut piece = step.args.clone();
             let name = piece.remove("name").unwrap_or_default();
             if piece.get("remove").and_then(Value::as_array).is_some_and(|a| !a.is_empty()) {
-                piece.insert("wish".into(), now.wish.chars().take(280).collect::<String>().into());
+                piece.insert("wish".into(), drawing.wish.clone().into());
             }
             let checked = Checked {
                 name: "change_theme",
@@ -144,6 +167,7 @@ impl Machine {
             plan.say = name.as_str().unwrap_or_default().to_owned();
             drawing.failures = 0;
             drawing.part = None;
+            self.designing = None;
             let n = now.n;
             return self.carry_out(
                 n,

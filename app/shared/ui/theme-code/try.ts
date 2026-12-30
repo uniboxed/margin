@@ -21,6 +21,7 @@ export function faults(before: Reading, after: Reading, remove: string[], elapse
     const index = left.findIndex((x) => c.action === x.action && x.name === c.name);
     const original = index < 0 ? null : left.splice(index, 1)[0];
     const what = c.name || c.action;
+    if (!c.visible && remove.includes(c.action)) continue; // hidden because they asked
     if (!original && c.hiddenIcon) out.push(`${what} needs a visible icon. Use the SVG classes of its neighbors.`);
     if (!original && c.mismatch) out.push(`${what} needs the same size as its neighbors (${c.mismatch}). Use their button classes.`);
     if (!c.name && !original) out.push(`${what} has no name.`);

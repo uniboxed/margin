@@ -1753,6 +1753,30 @@ fn a_design_knows_what_was_asked_before_and_no_answer() {
 }
 
 #[test]
+fn what_follows_a_design_belongs_to_it_unless_it_is_about_something_else() {
+    let start = || {
+        let mut s = with_choice();
+        s.page(json!({"page":"ai.model","ai":"claude","model":"sonnet"}));
+        s.send("Remove the clock section");
+        assert!(s.asked().contains("Theme design only"));
+        s.answer("Which one do you mean?");
+        s.send("The address, just none please");
+        assert!(s.asked().contains("Theme design only") && s.asked().contains("- Remove the clock section"));
+        s
+    };
+    let mut s = start();
+    trial(&mut s, false);
+    let wish = s.other.iter().rev().find(|o| o["page"]["type"] == "ask.draw").unwrap()["page"]["wish"].clone();
+    assert_eq!(wish, "The address, just none please. Remove the clock section");
+    // Something else after all: asked again as any question, with the library this time.
+    let mut s = start();
+    s.answer("{open}\n{\"do\":\"help\",\"words\":\"plan\"}\n```");
+    assert!(!s.asked().contains("Theme design only"));
+    assert!(s.m.now.is_some());
+    assert!(s.m.designing.is_none());
+}
+
+#[test]
 fn a_part_written_before_it_was_seen_is_shown_first() {
     let mut s = design();
     trial(&mut s, true);
@@ -1760,6 +1784,19 @@ fn a_part_written_before_it_was_seen_is_shown_first() {
     assert_eq!(piece["part"], "tab");
     assert!(piece.get("css").is_none() && piece.get("name").is_none());
     assert!(s.m.now.is_some());
+}
+
+#[test]
+fn what_a_design_cannot_do_is_offered_without_saying_it_failed() {
+    let mut s = design();
+    let id = trial(&mut s, false);
+    s.page(json!({"page":"ask.drawing","id":id,"guide":"one tab, invented"}));
+    s.answer(
+        "Margin has no timer yet.\n{open}\n{\"do\":\"offer\",\"card\":\"feature\",\"title\":\"A timer\",\"text\":\"A timer beside the clock.\"}\n```",
+    );
+    assert!(s.m.now.is_none() && s.done.is_empty());
+    assert!(s.turns.values().any(|t| t == "Harbor can’t do that yet."));
+    assert!(!s.turns.values().any(|t| t.contains("make that part work")));
 }
 
 fn design() -> Stage {
