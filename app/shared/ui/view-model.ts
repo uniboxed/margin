@@ -69,8 +69,6 @@ export type UiState = {
   /** Margin's own window, whose buttons a theme draws; and whether it can be a window as well as cover the display. */
   windowButtons?: boolean,
   windowLook?: boolean,
-  /** A new one, smaller than the display till something's picked in it: the third button makes it large. */
-  smallWindow?: boolean,
   /** The page alone to the display's edges, its sidebar and frame away (the third button, where Margin always covers the display). */
   fullPage?: boolean,
   sidebar?: SidebarState | null,
@@ -831,7 +829,7 @@ function fresh(input: ViewModelInput): ViewModel {
   const sidebar = ui.library?.open || ui.library?.peek && !ui.library.leaving ? 'open' : sidebarUnder(ui, state);
   const windowId = ui.windowId ?? null;
   const mode = ui.mode ?? 'inpage';
-  const full = ui.smallWindow ? false : ui.windowLook === false ? pageAlone : mode === 'fullscreen';
+  const full = ui.windowLook === false ? pageAlone : mode === 'fullscreen';
   const win = {
     id: windowId,
     mode,
@@ -851,7 +849,7 @@ function fresh(input: ViewModelInput): ViewModel {
     full,
     closeLabel: 'Close Window',
     minimizeLabel: 'Minimize',
-    fullLabel: ui.windowLook === false && !ui.smallWindow ? (full ? 'Exit Full Page' : 'Enter Full Page') : full ? 'Exit Full Screen' : 'Enter Full Screen',
+    fullLabel: ui.windowLook === false ? (full ? 'Exit Full Page' : 'Enter Full Page') : full ? 'Exit Full Screen' : 'Enter Full Screen',
     isPrivate,
   };
   const paletteUi = ui.palette ?? {};

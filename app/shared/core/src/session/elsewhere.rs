@@ -75,6 +75,20 @@ impl Core {
         self.failing(w, item, None); // (that card says it: it didn't fail)
     }
 
+    /// `item`, asked for in `w`, which isn't seen any more, the person on another of Margin's Desktops: shown as they're back
+    /// (`focused`). What `w` shows stays in view there until then; with nothing shown, its card.
+    pub(crate) fn shows_later(&self, w: i64, item: &str) {
+        if !self.away(w) || self.shown_in(w).is_none() {
+            return self.waits_for_front(w, item);
+        }
+        self.set_elsewhere_item(w, Some(item));
+        self.showing(w, None, None, Pace::Usual);
+        self.failing(w, item, None);
+        self.note(format!(
+            "Margin's window {w}: on another Desktop than the one in use: {item} shown as it's in front again"
+        ));
+    }
+
     /// A card's words for `item` (elsewhere's, minimized's, failed's): the app's name, else the page's title, else its address
     /// (120 characters at most: counted as Unicode scalars, as step 1's caps), and the app it's shown with. None: no
     /// such item.
@@ -137,10 +151,27 @@ impl Core {
         }
     }
 
-    /// A Margin window brought in front: its item from another window shown here again.
+    /// A Margin window brought in front, on the Desktop the session works on or another one: to that first, once what's under
+    /// way is over.
     pub(crate) fn focused(&self, window: i64) {
+        if self.ports.desk(window) == self.desk.get() && !self.lost_desk() {
+            return self.focused_here(window);
+        }
+        let Some(c) = self.rc() else { return };
+        self.exec.enqueue(async move {
+            if c.ports.window(None) == Some(window) {
+                c.turns_to(window).await;
+                c.gone_desks().await;
+                c.focused_here(window);
+            }
+        });
+    }
+
+    /// Its item from another window shown here again.
+    fn focused_here(&self, window: i64) {
         let Some(item) = self.elsewhere_in(window) else { return self.nothing_here(window) };
-        if self.hosting() == Some(window) {
+        let waits = |c: &Core| c.hosting() != Some(window) || c.shown_in(window).is_some_and(|s| s != item);
+        if !waits(self) {
             return;
         }
         // (A private one brought in front for a page just asked for in it, its getting there said late: that page, not the one
@@ -179,7 +210,9 @@ impl Core {
         let target = self.target_of(&item);
         let Some(c) = self.rc() else { return };
         self.exec.enqueue(async move {
-            if c.requested_in(window).as_deref() == Some(item.as_str()) && c.hosting() != Some(window) {
+            if c.requested_in(window).as_deref() == Some(item.as_str())
+                && (c.hosting() != Some(window) || c.shown_in(window).is_some_and(|s| s != item))
+            {
                 c.show(&item, None, target, Some(window)).await;
                 if c.requested_in(window).as_deref() == Some(item.as_str()) {
                     c.set_requested(window, None);
@@ -199,13 +232,10 @@ impl Core {
     /// hosts is left for it, its item on its card, and nothing is shown. (Still the one shown to the engine, its apps lay under
     /// this window and were put back over it at each look, and one of them that came in front had the keys unseen, 2026-12-25.)
     pub(crate) fn nothing_here(&self, window: i64) {
-        // (A new one, small and over the one that hosts: that one is in view behind it, and stays as it is.)
-        if self.ports.window_is_new(window) {
-            return;
-        }
         let left = move |c: &Core| {
             c.hosting().filter(|o| {
                 *o != window
+                    && !c.apart(*o, window)
                     && c.ports.window(Some(*o)).is_some()
                     && c.ports.window(None) == Some(window)
                     && c.requested_in(window).is_none()
@@ -237,6 +267,10 @@ impl Core {
     /// Another window that hosts is left for it if `w` is the one in use (a new one's first pick: the other was in view behind it
     /// until now). False: it isn't, and nothing's changed.
     pub(crate) async fn hosts_waiting(&self, w: i64, its: impl Fn()) -> bool {
+        if self.away(w) {
+            return false;
+        }
+        self.turns_to(w).await;
         let other = self.hosting().filter(|h| *h != w);
         if let Some(o) = other {
             if !self.options.borrow().ready_ahead || self.ports.window(None) != Some(w) {
@@ -293,7 +327,7 @@ impl Core {
         self.card_left(other);
     }
 
-    fn card_left(&self, other: i64) {
+    pub(super) fn card_left(&self, other: i64) {
         // (In use again meanwhile: its own show is next.)
         if self.hosting() == Some(other) || self.requested_in(other).is_some() {
             return;
@@ -309,6 +343,15 @@ impl Core {
     /// there, then Swift's `then` called (the window closes). Not queued behind the session's own work. False: it
     /// doesn't host, close it now.
     pub(crate) fn window_closing(&self, window: i64, then: u64) -> bool {
+        // (On another Desktop than the one in use: what it shows there isn't shown any more.)
+        if self.live().contains(&window) {
+            let Some(c) = self.rc() else { return false };
+            self.exec.spawn(async move {
+                c.leaves_desk(window).await;
+                c.exec.command(Command::Done { then }).await;
+            });
+            return true;
+        }
         if self.hosting() != Some(window) || self.ports.engine_shown().is_none() {
             return false;
         }
@@ -328,6 +371,14 @@ impl Core {
         let card = self.elsewhere_in(window).map(|i| format!(", its card for {i} gone")).unwrap_or_default();
         self.note(format!("Margin's window {window} closed: its items stay open (parked){card}"));
         self.forget_elsewhere(Some(window), None);
+        // (On another Desktop, and not let go of there by its closing.)
+        let desk = self.desks.borrow().iter().find(|(_, h)| **h == window).map(|(n, _)| *n);
+        if let (Some(n), Some(c)) = (desk, self.rc()) {
+            self.desks.borrow_mut().remove(&n);
+            self.exec.spawn(async move {
+                c.engine(EngineOp::Leave, json!({ "desk": n })).await;
+            });
+        }
         self.minimized.borrow_mut().remove(&window);
         self.outside.borrow_mut().remove(&window);
         self.failed.borrow_mut().remove(&window);

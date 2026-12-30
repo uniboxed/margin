@@ -175,7 +175,7 @@ final class HostEngine {
     // it, and a page made ahead came out 74 points too wide after a few, 2026-12-24.)
     private(set) var placement = HostPlacement.zero {
         didSet {
-            if placement.display != oldValue.display { onDisplay(from: oldValue.display) }
+            if placement.display != oldValue.display { turning ? displaysChanged() : onDisplay(from: oldValue.display) }
             let was = oldValue.page, now = placement.page
             guard was != now, was.width > 0, was.height > 0 else { return }
             for h in hosts.values where h.phase == .parked {
@@ -185,6 +185,204 @@ final class HostEngine {
             }
         }
     }
+    // ---- what's in view on Margin's other Desktops ----
+    //
+    // Each of Margin's windows has a Desktop of its own (OwnDesktop `all`), and what it shows stays in view there. What's said
+    // here of what's shown is of one of them alone, the window's in use (`desk`): `visible`, `shown`, Margin's window, its page
+    // area. What the others show is kept as it was left, and is what's shown again as the person is back there (`turn`). Nothing
+    // is done to it meanwhile: it's never hidden, never put under Margin's base, never asked to the front.
+    private struct Stage {
+        var visible: [HostID: HostVisible], shown: HostID?, window: Int, placement: HostPlacement
+        var beside: Set<pid_t>, tucked: Set<pid_t>
+        var changed = false // one of its windows went, or is another one by now: its Margin window doesn't know yet
+    }
+    private(set) var desk = 0
+    private var stages: [Int: Stage] = [:]
+    private var turning = false // (`placement`: another page area by that, not a display that changed)
+    private var untold: Bool? // turned, and the session not on it yet (`tells`); true: with something to say
+    private var asksHere: [pid_t: Double] = [:] // browsers asked for a window for this Desktop, and when
+    private var forgotten: [Int] = [] // windows that were Margin's, their pages in others by now, till they're closed (`forget`)
+    var ownDesktops: (() -> [Int: UInt64])? // Margin's own Desktops, by number
+    var inUseThere: ((Int) -> Void)? // that window of Margin's is in use now, by what it shows, on another display
+    private var apart: Set<HostID> { stages.values.reduce(into: []) { $0.formUnion($1.visible.keys) } }
+    var pidsApart: Set<pid_t> { stages.isEmpty ? [] : Set(apart.compactMap { hosts[$0]?.pid }) }
+    private func stage(of id: HostID) -> Int? { stages.first { $0.value.visible[id] != nil }?.key }
+    private func placement(of h: Host) -> HostPlacement { stages.isEmpty ? placement : stage(of: h.id).flatMap { stages[$0]?.placement } ?? placement }
+    func isOwn(_ space: UInt64) -> Bool { space != 0 && (space == ownDesktop?() || ownDesktops?().values.contains(space) == true) }
+    // macOS moves all of a process's windows to another Desktop, or none (docs/PRIVATE-APIS.md). So one with windows in view on
+    // two of Margin's is kept to none of them: each stays where it is, and a new one comes up on the Desktop shown (0).
+    private func desks(of pid: pid_t) -> Set<Int> {
+        var its = Set(stages.filter { $0.value.visible.keys.contains { hosts[$0]?.pid == pid } }.keys)
+        if asksHere[pid].map({ sys.now() - $0 < 10 }) == true || visible.keys.contains(where: { hosts[$0]?.pid == pid }) { its.insert(desk) }
+        return its
+    }
+    private func home(of pid: pid_t, else other: Int? = nil) -> UInt64 {
+        let here = ownDesktop?() ?? 0
+        guard let all = ownDesktops?(), all.count > 1 else { return here }
+        let its = desks(of: pid)
+        return its.count > 1 ? 0 : (its.first ?? other).flatMap { all[$0] } ?? here
+    }
+    // A browser about to be asked for a window, which is to come up on this Desktop.
+    func comesUpHere(_ app: HostApp, _ still: () -> Bool) async {
+        guard let all = ownDesktops?(), all.count > 1, !(roams && app.pid == safari?.app.pid) else { return }
+        asksHere[app.pid] = sys.now()
+        let to = home(of: app.pid)
+        _ = sys.assign(app, to: to)
+        while to == 0, desktopAway, still(), sys.processRuns(pid: app.pid) { await sys.sleep(0.05) }
+        asksHere[app.pid] = sys.now()
+    }
+    // (The person went to another one just then, and it came up there: it can't be brought here alone.)
+    func cameUpHere(_ window: Int) -> Bool {
+        guard let all = ownDesktops?(), all.count > 1, let its = sys.spaces(window: window), !its.isEmpty, let here = all[desk], !its.contains(here) else { return true }
+        return !all.values.contains(where: its.contains)
+    }
+
+    // To another of Margin's Desktops, whose window is the one in use now.
+    func turn(to n: Int, marginWindow w: Int) async {
+        guard n != desk, !quitting else { return }
+        await returning?.value
+        await serial {
+            guard n != desk, !quitting else { return }
+            let t0 = sys.now(), was = desk
+            letGo()
+            (relaying, following, lately) = (nil, false, [:])
+            for task in [settling, parking, uncovering, commandWatch, overThere, agreeing] { task?.cancel() }
+            letThrough([])
+            letInFront(nil)
+            saysFull(false)
+            for h in visible.keys.compactMap({ hosts[$0] }) where h.leaves == nil && !h.inFull && inOwnFull(h) { h.inFull = true }
+            var left = Stage(visible: visible, shown: shown, window: marginWindow, placement: placement, beside: beside, tucked: tucked)
+            // (On every stage it's on every Desktop too: hidden, while its own isn't shown, as `onSpace` has it.)
+            var goes: Set<pid_t> = []
+            let starts = beside.filter { starting[$0] != nil }
+            if hides, sys.marksStages, desktopAway {
+                goes = beside.subtracting(pidsApart).filter { pids.contains($0) && starting[$0] == nil && sys.isHidden(pid: $0) == false }
+                left.tucked.formUnion(goes)
+                beside = starts
+                stays?()
+            }
+            let it = stages.removeValue(forKey: n)
+            if !visible.isEmpty { stages[was] = left }
+            turning = true
+            round = []
+            (desk, marginWindow) = (n, w)
+            visible = (it?.visible ?? [:]).filter { hosts[$0.key] != nil }
+            if let p = it?.placement { placement = p }
+            shown = it?.shown.flatMap { visible[$0] == nil ? nil : $0 } ?? visible.max { $0.value.z < $1.value.z }?.key
+            turning = false
+            (beside, tucked) = ((it?.beside ?? []).union(starts), it?.tucked ?? [])
+            (elsewhere, swiped, isHere, swipes, stageWatch) = (false, false, true, swipes + 1, stageWatch + 1)
+            (pickedAway, inPlace, leftTo, absent, unders, seconds, small, out) = (nil, nil, nil, [], [], [], [], [])
+            mends = (0, -10, -10)
+            strays.tries = 0
+            changedAt = sys.now()
+            let its = visible.keys.compactMap { hosts[$0] }
+            untold = its.isEmpty ? nil : it?.changed == true || its.count != it?.visible.count
+            staysPut()
+            for h in its { h.phase = .shown; comesHere(h) }
+            expects?(its.map(\.window))
+            if !goes.isEmpty { await hide(true, goes) }
+            if !hidden, case let back = Set(its.map(\.pid)).subtracting(tucked).filter({ sys.isHidden(pid: $0) == true }), !back.isEmpty { await hide(false, back) }
+            asleep.subtract(its.map(\.pid))
+            onSpace(here: !desktopAway)
+            count("turned to another of Margin's Desktops")
+            note("to Margin's window \(w) on another Desktop (\(n)): \(shown.map { "\($0) shown there" } ?? "nothing shown there"): \(ms(t0)) ms")
+        }
+        let since = changedAt
+        Task {
+            // (Come to by a swipe, macOS has made one of its apps the front one, its keys maybe with none of its windows here.)
+            for wait in [0.05, 0.25] {
+                await sys.sleep(wait)
+                guard desk == n, changedAt == since, !desktopAway else { continue }
+                if let f = inFront, visible.keys.contains(where: { hosts[$0]?.pid == f }) { await rekey(f) }
+            }
+            if desk == n { tells() }
+        }
+    }
+    // What's shown there said to its Margin window, once the session works on that one: as it asks for its place, or a moment later.
+    private func tells() {
+        guard let news = untold else { return }
+        untold = nil
+        if news { say(several: true) } else { look() }
+        // (Made again as the person went, its browser's toolbar in it, it came up on the other Desktop.)
+        for h in visible.keys.compactMap({ hosts[$0] }) where !cameUpHere(h.window) {
+            note("\(h.id): its window is on another of Margin's Desktops, with others in view there: not shown here")
+            h.phase = .parked
+            gone(h.id)
+            emit(.unshown(h.id))
+        }
+    }
+    // Whether Margin's Desktop in use is the one shown, after a change from one of Margin's own to another.
+    func spaceShown() {
+        guard !stages.isEmpty || desk != 0, marginWindow != 0, case let here = !desktopAway, here != isHere, !hidden, !quitting else { return }
+        onSpace(here: here)
+    }
+
+    // What's in view on another of Margin's Desktops isn't any more: its window has something else, or closes.
+    func leave(desk n: Int) async {
+        guard n != desk else { return await parkShown(why: "its Margin window left") }
+        await serial {
+            guard let it = stages.removeValue(forKey: n) else { return }
+            let its = it.visible.keys.sorted { $0.raw < $1.raw }.compactMap { hosts[$0] }
+            note("no longer in view on another Desktop (\(n)): \(its.map(\.id))")
+            for h in its { h.phase = .parked; emit(.parked(h.id)) }
+            // (Taken away by the person: its windows are where macOS put them.)
+            if let all = ownDesktops?(), !all.isEmpty, all[n] == nil { for h in its { comesHere(h) } }
+            if hides { tidyStages() }
+        }
+        restack?()
+    }
+    // Its Desktop is about to go: what lies on it goes to the other one's first, or macOS puts it on the one beside, the person's maybe.
+    func clears(_ n: Int, to next: Int) {
+        guard let all = ownDesktops?(), let space = all[n], let to = all[next], space != to else { return }
+        for app in apps where !(roams && app.pid == safari?.app.pid) {
+            guard (sys.serverWindows(pid: app.pid) ?? []).contains(where: { sys.spaces(window: $0.number)?.contains(space) == true }) else { continue }
+            let its = desks(of: app.pid).subtracting([n])
+            guard its.count < 2 else { note("\(app.bundleId): in view on two other Desktops: left on the one that goes"); continue }
+            _ = sys.assign(app, to: 0)
+            _ = sys.assign(app, to: its.first.flatMap { all[$0] } ?? to)
+        }
+    }
+    // Whether its window can be shown on that one: it's there, or comes, nothing in view on another one going along.
+    func comesAlong(_ id: HostID, to n: Int) -> Bool {
+        guard let h = hosts[id], let all = ownDesktops?(), all.count > 1, let space = all[n] else { return true }
+        if sys.spaces(window: h.window)?.contains(space) == true { return true }
+        return !(roams && h.ofSafari) && desks(of: h.pid).subtracting([n]).isEmpty
+    }
+    // No window of Margin's any more, and left where it is: its page is about to be in another one, and its copy closes it then.
+    func forget(_ id: HostID) async {
+        await serial {
+            guard let h = hosts[id] else { return }
+            note("\(id): its window \(h.window) let go of, on another Desktop: its page is to be in one here")
+            hosts[id] = nil
+            forgotten.append(h.window)
+            if visible[id] != nil { gone(id) } else { goneThere(id) }
+            forget(h)
+        }
+    }
+    // Out of what's in view on another Desktop: the rest of its split stays there.
+    private func goneThere(_ id: HostID) {
+        guard let n = stage(of: id), var it = stages[n] else { return }
+        it.visible[id] = nil
+        it.changed = true
+        if it.shown == id { it.shown = it.visible.max { $0.value.z < $1.value.z }?.key }
+        stages[n] = it.visible.isEmpty ? nil : it
+    }
+    // An app in front by a window in view on another of Margin's Desktops. With that one shown, on another display, its Margin window is the
+    // one in use. Else macOS goes there, and it's that by then. (Not one with a window here as well, its app's or its browser's: no Desktop
+    // changes for that, and it's as ever.)
+    private func worksThere(_ pid: pid_t, _ window: Int? = nil) -> Bool {
+        guard !stages.isEmpty, pidsApart.contains(pid) else { return false }
+        let first = window ?? sys.onScreenWindows()?.first { $0.pid == pid && $0.isWindow }?.number
+        if let first, let id = hosts.values.first(where: { $0.window == first })?.id, let n = stage(of: id), let w = stages[n]?.window, !isAway(w) {
+            // (This one not shown: they're on their way here from there, its app still the front one. Taken for the one in use, that one was again.)
+            if !desktopAway { inUseThere?(w) }
+            return true
+        }
+        guard window == nil, !visible.keys.contains(where: { hosts[$0]?.pid == pid }), let here = ownDesktops?()[desk] else { return false }
+        return !hosts.values.contains { $0.pid == pid && sys.spaces(window: $0.window)?.contains(here) == true }
+    }
+
     private(set) var quitting = false
     var launched: [pid_t: HostApp] = [:]
     var starting: [pid_t: HostID] = [:] // started, its window not found yet
@@ -521,7 +719,7 @@ final class HostEngine {
         h.bundle = { [sys] in sys.bundleURL(pid: pid) }
         h.original = byMargin ? nil : sys.bounds(window: found.number)
         if !byMargin, let space = ownDesktop?(), space != 0, let its = sys.spaces(window: found.number) {
-            if let from = from ?? its.first, from != space { h.cameFrom = from }
+            if let from = from ?? its.first, !isOwn(from) { h.cameFrom = from }
             if !its.contains(space) { staysHere(app) }
         }
         h.rect = rect
@@ -790,7 +988,7 @@ final class HostEngine {
             let above = min(h.card ? cardRoom(title(h)) : title(h), roomAbove(h, page) ?? .infinity)
             f = CGRect(x: page.minX - side - h.frame, y: page.minY - above, width: page.width + 2 * (side + h.frame), height: above + page.height + low + h.frame)
         }
-        let top = screenTop()
+        let top = screenTop(page)
         if f.minY < top { f = CGRect(x: f.minX, y: top, width: f.width, height: f.maxY - top) }
         return f.integral
     }
@@ -804,7 +1002,7 @@ final class HostEngine {
     // windows were up to 52 pt behind a divider, with 0.012 at most 10 and 2 frames of 108; filmed, 2026-12-24.)
     static let onScreen = 0.012
     private func reached(_ h: Host) -> CGRect {
-        let page = placement.page, t = sys.now()
+        let page = placement(of: h).page, t = sys.now()
         return Self.reached(h.rect ?? page, of: page, lately: (lately[h.id] ?? []).filter { t - $0.until < Self.onScreen }.map(\.pane))
     }
     // (`lately`: where the pane was in the last frames, the oldest first.)
@@ -838,9 +1036,9 @@ final class HostEngine {
     }
     // (macOS keeps a window's top below the menu bar's band. On its very line it may stand; asked for a point higher, it's put one
     // below it, and that point of Margin's ground was a light line over a page alone in the window.)
-    private func screenTop() -> CGFloat {
+    private func screenTop(_ page: CGRect) -> CGFloat {
         let all = sys.screens()
-        guard let s = all.first(where: { $0.all.intersects(placement.page) }) ?? all.first else { return 0 }
+        guard let s = all.first(where: { $0.all.intersects(page) }) ?? all.first else { return 0 }
         return s.all.minY + max(s.bar, 24)
     }
     func near(_ a: CGRect?, _ b: CGRect, _ by: CGFloat = 1) -> Bool {
@@ -1639,7 +1837,7 @@ final class HostEngine {
         turn += 1
         changedAt = sys.now()
         if case let its = asleep.intersection(items.map(\.host.pid)), !its.isEmpty { asleep.subtract(its); await hide(false, its) }
-        for i in items { (i.host.rect, i.host.role) = (i.rect, i.role) }
+        for i in items { (i.host.rect, i.host.role) = (i.rect, i.role); goneThere(i.host.id) }
         together(Set(items.map(\.host.id)))
         for i in items { comesHere(i.host) }
         mark(items.map(\.host), focused: focused)
@@ -1741,7 +1939,7 @@ final class HostEngine {
     // Its window on another Desktop than Margin's, dragged there in Mission Control, or left there by a Margin that crashed: on
     // Margin's again. (Its process is Margin's Desktop's already, and saying so again moves nothing: off it first.)
     private func comesHere(_ h: Host) {
-        guard let space = ownDesktop?(), space != 0, !beside.contains(h.pid), !(roams && h.ofSafari), let its = sys.spaces(window: h.window), let there = its.first,
+        guard let space = ownDesktop?(), space != 0, !beside.contains(h.pid), !(roams && h.ofSafari), !pidsApart.contains(h.pid), let its = sys.spaces(window: h.window), let there = its.first,
               !its.contains(space), sys.spaceType(there) == ManagedSpace.desktopType else { return }
         count("brought to Margin's Desktop")
         note("\(h.id): its window on another Desktop (\(there)): on Margin's again")
@@ -1816,7 +2014,7 @@ final class HostEngine {
         if hides, sys.policy(pid: pid) == .regular {
             // (Hidden as the active one, Stage Manager's empty stage makes the Finder active.)
             if isFront(pid) { await keysHome() }
-            await hide(true, [pid])
+            if !pidsApart.contains(pid) { await hide(true, [pid]) }
         }
         beside.remove(pid)
         stays?()
@@ -2113,12 +2311,12 @@ final class HostEngine {
     private var turn = 0
     private func toHide(than kept: Set<pid_t>) -> [pid_t] {
         let shown = Set(visible.keys.compactMap { hosts[$0]?.pid })
-        return Set(hosts.values.filter { opening[$0.id] == nil }.map(\.pid)).filter { !kept.contains($0) && staged($0) && (shown.contains($0) || sys.isHidden(pid: $0) != true) }
+        return Set(hosts.values.filter { opening[$0.id] == nil }.map(\.pid)).subtracting(pidsApart).filter { !kept.contains($0) && staged($0) && (shown.contains($0) || sys.isHidden(pid: $0) != true) }
     }
     // (The one that was in front last goes last: as it goes macOS makes the next one of its stage the front app, and with a page
     // shown each of a split's came over it in turn, 2026-12-24.)
     private func hideOthers(than kept: Set<pid_t>, _ still: () -> Bool = { true }) async {
-        let its = Set(hosts.values.filter { !kept.contains($0.pid) && staged($0.pid) && opening[$0.id] == nil && sys.isHidden(pid: $0.pid) == false }.map(\.pid))
+        let its = Set(hosts.values.filter { !kept.contains($0.pid) && staged($0.pid) && opening[$0.id] == nil && sys.isHidden(pid: $0.pid) == false }.map(\.pid)).subtracting(pidsApart)
         let last = its.max { (frontAt[$0] ?? -10, $0) < (frontAt[$1] ?? -10, $1) }
         func hides(_ some: Set<pid_t>) async {
             hiding.formUnion(some)
@@ -2165,7 +2363,7 @@ final class HostEngine {
     private var splits: [HostID: Set<HostID>] = [:]
     private func together(_ ids: Set<HostID>) {
         let ended = ids.compactMap { splits[$0] }.filter { $0 != ids }.reduce(into: Set()) { $0.formUnion($1) }
-        func onlyPart(_ id: HostID) -> Bool { if case .safariWindow(_, .pane)? = hosts[id]?.target { true } else { false } }
+        func onlyPart(_ id: HostID) -> Bool { if case .safariWindow(_, let role)? = hosts[id]?.target { role.isPart } else { false } }
         for id in ended { splits[id] = nil; if !ids.contains(id), !onlyPart(id) { hosts[id]?.rect = nil } }
         if ids.count > 1 { for id in ids { splits[id] = ids } }
         if !ended.isEmpty { placeParked() }
@@ -2734,6 +2932,7 @@ final class HostEngine {
         defer { if let held { Task { await releasePick(held) } } }
         take(p, rects)
         defer { placeParked() }
+        tells()
         guard shown != nil else { return true }
         return await serial {
             await arrive()
@@ -2858,7 +3057,7 @@ final class HostEngine {
             let wasShown = visible[id] != nil, front = sys.frontApp() == h.pid
             if wasShown { hostedClosed?(h.window) }
             hosts[id] = nil
-            if wasShown { gone(id) }
+            if wasShown { gone(id) } else { goneThere(id) }
             if front { if let s = shown, let next = hosts[s] { _ = await bring(next) } else { await keysHome() } }
             forget(h)
             emit(.closed(id))
@@ -2991,7 +3190,7 @@ final class HostEngine {
         if h.isPrivate { privateAt = sys.now() }
         hosts[h.id] = nil
         forget(h)
-        if visible[h.id] != nil { hostedClosed?(h.window); gone(h.id) }
+        if visible[h.id] != nil { hostedClosed?(h.window); gone(h.id) } else { goneThere(h.id) }
     }
 
     // ---- what the apps do by themselves ----
@@ -3008,7 +3207,7 @@ final class HostEngine {
             guard !following, h.phase == .shown, sys.now() > h.quiet, let b = sys.bounds(window: h.window), !near(b, h.asked ?? .zero) else { return }
             wake()
             if note == .resized || abs(b.width - (h.asked?.width ?? 0)) > 1 { h.sizing = sys.now() + 0.3 }
-            hostedWindow?(shownWindow) // (its hole with it)
+            if visible[h.id] != nil { hostedWindow?(shownWindow) } // (its hole with it)
             putBack(h)
         case .destroyed:
             wake()
@@ -3022,7 +3221,7 @@ final class HostEngine {
             look()
             lookSoon()
             for h in hosts.values where h.pid == pid && h.phase == .shown { readsButtons?(h.window) }
-            if note == .focused, let number { keysWent(to: number, of: pid) }
+            if note == .focused, let number, !hidden, !(isFront(pid) && worksThere(pid, number)) { keysWent(to: number, of: pid) }
         case .hidden: hid(pid)
         case .shown: unhid(pid)
         default: wake()
@@ -3050,7 +3249,8 @@ final class HostEngine {
             defer { if !Task.isCancelled { h.looking = nil } }
             repeat { await sys.sleep(0.15) } while !Task.isCancelled && (sys.buttonsDown || sys.now() < h.sizing)
             // (Not while another Desktop is shown: with the Dock up there macOS cuts it above that, and it's put right on the way back, `straighten`.)
-            guard !Task.isCancelled, hosts[h.id] === h, h.phase == .shown, !following, !desktopAway else { return }
+            let there = stage(of: h.id).flatMap { stages[$0]?.window }
+            guard !Task.isCancelled, hosts[h.id] === h, h.phase == .shown, !following, !isAway(there ?? marginWindow) else { return }
             let now = sys.now()
             var keeps = false
             if let b = sys.bounds(window: h.window), let a = h.asked, abs(b.width - a.width) > 1 || abs(b.height - a.height) > 1 {
@@ -3060,7 +3260,7 @@ final class HostEngine {
                 if let w = await h.ax.window(pid: h.pid, number: h.window), w.resizable != h.resizable { (h.resizable, h.kept) = (w.resizable, nil) }
             }
             count("put back")
-            await serial { guard h.phase == .shown else { return }; await place(h, keepsSize: keeps, exactly: true); if visible.count > 1 { hostedWindows?(shownList()) }; hostedWindow?(shownWindow) }
+            await serial { guard h.phase == .shown else { return }; await place(h, keepsSize: keeps, exactly: true); if there != nil { return }; if visible.count > 1 { hostedWindows?(shownList()) }; hostedWindow?(shownWindow) }
         }
     }
     func windowZoomed(_ window: Int) { hosts.values.first { $0.window == window }?.zoomedAt = sys.now() }
@@ -3124,6 +3324,7 @@ final class HostEngine {
     // Its new window where its last one was.
     func comesIn(_ h: Host) async {
         await serial {
+            if let n = stage(of: h.id) { stages[n]?.changed = true; await place(h); return await readButtons(h) }
             guard h.phase == .shown || visible[h.id] != nil else { await place(h); return }
             await place(h)
             await readButtons(h)
@@ -3184,7 +3385,7 @@ final class HostEngine {
     func showAll() async {
         guard hidden else { return }
         let seen = Set(visible.keys.compactMap { hosts[$0]?.pid }), mine = hidings
-        await serial { stand(seen); await hide(false, seen) }
+        await serial { stand(seen); await hide(false, seen.union(pidsApart)) }
         guard mine == hidings else { return } // (hidden again meanwhile: that comes after this one, and it stays so)
         (hidden, shownAt) = (false, sys.now())
         wakeSleepers()
@@ -3193,7 +3394,7 @@ final class HostEngine {
         await returning?.value
         _ = await serial { await placeAll(visible.keys.compactMap { hosts[$0] }) } // (there already, unless macOS moved one as it came back)
         let asides = hides ? pids.filter(staged) : []
-        asleep = pids.subtracting(seen).subtracting(asides)
+        asleep = pids.subtracting(seen).subtracting(asides).subtracting(pidsApart)
         await wake()
         restack?()
         look()
@@ -3230,6 +3431,7 @@ final class HostEngine {
         // `inPlaceOf`, and two side by side while another Desktop is shown, `onSpace`.)
         guard !hidden, !quitting, !switching, !parted, sys.now() - max(shownAt, changedAt, hidAt) > 1 else { return }
         let its = hosts.values.filter { $0.pid == pid && visible[$0.id] != nil }
+        if its.isEmpty, pidsApart.contains(pid) { return } // (in view on another Desktop: out of hiding as that's the one in use, `turn`)
         guard !its.isEmpty else { // (out of sight: out of hiding there, or as it's picked. Never one kept hidden there, nor Safari, which starts so.)
             if !(hides && staged(pid)), hosts.values.contains(where: { $0.pid == pid && !$0.ofSafari }) { asleep.insert(pid) }
             return
@@ -3346,6 +3548,7 @@ final class HostEngine {
             if goAway.contains(pid), sys.now() - hidAt > 0.7 { alone = hosts.values.first { $0.pid == pid && !$0.isPage }?.id; unhides?() }
             return
         }
+        if worksThere(pid) { return }
         // (One of the shown app's other windows just minimized by its yellow button, the pointer still on it: Stage Manager's
         // doing, before it has another app's windows in, `ownGone`.)
         if pid != own, !pids.contains(pid), let id = shown, let h = hosts[id], minimized(seconds, within: 1) {
@@ -3378,14 +3581,6 @@ final class HostEngine {
            sys.now() - (openedOutside[pid] ?? -10) < 2 || sys.now() - changedAt > 1 && sys.commandKey(within: 0.5) {
             let known = openedOutside.removeValue(forKey: pid) != nil
             if known || !turnsPast(h) { onTurn?(h.id) }
-        }
-        // (Shown behind a new window of Margin's, small over it (⌘N), and picked by its Dock icon or ⌘Tab: what shows it is in use
-        // again. In front by itself, or by Margin's own doing: that window stays in use.)
-        if !held, seen, inUse?() == false, let h = visible.keys.compactMap({ hosts[$0] }).first(where: { $0.pid == pid }),
-           sys.now() - (openedOutside[pid] ?? -10) < 2 || sys.now() - max(changedAt, fronted[pid] ?? -10) > 1 && sys.commandKey(within: 0.5) {
-            openedOutside[pid] = nil
-            note("\(h.id): picked, shown behind a new window of Margin's: that window in use again")
-            onTurn?(h.id)
         }
         // (One still starting that nobody waits for any more: what was picked since has the keys. Its window isn't held yet.)
         if !held, !seen, let id = starting[pid], hosts[id] == nil, opening[id]?.picks == 0, !switching, sys.now() - (openedOutside[pid] ?? -10) > 2 { Task { await afterLoss() }; return }
@@ -3423,7 +3618,7 @@ final class HostEngine {
     private var leftTo: pid_t?
     // What Margin holds out of sight: never the window with the keys, wherever in its app's order. (A page made ready ahead came
     // before the small window in front on another display, and ⌘W there closed Margin's tab, 2026-12-25.)
-    var unseen: Set<Int> { Set(hosts.values.filter { visible[$0.id] == nil }.map(\.window) + leaving.compactMap(\.window) + (safari?.others ?? []) + popupsAway) }
+    var unseen: Set<Int> { Set(hosts.values.filter { visible[$0.id] == nil && stage(of: $0.id) == nil }.map(\.window) + leaving.compactMap(\.window) + (safari?.others ?? []) + popupsAway + forgotten) }
     private func worksBeside(_ pid: pid_t, gone: Int? = nil) -> Bool {
         guard let list = sys.onScreenWindows() else { return false }
         let base = list.first { $0.number == marginWindow }?.bounds ?? .null, mine = Set(hosts.values.map(\.window)), at = sys.pointer(), unseen = unseen
@@ -3559,7 +3754,7 @@ final class HostEngine {
         if !back.isEmpty { Task { await raisePopups(back); look() } }
     }
     func look() {
-        guard !hidden else { return }
+        guard !hidden, untold == nil else { return }
         let list = sys.onScreenWindows()
         if let list { sortWindows(list); looksForUnasked(list) }
         let seen = visible.keys.compactMap { hosts[$0] }.filter { !inOwnFull($0) } // (on its way there it was raised over Margin's, again and again)
@@ -3699,6 +3894,8 @@ final class HostEngine {
         }
         pollSafari()
         keepsRecord()
+        forgotten.removeAll { sys.bounds(window: $0) == nil }
+        asksHere = asksHere.filter { sys.now() - $0.value < 10 }
         if !leaving.isEmpty { closeLeaving() }
         if !asleep.isEmpty { Task { await wake() } }
         look()
@@ -3953,7 +4150,8 @@ final class HostEngine {
     // came up on the person's Desktop if they had gone there meanwhile, 2026-12-23.)
     func staysHere(_ app: HostApp) {
         // (Not while it's to be on every one, `beside`: this took that off it again. `StageStay` puts it here after.)
-        func say() { if !beside.contains(app.pid), !(roams && app.pid == safari?.app.pid), let space = ownDesktop?(), space != 0 { _ = sys.assign(app, to: space) } }
+        let first = desk
+        func say() { if !beside.contains(app.pid), !(roams && app.pid == safari?.app.pid), case let space = home(of: app.pid, else: first), space != 0 { _ = sys.assign(app, to: space) } }
         say()
         Task {
             for wait in [0.05, 0.05, 0.1, 0.2, 0.4, 0.7, 1.5, 3] {
@@ -3975,7 +4173,7 @@ final class HostEngine {
     // (Not `forGood`: the caller's to `free` it, if this says so.)
     @discardableResult private func goesHome(_ app: HostApp, _ from: UInt64?, forGood: Bool = true) -> Bool {
         let own = ownDesktop?() ?? 0
-        let to = [from, own == 0 ? nil : homeDesktop?()].compactMap { $0 }.first { $0 != 0 && $0 != own && sys.spaceExists($0) != false && sys.spaceType($0) == ManagedSpace.desktopType }
+        let to = [from, own == 0 ? nil : homeDesktop?()].compactMap { $0 }.first { $0 != 0 && !isOwn($0) && sys.spaceExists($0) != false && sys.spaceType($0) == ManagedSpace.desktopType }
         if let to { _ = sys.assign(app, to: to) }
         guard to != nil || own != 0 else { return false }
         if forGood { Task { await sys.sleep(0.3); free(app) } }
@@ -3987,8 +4185,9 @@ final class HostEngine {
         return (hosts.values.map(\.app) + launched.values + (safari.map { [$0.app] } ?? [])).filter { seen.insert($0.pid).inserted }
     }
     // Another Desktop shown than Margin's. (On every Desktop, by the person's own choice in the Dock: never.)
-    var desktopAway: Bool {
-        guard let its = sys.spaces(window: marginWindow), let first = its.first, let shown = sys.currentSpace(onDisplayOf: first) else { return false }
+    var desktopAway: Bool { isAway(marginWindow) }
+    private func isAway(_ window: Int) -> Bool {
+        guard let its = sys.spaces(window: window), let first = its.first, let shown = sys.currentSpace(onDisplayOf: first) else { return false }
         return !its.contains(shown)
     }
     var hasWindow: ((pid_t) -> Void)?
@@ -3996,7 +4195,7 @@ final class HostEngine {
     var itsApps: Set<pid_t> { pids.union(launched.keys).union(leftOver) } // (with those that have no window here, or none any more)
     // What Margin's base stays over: every window it holds, the ones on their way out or opened only to wake a profile, and
     // any other of its Safari's.
-    var heldWindows: [Int] { hosts.values.map(\.window) + leaving.compactMap(\.window) + (woken?.windows.map(\.number) ?? []) + (safari?.others ?? []) + popupsAway + hosts.values.flatMap(\.over) }
+    var heldWindows: [Int] { hosts.values.map(\.window) + leaving.compactMap(\.window) + (woken?.windows.map(\.number) ?? []) + (safari?.others ?? []) + popupsAway + forgotten + hosts.values.flatMap(\.over) }
     func readShown() -> String {
         let c = counts.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")
         let its = visible.keys.compactMap { hosts[$0] }.map { "\($0.window) \($0.id) in \(r($0.asked)), at \(r(sys.bounds(window: $0.window)))" }.joined(separator: "; ")

@@ -91,6 +91,31 @@ anything fails, Margin opens on the Desktop shown.
 - **Taken away by the person** in Mission Control: Margin goes on where macOS put its windows, and makes a new one the next
   time its first window opens.
 
+### Another window: another Desktop
+
+⌘N and ⇧⌘N open a window over the whole display on a Desktop of its own, made right after the one in use as the first one was, and
+shown (`OwnDesktop.more`, `decisions/2026-12-30-a-desktop-per-window.md`). The person goes from one to the other as between any
+Desktops, or by ⌘`. Each keeps in view what it shows, live, whichever is shown.
+
+- **Its number** (`MarginWindowController.desk`, `OwnDesktop.all`; `at`: the one in use). Margin's own windows are each put on theirs
+  (`homes`); as all of Margin comes back from hiding they're kept together until the one in use is there (`gathers`, `spreads`).
+- **The engine is on one at a time** (`HostEngine` `desk`, "what's in view on Margin's other Desktops"). What it says is shown is that
+  one's; the others' are kept as they were left (`Stage`), and nothing is done to them: not hidden, not put under the base, not asked
+  to the front. The session turns it as another window comes in front (`turn`, margin-core `session/desks.rs`), and then no window is
+  opened, hidden or placed.
+- **An app or a page is in one window only.** Asked for in another one, it goes there, and the one that had it has its card until it's
+  in front again.
+- **One browser in two windows.** macOS moves all of a process's windows to a Desktop, or none (`docs/PRIVATE-APIS.md`, row 56). So a
+  browser with pages in view on two is kept to neither: each window stays where it is, and a new one comes up on the Desktop
+  shown (`home`, `comesUpHere`). Safari's pages are tabs of one window a profile, so a second Margin window has another Safari
+  window for its own (`#pane4`, `#pane8` …), closed a minute after its last page left it. A page asked for in the other window goes
+  there with its tab, live. A page with a browser window to itself (Chrome's, Edge's) that can't come along gets a new one round it
+  there, and the old one is closed (`forget`).
+- **Closed**: what it showed is put away first, what lies on its Desktop goes to the next one's, and that one is shown as the Desktop
+  goes, under a cover (`leavesDesktop`, `clears`). Taken away in Mission Control: its window goes to the one in use, with its card.
+- **None to be had** (macOS has room for 16, or doesn't make one in time): the new window is on the Desktop in use, over the one
+  there, as with several windows before. A line in it says so when there's no room.
+
 If Margin ends without its quit, a second process of the same program gives the Dock back (`DockKeeper`, no window: it's
 given `--gives-the-dock-back` and Margin's pid). The next start goes by the record Margin keeps of what it holds (`hosted.json`,
 `HostEngine.recover`): the apps Margin had started are its own again, out of sight until they're picked, its pages stay in the

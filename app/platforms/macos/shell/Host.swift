@@ -71,7 +71,9 @@ nonisolated enum HostTarget: Hashable, Sendable {
 // Which of a profile's Safari windows: its main one (one per profile, as before), its card, or a split's pane.
 nonisolated enum SafariRole: Hashable, Sendable, CustomStringConvertible {
     case main, card
-    case pane(Int) // 1...3
+    case pane(Int) // 1...3, beside its main one; 4 and on for a Margin window on another Desktop (margin-core session/desks.rs)
+    // Only ever a split's part: never one a whole page is shown in.
+    var isPart: Bool { if case .pane(let n) = self { n % 4 != 0 } else { false } }
     // In the host's id: nothing for main (its id, markers, routes and logs as before), else `#card`, `#pane1`...
     var suffix: String {
         switch self {
@@ -84,7 +86,7 @@ nonisolated enum SafariRole: Hashable, Sendable, CustomStringConvertible {
     // From an id's suffix (`card`, `pane2`); nil: not a role.
     init?(suffix s: Substring) {
         if s == "card" { self = .card; return }
-        if s.hasPrefix("pane"), let n = Int(s.dropFirst(4)), (1...3).contains(n) { self = .pane(n); return }
+        if s.hasPrefix("pane"), let n = UInt8(s.dropFirst(4)).map(Int.init), n > 0 { self = .pane(n); return }
         return nil
     }
 }
@@ -185,6 +187,7 @@ nonisolated enum HostEvent: Equatable, Sendable {
     // The person's own open of its app (the Dock, Spotlight, ⌘-Tab…), its window parked: Margin in front with its item
     // (host/gone.rs `to_margin`; margin-core session/outside.rs `bring_forward`).
     case broughtForward(HostID)
+    case unshown(HostID) // parked with nothing in its place: its window is on another Desktop, and can't be brought here alone
     case quitByUser(HostID) // the app quit, not by Margin
     case windowClosed(HostID) // its window went, its app still running
     case closed(HostID)

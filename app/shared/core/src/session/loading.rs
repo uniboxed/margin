@@ -9,6 +9,7 @@ use super::target::Target;
 use super::unicode::{GRAPHEME_EXTEND, has};
 use super::{Core, Field, SAFARI_BUNDLE, host_id};
 use crate::browsers;
+use crate::hosted_browser::Role;
 
 /// Whether `text` starts with `prefix` (ASCII) as Swift's `hasPrefix` sees it: as whole characters.
 pub(crate) fn has_prefix_characters(text: &str, prefix: &str) -> bool {
@@ -82,7 +83,7 @@ impl Core {
     fn card_loading_step(&self, host: Option<&str>) -> bool {
         let mut s = self.state.borrow_mut();
         match host {
-            Some(h) if host_id::safari_role(h) == crate::hosted_browser::Role::Card => {
+            Some(h) if host_id::safari_role(h) == Role::Card => {
                 s.card_loading = Some(h.to_string());
                 true
             }
@@ -162,7 +163,12 @@ impl Core {
     /// one loads before its copy has said which window it is.
     pub(crate) fn copy_loading(&self, browser: &str, profile: &str, window: Option<i64>, tabs: &[i64]) {
         let Some(window) = window else { return };
-        if browsers::tabbed(browser) && self.safari_window(profile, crate::hosted_browser::Role::Main) != Some(window) {
+        let whole = |s: &super::State| {
+            s.safari_windows
+                .iter()
+                .any(|((p, r), id)| p == profile && *id == window && *r != Role::Card && !super::desks::beside_only(*r))
+        };
+        if browsers::tabbed(browser) && !self.read(whole) {
             return;
         }
         let key = (profile.to_string(), window);

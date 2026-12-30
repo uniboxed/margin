@@ -509,23 +509,7 @@ impl Core {
         if self.margin_page(id).is_none() {
             self.edit(Field::Shown, |s| s.shown.remove(&id)); // (Margin's own page shown there: still the one shown)
         }
-        let there = || self.ports.window(Some(id)).is_some();
-        if there() {
-            self.ports.set_hosted(id, None);
-        }
-        if there() {
-            self.ports.clear_cover(id);
-        }
-        // (Hosting off before the loader's words go: words cleared on a card still loading draw "Opening…" for a frame.)
-        if there() {
-            self.ports.window_set_hosting(id, false);
-        }
-        if there() {
-            self.ports.set_loading(id, None, None);
-        }
-        if there() {
-            self.showing(id, None, None, Pace::Usual);
-        }
+        self.shows_launcher(id);
         self.refresh_loading();
     }
 

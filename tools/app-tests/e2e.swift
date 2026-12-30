@@ -196,6 +196,11 @@ final class Runner: NSObject, NSApplicationDelegate {
         print(failures == 0 ? "all \(passed) private window checks passed" : "\(failures) private window checks failed")
         exit(failures == 0 ? 0 : 1)
       }
+      if env["MARGIN_E2E_ONLY"] == "desks" {
+        await desksScenario()
+        print(failures == 0 ? "all \(passed) Desktop checks passed" : "\(failures) Desktop checks failed")
+        exit(failures == 0 ? 0 : 1)
+      }
       if env["MARGIN_E2E_ONLY"] == "link" {
         await linkScenario()
         print(failures == 0 ? "all \(passed) link checks passed" : "\(failures) link checks failed")
@@ -230,6 +235,7 @@ final class Runner: NSObject, NSApplicationDelegate {
       await glueScenario() // e2e-glue.swift
       await glueResumeScenario()
       await gluePrivateScenario()
+      await desksScenario() // e2e-desks.swift
       await glueSplitScenario() // e2e-split.swift
       await resilienceScenario() // e2e-resilience.swift
       await themesScenario() // e2e-themes.swift

@@ -280,6 +280,7 @@ impl Core {
             self.settle_hosting();
             return false;
         };
+        self.takes(w, &[item.to_string()], &[target.id()]).await;
         let placement = super::page_area::placement_json(&placement, token);
         // (A new app's open that's waiting for its window is given up as soon as another item is picked in this
         // window, or its window closed: the engine asks `open_wanted`. An app's: the person's own window it finds is
@@ -617,6 +618,7 @@ impl Core {
                 payload.insert("url".into(), json!(url));
             }
         }
+        // (A window of a Margin window's own, on another Desktop than the profile's main one, the same: desks.rs.)
         if let Role::Pane(_) = role {
             let key = (p.to_string(), role);
             let (address, item) = {

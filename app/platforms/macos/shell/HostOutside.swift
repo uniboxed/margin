@@ -61,17 +61,17 @@ extension HostEngine {
         while sys.now() < until, !quitting, sys.processRuns(pid: pid), let app = sys.app(pid: pid), !isMargins(pid, app.bundleId) {
             // (A helper with no Dock icon: nobody opened that.)
             if starts, sys.policy(pid: pid) == .accessory { break }
-            guard let own = ownDesktop?(), own != 0 else { break }
+            guard let own = ownShown ?? ownDesktop?(), own != 0 else { break }
             let its = (sys.serverWindows(pid: pid) ?? []).filter { $0.isWindow && sys.orderedIn(window: $0.number) == true }
                 .map { (window: $0, on: Set(sys.spaces(window: $0.number) ?? [])) }.filter { !$0.on.isEmpty }
-            let here = its.contains { $0.on == [own] }, others = its.filter { !$0.on.contains(own) }
+            let here = its.contains { $0.on == [own] }, others = its.filter { !$0.on.contains(where: isOwn) }
             // (On every Desktop, by the person's choice.)
             if its.contains(where: { $0.on.count > 1 }) { break }
             if to == 0 {
                 guard ownShown != nil else { break }
                 // Where its other windows are, all on one Desktop; none: the one the person was on.
                 let there = Set(others.flatMap(\.on)), one = there.first ?? homeDesktop?() ?? 0
-                guard there.count < 2, one != 0, one != own, sys.spaceExists(one) != false, sys.spaceType(one) == ManagedSpace.desktopType else { break }
+                guard there.count < 2, one != 0, !isOwn(one), sys.spaceExists(one) != false, sys.spaceType(one) == ManagedSpace.desktopType else { break }
                 if !here, !there.isEmpty {
                     if !byPerson { break }
                     to = one // (there already: only to go to)

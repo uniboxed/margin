@@ -82,10 +82,12 @@ func windowedTests() {
     typealias Space = DesktopCalls.Space
     func space(_ id: UInt64, _ isDesktop: Bool = true) -> Space { Space(id: id, isDesktop: isDesktop, uuid: "\(id)") }
     let row = DesktopCalls.Display(name: "main", current: 9, spaces: [space(1), space(4), space(9), space(18, false), space(7)])
-    check("own Desktop: back to the one the person was on last", row.home(last: 7, beside: 9, own: 9) == 7 && row.home(last: 1, beside: 9, own: 9) == 1)
-    check("own Desktop: that one gone, or never one: the one beside it", row.home(last: 55, beside: 9, own: 9) == 4 && row.home(last: 18, beside: 9, own: 9) == 4 && row.home(last: 9, beside: 9, own: 9) == 4)
-    check("own Desktop: none before it: the next one", DesktopCalls.Display(name: "main", current: 9, spaces: [space(9), space(18, false), space(7)]).home(last: 0, beside: 9, own: 9) == 7)
-    check("own Desktop: no other: none", DesktopCalls.Display(name: "main", current: 9, spaces: [space(9)]).home(last: 0, beside: 9, own: 9) == nil)
+    check("own Desktop: back to the one the person was on last", row.home(last: 7, beside: 9, own: [9]) == 7 && row.home(last: 1, beside: 9, own: [9]) == 1)
+    check("own Desktop: that one gone, or never one: the one beside it", row.home(last: 55, beside: 9, own: [9]) == 4 && row.home(last: 18, beside: 9, own: [9]) == 4 && row.home(last: 9, beside: 9, own: [9]) == 4)
+    check("own Desktop: none before it: the next one", DesktopCalls.Display(name: "main", current: 9, spaces: [space(9), space(18, false), space(7)]).home(last: 0, beside: 9, own: [9]) == 7)
+    check("own Desktops, several: back to none of them", row.home(last: 4, beside: 9, own: [4, 9]) == 1 && row.home(last: 7, beside: 4, own: [4, 9, 7]) == 1
+          && DesktopCalls.Display(name: "main", current: 9, spaces: [space(9), space(4)]).home(last: 4, beside: 9, own: [4, 9]) == nil)
+    check("own Desktop: no other: none", DesktopCalls.Display(name: "main", current: 9, spaces: [space(9)]).home(last: 0, beside: 9, own: [9]) == nil)
 
     // Mission Control's row on 27.3, closed and opened: a button's place is its middle's there, before that its corner's.
     let closed = DesktopCalls.Plate(name: "Desktop 2", row: CGRect(x: 0, y: 34, width: 1710, height: 73.5), button: CGRect(x: 900, y: 44, width: 166, height: 127))

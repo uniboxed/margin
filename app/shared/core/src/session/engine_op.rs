@@ -29,6 +29,13 @@ operations! {
     Show = "show",
     /// `{ why }`: the shown window put out of sight.
     ParkShown = "parkShown",
+    /// `{ window }`: to that Margin window's Desktop: what's shown there is what's shown from here on, what was stays in view
+    /// on its own.
+    Turn = "turn",
+    /// `{ window }`: what's in view in a Margin window on another Desktop isn't shown there any more.
+    Leave = "leave",
+    /// `{ host }`: its window isn't Margin's any more, where it is: the same page comes in another one.
+    Forget = "forget",
     /// `{ host }`: its window (an app Margin started: the app) closed.
     Close = "close",
     /// `{ main, mainRect, extras: [{ target, role, rect }], focused, placement, window, space }` →

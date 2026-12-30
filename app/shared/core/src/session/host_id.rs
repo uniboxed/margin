@@ -4,14 +4,14 @@
 use crate::browsers::{self, Browser, Pages};
 use crate::hosted_browser::Role;
 
-/// A role's suffix in an id (`card`, `pane1`…`pane3`, after the last `#`); None: not a role.
+/// A role's suffix in an id (`card`, `pane1`…, after the last `#`); None: not a role.
 fn role_of(suffix: &str) -> Option<Role> {
     if suffix == "card" {
         return Some(Role::Card);
     }
     // (Swift's `Int(_:)`: ASCII digits, an optional sign, within an Int64.)
     let n: i64 = suffix.strip_prefix("pane")?.parse().ok()?;
-    (1..=3).contains(&n).then_some(Role::Pane(n as u8))
+    u8::try_from(n).ok().filter(|n| *n > 0).map(Role::Pane)
 }
 
 /// What a host's id says after its browser's prefix (`chrome:`): an app's id has none.
@@ -92,7 +92,8 @@ mod tests {
             ("safari:s-default#card", "safari:p8010#card", Role::Card),
             ("safari:s-default#pane1", "safari:p8010#pane1", Role::Pane(1)),
             ("safari:s-default#pane3", "safari:p8010#pane3", Role::Pane(3)),
-            ("safari:s-default#pane4", "safari:p3333", Role::Main),
+            ("safari:s-default#pane4", "safari:p8010#pane4", Role::Pane(4)),
+            ("safari:s-default#pane0", "safari:p3329", Role::Main),
             ("safari:s-default#pane+2", "safari:p8010#pane2", Role::Pane(2)),
             ("safari:s-default#pane02", "safari:p8010#pane2", Role::Pane(2)),
             ("safari:s-default#pane", "safari:p2097", Role::Main),

@@ -21,6 +21,9 @@ use crate::data::profiles::DEFAULT_PROFILE;
 use crate::hosted_browser::Role;
 use crate::page::Pace;
 
+/// How long (s) a Margin window's own Safari window on another Desktop stays with no page in it.
+const OWN_EMPTY: f64 = 60.0;
+
 /// The engine's events the session acts on, by the names the platform gives them; the others (opened, shown, failed,
 /// promoted…) are the engine's own business.
 pub const KINDS: &[&str] =
@@ -96,7 +99,11 @@ impl Core {
         let panes: Vec<(String, Role)> = self.read(|s| {
             s.safari_windows
                 .keys()
-                .filter(|(p, r)| matches!(r, Role::Pane(_)) && HostTarget::Safari(p.clone(), Role::Main).id() == host)
+                .filter(|(p, r)| {
+                    matches!(r, Role::Pane(_))
+                        && !super::desks::of_another_desk(*r)
+                        && HostTarget::Safari(p.clone(), Role::Main).id() == host
+                })
                 .cloned()
                 .collect()
         });
@@ -150,6 +157,7 @@ impl Core {
         }
         self.made_pages_gone(|i| items.iter().any(|g| g == i));
         self.card_host_gone(host);
+        self.live_ended();
         self.refresh_loading();
     }
 
@@ -308,7 +316,10 @@ impl Core {
         self.exec.enqueue(async move {
             let id = HostTarget::Safari(profile.clone(), role).id();
             let in_use =
-                c.read(|s| s.layouts.values().any(|l| l.items().any(|i| s.open.get(i).is_some_and(|o| o.host == id))));
+                c.read(|s| {
+                    let its = |i: &str| s.open.get(i).is_some_and(|o| o.host == id);
+                    s.shown.values().any(|i| its(i)) || s.layouts.values().any(|l| l.items().any(its))
+                });
             let role_name = role_name(role);
             if in_use {
                 if with_main {
@@ -398,7 +409,8 @@ impl Core {
     /// - that no split of the library needs (`panes_needed`: its split closed or broken up, or its pages closed): given
     ///   back at once (`close_pane_window`: its copy closes it, its tabs with it);
     /// - that a split still needs: timed from the first check that finds it so, and given back once unused for
-    ///   `pane_idle` (15 minutes), so going back to that split soon finds it as it was.
+    ///   `pane_idle` (15 minutes), so going back to that split soon finds it as it was;
+    /// - of a Margin window's own on another Desktop (desks.rs), with no page in it: after `OWN_EMPTY`.
     ///
     /// An item of one given back, shown again, opens its page in the window it's shown in. One in a layout again starts
     /// over; one gone is forgotten. Margin's own windows are never counted.
@@ -414,6 +426,7 @@ impl Core {
                 .layouts
                 .values()
                 .flat_map(|l| l.items())
+                .chain(s.shown.values().map(String::as_str))
                 .filter_map(|i| s.open.get(i).map(|o| o.host.clone()))
                 .collect();
             let panes: Vec<(String, Role)> =
@@ -429,11 +442,14 @@ impl Core {
                 // split broken up left in it, as long as one a split needs, that page as it was meanwhile.)
                 let spare = ahead && k.1 == Role::Pane(1);
                 let ready = spare && !self.read(|s| s.open.values().any(|o| o.host == id));
-                if ready || used.contains(&id) {
+                // (A Margin window's own, desks.rs: as long as a page is open in it. Shown in the main one, each goes there.)
+                let own = super::desks::of_another_desk(k.1);
+                let holds = own && self.read(|s| s.open.values().any(|o| o.host == id));
+                if ready || used.contains(&id) || holds && !super::desks::beside_only(k.1) {
                     since.remove(k);
                     continue;
                 }
-                if !needed.contains(k) && !spare {
+                if !needed.contains(k) && !spare && !own {
                     since.remove(k);
                     unneeded.push(k.clone());
                     continue;
@@ -442,7 +458,8 @@ impl Core {
                     since.insert(k.clone(), now);
                     continue;
                 };
-                if now - t < idle {
+                // (With nothing in it: its page can still be on the way to it.)
+                if now - t < if own && !holds { idle.min(OWN_EMPTY) } else { idle } {
                     continue;
                 }
                 since.remove(k);
@@ -455,11 +472,13 @@ impl Core {
             self.close_pane_window(&profile, role);
         }
         for (profile, role) in closing {
-            self.note(format!(
-                "Safari window of {profile}'s {} unused for {} minutes: closed",
-                role_name(role),
-                (idle / 60.0) as i64
-            ));
+            let own = super::desks::of_another_desk(role);
+            let how = if own {
+                "no page in it any more".into()
+            } else {
+                format!("unused for {} minutes", (idle / 60.0) as i64)
+            };
+            self.note(format!("Safari window of {profile}'s {} {how}: closed", role_name(role)));
             self.close_pane_window(&profile, role);
         }
     }

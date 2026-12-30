@@ -90,8 +90,6 @@ export type Host = {
   readonly windowId: number | null,
   readonly tabId?: number | null,
   readonly mode?: 'fullscreen' | 'windowed' | 'inpage',
-  /** Margin.app's: a new window, smaller than the display, nothing picked in it yet. */
-  readonly smallWindow?: boolean,
   readonly focused?: boolean,
   readonly inNewTab?: boolean,
   readonly briefAsked?: boolean,

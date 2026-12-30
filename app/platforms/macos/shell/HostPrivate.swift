@@ -205,6 +205,7 @@ extension HostEngine {
                 if bare, let near { lateAt[pid] = near }
                 return nil
             }
+            await comesUpHere(app) { !givenUp() || kept }
             let page = rect ?? placement.page, at = page.width > 0 ? page.integral : nil // where it's to be
             func tooLate() -> Outcome { noWindow(pid, .window, "\(b.name)'s copy didn't say in time that its page has a window") }
             if kept {
@@ -269,6 +270,10 @@ extension HostEngine {
                 number = await comes(besides: there, near: near)
             }
             guard let number else { return quitting ? .failed(given.step, given.why) : noWindow(pid, .window, "no new private window of \(b.name)'s was known") }
+            guard cameUpHere(number) else {
+                _ = await ax.close(pid: pid, window: number)
+                return .failed(given.step, given.why)
+            }
             if let address, await !privateDoor.enters(address, pid, window: number) {
                 _ = await ax.close(pid: pid, window: number)
                 return .failed(.privateAddress, "the private window didn't accept an address")

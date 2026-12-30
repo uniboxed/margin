@@ -76,7 +76,7 @@ final class HostRig {
         newest += 1
         let mine = newest, p = Pick(), target = target(name)
         named[target.id] = target
-        Task { p.result = await engine.open(app: target, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: world.current, takeOutside: takeOutside, wanted: { self.newest == mine }) }
+        Task { p.result = await engine.open(app: target, in: placement, marginWindow: margin.base, marginSpace: world.current, takeOutside: takeOutside, wanted: { self.newest == mine }) }
         return p
     }
     @discardableResult func open(_ name: String, takeOutside: Bool = false) -> HostResult { ends(pick(name, takeOutside: takeOutside)) }
@@ -102,7 +102,7 @@ final class HostRig {
         let got: [HostID: HostResult] = hostRun { [self] in
             let extras = zip(targets, items).dropFirst().map { HostExtra(target: $0, role: $1.role, rect: $1.rect ?? placement.page) }
             let got = await engine.setLayout(main: targets[0], mainRect: items[0].rect, extras: extras, focused: focused.map(id) ?? targets[0].id, in: placement,
-                                             marginWindow: FakeHostWorld.marginWindow, marginSpace: world.current, wanted: { self.newest == mine })
+                                             marginWindow: margin.base, marginSpace: world.current, wanted: { self.newest == mine })
             await world.sleep(Self.moment)
             return got
         } ?? [:]

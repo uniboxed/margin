@@ -80,7 +80,29 @@ final class HostedMargin {
       self?.made.onFrontApp?(pid)
       self?.apps.bringToFront(pid == FakeHostWorld.own ? ProcessInfo.processInfo.processIdentifier : pid)
     }
+    // Its windows on Desktops of their own (`open` with a `desk`), OwnDesktop's part and macOS's: the window in use has the person
+    // on its Desktop a moment later; one that closes takes its Desktop along, what lies there on the next one's first.
+    engine.ownDesktop = { [weak engine] in world.marginDesks.count > 1 ? world.marginDesks[engine?.desk ?? 0] ?? 0 : 0 }
+    engine.ownDesktops = { world.marginDesks.count > 1 ? world.marginDesks : [:] }
+    world.onSpace = { [weak engine] in engine?.spaceShown() }
+    let used = made.onKey, closed = made.onClosed
+    made.onKey = { [weak self] id in
+      used?(id)
+      world.after(0.05) { [weak self] in
+        guard let self, let c = made.controllers.first(where: { $0.id == id }), made.front === c, let space = world.marginDesks[c.desk], world.current != space else { return }
+        world.personSwipes(to: space)
+      }
+    }
+    made.onClosed = { [weak self] id, quitting in
+      closed?(id, quitting)
+      guard let self, let n = deskOf.removeValue(forKey: id), n != 0, !deskOf.values.contains(n), let next = made.front?.desk else { return }
+      engine.clears(n, to: next)
+      bases.removeAll { $0 == world.marginBases[n] }
+      world.marginGoes(n)
+      if let space = world.marginDesks[next], world.current != space { world.personSwipes(to: space) }
+    }
   }
+  private var deskOf: [Int: Int] = [:]
 
   // The stand-in copy linked as Safari's default profile's, `windows` its own already; the windows it opens and closes are
   // opened and closed in the window manager too.
@@ -113,30 +135,34 @@ final class HostedMargin {
     return await until(5, { self.shell.isLinked("safari:s-default") })
   }
 
-  // One of Margin's windows, its base and its panel in the window manager too. (`from`, `palette`, `new`, `private`: as ⌘N's and
-  // ⇧⌘N's are opened.)
-  func open(from: Int? = nil, palette: Bool = false, new: Bool = false, private isPrivate: Bool = false, _ set: (inout MarginWindowController.Options) -> Void = { _ in }) -> MarginWindowController {
+  // One of Margin's windows, its base and its panel in the window manager too. (`from`, `palette`, `private`, and a `desk` of its own,
+  // which is shown then: as ⌘N's and ⇧⌘N's are opened.)
+  func open(from: Int? = nil, palette: Bool = false, private isPrivate: Bool = false, desk: Int = 0, _ set: (inout MarginWindowController.Options) -> Void = { _ in }) -> MarginWindowController {
     var o = MarginWindowController.Options()
     (o.front, o.frame) = (made.options.front, Self.frame)
     set(&o)
-    let c = made.open(o, from: from, palette: palette, new: new, private: isPrivate), world = world
+    let c = made.open(o, from: from, palette: palette, private: isPrivate, desk: desk), world = world
     c.hostedBounds = { world.bounds(window: $0) }
     c.hostedPid = { world.wins[$0]?.pid }
     c.appActive = { world.front == FakeHostWorld.own }
     let base = c.window.windowNumber
     bases.append(base)
+    deskOf[c.id] = desk
+    let space = world.marginDesks[desk] ?? world.marginDesk(desk, base: base)
     for (n, layer) in [(base, 0), (c.panel.windowNumber, 1)] {
-      var w = FakeHostWorld.Win(pid: FakeHostWorld.own, spaces: [FakeHostWorld.marginSpace], frame: Self.frame)
+      var w = FakeHostWorld.Win(pid: FakeHostWorld.own, spaces: [space], frame: Self.frame)
       (w.layer, w.canFullScreen) = (layer, false)
       world.wins[n] = w
     }
     for n in [FakeHostWorld.marginWindow, FakeHostWorld.marginPanel] { world.wins[n] = nil }
     (world.main[FakeHostWorld.own], world.focused[FakeHostWorld.own]) = (base, c.panel.windowNumber)
+    if desk != 0 { world.personSwipes(to: space) }
     return c
   }
   // Its base right under what's shown, over everything else it holds (MarginWindowController `stand`; a harness orders no
   // real window).
   private func stands() {
+    guard world.wins[base] != nil else { return } // (one the app opened by itself: not in the window manager)
     let held = world.order().filter(engine.heldWindows.contains), shown = engine.visible.keys.compactMap { engine.hosts[$0]?.window }
     if let last = held.last(where: shown.contains) { world.puts(base, under: last) } else if let first = held.first { world.puts(base, over: first) }
   }
@@ -430,49 +456,6 @@ func glueScenario() async {
     check("closed while it hosts nothing: closed at once, nothing held", plainCloses && closeHolds.count == 1)
     plain.window.close()
     _ = await until(2) { plain.isClosed }
-  }
-
-  // ---- ⌘N with another window there: a small one to see, over the display once something's shown in it (2026-12-30) ----
-  do {
-    var small = MarginWindowController.Options()
-    (small.front, small.frame) = (made.options.front, CGRect(x: HostedMargin.frame.minX + 80, y: HostedMargin.frame.minY + 60, width: 900, height: 620))
-    func opens() async -> MarginWindowController? {
-      let w = made.open(small, from: c.id, palette: true, new: true)
-      w.visible = { true }
-      return await until(15) { w.isReady } ? w : nil // (a test's is never revealed)
-    }
-    func third(_ w: MarginWindowController, is name: String) async -> Bool {
-      await waitJS(w.webView, "return document.querySelectorAll('.margin-sidebar .window-controls button')[2]?.getAttribute('aria-label') === '\(name)'")
-    }
-    guard let w = await opens() else { return check("⌘N: its page drawn", false) }
-    let layer = w.panel.contentView?.layer
-    check("⌘N: a small window, round, with a shadow, nothing of its own behind it; nothing hosted in it", w.isNew && w.panel.frame.size == CGSize(width: 900, height: 620)
-            && (layer?.cornerRadius ?? 0) > 0 && layer?.masksToBounds == true && w.panel.hasShadow && !w.window.isOpaque && w.panel.backgroundColor == .clear && w.pageState == .empty && w.hole == nil,
-          "\(w.isNew) \(w.panel.frame) \(layer?.cornerRadius ?? -1) \(w.panel.hasShadow) \(w.window.isOpaque) \(w.pageState)")
-    check("... its command bar open in it", await waitJS(w.webView, "return document.activeElement?.closest?.('[m-panel=\"palette\"], .palette') != null || !!document.querySelector('[m-input=\"palette\"]')"))
-    let named = await third(w, is: "Enter Full Screen")
-    check("... its page told it's small: its third button makes it large", named && w.pushed.contains { $0.contains(#""smallWindow""#) && $0.contains("true") })
-    await pressWindowButton(w, 2, number: 8301)
-    let grown = await until(3) { !w.isNew && !w.isGrowing }
-    let whole = await third(w, is: "Enter Full Page")
-    check("... pressed: over the display as every window of Margin's, its corners and its shadow gone, its page told", grown && whole && layer?.cornerRadius == 0 && layer?.masksToBounds == false
-            && !w.panel.hasShadow && w.window.isOpaque && w.panel.backgroundColor == .windowBackgroundColor, "\(grown) \(whole) \(layer?.cornerRadius ?? -1) \(w.panel.hasShadow)")
-    w.window.close()
-    // Something shown in it: large by itself.
-    if let other = await opens() {
-      let before = other.isNew
-      other.setHosting(true)
-      check("... something shown in one: over the display by itself", before && !other.isNew)
-      other.setHosting(false)
-      other.window.close()
-    }
-    // Nothing picked in it: ⌘W closes it, no other.
-    if let last = await opens() {
-      let open = made.controllers.count
-      last.run(.closeTab)
-      let gone = await until(2) { last.isClosed }
-      check("... nothing picked in it: Close Tab (⌘W) closes it, no other", gone && made.controllers.count == open - 1 && !c.isClosed, "\(gone) \(made.controllers.count) of \(open)")
-    }
   }
   let pickMark = c.pageStates.count
 
@@ -1104,33 +1087,6 @@ func glueScenario() async {
         paletteClosed && keysBack && c.keyLets == letsBefore + 1 && !c.hasKeys && !c.panel.allowKey && !c.panel.canBecomeKey && c.activations.count == paletteMargin
           && c.handBacks.last == calcPid && world.keys == calcWindow && c.panel.ignoresMouseEvents,
         "closed \(paletteClosed) hand-backs \(c.handBacks.suffix(2)) lets \(c.keyLets - letsBefore) has \(c.hasKeys) allow \(c.panel.allowKey) Margin active \(c.activations.suffix(2)) keys \(String(describing: world.keys)) ignoring \(c.panel.ignoresMouseEvents)")
-  // ---- ⌘N with the app shown: a small window over it, that one's app live behind it (2026-12-30) ----
-  do {
-    var small = MarginWindowController.Options()
-    (small.front, small.frame) = (made.options.front, CGRect(x: HostedMargin.frame.minX + 80, y: HostedMargin.frame.minY + 60, width: 900, height: 620))
-    let w = made.open(small, from: c.id, palette: true, new: true)
-    w.visible = { true }
-    _ = await until(15) { w.isReady }
-    made.uses(w)
-    let field = await until(5) { w.pageWantsKeyboard }
-    check("⌘N over a hosted app: the new one in use, its command bar's field with the keys; the app shown behind it as it was", field && made.front === w && w.isNew && w.hasKeys
-            && c.hosted == calcWindow && c.pageState == .shown && shell.hosted?.hostingWindow == c.id, "\(field) \(w.hasKeys) \(String(describing: c.hosted)) \(c.pageState)")
-    let behind = await until(2) { made.isBehindNew(c) && c.panelScene == nil && c.behindScene != nil }
-    check("... presses on its sidebar are macOS's to give, its app's window stays put all the same", behind)
-    let hands = c.handBacks.count + w.handBacks.count, asks = w.homeAsks
-    key(w.panel, "\u{1b}", code: 53)
-    let home = await until(3) { !w.pageWantsKeyboard && w.homeAsks > asks }
-    check("... Escape: the keys are Margin's from then on, never the app's behind it", home && c.handBacks.count + w.handBacks.count == hands && w.isNew && !w.hasKeys, "\(home) \(c.handBacks.suffix(2)) \(w.handBacks)")
-    // The app behind it the front one still, its own key pressed: ⌘W is the new one's.
-    await h.front(calcPid)
-    let open = made.controllers.count
-    shell.runAppKey(.closeTab)
-    let gone = await until(3) { w.isClosed }
-    check("... ⌘W with the app behind it in front: the new window closed, that app's item open as before", gone && made.controllers.count == open - 1 && !c.isClosed && c.hosted == calcWindow, "\(gone) \(shell.hostedKeysRun.suffix(2))")
-    made.uses(c)
-    let back = await until(2) { made.front === c && c.panelScene != nil && c.behindScene == nil }
-    check("... and the one behind it is in use again", back && c.pageState == .shown)
-  }
   // The WebKit bridge receives a tool request before the menu's focus release.
   // Simulate that order without pressing any real toolbar button.
   let beforeTool = c.keysGivenBack
@@ -1901,7 +1857,7 @@ func glueResumeScenario() async {
 }
 
 // A private window of Margin's own (⇧⌘N; app/shared/core/src/session/private_window.rs): the real shell, core, page and window, its
-// browser's copy played (fake-extension.mts `privately`). It opens as ⌘N's does, dark and nameless, in the theme of the one it
+// browser's copy played (fake-extension.mts `privately`). It opens as ⌘N's does, on a Desktop of its own, dark and nameless, in the theme of the one it
 // came from; its page may ask what the core's list has and nothing else, always as itself; each page picked in it is a window
 // its browser's copy made, tucked under Margin's look as any page's; it closes after them. Margin not let in there: the
 // browser's own whole window in it.
@@ -1929,7 +1885,7 @@ func gluePrivateScenario() async {
   } else { check("no Margin window open, File › New Private Window: one opens", false) }
   _ = await until(3) { made.controllers.isEmpty }
 
-  // ---- over a normal one that shows an app: as ⌘N's ----
+  // ---- from a normal one that shows an app, on a Desktop of its own: as ⌘N's ----
   let c = h.open()
   c.visible = { true }
   guard await until(15, { c.isReady }) else { return check("Margin's window's page drawn", false) }
@@ -1940,11 +1896,14 @@ func gluePrivateScenario() async {
   let textEdit = HostTarget.app("com.apple.TextEdit").id
   guard await until(10, { engine.shown == textEdit && c.pageState == .shown }) else { return check("an app shown in the normal window", false, "\(session.done.suffix(4))") }
   await session.idle()
-  let p = h.open(from: c.id, palette: true, new: true, private: true) { $0.frame = CGRect(x: HostedMargin.frame.minX + 80, y: HostedMargin.frame.minY + 60, width: 1000, height: 700) }
+  let p = h.open(from: c.id, palette: true, private: true, desk: 1)
   p.visible = { true }
   guard await until(15, { p.isReady }) else { return check("its page drawn", false) }
   made.uses(p)
-  check("a small window over the one in use, as ⌘N's, the app behind it as it was", p.isNew && p.panel.hasShadow && p.pageState == .empty && c.pageState == .shown && engine.shown == textEdit, "\(p.isNew) \(p.pageState) \(c.pageState)")
+  let apart = await until(5) { engine.desk == 1 && engine.shown == nil }
+  check("on a Desktop of its own, all of it, as ⌘N's; the app the other one shows in view on that one still", apart && p.window.frame.size == c.window.frame.size && p.pageState == .empty && c.pageState == .shown
+        && engine.pidsApart == [h.pid(textEdit)] && world.spaces(window: h.window(textEdit)) == [FakeHostWorld.marginSpace] && world.orderedIn(window: h.window(textEdit)) == true,
+        "desk \(engine.desk) \(p.pageState) \(c.pageState) \(engine.pidsApart) \(world.spaces(window: h.window(textEdit)) ?? [])")
   check("... its command bar open in it", await waitJS(p.webView, "return !!document.querySelector('[m-input=\"palette\"]')"))
   check("... called Private Window, to VoiceOver too", p.window.title == "Private Window" && p.panel.accessibilityTitle() == "Private Window", "\(p.window.title) \(p.panel.accessibilityTitle() ?? "none")")
   let themed = await waitJS(p.webView, "return !!document.querySelector('.pixel')")
@@ -1979,7 +1938,7 @@ func gluePrivateScenario() async {
   let one = fake.first("privateMade", since: since)?["item"] as? String ?? "", popup = h.popups[one] ?? 0
   let host = engine.hosts.values.first { $0.window == popup }
   check("a page picked in it: a window asked of its browser's copy for that page alone, at that address", asked?["url"] as? String == "https://secret.example/" && num(asked?["width"]) ?? 0 > 0, "\(asked ?? [:])")
-  check("... in that window of Margin's, which lies over the display from then on, never in the one its page named", !p.isNew && p.hosted == popup && c.hosted != popup && session.shown[p.id] == one && session.shown[c.id] != one, "\(p.isNew) \(String(describing: p.hosted)) \(popup) \(session.shown)")
+  check("... in that window of Margin's, on its Desktop, never in the one its page named", world.spaces(window: popup) == world.marginDesks[1].map { [$0] } && p.hosted == popup && c.hosted != popup && session.shown[p.id] == one && session.shown[c.id] != one, "\(world.spaces(window: popup) ?? []) \(String(describing: p.hosted)) \(popup) \(session.shown)")
   check("... its title bar tucked above the page area, as any page's", host.map { h.rests($0.id, over: p.window.pageRect ?? .zero) } == true && world.keys == popup, "\(host.map { h.bounds($0.id) } ?? .null) \(p.window.pageRect ?? .null) keys \(String(describing: world.keys))")
   let page: JSONObject = ["type": "privatePage", "id": one, "windowId": 901, "tabId": 1901, "url": "https://secret.example/", "title": "Secret Page", "icon": "", "loading": false, "audible": false, "muted": false, "back": true, "forward": false]
   fake.tell(["do": "send", "id": "S", "msg": ["k": "push", "windowId": 901, "msg": page] as JSONObject])
@@ -2065,7 +2024,7 @@ func gluePrivateScenario() async {
   guard await h.links(fake, first: false, privately: false) else { return check("the copy linked again", false) }
   var whole = 0
   h.door.picks = { whole = world.newWindow(of: world.pid(FakeHostWorld.safari), HostedMargin.copysWindow) }
-  let w = h.open(from: c.id, private: true)
+  let w = h.open(from: c.id, private: true, desk: 1)
   w.visible = { true }
   guard await until(15, { w.isReady }) else { return check("another one's page drawn", false) }
   made.uses(w)

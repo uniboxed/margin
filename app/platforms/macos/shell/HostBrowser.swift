@@ -130,6 +130,7 @@ extension HostEngine {
                 let t = sys.now()
                 while sys.isHidden(pid: pid) == true, sys.now() - t < options.unhideWait { await sys.sleep(0.01) }
             }
+            await comesUpHere(app) { !givenUp() }
             let there = Set((sys.serverWindows(pid: pid) ?? []).map(\.number))
             guard let made = await requestBrowserWindow?(profile, its.item, role, o.ahead && o.picks == 0) else {
                 return givenUp() ? .failed(given.step, given.why) : noWindow(pid, .link, "\(name)'s extension wasn't asked for a window (no link)")
@@ -141,9 +142,9 @@ extension HostEngine {
                 number = newWindow(pid, besides: made.there ? startWindows[pid] ?? [] : there, near: made.bounds, exactly: made.there && made.bounds != nil && sys.now() - t2 < 0.5)
                 if number == nil { await sys.sleep(options.every) }
             }
-            guard let number else {
+            guard let number, cameUpHere(number) else {
                 emit(.releasedSafariWindow(profile, .main, made.id))
-                leaving.append(Leaving(profile: profile, copy: made.id, pid: pid, window: nil))
+                leaving.append(Leaving(profile: profile, copy: made.id, pid: pid, window: number))
                 closeLeaving()
                 return quitting ? .failed(given.step, given.why) : noWindow(pid, .window, "no new \(name) window within \(Int(options.windowWait)) s")
             }

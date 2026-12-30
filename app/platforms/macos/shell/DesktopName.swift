@@ -327,7 +327,8 @@ nonisolated final class SlideAlong: @unchecked Sendable {
 }
 
 final class DesktopName {
-    private let own: OwnDesktop
+    private let own: OwnDesktop.One
+    var n: Int { own.n } // (its Desktop's number)
     private let sentry: NSPanel
     private lazy var cover = Cover()
     private var notes: [(from: NotificationCenter, NSObjectProtocol)] = []
@@ -361,7 +362,7 @@ final class DesktopName {
         return p
     }
 
-    init(_ own: OwnDesktop) {
+    init(_ own: OwnDesktop.One) {
         self.own = own
         // (Over the band at the top and what else is Margin's: it's told as unseen when something covers it too.)
         let edge = NSScreen.screens.first?.frame ?? .zero
@@ -377,8 +378,21 @@ final class DesktopName {
                  (spaces, spaces.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.follows() } })]
         stands()
     }
+    // Its Desktop is gone, the window that had it closed: no name any more.
+    func goes() {
+        spaces += 1
+        isGone = true
+        pace?.invalidate()
+        pace = nil
+        along.shuts()
+        sentry.orderOut(nil)
+        cover.everywhere(false)
+        cover.leaves()
+    }
+    private var isGone = false
     // (Both on the Desktop shown, a moment after that has come.)
     private func stands() {
+        guard !isGone else { return }
         sentry.orderFrontRegardless()
         own.looks()
         sideways = 0

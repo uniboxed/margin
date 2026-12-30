@@ -694,30 +694,26 @@ fn a_new_private_window_and_a_new_window_from_one() {
 }
 
 #[test]
-fn opened_small_over_another_it_grows_at_its_first_page_and_has_the_keys_before() {
+fn opened_on_a_desktop_of_its_own_it_has_the_keys_and_each_window_keeps_what_it_shows() {
     let (s, world, _lib) = world("chrome");
-    world.new_windows.borrow_mut().push(2);
+    world.desks.borrow_mut().insert(2, 1);
     opened(&s, &world, 2, Some(1));
-    // (Nothing in it: the one behind hosts still, and stays as it is; the keys are the new one's.)
     input(&s, &world, json!({ "type": "windowFocused", "window": 2 }));
-    assert_eq!((s.core().hosting(), s.core().key_window()), (Some(1), Some(2)));
+    assert_eq!((s.core().hosting(), s.core().key_window()), (None, Some(2)), "nothing in it yet");
     let push = s.core().run_key("palette", false);
     assert_eq!(push["window"], json!(2), "{push}");
-    assert_eq!(*world.new_windows.borrow(), [2], "small until something's picked in it");
     open(&s, &world, 2, URL, 41);
-    assert!(world.new_windows.borrow().is_empty());
     assert_eq!((s.core().hosting(), s.core().key_window()), (Some(2), Some(2)));
-    // Back to the normal one, and to this one again: each shows its own.
-    world.windows.borrow_mut().swap(0, 1);
-    input(&s, &world, json!({ "type": "windowFocused", "window": 1 }));
-    input(&s, &world, json!({ "type": "library", "request": { "type": "activateTab", "item": "t-a", "windowId": 1 } }));
-    assert_eq!(
-        (s.core().shown_in(1).as_deref(), s.core().elsewhere_in(2).as_deref()),
-        (Some("t-a"), Some("private-1"))
-    );
-    world.windows.borrow_mut().swap(0, 1);
-    input(&s, &world, json!({ "type": "windowFocused", "window": 2 }));
-    assert_eq!(s.core().shown_in(2).as_deref(), Some("private-1"), "{:?}", s.done());
+    assert_eq!((s.core().shown_in(1).as_deref(), s.core().elsewhere_in(1)), (Some("t-a"), None), "{:?}", s.done());
+    // Back to the normal one, and to this one again: each as it was, nothing opened or put away.
+    for (front, its) in [(1, "t-a"), (2, "private-1")] {
+        world.windows.borrow_mut().swap(0, 1);
+        let seen = input(&s, &world, json!({ "type": "windowFocused", "window": front }));
+        assert_eq!(kinds(&seen).first().map(String::as_str), Some("engine turn"), "{:?}", kinds(&seen));
+        assert!(!kinds(&seen).iter().any(|k| ["engine open", "engine show", "engine parkShown"].contains(&k.as_str())));
+        assert_eq!((s.core().shown_in(front).as_deref(), s.core().hosting()), (Some(its), Some(front)));
+        assert_eq!((s.core().elsewhere_in(1), s.core().elsewhere_in(2)), (None, None));
+    }
 }
 
 #[test]

@@ -124,7 +124,7 @@ private func hostIdLogTests() {
           && logged("safari:" + String(repeating: "z", count: 300)) == "safari:p8205", logged("safari:Work"))
     check("host id logged: a role after the number; a suffix that isn't a role is the profile's",
           logged("safari:Work#card") == "safari:p4872#card" && logged("safari:Work#pane1") == "safari:p4872#pane1" && logged("safari:a#b") == "safari:p3883"
-          && logged("safari:Work#pane4") == "safari:" + logged("safari:Work#pane4").dropFirst(7) && logged("safari:Work#pane4") != "safari:p4872#pane4", logged("safari:a#b"))
+          && logged("safari:Work#pane4") == "safari:p4872#pane4" && logged("safari:Work#pane0") != "safari:p4872#pane0" && !logged("safari:Work#pane0").contains("#"), logged("safari:a#b"))
 }
 
 // ---- the ground's holes (MarginWindowController.subtract, groundHoles): zero-size and touching rects ----

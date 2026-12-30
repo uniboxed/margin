@@ -184,6 +184,12 @@ struct World {
     // (The wall clock past its start, 1_800_000_000 s: auto-archive's tests move it with `now`.)
     wall_after: Cell<f64>,
     windows: RefCell<Vec<i64>>, // (the front one first)
+    // (Margin's windows on Desktops of their own, by window: not there, 0; the hosts that can't come to a window's, and what
+    // the engine shows on the Desktops it isn't on now.)
+    desks: RefCell<BTreeMap<i64, i64>>,
+    stuck: RefCell<Vec<(String, i64)>>,
+    desk: Cell<i64>,
+    shown_on: RefCell<BTreeMap<i64, String>>,
     core: RefCell<Weak<Core>>,
     reentries: Cell<u32>,
     ports: RefCell<Vec<String>>,
@@ -224,7 +230,6 @@ struct World {
     // (Margin's windows not in full screen, with no page area while hosting or at their launcher; the engine's
     // full-screen read out of sight and its Space; Margin the active app.)
     no_hosted_place: RefCell<Vec<i64>>,
-    new_windows: RefCell<Vec<i64>>, // (opened over another one, nothing picked in them yet)
     no_idle_place: RefCell<Vec<i64>>,
     out_of_sight: Cell<bool>,
     inactive: Cell<bool>,
@@ -243,14 +248,18 @@ struct World {
 }
 
 impl World {
-    /// A new window with something to show in it lies over the display from then on (MarginWindowController `grow`).
-    fn grows(&self, window: i64, shows: bool) {
-        if shows {
-            self.new_windows.borrow_mut().retain(|w| *w != window);
-        }
-    }
     fn act(&self, v: Value) {
         self.acts.borrow_mut().push(v);
+    }
+
+    /// The engine on `window`'s Desktop: what it shows there is what it shows.
+    fn turned(&self, window: i64) {
+        let to = self.desks.borrow().get(&window).copied().unwrap_or(0);
+        let its = self.shown_on.borrow_mut().remove(&to);
+        if let Some(was) = self.shown.replace(its) {
+            self.shown_on.borrow_mut().insert(self.desk.get(), was);
+        }
+        self.desk.set(to);
     }
 
     /// The session called back into (a state read and edit, an answer no task waits for), as each port and the
@@ -295,6 +304,14 @@ impl Ports for Reentrant {
     fn window_ids(&self) -> Vec<i64> {
         self.reenter("windowIds");
         self.0.windows.borrow().clone()
+    }
+    fn desk(&self, window: i64) -> i64 {
+        self.reenter("desk");
+        self.0.desks.borrow().get(&window).copied().unwrap_or(0)
+    }
+    fn comes_along(&self, host: &str, window: i64) -> bool {
+        self.reenter("comesAlong");
+        !self.0.stuck.borrow().iter().any(|(h, w)| h == host && *w == window)
     }
     fn engine_shown(&self) -> Option<String> {
         self.reenter("engineShown");
@@ -350,7 +367,6 @@ impl Ports for Reentrant {
     }
     fn set_showing(&self, window: i64, label: Option<&str>, app: Option<&str>, pace: Pace) {
         self.reenter("setShowing");
-        self.0.grows(window, label.is_some());
         let pace = match pace {
             Pace::Quick => "quick",
             Pace::Usual => "usual",
@@ -364,7 +380,6 @@ impl Ports for Reentrant {
     }
     fn set_margin_page(&self, window: i64, page: Option<&str>) {
         self.reenter("setMarginPage");
-        self.0.grows(window, page.is_some());
         self.0.act(json!(["setMarginPage", window, page]));
     }
     fn push(&self, window: i64, json: &str) {
@@ -373,7 +388,6 @@ impl Ports for Reentrant {
     }
     fn set_loading(&self, window: i64, label: Option<&str>, app: Option<&str>) {
         self.reenter("setLoading");
-        self.0.grows(window, label.is_some());
         self.0.act(json!(["setLoading", window, label, app]));
     }
     fn set_pane_loading(&self, window: i64, item: Option<&str>, label: Option<&str>, app: Option<&str>) {
@@ -394,12 +408,10 @@ impl Ports for Reentrant {
     }
     fn set_elsewhere(&self, window: i64, label: Option<&str>, app: Option<&str>, picture: Option<&str>) {
         self.reenter("setElsewhere");
-        self.0.grows(window, label.is_some());
         self.0.act(json!(["setElsewhere", window, label, app, picture]));
     }
     fn set_minimized(&self, window: i64, label: Option<&str>, app: Option<&str>, restorable: bool) {
         self.reenter("setMinimized");
-        self.0.grows(window, label.is_some());
         self.0.act(json!(["setMinimized", window, label, app, restorable]));
     }
     fn front_window(&self, window: i64) {
@@ -408,12 +420,10 @@ impl Ports for Reentrant {
     }
     fn set_outside(&self, window: i64, label: Option<&str>, app: Option<&str>, why: Option<&str>) {
         self.reenter("setOutside");
-        self.0.grows(window, label.is_some());
         self.0.act(json!(["setOutside", window, label, app, why]));
     }
     fn set_failed(&self, window: i64, label: Option<&str>, app: Option<&str>, why: Option<&str>) {
         self.reenter("setFailed");
-        self.0.grows(window, label.is_some());
         self.0.act(json!(["setFailed", window, label, app, why]));
     }
     fn set_startup_stuck(&self, window: i64, why: Option<&str>) {
@@ -431,10 +441,6 @@ impl Ports for Reentrant {
     fn has_idle_placement(&self, window: i64) -> bool {
         self.reenter("hasIdlePlacement");
         !self.0.no_idle_place.borrow().contains(&window)
-    }
-    fn window_is_new(&self, window: i64) -> bool {
-        self.reenter("windowIsNew");
-        self.0.new_windows.borrow().contains(&window)
     }
     fn prepares_out_of_sight(&self) -> bool {
         self.reenter("preparesOutOfSight");
@@ -548,7 +554,6 @@ impl Ports for Reentrant {
     }
     fn window_set_hosting(&self, window: i64, on: bool) {
         self.reenter("setHosting");
-        self.0.grows(window, on);
         self.0.act(json!(["setHosting", window, on]));
     }
     fn set_hosted(&self, window: i64, number: Option<i64>) {
@@ -1030,6 +1035,8 @@ mod pip_tests;
 #[path = "routing_tests.rs"]
 mod routing_tests;
 
+#[path = "desks_tests.rs"]
+mod desks_tests;
 #[path = "events_tests.rs"]
 mod events_tests;
 #[path = "failed_tests.rs"]

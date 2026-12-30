@@ -85,7 +85,7 @@ extension Shell {
         let desktop = windows.desktop // (none in a harness: the Dock, the menu bar and the Desktops there are the person's)
         desktop?.ours = { [weak engine] pid in pid == ProcessInfo.processInfo.processIdentifier || engine?.pids.contains(pid) == true }
         windows.heldWindows = { [weak engine] in engine?.heldWindows ?? [] }
-        desktop?.home = { [weak windows] in windows?.covering?.window.screen.map { ScreenGeometry.appKitRect($0.frame) } }
+        desktop?.home = { [weak windows] in windows?.front?.window.screen.map { ScreenGeometry.appKitRect($0.frame) } }
         windows.secondWindows = { [weak engine] in engine?.seconds ?? [] }
         windows.smallWindows = { [weak engine] in engine?.small ?? [] }
         windows.standsWith = { [weak engine] n in engine?.standsWith(n) }
@@ -98,7 +98,7 @@ extension Shell {
         }
         engine.stays = { [weak engine, weak desktop, weak windows] in
             guard let engine, let desktop else { return }
-            desktop.stage.update(engine.marked, base: windows?.covering?.window.windowNumber)
+            desktop.stage.update(engine.marked, base: engine.marginWindow != 0 ? engine.marginWindow : windows?.front?.window.windowNumber)
             desktop.swipe?.listen(engine.hearsSwipes, on: desktop.home() ?? .null, keys: { let b = engine.besides; return DesktopKey.now(left: b.left, right: b.right) }())
         }
         if let desktop {
@@ -113,8 +113,9 @@ extension Shell {
         windows.landed = { [weak engine] in engine?.landed() != false }
         windows.hasLanded = { [weak engine] in engine?.look() }
         windows.overviewOver = { [weak engine] in engine?.overviewOver() }
-        engine.fills = { [weak windows] in for c in windows?.controllers ?? [] { c.empty($0) } }
-        engine.fulls = { [weak windows] in for c in windows?.controllers ?? [] { c.full($0) } }
+        // (Those of the Desktop in use: another one's panes stay as they were left.)
+        engine.fills = { [weak windows, weak engine] in for c in windows?.controllers ?? [] where c.desk == engine?.desk { c.empty($0) } }
+        engine.fulls = { [weak windows, weak engine] in for c in windows?.controllers ?? [] where c.desk == engine?.desk { c.full($0) } }
         engine.pageRadius = { [weak windows] in // (its lower corners; the upper ones are square under Margin's toolbar)
             guard let r = windows?.front?.layout?.radii, r.count == 4 else { return 0 }
             return CGFloat(min(r[2], r[3]))
@@ -130,15 +131,9 @@ extension Shell {
             return nil
         }
         engine.itemOpen = { [weak self] item in self?.hosted.map { $0.open[item] != nil } ?? true }
-        // (With a new one in use, small over the one all this is shown in: that one is in use again.)
-        let shows = { [weak self, weak windows] () -> MarginWindowController? in
-            guard let f = windows?.front, f.isNew, let n = self?.hosted?.hostingWindow, let w = windows?.controllers.first(where: { $0.id == n }) else { return windows?.front }
-            windows?.uses(w)
-            return w
-        }
-        engine.onTurn = { [weak self] id in if let w = shows() { self?.hosted?.pressedHost(id, in: w, fronted: true) } }
+        engine.onTurn = { [weak self] id in if let w = self?.marginWindows?.front { self?.hosted?.pressedHost(id, in: w, fronted: true) } }
         engine.inUse = { [weak windows, weak engine] in windows?.front.map { $0.window.windowNumber == engine?.marginWindow } ?? true }
-        engine.turnsTo = { [weak self] id in if let w = shows() { self?.hosted?.pressedHost(id, in: w) } }
+        engine.turnsTo = { [weak self] id in if let w = self?.marginWindows?.front { self?.hosted?.pressedHost(id, in: w) } }
         engine.turnsOut = { [weak windows] in windows.flatMap { w in w.front.map { w.turns(from: $0) } } ?? false }
         engine.askedFor = { [weak self] in Set(self?.hosted?.requested.values.map { $0 } ?? []) }
         engine.expects = { [weak windows] in windows?.front?.expect($0); windows?.leaving?.expect($0) } // (the one still in view too: its hole is the one the new app comes under)
@@ -156,7 +151,15 @@ extension Shell {
         engine.readsButtons = { [weak windows] n in for c in windows?.controllers ?? [] { c.refreshWindowControls(anew: n) } }
         engine.buttonsRead = { [weak windows] n, pid, listed, size in for c in windows?.controllers ?? [] { c.knowButtons(n, pid: pid, listed, size: size) } }
         engine.hasWindow = { [weak desktop] in desktop?.stage.again($0) }
-        engine.ownDesktop = { [weak windows] in windows?.own.map { $0.id == 0 ? $0.heading : $0.id } ?? 0 }
+        // (The one of the window what's shown is in: the person can be on the way to another.)
+        engine.ownDesktop = { [weak windows, weak engine] in
+            guard let own = windows?.own else { return 0 }
+            return engine.flatMap { own.all[$0.desk] } ?? (own.id == 0 ? own.heading : own.id)
+        }
+        engine.ownDesktops = { [weak windows] in windows?.own?.all ?? [:] }
+        engine.inUseThere = { [weak windows] n in if let c = windows?.controllers.first(where: { $0.window.windowNumber == n }), windows?.front !== c { windows?.uses(c) } }
+        windows.spaceShown = { [weak engine] in engine?.spaceShown() }
+        windows.clearsDesktop = { [weak engine] n, next in engine?.clears(n, to: next) }
         windows.own?.came = { [weak engine] in engine?.stayHere() }
         windows.own?.lost = { [weak engine] in engine?.letGoOfDesktop() }
         // (With what the last run left, whichever read it: this one's own recovery may be through with its record by now.)
@@ -177,7 +180,7 @@ extension Shell {
         engine.comesHomeWith = { [weak windows] in _ = windows?.own?.show(own: true) }
         engine.goesHomeWith = { [weak windows] in _ = windows?.own?.show(own: false) }
         windows.onAppStarts = { [weak engine] in engine?.outsideStarts($0) }
-        desktop?.stays = { [weak engine] in engine?.onSpace(here: $0) }
+        desktop?.stays = { [weak engine] in if let engine { engine.onSpace(here: $0 && !engine.desktopAway) } }
         desktop?.beforeDock = { [weak engine] in await engine?.madeMain() }
         desktop?.floats = { [weak windows] shown, small in for c in windows?.controllers ?? [] { c.floats(shown: shown, small: small) } }
         engine.smallChanged = { [weak desktop] in desktop?.smallChanged() }

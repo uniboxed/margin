@@ -47,7 +47,7 @@
 //!   100 ms, then the loader, then the split.
 
 use super::engine_op::EngineOp;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::future::Future;
 use std::pin::Pin;
 use std::task::Poll;
@@ -241,7 +241,7 @@ impl Core {
         // (This split laid out there now: the panes it grows from, each kept in the window it's in: `laid_order` keeps
         // each its profile's window.)
         let laid = self.layout_of(w).filter(|l| l.split.as_deref() == Some(split.id.as_str()));
-        let (mut apps, mut mains, mut panes) = (BTreeSet::new(), BTreeSet::new(), BTreeMap::<String, u8>::new());
+        let (mut apps, mut roles) = (BTreeSet::new(), self.split_roles(w));
         let mut out = Vec::new();
         for i in &order {
             let (host, hold) = match self.target_of(i) {
@@ -253,13 +253,7 @@ impl Core {
                 }
                 Some(Target::Web { browser, profile }) if browsers::tabbed(&browser) => {
                     let p = self.resolve(profile.as_deref());
-                    let role = if mains.insert(p.clone()) {
-                        Role::Main
-                    } else {
-                        let n = panes.entry(p.clone()).or_insert(0);
-                        *n = n.saturating_add(1);
-                        Role::Pane(*n)
-                    };
+                    let role = roles.next(&p, i).unwrap_or(Role::Pane(4));
                     let id = HostTarget::Safari(p, role).id();
                     let hold = !self.ports.is_hosted(&id);
                     (id, hold)
@@ -313,19 +307,13 @@ impl Core {
     /// layout names them; None: one that isn't hosted beside others (not known, Margin's own page, another browser's).
     fn pick_hosts(&self, w: i64, item: &str, split: Option<&super::Split>) -> Option<Vec<String>> {
         let items = split.map_or_else(|| vec![item.to_string()], |s| self.laid_order(w, s));
-        let (mut out, mut mains, mut panes) = (Vec::new(), BTreeSet::new(), BTreeMap::<String, u8>::new());
+        let (mut out, mut roles) = (Vec::new(), self.split_roles(w));
         for i in &items {
             match self.target_of(i)? {
                 Target::App { bundle, .. } => out.push(HostTarget::App(bundle).id()),
                 Target::Web { browser, profile } if browsers::tabbed(&browser) => {
                     let p = self.resolve(profile.as_deref());
-                    let role = if mains.insert(p.clone()) {
-                        Role::Main
-                    } else {
-                        let n = panes.entry(p.clone()).or_insert(0);
-                        *n = n.saturating_add(1);
-                        Role::Pane(*n)
-                    };
+                    let role = roles.next(&p, i).unwrap_or(Role::Pane(4));
                     out.push(HostTarget::Safari(p, role).id());
                 }
                 Target::Web { .. } => out.push(self.own_window_host(i)?),

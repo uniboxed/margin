@@ -42,7 +42,7 @@ final class SessionCore {
         case hostedPage = 30, setLoading, setPaneLoading, setLoadingTabs
         case windowNumber = 40, windowFullScreen, windowLayoutMode, hostedPlacement, setHosting, fullScreenSpace, knownAppMinimums, setAppMinimums
         case setElsewhere = 60, setStartupStuck, clearCover, hasHostedPlacement, hasIdlePlacement, preparesOutOfSight, marginActive, activateMargin
-        case engineShows, setMinimized, setOutside, frontWindow, leaveWindow, setFailed, windowIsNew
+        case engineShows, setMinimized, setOutside, frontWindow, leaveWindow, setFailed, desk, comesAlong
     }
     // A typed port's "none".
     static let none = Int64.min

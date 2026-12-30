@@ -49,8 +49,12 @@ pub(super) fn pump(s: &Session, world: &World, first: Out, answer: &mut dyn FnMu
 /// What the engine shows after an operation (its `shown`, read by the hosting's settle): what an open or show showed,
 /// nothing after a park; the rest leave it.
 pub(super) fn engine_after(world: &World, c: &Command, a: &Value) {
-    if let Command::Engine { op, .. } = c {
+    if let Command::Engine { op, args } = c {
         match op.name() {
+            "turn" => world.turned(args["window"].as_i64().unwrap_or(0)),
+            "leave" => {
+                world.shown_on.borrow_mut().remove(&args["desk"].as_i64().unwrap_or(0));
+            }
             "open" | "show" | "prepare" => {
                 if let Some(id) = a.get("shown").and_then(Value::as_str)
                     && op != "prepare"

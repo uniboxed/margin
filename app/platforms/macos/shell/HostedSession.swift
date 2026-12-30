@@ -151,6 +151,13 @@ protocol HostedEngine: AnyObject {
     // The browser started hidden with no Dock icon behind Margin's window (margin-core session/start.rs
     // `start_browser_behind`): nil, not started (why said).
     func startBehind(bundleId: String) async -> (app: HostApp?, why: String)
+    // Margin's windows on Desktops of their own (margin-core session/desks.rs, HostEngine `Stage`): the one worked on from here
+    // on, what each shows staying in view on it; what's in view on one shown there no more; a window that's Margin's no more,
+    // where it is; and whether one can be shown on that Desktop with nothing in view on another taken along.
+    func turn(to desk: Int, marginWindow: Int) async
+    func leave(desk: Int) async
+    func forget(_ id: HostID) async
+    func comesAlong(_ id: HostID, to desk: Int) -> Bool
 }
 
 // The Safari running as the engine reads it: its process, whether it has Margin's hosting arguments, whether Margin
@@ -284,6 +291,11 @@ extension HostedEngine {
     func safariRun() -> HostSafariRun? { nil }
     var lacksAccess: HostStep? { nil }
     func startBehind(bundleId: String) async -> (app: HostApp?, why: String) { (nil, "no engine to start it") }
+    // (All of a stand-in's windows are on the one Desktop.)
+    func turn(to desk: Int, marginWindow: Int) async {}
+    func leave(desk: Int) async {}
+    func forget(_ id: HostID) async {}
+    func comesAlong(_ id: HostID, to desk: Int) -> Bool { true }
 }
 
 extension HostEngine: HostedEngine {}
@@ -306,8 +318,8 @@ enum DefaultBrowser {
 protocol HostedWindow: AnyObject {
     var id: Int { get }
     var openedFrom: Int? { get } // opened by ⌘N from that window (its id), nil: not
-    var isNew: Bool { get } // opened over another one, nothing picked in it yet
     var isPrivate: Bool { get } // a private window (⇧⌘N): private pages only, in memory only
+    var desk: Int { get } // which of Margin's Desktops it's on (OwnDesktop `all`)
     var number: Int { get } // the window server's
     var isFullScreen: Bool { get }
     var hostedPlacement: HostPlacement? { get } // the page area and the display's area while hosting; nil until measured
@@ -413,8 +425,8 @@ extension HostedWindow {
 }
 
 extension HostedWindow {
+    var desk: Int { 0 }
     var openedFrom: Int? { nil }
-    var isNew: Bool { false }
     var isPrivate: Bool { false }
     var pageFrame: (page: OpaquePointer?, content: CGRect, display: CGRect?)? { nil }
     func layoutMark() -> Int? { nil }
@@ -946,6 +958,25 @@ final class HostedSession {
                     let (app, why) = await self.engine.startBehind(bundleId: bundle)
                     self.drive(self.core.answer(id, app != nil ? ["started": true, "pid": Int(app!.pid)] : ["started": false, "why": why]))
                 }
+            // (Margin's windows on Desktops of their own: margin-core session/desks.rs.)
+            case .turn:
+                let w = int(args["window"]).flatMap(held)
+                startNow {
+                    if let w { await self.engine.turn(to: w.desk, marginWindow: w.number) }
+                    self.drive(self.core.answer(id, [:]))
+                }
+            case .leave:
+                let desk = int(args["desk"])
+                startNow {
+                    if let desk { await self.engine.leave(desk: desk) }
+                    self.drive(self.core.answer(id, [:]))
+                }
+            case .forget:
+                let host = HostID(raw: args["host"] as? String ?? "")
+                startNow {
+                    await self.engine.forget(host)
+                    self.drive(self.core.answer(id, [:]))
+                }
             // (None of these on the Mac: the session goes on without each. A minimized window is brought back by the open that
             // follows its card's click: HostEngine.swift.)
             case .prepare, .restore, .rename, .ownWindow:
@@ -1152,11 +1183,12 @@ final class HostedSession {
         case .clearCover?: held(w)?.cover(nil)
         case .hasHostedPlacement?: return held(w)?.hostedPlacement != nil ? 1 : 0
         case .hasIdlePlacement?: return held(w)?.idlePlacement != nil ? 1 : 0
-        case .windowIsNew?: return held(w)?.isNew == true ? 1 : 0
         case .preparesOutOfSight?: return 0 // (nothing is made ready out of sight on macOS 27: the core's prepare never asked)
         case .marginActive?: return marginActive() ? 1 : 0
         case .activateMargin?: activateMargin()
         case .engineShows?: return engine.shown != nil ? 1 : 0
+        case .desk?: return Int64(held(w)?.desk ?? 0)
+        case .comesAlong?: return engine.comesAlong(HostID(raw: text() ?? ""), to: held(w)?.desk ?? 0) ? 1 : 0
         case nil: Diagnostics.warn("hosted: the core asked for port \(kind), which isn't one")
         }
         return 0
@@ -1947,6 +1979,7 @@ final class HostedSession {
             if safariWindows[key] == number { safariWindows[key] = nil }
             return
         case .broughtForward(let h): (kind, id) = ("broughtForward", h)
+        case .unshown(let h): (kind, id) = ("unshown", h)
         default: return
         }
         drive(core.input(["type": "hostEvent", "kind": kind, "host": id.raw]))

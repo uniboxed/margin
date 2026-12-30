@@ -64,12 +64,8 @@ impl Core {
         let _ = self.perform("forgetWindow", payload.as_object().cloned().unwrap_or_default());
     }
 
-    /// Whether a library request is the quiet `setSpace` of a window opening (`window_space_at_open`), or one in a new window
-    /// with nothing picked in it yet: its space is looked through, and the item shown last there isn't one they picked here.
+    /// Whether a library request is the quiet `setSpace` of a window opening (`window_space_at_open`).
     pub(crate) fn quiet_request(&self, kind: &str, window: Option<i64>) -> bool {
-        kind == "setSpace"
-            && window.is_some_and(|w| {
-                self.quiet_space.get() == Some(w) || self.ports.window_is_new(w) && self.requested_in(w).is_none()
-            })
+        kind == "setSpace" && window.is_some() && self.quiet_space.get() == window
     }
 }

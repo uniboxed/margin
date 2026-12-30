@@ -184,6 +184,10 @@ final class LateHostEngine: HostedEngine {
     var knownAppMinimums: [String: CGSize] { resolve()?.knownAppMinimums ?? [:] }
     func focusPages(_ ids: [HostID]) async -> String? { await resolve()?.focusPages(ids) }
     func copyWindowByPlace(_ id: HostID, profile: String) -> Int? { resolve()?.copyWindowByPlace(id, profile: profile) }
+    func turn(to desk: Int, marginWindow: Int) async { await resolve()?.turn(to: desk, marginWindow: marginWindow) }
+    func leave(desk: Int) async { await resolve()?.leave(desk: desk) }
+    func forget(_ id: HostID) async { await resolve()?.forget(id) }
+    func comesAlong(_ id: HostID, to desk: Int) -> Bool { resolve()?.comesAlong(id, to: desk) ?? true }
     func holdPick(most: Double) -> Int? { resolve()?.holdPick(most: most) }
     func comesOver(_ id: HostID) { resolve()?.comesOver(id) }
     func releasePick(_ token: Int) async { await resolve()?.releasePick(token) }
@@ -693,8 +697,7 @@ extension Shell {
     // told anew as that changes with the same app in front. (One its copy made for a page has neither: Margin's keys, as over
     // any page.)
     var privateFront: Bool {
-        // (Never with a new window of Margin's in use, small over the one that shows it.)
-        guard marginWindows?.front?.isNew != true, let host, let id = host.shown, let h = host.hosts[id] else { return false }
+        guard let host, let id = host.shown, let h = host.hosts[id] else { return false }
         return h.isPrivate && !h.paged && h.pid == apps.frontPid
     }
     private func privateInFront() {

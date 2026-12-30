@@ -481,7 +481,6 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // The window's buttons: a theme's to draw in Margin's own window, the third as its app says (`pageAlone`).
     windowButtons: !!host.appWindow,
     windowLook: host.appWindow ? (host.platform as any)?.features?.windowLook === true : undefined,
-    smallWindow: host.smallWindow === true,
     inNewTab: !!host.inNewTab,
     launcherPage: !!host.launcher,
     // Margin.app's own window, an item opening in the page area: the page card's loader, with its name.
@@ -2296,8 +2295,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       behaviors.themeStore.aim(arg || edited, info?.askSearch);
     }
     // (Margin's window covers the display and is never a window: the third button leaves the page alone on it.)
-    // (A new one, smaller than it yet: Margin.app makes it large, below.)
-    if (name === 'window.fullscreen' && now.windowLook === false && !now.smallWindow) return pageAlone(!ui.fullPage);
+    if (name === 'window.fullscreen' && now.windowLook === false) return pageAlone(!ui.fullPage);
     if (name === 'sidebar.toggle' && ui.fullPage) {
       // (Out of that by the sidebar's own button: kept open from now, as it was before or by the request below.)
       pageAlone(false);

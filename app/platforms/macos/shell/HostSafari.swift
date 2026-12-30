@@ -224,6 +224,7 @@ extension HostEngine {
             if starting[pid] == id { starting[pid] = nil }
             if flies { run.asksNow = false }
         }
+        await comesUpHere(run.app) { !givenUp() }
         let there = Set((sys.serverWindows(pid: pid) ?? []).map(\.number)).union((await run.ax.windows(pid: pid) ?? []).map(\.number))
         let t1 = sys.now()
         guard let made = role == .main ? await requestSafariWindow?(profile) : await requestRoleWindow?(profile, role) else {
@@ -235,9 +236,9 @@ extension HostEngine {
             number = newWindow(pid, besides: there, near: made.bounds)
             if number == nil { await sys.sleep(options.every) }
         }
-        guard let number else {
+        guard let number, cameUpHere(number) else {
             emit(.releasedSafariWindow(profile, role, made.id))
-            leaving.append(Leaving(profile: profile, copy: made.id, pid: pid, window: nil))
+            leaving.append(Leaving(profile: profile, copy: made.id, pid: pid, window: number))
             closeLeaving()
             if flies, !quitting, !visible.keys.contains(where: { hosts[$0]?.pid == pid }) {
                 if beside.contains(pid) { await offStages(pid) } else if isFront(pid) { await afterLoss() }
@@ -665,7 +666,7 @@ extension HostEngine {
             roams = true
             _ = sys.assign(app, to: 0)
         } else if roams, !(sys.serverWindows(pid: app.pid) ?? []).contains(where: { w in
-            w.isWindow && sys.orderedIn(window: w.number) == true && sys.spaces(window: w.number).map { !$0.isEmpty && !$0.contains(ownDesktop?() ?? 0) } == true
+            w.isWindow && sys.orderedIn(window: w.number) == true && sys.spaces(window: w.number).map { !$0.isEmpty && !$0.contains(where: isOwn) } == true
         }) {
             roams = false
             staysHere(app)

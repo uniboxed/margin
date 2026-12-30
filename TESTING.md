@@ -55,6 +55,11 @@ Light and in Dark, with Stage Manager off first. Known costs are in `decisions/f
   the app has the keys again. On the other Desktop the Dock is there and nothing of Margin's.
 - [ ] **Mission Control.** Margin's Desktop is called "Margin" a moment after it opens, and shows one window with its
   sidebar. Its × pressed: Margin goes on where macOS put it, and makes a new Desktop the next time its first window opens.
+- [ ] **Another window.** ⌘N, then ⇧⌘N: each comes up over the whole display on a new Desktop right after the one in use, its command
+  bar open, about as fast as Margin opens. Show an app in one and pages of the same browser in both, then swipe between them,
+  slowly too: each has its own page live all the way, nothing empty, nothing flashing, and the keys in the one gone to. ⌘` goes
+  round them. Ask in one for what the other shows: it comes, and the other has its card. Close one: its Desktop is gone and the one
+  used before is shown. ⌘H and back, ⌘Q with three open, one Desktop taken away by its × in Mission Control.
 - [ ] **The menu bar.** The pointer held at the top edge: the menu bar comes down over a plain strip, its menus work, and
   it goes as the pointer leaves. Passing the edge quickly changes nothing.
 - [ ] **Stage Manager on, then off again.** The app shown never goes to the strip. With Settings › "Hide apps from the

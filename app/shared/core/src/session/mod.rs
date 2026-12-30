@@ -35,6 +35,7 @@ mod came_back;
 pub mod card;
 pub mod choice;
 mod copy_set;
+mod desks;
 pub mod elsewhere;
 pub mod engine_op;
 pub mod events;
@@ -124,6 +125,15 @@ pub trait Ports {
     fn window(&self, id: Option<i64>) -> Option<i64>;
     /// Every Margin window's id.
     fn window_ids(&self) -> Vec<i64>;
+    /// Which of Margin's Desktops a window is on (macOS: each has one of its own; anywhere else they're all on the one).
+    fn desk(&self, _window: i64) -> i64 {
+        0
+    }
+    /// Whether a hosted window can be shown in that Margin window without another one's, on another Desktop, losing its own:
+    /// it's on that Desktop, or can be brought there (an app's windows go there together).
+    fn comes_along(&self, _host: &str, _window: i64) -> bool {
+        true
+    }
     /// The engine's host shown in Margin's Space (`HostedEngine.shown`).
     fn engine_shown(&self) -> Option<String>;
     /// Whether the engine shows one (`HostedEngine.shown != nil`: the Safari waker's look, nothing allocated).
@@ -206,11 +216,6 @@ pub trait Ports {
     fn clear_cover(&self, window: i64);
     fn has_hosted_placement(&self, window: i64) -> bool;
     fn has_idle_placement(&self, window: i64) -> bool;
-    /// `window` was opened over the one that hosts and nothing has been picked in it yet (macOS's ⌘N): smaller, that one still in
-    /// view behind it, its app live.
-    fn window_is_new(&self, _window: i64) -> bool {
-        false
-    }
     /// The engine can make a window ready with nothing seen (`preparesOutOfSight`).
     fn prepares_out_of_sight(&self) -> bool;
     /// Margin the active app (`marginActive`), and made so again (`activateMargin`).
@@ -1113,6 +1118,9 @@ pub(crate) struct Core {
     last_closed: Cell<Option<i64>>,
     /// The Margin window left for the one being shown its item, as it was until that's in its place (elsewhere.rs).
     left: Cell<Option<i64>>,
+    /// The Desktop the session works on, and by each of the others the Margin window that hosts there (desks.rs).
+    desk: Cell<i64>,
+    desks: RefCell<std::collections::BTreeMap<i64, i64>>,
     /// Whether Margin asked this start to be the default browser (links.rs).
     browser_asked: Cell<bool>,
     /// Links from other apps kept while there's no Margin window, opened once one opens (links.rs).
@@ -1229,6 +1237,8 @@ impl Session {
             quiet_space: Cell::new(None),
             last_closed: Cell::new(None),
             left: Cell::new(None),
+            desk: Cell::new(0),
+            desks: RefCell::default(),
             browser_asked: Cell::new(false),
             links_waiting: RefCell::new(Vec::new()),
             quick_windows: RefCell::new(Vec::new()),

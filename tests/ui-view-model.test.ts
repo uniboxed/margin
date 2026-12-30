@@ -130,7 +130,6 @@ test('the window\'s buttons: there in Margin\'s own window alone, the third by i
   assert.deepEqual(look({ mode: 'fullscreen', windowLook: true }), [true, true, 'Exit Full Screen']);
   assert.deepEqual(look({ mode: 'fullscreen', windowLook: false }), [true, false, 'Enter Full Page']);
   assert.deepEqual(look({ mode: 'fullscreen', windowLook: false, fullPage: true }), [true, true, 'Exit Full Page']);
-  assert.deepEqual(look({ mode: 'fullscreen', windowLook: false, smallWindow: true }), [true, false, 'Enter Full Screen'], 'a new one, smaller than the display: made large');
   assert.equal(build(kept).window.buttons, false, 'over a browser\'s page: its own');
   assert.equal(build(kept, { focused: false }).window.focused, false);
   // The page alone: no sidebar beside it and no frame, whatever is kept; out over it from the edge as ever.

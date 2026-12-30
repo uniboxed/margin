@@ -180,7 +180,9 @@ enum PortKind {
     FrontWindow = 71,
     LeaveWindow = 72,
     SetFailed = 73,
-    WindowIsNew = 74,
+    // (Margin's Desktops, one for each of its windows.)
+    Desk = 74,
+    ComesAlong = 75,
 }
 
 const NONE: i64 = i64::MIN;
@@ -501,6 +503,18 @@ impl Ports for SwiftPorts {
         }
         self.ask(json!({ "port": "setFailed", "window": window, "label": label, "app": app, "why": why }));
     }
+    fn desk(&self, window: i64) -> i64 {
+        if let Some(c) = self.call {
+            return self.number(c, PortKind::Desk, Some(window), false, [None; 3]);
+        }
+        json::int(self.ask(json!({ "port": "desk", "window": window })).get("desk")).unwrap_or(0)
+    }
+    fn comes_along(&self, host: &str, window: i64) -> bool {
+        if let Some(c) = self.call {
+            return self.number(c, PortKind::ComesAlong, Some(window), false, [Some(host), None, None]) == 1;
+        }
+        self.ask(json!({ "port": "comesAlong", "host": host, "window": window })).get("comes") != Some(&json!(false))
+    }
     fn leave_window(&self, window: i64, label: Option<&str>, app: Option<&str>) {
         if let Some(c) = self.call {
             self.number(c, PortKind::LeaveWindow, Some(window), false, [label, app, None]);
@@ -523,9 +537,6 @@ impl Ports for SwiftPorts {
     }
     fn has_idle_placement(&self, window: i64) -> bool {
         self.act(PortKind::HasIdlePlacement, "hasIdlePlacement", window, false) == 1
-    }
-    fn window_is_new(&self, window: i64) -> bool {
-        self.act(PortKind::WindowIsNew, "windowIsNew", window, false) == 1
     }
     fn prepares_out_of_sight(&self) -> bool {
         self.act(PortKind::PreparesOutOfSight, "preparesOutOfSight", 0, false) == 1

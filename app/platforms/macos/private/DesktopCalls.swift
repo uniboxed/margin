@@ -18,9 +18,9 @@ nonisolated final class DesktopCalls: @unchecked Sendable {
         var desktops: [Space] { spaces.filter(\.isDesktop) }
         func has(_ space: UInt64) -> Bool { space != 0 && spaces.contains { $0.id == space } }
         // The Desktop to go back to from `at`: the one the person was on last while it's there, else the one beside `at`, the one
-        // before it first. Never `own`, Margin's.
-        func home(last: UInt64, beside at: UInt64, own: UInt64) -> UInt64? {
-            func fits(_ s: Space) -> Bool { s.isDesktop && s.id != own }
+        // before it first. Never one of `own`, Margin's.
+        func home(last: UInt64, beside at: UInt64, own: Set<UInt64>) -> UInt64? {
+            func fits(_ s: Space) -> Bool { s.isDesktop && !own.contains(s.id) }
             if spaces.contains(where: { $0.id == last && fits($0) }) { return last }
             let i = spaces.firstIndex { $0.id == at } ?? 0
             return (spaces[..<i].last(where: fits) ?? spaces[i...].first(where: fits))?.id
@@ -31,23 +31,37 @@ nonisolated final class DesktopCalls: @unchecked Sendable {
     private typealias Move = @convention(c) (Int32, UInt64, CFString, UInt32) -> Int32
     private typealias Notify = @convention(c) (CFString, Int32) -> Int32
     private typealias Assign = @convention(c) (Int32, pid_t, UInt64) -> Int32
-    private let connection: Int32, copyDisplays: Displays, spacesOf: SpacesOf?, move: Move?, assign: Assign?, notify: Notify
+    private typealias Send = @convention(c) (Int32, CFArray, UInt64) -> Void
+    private let connection: Int32, copyDisplays: Displays, spacesOf: SpacesOf?, move: Move?, assign: Assign?, send: Send?, notify: Notify
 
     // (From macOS 27 on: before it Mission Control's row is the Dock's, and Margin hosts no app.)
     init?() {
         guard HostDestination.hostsAppsHere, !PrivateCalls.inTests, !PublicOnly.lost.contains(.spaces),
               let sky = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY),
               let services = dlopen("/System/Library/Frameworks/ApplicationServices.framework/Frameworks/HIServices.framework/HIServices", RTLD_LAZY),
-              let main = privateSymbol("SLSMainConnectionID", in: sky), let displays = privateSymbol("SLSCopyManagedDisplaySpaces", in: sky), let send = privateSymbol("CoreDockSendNotification", in: services) else { return nil }
+              let main = privateSymbol("SLSMainConnectionID", in: sky), let displays = privateSymbol("SLSCopyManagedDisplaySpaces", in: sky), let asks = privateSymbol("CoreDockSendNotification", in: services) else { return nil }
         connection = unsafeBitCast(main, to: (@convention(c) () -> Int32).self)()
         copyDisplays = unsafeBitCast(displays, to: Displays.self)
         spacesOf = privateSymbol("SLSCopySpacesForWindows", in: sky).map { unsafeBitCast($0, to: SpacesOf.self) }
         move = privateSymbol("SLSMoveManagedSpaceToDisplayIndex", in: sky).map { unsafeBitCast($0, to: Move.self) }
         assign = privateSymbol("SLSProcessAssignToSpace", in: sky).map { unsafeBitCast($0, to: Assign.self) }
-        notify = unsafeBitCast(send, to: Notify.self)
+        send = privateSymbol("SLSMoveWindowsToManagedSpace", in: sky).map { unsafeBitCast($0, to: Send.self) }
+        notify = unsafeBitCast(asks, to: Notify.self)
     }
-    // Margin's own windows on that Space from now on, the ones ordered in later too (0: on the one shown, as usual).
+    // Margin's own windows on that Space from now on, the ones ordered in later too (0: on the one shown, as usual, and what's
+    // open stays where it is).
     func keep(on space: UInt64) { _ = assign?(connection, getpid(), space) }
+    // Some of them alone, each on its own Desktop. (Only one's own: of another app's windows macOS moves none, but its process
+    // with all of them, 27.3. There they stay, ordered out and in again too, till all of Margin's are kept on one.)
+    var sends: Bool { send != nil && spacesOf != nil }
+    func put(_ windows: [Int], on space: UInt64) {
+        guard let send, space != 0 else { return }
+        let away = windows.filter { $0 > 0 && !spaces(of: $0).elementsEqual([space]) }
+        if !away.isEmpty { send(connection, away.map { NSNumber(value: $0) } as CFArray, space) }
+    }
+    func spaces(of window: Int) -> [UInt64] {
+        (spacesOf?(connection, 7, [NSNumber(value: window)] as CFArray)?.takeRetainedValue() as? [NSNumber])?.map(\.uint64Value) ?? []
+    }
 
     // Whether Margin may press Mission Control's buttons. (From 27.3 a person can allow it for some apps only: Apple's own check,
     // by its key's text, for an Xcode before that. Its answer holds for now only.)
@@ -88,12 +102,12 @@ nonisolated final class DesktopCalls: @unchecked Sendable {
     // Whether the person has it for their own by now: a window of another app's on that Desktop alone. `ours`: Margin and what it
     // holds. `awake`: not a hidden app's alone.
     func isUsed(_ space: UInt64, but ours: Set<pid_t>, awake: Bool = false) -> Bool {
-        guard let spacesOf else { return true }
+        guard spacesOf != nil else { return true }
         return ((CGWindowListCopyWindowInfo([.excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []).contains { w in
             guard w[kCGWindowLayer as String] as? Int == 0, (w[kCGWindowAlpha as String] as? Double ?? 1) > 0, let n = w[kCGWindowNumber as String] as? Int,
                   let pid = w[kCGWindowOwnerPID as String] as? pid_t, pid != getpid(), !ours.contains(pid), w[kCGWindowOwnerName as String] as? String != "WindowManager",
                   let b = (w[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0 as CFDictionary) }), b.width >= 100, b.height >= 60, !awake || NSRunningApplication(processIdentifier: pid)?.isHidden != true else { return false }
-            return (spacesOf(connection, 7, [NSNumber(value: n)] as CFArray)?.takeRetainedValue() as? [NSNumber])?.map(\.uint64Value) == [space]
+            return spaces(of: n) == [space]
         }
     }
     // ...and whether one is to be seen on the Space shown.
@@ -236,8 +250,9 @@ nonisolated final class DesktopCalls: @unchecked Sendable {
     enum Goal { case make, show(UInt64), remove(UInt64, home: UInt64) }
 
     // `made`: the new Desktop, as soon as there is one and before it's shown. `reached`: as soon as it's so, the Space it's about (nil: it
-    // didn't come to that in time). Returns once Mission Control is gone again, and with it what was made for nothing.
-    func ask(_ goal: Goal, on id: CGDirectDisplayID, _ work: Work, made: (Space) -> Void, reached: (UInt64?) -> Void) {
+    // didn't come to that in time). Returns once Mission Control is gone again, and with it what was made for nothing. `also`: more
+    // Desktops of Margin's to be gone, before that; `gone`: each that is.
+    func ask(_ goal: Goal, on id: CGDirectDisplayID, _ work: Work, also: [UInt64] = [], gone: (UInt64) -> Void = { _ in }, made: (Space) -> Void, reached: (UInt64?) -> Void) {
         // (The person's in it, or just leaving it.)
         guard Self.wait(1.5, work, until: { !Self.isOpen }) else { work.say("not asked"); return reached(nil) }
         // (The Dock hung, as a display went: each ask waited in its line, and all of them came once it went on, Mission Control
@@ -245,8 +260,9 @@ nonisolated final class DesktopCalls: @unchecked Sendable {
         guard Self.wait(0.8, work, until: { Self.dockAnswers }) else { work.say("the Dock hangs"); work.hung = true; return reached(nil) }
         guard let before = display(id), work.starts() else { work.say("not asked"); return reached(nil) }
         guard open(id, work) else { close(id, byItself: false, work); return reached(nil) }
+        for s in also where before.has(s) && s != before.current && remove(s, on: id, work) { gone(s) }
         switch goal {
-        case .make: make(before, on: id, work, made: made, reached: reached)
+        case .make: make(display(id) ?? before, on: id, work, made: made, reached: reached)
         case .show(let space):
             let there = go(to: space, on: id, work)
             reached(there && work.done() ? space : nil)

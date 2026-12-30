@@ -168,7 +168,6 @@ final class MarginPanel: NSPanel {
     // A press in it ended (the main button let go), where (top left in its content), and its event number (the press's:
     // a release has its press's number), how a press the press tap delivered here is known (docs/SIDEBAR-PRESS.md).
     var pressEnded: ((CGPoint, Int) -> Void)?
-    var regionPressed: (NSEvent) -> Void = { _ in } // a press in one of those, on the Desktop
 
     init(frame topLeft: CGRect, harness: Bool) {
         self.harness = harness
@@ -221,8 +220,7 @@ final class MarginPanel: NSPanel {
                 drags += 1
                 // (The window moved is the base; the panel, its child, moves with it. A test's window never moves.)
                 // (Not on the Desktop, where it stays over its display: AppKit's drag doesn't ask whether the window can be moved.)
-                // (But a new one, smaller than it: that's moved, and made large.)
-                if !harness, let base { if !base.onDesktop { if event.clickCount == 2 { base.zoom(nil) } else { base.performDrag(with: event) } } else { regionPressed(event) } }
+                if !harness, let base, !base.onDesktop { if event.clickCount == 2 { base.zoom(nil) } else { base.performDrag(with: event) } }
                 return
             }
         }
@@ -249,29 +247,6 @@ enum MarginWindowGeometry {
     static func pageRect(layout: PageLayout, content: CGRect) -> CGRect? {
         var out = MarginRect()
         return margin_page_rect(layout.insets, layout.width, layout.height, content.raw, &out) ? CGRect(out) : nil
-    }
-
-    // Where a new window lies over the ones there (⌘N; AppKit's coordinates, `area`: the display's place for Margin): smaller
-    // than it, in its middle, and each next one a step down and to the right of those there, as macOS lays out an app's. Past
-    // the edge: from the top left again. Every place taken: over the one that's been there the longest.
-    static let newStep: CGFloat = 28
-    static func newFrame(in area: CGRect, beside taken: [CGRect]) -> CGRect {
-        let w = min(area.width, max(MarginWindow.minimum.width, (area.width * 0.72).rounded())), h = min(area.height, max(MarginWindow.minimum.height, (area.height * 0.76).rounded()))
-        let middle = CGRect(x: (area.midX - w / 2).rounded(), y: (area.midY - h / 2).rounded(), width: w, height: h)
-        // (Some of the display is left on every side.)
-        let steps = max(0, Int((min(area.width - w, area.height - h) / 2 - 12) / newStep))
-        let places = (Array(0...steps) + (steps > 0 ? Array((-steps)...(-1)) : [])).map { middle.offsetBy(dx: CGFloat($0) * newStep, dy: CGFloat(-$0) * newStep) }
-        return places.first { p in !taken.contains { abs($0.minX - p.minX) < newStep / 2 && abs($0.maxY - p.maxY) < newStep / 2 } } ?? places[taken.count % places.count]
-    }
-
-    // One where it was left, on a display that may be another size by now: no larger than that, its top on it and enough of it in
-    // view to take hold of. Nil: nothing of it is there any more.
-    static func newKept(_ place: CGRect, in area: CGRect) -> CGRect? {
-        let seen = place.intersection(area)
-        guard seen.width > 120, seen.height > 80 else { return nil }
-        let size = CGSize(width: min(place.width, area.width), height: min(place.height, area.height))
-        let x = min(max(place.minX, area.minX + 120 - size.width), area.maxX - 120), top = min(max(place.maxY, area.minY + 80), area.maxY)
-        return CGRect(x: size.width == place.width ? x : area.minX, y: top - size.height, width: size.width, height: size.height)
     }
 
     static func inDragRegion(_ p: CGPoint, _ regions: [CGRect]) -> Bool { regions.contains { $0.contains(p) } }
@@ -956,7 +931,6 @@ enum FrontMechanism: String {
     case level, order
     static let key = "MarginFront" // (UserDefaults: `level` or `order`; unset: level, order if the server doesn't hold it)
     static let raised = NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue + 1)
-    static let new = NSWindow.Level(rawValue: raised.rawValue + 1) // a new window's, over the ones there (MarginWindowController `isNew`)
 }
 
 extension NSWindow {

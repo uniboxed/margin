@@ -443,7 +443,7 @@ final class FakeHostWorld: HostSystem, HostObservation {
     // What's in view, front to back, by name: "Notes, Margin, TextEdit". (Margin's panel, always first, isn't in it.)
     var seen: String { order().filter { $0 != Self.marginPanel }.map(name).joined(separator: ", ") }
     static func name(_ bundle: String) -> String { bundle.split(separator: ".").last.map { $0.prefix(1).uppercased() + $0.dropFirst() } ?? bundle }
-    func name(_ n: Int) -> String { n == Self.marginWindow ? "Margin" : n == Self.marginPanel ? "Margin's panel" : names[n] ?? "gone" }
+    func name(_ n: Int) -> String { marginBases.values.contains(n) ? "Margin" : n == Self.marginPanel ? "Margin's panel" : names[n] ?? "gone" }
 
     // ---- in front ----
 
@@ -645,6 +645,28 @@ final class FakeHostWorld: HostSystem, HostObservation {
     var onSpace: (() -> Void)? // (as the shell hears of another one shown)
     var elsewhere: Set<UInt64> = []
     var spaceTypes: [UInt64: Int] = [desktop: 0, marginSpace: 0] // 0 a Desktop, 4 a full screen
+    // Margin's Desktops, by number, and the base of its window on each (its first one's there from the start; the others have no panel here).
+    private(set) var marginDesks: [Int: UInt64] = [0: marginSpace], marginBases: [Int: Int] = [0: marginWindow]
+    @discardableResult func marginDesk(_ n: Int, base: Int) -> UInt64 {
+        let space = Self.marginSpace + UInt64(n)
+        (spaceTypes[space], marginDesks[n], marginBases[n]) = (0, space, base)
+        return space
+    }
+    func anotherMargin(_ n: Int) {
+        let base = 10 + n, space = marginDesk(n, base: base)
+        var w = wins[Self.marginWindow]!
+        w.spaces = [space]
+        wins[base] = w
+    }
+    // Its window closed, or its Desktop taken away in Mission Control (`window` left, on the one beside): macOS puts what lies there on the one before.
+    func marginGoes(_ n: Int, window: Bool = false) {
+        guard let space = marginDesks.removeValue(forKey: n) else { return }
+        spaceTypes[space] = nil
+        if !window, let base = marginBases.removeValue(forKey: n) { wins[base] = nil }
+        for (k, w) in wins where w.spaces == [space] { wins[k]?.spaces = [space - 1] }
+        for (p, at) in assigned where at == space { assigned[p] = nil }
+        if current == space { current = space - 1 }
+    }
     private(set) var assigned: [pid_t: UInt64] = [:]
     private var nextSpace: UInt64 = 1000
     func spaces(window: Int) -> [UInt64]? { wins[window]?.spaces }
@@ -722,7 +744,7 @@ final class FakeHostWorld: HostSystem, HostObservation {
     // unless another of its app's in view has them.
     func personSwipes(to space: UInt64) {
         current = space
-        guard let n = order().first(where: { $0 != Self.marginPanel }), let pid = wins[n]?.pid else { return }
+        guard let n = order().first(where: { wins[$0]?.pid != Self.own || level($0) == 0 }), let pid = wins[n]?.pid else { return }
         front = pid
         // (That app's main one on top of its others, measured 2026-12-24.)
         if pid != Self.own, let m = main[pid], m != n, inView(m), level(m) == level(n) { lift(m) }
@@ -1130,6 +1152,7 @@ final class FakeMargin {
     // the window let in front of Margin; what's seen through it.
     private(set) var events: [HostEvent] = []
     var filled: Set<Int> = [] // the panes drawn over with their app out of view
+    var base = FakeHostWorld.marginWindow // its window in use, on the Desktop of its own that the engine is on
     var hosted: [Int?] = [], several: [[HostShownWindow]] = [], minimums = 0, letIn: Int?, through: [CGRect] = []
     private var coming = HostEngine.Coming.no, expected: [Int] = [], settling = 0, backUntil = -1.0, looks = 0
     // `desktop`: on a Desktop of its own (Settings), the person's beside it.
@@ -1161,14 +1184,15 @@ final class FakeMargin {
         engine.stays = { [weak self] in if let self, self.world.stageManager, self.world.marksStages, self.world.everywhere != self.engine.marked { self.world.everywhere = self.engine.marked } }
         engine.hasWindow = { [world] in if world.everywhere.contains($0) { world.strip.remove($0) } }
         engine.fills = { [weak self] in self?.filled = $0 }
-        engine.ownDesktop = { desktop ? FakeHostWorld.marginSpace : 0 }
+        engine.ownDesktop = { [world, weak engine] in desktop ? world.marginDesks[engine?.desk ?? 0] ?? 0 : 0 }
+        engine.ownDesktops = { [world] in desktop ? world.marginDesks : [:] }
         engine.homeDesktop = { FakeHostWorld.desktop }
         engine.goesHomeWith = { [weak self] in self?.wentHome += 1; self?.world.personSwipes(to: FakeHostWorld.desktop) }
         world.onWillLaunch = { [weak engine] in engine?.outsideStarts($0) }
         world.onFrontApp = { [weak self] in self?.front($0) }
         world.onSpace = { [weak self] in
             guard let self else { return }
-            self.engine.onSpace(here: self.world.inView(FakeHostWorld.marginWindow))
+            self.engine.onSpace(here: self.world.inView(self.engine.marginWindow == 0 ? self.base : self.engine.marginWindow))
             settle()
         }
         world.onUnhide = { [weak self] in for wait in [0, 0.08, 0.25] { self?.world.after(wait) { if self?.away == false { self?.settle() } } } }
@@ -1225,7 +1249,7 @@ final class FakeMargin {
     private var shown: [Int] { engine.visible.keys.compactMap { engine.hosts[$0]?.window }.filter(world.inView) }
     // Says whether it was so already.
     @discardableResult private func stand() -> Bool {
-        let base = FakeHostWorld.marginWindow, list = world.order()
+        let base = base, list = world.order()
         guard !hidden, let b = list.firstIndex(of: base) else { return true }
         func at(_ n: Int) -> Int? { list.firstIndex(of: n) }
         func under(_ n: Int) -> Bool { if at(n) == b - 1 { return true }; world.puts(base, under: n); return false }

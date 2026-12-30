@@ -388,10 +388,11 @@ impl Core {
 
     /// Another Margin window is in use now and has asked for its item: what `w` still waits for is given up, on its card until
     /// `w` is in front again (`ready_ahead`, where the window left keeps what it shows until then). (An app that never
-    /// started held the window gone back to for the 10 s its start is waited for, 2026-12-25.)
+    /// started held the window gone back to for the 10 s its start is waited for, 2026-12-25.) Or the one in use is on another
+    /// Desktop, and `w` isn't seen: the same.
     pub(crate) fn left_since(&self, w: i64) -> bool {
         self.options.borrow().ready_ahead
-            && self.ports.window(None).is_some_and(|o| o != w && self.requested_in(o).is_some())
+            && self.ports.window(None).is_some_and(|o| o != w && (self.requested_in(o).is_some() || self.apart(o, w)))
     }
 
     async fn handle(&self, r: Request) {
@@ -503,7 +504,7 @@ impl Core {
                     self.engine(EngineOp::ParkShown, json!({ "why": "the last page closed" })).await;
                 }
                 if let (Some(next), Some(&window)) = (next, windows.first())
-                    && !self.superseded(window, next)
+                    && (!self.superseded(window, next) || self.away(window))
                 {
                     self.show(next, None, self.target_of(next), Some(window)).await;
                 } else if r.body.get("whole").and_then(Value::as_bool) == Some(true) {
@@ -640,6 +641,15 @@ impl Core {
         if self.is_private_window(w) && self.private(item).is_none() {
             return self.note(format!("{item}: not shown in Margin's window {w}, a private one"));
         }
+        // (Not seen, the person on another of Margin's Desktops by now.)
+        if self.away(w) {
+            if self.requested_in(w).as_deref() == Some(item) {
+                self.set_requested(w, None);
+            }
+            self.shows_later(w, item);
+            return self.ports.changed();
+        }
+        self.turns_to(w).await;
         // (The preview card there hides with its opener: this show lays the item out alone.)
         self.card_leaving(w, Some(item));
         // (Shown or not, it's no longer one asked for: a failure has its card, failed.rs.)
@@ -665,8 +675,12 @@ impl Core {
                 self.nothing_here(w);
                 // (Given up for the window in use now: asked for again once this one is in front.)
                 if self.left_since(w) && self.card_item(w).is_none() && self.ports.window(Some(w)).is_some() {
-                    self.showing(w, None, None, Pace::Usual);
-                    self.show_elsewhere(item, w, None);
+                    if self.away(w) {
+                        self.shows_later(w, item);
+                    } else {
+                        self.showing(w, None, None, Pace::Usual);
+                        self.show_elsewhere(item, w, None);
+                    }
                 }
             }
             if !drawn.get() {
@@ -755,17 +769,19 @@ impl Core {
                             p
                         }
                         BrowserCopy::Outside => return self.browser_outside(w, item).await,
-                        BrowserCopy::Ended(Ended::Elsewhere) => return self.waits_for_front(w, item),
+                        BrowserCopy::Ended(Ended::Elsewhere) => return self.shows_later(w, item),
                         BrowserCopy::Unlinked(why) => return self.failing(w, item, Some(why)),
                         BrowserCopy::Ended(Ended::Overtaken) => return self.failing(w, item, None),
                     }
                 };
                 // (A browser whose items each have a window of their own: this item's.)
                 let own = self.item_windowed(&p);
+                self.takes(w, &[item.to_string()], &[]).await;
+                let mut role = if browsers::tabbed(&browser) { self.page_role(w, &p, item) } else { Role::Main };
                 let mut id = if own {
                     HostTarget::BrowserItem(browser.clone(), p.clone(), item.to_string()).id()
                 } else {
-                    self.web_target(&p, Role::Main).id()
+                    self.web_target(&p, role).id()
                 };
                 self.set_label(&id, browsers::name(&browser));
                 self.set_showing_item(&id, Some(item));
@@ -776,7 +792,7 @@ impl Core {
                     }
                     self.show_item_window(w, item, &browser, &p, &id, &address).await
                 } else {
-                    self.show_web(w, item, &p, &id, &address).await
+                    self.show_web(w, item, &p, role, &address).await
                 };
                 // (Its profile not waited for before its loader, and found out only now to be one Margin can't open: the
                 // default one instead, `profile_fallback`.)
@@ -791,10 +807,11 @@ impl Core {
                     if self.read(|s| s.showing.get(&id).map(String::as_str) == Some(item)) {
                         self.set_showing_item(&id, None);
                     }
-                    id = self.web_target(&p, Role::Main).id();
+                    role = self.page_role(w, &p, item);
+                    id = self.web_target(&p, role).id();
                     self.set_label(&id, browsers::name(&browser));
                     self.set_showing_item(&id, Some(item));
-                    go = self.show_web(w, item, &p, &id, &address).await;
+                    go = self.show_web(w, item, &p, role, &address).await;
                 }
                 // (Its window not the one shown: Margin's window told the item is being shown until it is. Another item
                 // asked for meanwhile, whose show may be under way while this one waited outside the queue: its loader
@@ -915,13 +932,16 @@ impl Core {
         self.superseded(w, item)
     }
 
-    /// A web item's show: its profile's window shown (made the first time), its tab in front there by the copy.
-    async fn show_web(&self, w: i64, item: &str, p: &str, id: &str, address: &str) -> Go {
+    /// A web item's show: its profile's window for `w` (`page_role`) shown (made the first time), its tab in front there by the
+    /// copy.
+    async fn show_web(&self, w: i64, item: &str, p: &str, role: Role, address: &str) -> Go {
+        let target = self.web_target(p, role);
+        let id = target.id();
+        let id = id.as_str();
         // (Its window in a layout of several (a split's main pane, a card's opener): never a tab switch only.)
         let laid_out = self.has_layout(w) || !self.ports.shows_alone(id);
         let comes = self.ports.engine_shown().as_deref() != Some(id) || self.hosting() != Some(w) || laid_out;
-        let there = self.safari_window(p, Role::Main).is_some() && self.ports.is_hosted(id);
-        let target = self.web_target(p, Role::Main);
+        let there = self.safari_window(p, role).is_some() && self.ports.is_hosted(id);
         let browser = browsers::name(&self.browser_of(p));
         let app = self.browser_app_of(p);
         let label = self.title_of(item).unwrap_or_else(|| browser.into());
@@ -942,6 +962,9 @@ impl Core {
         };
         // (Its window there already: a quiet loader, the wait only its copy bringing the tab in front: quiet_loader.rs.)
         let quiet = [item.to_string()];
+        if !there {
+            self.window_for_page(p, role, item, address);
+        }
         if comes {
             if pace == Pace::Quick {
                 self.showing_quiet(w, Some(&label), app, pace, &quiet);
@@ -957,7 +980,7 @@ impl Core {
         // (Its window made again once at most: its old one's id gone and not found again, below.)
         let mut remade = false;
         let (window_id, result) = loop {
-            let Some(window_id) = self.safari_window(p, Role::Main) else {
+            let Some(window_id) = self.safari_window(p, role) else {
                 self.note(format!("{item}: no {browser} window of its profile"));
                 let_go();
                 return Go::Stop;
@@ -972,15 +995,15 @@ impl Core {
                 Asked::Tab(result) => break (window_id, result),
                 Asked::Not => {
                     // (Its window's id gone with its copy's background and not found again among its copy's windows
-                    // (relearn.rs): every show there would be refused, nothing shown for good. Its profile's main window
+                    // (relearn.rs): every show there would be refused, nothing shown for good. That window of its profile's
                     // given up as a closed one is (events.rs `host_gone`) and a new one made for this show, once.)
                     if !remade
                         && self.window_lost(p, window_id)
-                        && self.safari_window(p, Role::Main) == Some(window_id)
+                        && self.safari_window(p, role) == Some(window_id)
                         && self.show_overtaken(w, item).is_none()
                     {
                         remade = true;
-                        if self.main_window_again(p, window_id, &target, w, item).await {
+                        if self.window_again(p, role, window_id, &target, w, item).await {
                             continue;
                         }
                     }
@@ -1016,18 +1039,28 @@ impl Core {
         Go::On
     }
 
-    /// Profile `p`'s main window made again for `item`'s show in `w`: its old one's id (`old`) gone with its copy's
+    /// What its copy makes that window with when it isn't there yet: `item`'s own page, wherever it's open, else its address.
+    /// (The profile's main one's: `request_window_in`.)
+    fn window_for_page(&self, p: &str, role: Role, item: &str, address: &str) {
+        if let Role::Pane(_) = role {
+            let mut o = self.panes.borrow_mut();
+            o.address_for.insert((p.to_string(), role), address.to_string());
+            o.item_for.insert((p.to_string(), role), item.to_string());
+        }
+    }
+
+    /// Profile `p`'s window for `item`'s show in `w` (its main one, or `w`'s own) made again: its old one's id (`old`) gone with its copy's
     /// background and not found again among its copy's windows (relearn.rs `window_lost`), so no show there can ever be
     /// answered. The old one given up as a closed one is: the engine's close (out of sight, its copy asked to close it,
     /// which can't by that id: asked a few times, then left, HostEngine `closeLeaving`), its items with no page, its
     /// split's panes let go (events.rs `host_gone`). Then hosted again, which asks its copy for a new window (`newWindow`,
     /// at the item's address: `request_window`). True: a main window of `p`'s is hosted again, by another id.
-    async fn main_window_again(&self, p: &str, old: i64, target: &HostTarget, w: i64, item: &str) -> bool {
-        self.give_up_window(p, Role::Main, old, target, item).await;
+    async fn window_again(&self, p: &str, role: Role, old: i64, target: &HostTarget, w: i64, item: &str) -> bool {
+        self.give_up_window(p, role, old, target, item).await;
         if self.show_overtaken(w, item).is_some() || !self.host(target, w, item).await {
             return false;
         }
-        self.safari_window(p, Role::Main).is_some_and(|n| n != old)
+        self.safari_window(p, role).is_some_and(|n| n != old)
     }
 
     /// `p`'s window of that role, its id gone for good, given up as a closed one is.
@@ -1053,7 +1086,9 @@ impl Core {
         let target = HostTarget::BrowserItem(browser.to_string(), p.to_string(), item.to_string());
         let (name, app) = (browsers::name(browser), self.browser_app_of(p));
         let label = self.title_of(item).unwrap_or_else(|| name.into());
-        let there = self.read(|s| s.item_windows.contains_key(item)) && self.ports.is_hosted(id);
+        let mut there = self.read(|s| s.item_windows.contains_key(item)) && self.ports.is_hosted(id);
+        let emptied = if there { self.made_again_here(w, item, id).await } else { None };
+        there &= emptied.is_none();
         // (`shows_alone`: not while its page is in a full screen of its own. Its row goes back to that.)
         let comes = self.ports.engine_shown().as_deref() != Some(id)
             || self.hosting() != Some(w)
@@ -1067,7 +1102,9 @@ impl Core {
             } else {
                 self.showing(w, Some(&label), app, pace);
             }
-            if !self.host(&target, w, item).await {
+            let shown = self.host(&target, w, item).await;
+            self.window_emptied(item, emptied);
+            if !shown {
                 return Go::Stop;
             }
         }
@@ -1200,7 +1237,7 @@ impl Core {
             self.note(format!("{item}: its copy showed its tab, but it's overtaken ({why}): nothing more"));
             return Asked::Not;
         }
-        if self.hosts_asked.get() != hosts && self.hosting() != Some(w) {
+        if (self.hosts_asked.get() != hosts || self.ports.desk(w) != self.desk.get()) && self.hosting() != Some(w) {
             return Asked::Moved(result);
         }
         Asked::Tab(result)
@@ -1335,8 +1372,9 @@ impl Core {
     /// `slowSay` (feedback only, as a slow ask's: nothing is decided by it; `slowed` set, its show's words cleared at
     /// its end).
     async fn relinked(&self, w: i64, item: &str, p: &str, was: Option<&str>, label: &str, slowed: &Cell<bool>) -> bool {
-        let window = self.web_target(p, Role::Main).id();
-        let has_window = || self.safari_window(p, Role::Main).is_some() && self.ports.is_hosted(&window);
+        let role = self.page_role(w, p, item);
+        let window = self.web_target(p, role).id();
+        let has_window = || self.safari_window(p, role).is_some() && self.ports.is_hosted(&window);
         let back = || self.ports.link_epoch(p).is_some_and(|e| Some(e.as_str()) != was);
         let say = self.options.borrow().slow_say;
         let mut look = (say.is_finite() && say > 0.0 && !slowed.get()).then(|| self.sleep(say));

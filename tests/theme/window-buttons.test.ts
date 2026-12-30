@@ -135,13 +135,6 @@ for (const [name, engine] of ENGINES) {
       there(await read(page), 'not in front', 'Exit Full Screen');
       assert.notEqual(await seen(bar), front, 'another look with the window not in front');
 
-      // A new window there, smaller than the display yet (⌘N): Margin.app is asked to make it large.
-      await mount({ look: false });
-      await page.evaluate(() => { (__rt.host as unknown as { smallWindow: boolean }).smallWindow = true; T.rtSetUi({ sidebarDocked: false } as any); });
-      const [, , small] = there(await read(page), 'a new one, small', 'Enter Full Screen');
-      await page.mouse.click(small.x, small.y);
-      assert.deepEqual(await page.evaluate(() => T.rtPerformed()), ['window.fullscreen'], 'asked of the app');
-
       // Where Margin always covers the display: the third leaves the page alone on it, and back.
       await mount({ look: false });
       const [, , third] = there(await read(page), 'always over the display', 'Enter Full Page');

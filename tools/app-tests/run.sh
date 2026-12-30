@@ -17,7 +17,8 @@
 #         full screen, resize; e2e-glue.swift, the hosted parts joined: the library's first run, an app and a web
 #         item picked, the host engine on the unit checks' stand-in window manager (fake-host-world.swift) laying each
 #         window over the page area Margin's page drew, the copy's newWindow and hostShow, the sidebar dragged, the quit,
-#         an item shown again at launch, a private window of Margin's own; e2e-split.swift, two apps side by side; e2e-resilience.swift, a Safari copy
+#         an item shown again at launch, a private window of Margin's own; e2e-desks.swift, two windows, each on a Desktop
+#         of its own; e2e-split.swift, two apps side by side; e2e-resilience.swift, a Safari copy
 #         that stalls; e2e-themes.swift and e2e-store.swift, a person's themes and the theme store
 # Built with swiftc as the app target builds it (Swift 5, main actor by default), no XCTest. Exits 1 if a check
 # failed. Nothing shows on screen and nothing reaches Safari. ./run.sh [unit|e2e|all] (default all).
@@ -120,7 +121,7 @@ if [ "$WHAT" = unit ] || [ "$WHAT" = all ]; then
 fi
 if [ "$WHAT" = e2e ] || [ "$WHAT" = all ]; then
   app_page
-  build e2e e2e.swift e2e-link.swift e2e-hosted.swift e2e-glue.swift e2e-split.swift e2e-resilience.swift e2e-themes.swift e2e-store.swift e2e-brief.swift "$FAKE_SAFARI" "$FAKE_WORLD" "${SHELL_SOURCES[@]}"
+  build e2e e2e.swift e2e-link.swift e2e-hosted.swift e2e-glue.swift e2e-desks.swift e2e-split.swift e2e-resilience.swift e2e-themes.swift e2e-store.swift e2e-brief.swift "$FAKE_SAFARI" "$FAKE_WORLD" "${SHELL_SOURCES[@]}"
   MARGIN_FAKE_BRIEF="$PWD/fake-brief.mts" MARGIN_FAKE_EXTENSION="$PWD/fake-extension.mts" MARGIN_THEMES_DEV="$PWD/../../cloud/themes/scripts/dev.ts" MARGIN_NODE="$NODE" "$BUILD/e2e" || status=1
 fi
 exit $status

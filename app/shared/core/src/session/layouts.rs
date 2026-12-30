@@ -262,7 +262,7 @@ impl Core {
             }
             Err(why) => {
                 if why == Ended::Elsewhere {
-                    self.waits_for_front(w, focus);
+                    self.shows_later(w, focus);
                 }
                 self.settle_hosting();
                 self.ports.changed();
@@ -569,6 +569,10 @@ impl Core {
         kept: &[String],
         after: &mut After,
     ) -> Laid {
+        if self.away(w) {
+            self.note(format!("layout: w{w}: on another Desktop than the one in use: laid out as it's in front again"));
+            return Laid::Before;
+        }
         let had = self.layout_of(w);
         let had_items: Vec<String> = had.as_ref().map(|l| l.items().map(str::to_string).collect()).unwrap_or_default();
         let had_focus = had.map(|l| l.focused);
@@ -580,13 +584,15 @@ impl Core {
             .chain(split.map(|(id, _)| self.unopened_in(w, id)).unwrap_or_default())
             .collect();
         let mut parts: Vec<Part> = Vec::new();
-        let (mut main_used, mut panes) = (BTreeSet::<String>::new(), BTreeMap::<String, u8>::new());
         let asked: Vec<(String, HostRole, Option<Rect>)> =
             std::iter::once((main.to_string(), HostRole::Main, main_rect))
                 .chain(
                     extras.into_iter().map(|e| (e.host_role(), e.item, e.rect)).map(|(r, i, rect)| (i, r, Some(rect))),
                 )
                 .collect();
+        self.turns_to(w).await;
+        self.takes(w, &asked.iter().map(|a| a.0.clone()).collect::<Vec<_>>(), &[]).await;
+        let mut roles = self.split_roles(w);
         for (i, (item, role, rect)) in asked.into_iter().enumerate() {
             // (The preview card: its profile's card window at the card's page, HostedPeek.swift.)
             if i > 0 {
@@ -638,17 +644,12 @@ impl Core {
                     let p = self.profile_opened(&self.resolve(profile.as_deref()), space.as_deref()).await;
                     let safari_role = if role == HostRole::Card {
                         Role::Card
-                    } else if !main_used.contains(&p) {
-                        main_used.insert(p.clone());
-                        Role::Main
                     } else {
-                        let n = panes.get(&p).copied().unwrap_or(0) + 1;
-                        if n > 3 {
+                        let Some(its) = roles.next(&p, &item) else {
                             self.note(format!("layout: {item}: a profile's fourth pane: not laid out (three at most)"));
                             continue;
-                        }
-                        panes.insert(p.clone(), n);
-                        Role::Pane(n)
+                        };
+                        its
                     };
                     if let Role::Pane(_) = safari_role {
                         let mut o = self.panes.borrow_mut();
@@ -682,6 +683,9 @@ impl Core {
             true => parts.iter().filter(|p| p.role == HostRole::Pane && !was(p)).map(|p| p.item.clone()).collect(),
             false => Vec::new(),
         };
+        for p in parts.iter().filter(|p| p.role == HostRole::Card).filter_map(|p| p.profile.clone()) {
+            self.card_here(w, &p).await;
+        }
         let mut tabbed: BTreeSet<String> = BTreeSet::new();
         // (With the split's panes whose window didn't open: picked still, one of those isn't another item picked since. The
         // rest was left where it lay, no split said, after each start with the pane used last not to be had, 2026-12-24.)
@@ -715,6 +719,8 @@ impl Core {
             self.settle_hosting();
             return Laid::Before;
         };
+        let theirs: Vec<String> = parts.iter().map(|p| p.target.id()).collect();
+        self.takes(w, &items, &theirs).await;
         // (A split: every pane's rect as the page lays the split out, docs/PEEK-SPLIT.md §4.)
         if let Some((split_id, items)) = split {
             let Some(mut rects) = self.pane_rects(w, split_id, items).await else {
@@ -875,10 +881,18 @@ impl Core {
             "sessionWindow": w,
             "item": self.read(|s| s.requested.get(&w).cloned()),
         });
+        // (A page's own window on another Desktop that can't be brought over alone: made again here.)
+        let mut emptied = Vec::new();
+        for part in parts.iter().filter(|p| matches!(p.target, HostTarget::BrowserItem(..))) {
+            emptied.push((part.item.clone(), self.made_again_here(w, &part.item, &part.target.id()).await));
+        }
         let hosts: Vec<String> = parts.iter().map(|p| p.target.id()).collect();
         self.opening(&hosts, Some(w));
         let answer = self.engine(EngineOp::SetLayout, args).await;
         self.opening(&hosts, None);
+        for (item, was) in emptied {
+            self.window_emptied(&item, was);
+        }
         let results = read_results(&answer);
         // (Given up for the item picked since: nothing of this layout kept or said; that item's own show lays it out.)
         if results.values().any(|r| r.superseded) {
@@ -1271,6 +1285,11 @@ impl Core {
     /// Margin's window ready to host in its page area: in full screen (it always is; asked once more if it isn't, a
     /// safety check), its page drawing its own layout for hosting, its page area measured. None: it couldn't be.
     pub(crate) async fn prepare(&self, w: i64, _target: &HostTarget) -> Option<(Placement, i64, u64)> {
+        if self.away(w) {
+            self.note(format!("Margin's window {w}: on another Desktop than the one in use: nothing hosted"));
+            return None;
+        }
+        self.turns_to(w).await;
         // (An engine that puts one window in another's place in one step: the other one is left as it is, below.)
         let at_once = self.options.borrow().ready_ahead;
         if !at_once
