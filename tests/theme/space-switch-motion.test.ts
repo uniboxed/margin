@@ -15,7 +15,7 @@ import { elapse } from '../support/wait.ts';
 import { harnessScript, themeForPage, themeDir } from './package.ts';
 import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness } from './harness.ts';
-import { FADE_MS, type MoveHooks, type MotionLayout } from '../../app/shared/ui/space-switch-motion.ts';
+import { FADE_MS, QUICK_MS, type MoveHooks, type MotionLayout } from '../../app/shared/ui/space-switch-motion.ts';
 
 declare const T: Harness;
 declare const motion: typeof import('../../app/shared/ui/space-switch-motion.ts');
@@ -345,7 +345,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           const done = await Promise.race([w.run.done.then(() => true), new Promise((r) => setTimeout(() => r(false), 1000))]);
           return { done, duration, up: w.up, last: w.frames.at(-1)[0], frame: !!document.getElementById('m-theme-card') };
         });
-        assert.deepEqual(interrupted, { done: true, duration: FADE_MS, up: false, last: 1, frame: false });
+        assert.ok([FADE_MS, QUICK_MS].includes(interrupted.duration), `${interrupted.duration} ms`);
+        assert.deepEqual({ ...interrupted, duration: 0 }, { done: true, duration: 0, up: false, last: 1, frame: false });
       }
 
       // ---- the old theme taken apart (an effect, longer than the card moves): the card kept at the picture's own until

@@ -209,6 +209,7 @@
   .ui-window { border: 3px solid var(--x-rim); border-top: 0; border-radius: 8px 8px 0 0; background: var(--x-face); box-shadow: 0 0 0 1px var(--x-rim-dark), 3px 5px 16px rgb(0 0 0 / 38%); color: var(--x-ink); }
   .ui-bar { display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: 28px; min-height: 28px; padding: 0 3px 1px 8px; border: 0; background: var(--x-title); box-shadow: var(--x-title-edge); color: #fff; font: 700 14px/27px var(--caption-font); letter-spacing: 0; text-shadow: var(--x-etch); }
   .ui-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #fff; font: inherit; letter-spacing: 0; opacity: 1; }
+  .ui-bar .ui-tool:not(:hover, [m-hover]) { color: #fff; }
   .ui-close { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 22px; height: 22px; min-height: 0; padding: 0; border: 1px solid #fff; border-radius: 3px; background: var(--x-red); box-shadow: none; color: #fff; text-shadow: none; opacity: 1; }
   .ui-close:hover { filter: brightness(1.15); }
   .ui-close:active { filter: brightness(.82); }

@@ -2,15 +2,30 @@
 import type { Answer } from './messages.ts';
 
 export type Ask = (name: string, arg?: Record<string, unknown>) => Promise<Answer>;
-type Child = HTMLElement | string | null | undefined | false;
+type Child = Element | string | null | undefined | false;
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...children: Child[]) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
   for (const child of children) if (child) e.append(child);
   return e;
 }
-export function button(label: string, click: () => void, cls = 'btn', mark?: string) {
-  const b = el('button', cls, mark ?? label);
+// One set of marks, drawn here, so a font or a theme never changes their size or line.
+const MARKS = {
+  add: 'M8 3v10M3 8h10', less: 'M3.5 8h9', close: 'M4 4l8 8M12 4l-8 8', down: 'M4.5 6.5 8 10l3.5-3.5', next: 'M6.5 4.5 10 8l-3.5 3.5', back: 'M9.5 4.5 6 8l3.5 3.5',
+  send: 'M8 13V3.5M4 7.3l4-4 4 4', stop: 'M5 5h6v6H5z', done: 'M3.5 8.4l3 3 6-6.6', out: 'M5 11l6-6M6.2 5H11v4.8',
+};
+export function mark(name: keyof typeof MARKS, cls = 'icon') {
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'path');
+  svg.setAttribute('class', `${cls} i-${name}`);
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', MARKS[name]);
+  svg.append(path);
+  return svg;
+}
+export function button(label: string, click: () => void, cls = 'btn', mark?: string | Node) {
+  const b = el('button', cls);
+  b.append(mark ?? label);
   b.type = 'button';
   if (mark !== undefined) { b.setAttribute('aria-label', label); b.title = label; }
   b.addEventListener('click', click);

@@ -26,7 +26,7 @@ import { ownPageOf, spaceFrontRow, spaceShowsSplit, type OwnPage } from './picks
 import { spaceDark, spaceThemeId, spaceThemesOn } from './space-theme.ts';
 import { wornId } from './theme-names.ts';
 import { markHover } from './hover-marks.ts';
-import { FADE_MS, REVEAL_MS, keptSize, mixArea, revealCircle, revealDuration, sameArea, type Cover } from './space-switch-motion.ts';
+import { fadeMs, REVEAL_MS, keptSize, mixArea, revealCircle, revealDuration, sameArea, type Cover } from './space-switch-motion.ts';
 
 type Runtime = ReturnType<typeof createRuntime>;
 type Box = Pick<PageBox, 'left' | 'top' | 'width' | 'height'>;
@@ -38,8 +38,8 @@ export type StillHost = Host & {
   holdAppearance?(on: boolean): boolean,
 };
 
-/** The blend, long enough to be seen as one (at 300 it was gone before the eye had followed it, 2026-12-28), and one with less motion asked for. */
-export const BLEND_MS = FADE_MS, LESS_MS = 150;
+/** The blend with less motion asked for; otherwise it's `fadeMs`. */
+export const LESS_MS = 150;
 /** Its way back, from all the way in; from less, less. */
 const BACK_MS = 200;
 const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
@@ -767,8 +767,8 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
       }
       begun?.();
       // (At once: the card alone still goes to its place.)
-      const ms = less() ? LESS_MS : how === 'circle' ? REVEAL_MS : BLEND_MS, comes = how === 'off' ? 0 : ms;
-      move(to, less() ? 0 : BLEND_MS);
+      const fade = fadeMs(), ms = less() ? LESS_MS : how === 'circle' ? REVEAL_MS : fade, comes = how === 'off' ? 0 : ms;
+      move(to, less() ? 0 : fade);
       bring(layer, 1, comes);
       if (!comes) conceal(true);
       const out = comes ? [null, ...stack.filter((l) => l !== layer).map((l) => l.runtime)].flatMap(panels) : [];
@@ -795,7 +795,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     const up = await asked.catch(() => false);
     pictured = up === true ? mine : 0;
     if (aim !== layer || whole) return unpicture();
-    const from = measure(null), to = measure(layer.runtime), ms = BLEND_MS;
+    const from = measure(null), to = measure(layer.runtime), ms = fadeMs();
     move(to, ms, pictured ? Infinity : undefined);
     bring(layer, 1, pictured ? 0 : ms);
     if (pictured) conceal(true);
@@ -805,7 +805,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     if (!pictured) return;
     const circle = from && to ? revealCircle(cardBox(from), cardBox(to), to.container) : { x: 0, y: 0, r0: 0, r1: 0 };
     const over = () => { if (pictured === mine) unpicture(); };
-    const gone = picture!.reveal(circle, revealDuration(how), how).then(over, over);
+    const gone = picture!.reveal(circle, revealDuration(how, ms), how).then(over, over);
     await Promise.race([picture!.underway?.().catch(() => false), gone]);
     if (aim !== layer || whole || !way) return;
     way.at = performance.now();

@@ -1,5 +1,5 @@
 // A card is the machine's report of a step, or its question. The answer's words can't name an action.
-import { button, disclosure, el, type Ask } from './elements.ts';
+import { button, disclosure, el, mark, type Ask } from './elements.ts';
 import { isId, isPlain } from './messages.ts';
 import { list, timed, words, type Data, type Talk } from './talk.ts';
 
@@ -36,7 +36,7 @@ export function setup(ui: Controls, row: Data) {
   const box = el('section', 'card setup', el('h3', '', words(c.title) || words(row.name)));
   const actions = el('div', 'actions');
   const signing = ['signed_out', 'signing_in', 'not_finished'].includes(words(row.state));
-  if (signing && isPlain(row.tool)) box.append(el('div', 'note', `✓  ${words(row.tool.name)} is here`));
+  if (signing && isPlain(row.tool)) box.append(el('div', 'note here', mark('done'), `${words(row.tool.name)} is here`));
   const line = timed(c.text || row.line, row.until);
   if (line) box.append(el('p', '', line));
   for (const text of new Set([words(c.note), words(c.before || row.before)])) if (text) box.append(el('p', 'note', text));
@@ -81,7 +81,7 @@ function choices(ui: Controls, c: Data, press: (i: number) => void) {
     const b = button(words(x.text), () => press(index), 'choice');
     const ai = ui.talk.rows.find((r) => r.id === x.id);
     const signed = ai?.state === 'ready' && ai.web && !ai.key;
-    b.replaceChildren(el('span', '', words(x.text)), el('span', 'note', signed ? 'Signed in' : words(x.line)), el('span', '', '›'));
+    b.replaceChildren(el('span', '', words(x.text)), el('span', 'note', signed ? 'Signed in' : words(x.line)), mark('next'));
     return b;
   };
   items.forEach((x, i) => group.append(row(x, i)));
@@ -106,7 +106,7 @@ export function drawCard(ui: Controls, c: Data) {
     const row = ui.talk.rows.find((r) => r.id === c.ai);
     return row ? setup(ui, row) : el('section', 'card', 'Checking which AIs are ready…');
   }
-  const box = el('section', 'card', el('h3', '', title));
+  const box = el('section', 'card' + (done ? ' did' : ''), el('h3', '', done && mark('done'), title));
   const form = list(c.fields);
   const fields: Record<string, string> = ui.talk.edits.get(id) ?? {};
   const press = (button: number | string) => void ui.ask('ask.press', { card: id, button, ...(form.length && { fields }) });
@@ -137,8 +137,10 @@ export function drawCard(ui: Controls, c: Data) {
     if (!isPlain(action) || !words(action.words)) continue;
     const run = isPlain(action.does) ? action.does.type === 'ask.sent' ? ui.sent : setupAction(ui, action) : () => press(key);
     if (!run) continue;
-    const label = form.length && key === 'main' ? 'Continue on GitHub ↗' : words(action.words);
-    actions.append(button(label, run, key === 'link' ? 'link' : key === 'main' && !done ? 'btn main' : 'btn'));
+    const github = !!form.length && key === 'main';
+    const b = button(github ? 'Continue on GitHub' : words(action.words), run, key === 'link' ? 'link' : key === 'main' && !done ? 'btn main' : 'btn');
+    if (github) b.append(mark('out'));
+    actions.append(b);
   }
   if (c.kind === 'report') actions.append(button('Copy Text', () => ui.copy(Object.values(fields).join('\n\n')), 'link'));
   if (done && actions.childElementCount === 1) box.prepend(el('div', 'result', box.querySelector('h3'), actions));

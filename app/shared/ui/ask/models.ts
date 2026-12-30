@@ -2,7 +2,7 @@
 // question and leave it saved, so an answer always gets its own name from its turn, never from today's selection.
 import { isPlain } from './messages.ts';
 import { words, type Data, type Turn } from './talk.ts';
-import { button, el } from './elements.ts';
+import { button, el, mark } from './elements.ts';
 import type { Controls } from './cards.ts';
 
 interface Option { id: string, name: string, data: Data }
@@ -54,9 +54,8 @@ export function modelOptions(ui: Controls, row: Data) {
     const b = button(name, run, 'choice');
     b.dataset.keep = ai + ':' + key;
     b.setAttribute('aria-pressed', String(on));
-    const mark = el('span', 'check', on ? '✓' : '');
-    mark.setAttribute('aria-hidden', 'true');
-    b.replaceChildren(el('span', '', name), mark);
+    const chosen = el('span', 'check', on && mark('done'));
+    b.replaceChildren(el('span', '', name), chosen);
     return b;
   };
   group.append(choice('auto', 'Automatic', !m.id, () => choose('')));

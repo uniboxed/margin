@@ -1,6 +1,6 @@
 // The same list, whether somebody got here by asking or from Settings. The machine knows which windows of a plan
 // its maker supplied. An empty list is never a measurement of zero.
-import { button, disclosure, el, redraw } from './elements.ts';
+import { button, disclosure, el, mark, redraw } from './elements.ts';
 import { privacy, setup, type Controls } from './cards.ts';
 import { modelOf, modelOptions } from './models.ts';
 import { isPlain } from './messages.ts';
@@ -74,7 +74,7 @@ export function aiList(ui: Controls, pick?: () => void) {
     b.replaceChildren(labelText);
     if (line && !(on && ready(r))) b.append(el('span', 'note', line));
     const label = !ready(r) && action.words ? words(action.words) : '';
-    b.append(el('span', label ? 'btn' : '', label || (on ? '⌄' : '›')));
+    b.append(label ? el('span', 'btn', label) : mark(on ? 'down' : 'next'));
     const row = el('div', 'pair');
     if (ready(r) && (count > 1 || !r.chosen) && !pick) {
       const radio = button(`Use ${name}`, () => use(r), 'radio', '');

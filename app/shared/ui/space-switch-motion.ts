@@ -49,10 +49,18 @@ export const CARD_SPRING = { response: 0.16, damping: 1 } as const;
 export const CARD_MS = Math.round(springRest(CARD_SPRING.response, CARD_SPRING.damping) * 1000);
 /** The circle's time and curve: a little longer than the card's, so the window's far corners turn last. */
 export const REVEAL_MS = CARD_MS + 40;
-// The fade, as long as a space's own theme takes to come in (ui/next-space.ts BLEND_MS): at 180 ms a theme chosen was there
-// all at once, a flicker (2026-12-28). The native effects have their own timelines.
-export const FADE_MS = 420;
-export function revealDuration(style: string): number { return style === 'fade' ? FADE_MS : REVEAL_MS; }
+// The fade, as long as a space's own theme takes to come in (ui/next-space.ts): long enough for the eye to follow it as
+// one (at 180 ms alone it looked like a flicker), and half that for somebody going through several one after the other,
+// who has seen where it goes and only waits for it (420 ms each time was a wait, 2026-12-29).
+export const FADE_MS = 320, QUICK_MS = 160, SOON_MS = 4000;
+let changed = -Infinity;
+/** How long the fade that begins now takes. */
+export function fadeMs(now = performance.now()): number {
+  const quick = now - changed < SOON_MS;
+  changed = now;
+  return quick ? QUICK_MS : FADE_MS;
+}
+export function revealDuration(style: string, fade = FADE_MS): number { return style === 'fade' ? fade : REVEAL_MS; }
 export const REVEAL_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
 
 /** The card's progress `ms` after it started: 0 to 1, 1 from `CARD_MS` on. */
@@ -873,7 +881,7 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover
       // the picture had visibly begun to go, which then went on around the old sidebar; moved once it had all gone, the
       // new theme was shown around a card not yet in its place: 2026-12-09, Tirth.)
       const style = cover!.pick?.() ?? 'circle';
-      const grown = cover!.reveal(c, revealDuration(style), style).catch(() => false);
+      const grown = cover!.reveal(c, revealDuration(style, fadeMs()), style).catch(() => false);
       if (end) {
         if (style !== 'circle' && cover!.underway) await Promise.race([cover!.underway().catch(() => false), finished]);
         motion = cardMotion(win, from, end, say);

@@ -9,7 +9,7 @@ import type { Rt } from '../runtime.ts';
 import { answeredBy, pickerName } from './models.ts';
 import { aiList, modelMenu } from './ais.ts';
 import { drawCard, type Controls } from './cards.ts';
-import { button, el, redraw } from './elements.ts';
+import { button, el, mark, redraw } from './elements.ts';
 import { renderText, appendWords } from './markdown.ts';
 import { Talk, rowsOf, words } from './talk.ts';
 import { STYLE } from './style.ts';
@@ -50,7 +50,7 @@ export function askPanel(at: AskAt): AskPanel {
   const head = el('div', 'head'), body = el('div', 'scroll'), mini = el('div', 'small');
   const field = el('textarea'), warning = el('div', 'warning note'), live = el('div', 'live');
   const pick = button('Choose an AI', () => { page = 'models'; draw(); focus(); void ui.ask('ai.list'); }, 'pick');
-  const send = button('Send', () => talk.busy ? stop() : submit(), 'btn send', '↑');
+  const send = button('Send', () => talk.busy ? stop() : submit(), 'btn main send', mark('send'));
   const composer = el('div', 'composer', field, el('div', 'tools', pick, send));
   const style = el('style', '', STYLE);
   live.setAttribute('role', 'status');
@@ -102,13 +102,13 @@ export function askPanel(at: AskAt): AskPanel {
     refresh: () => draw(),
   };
   function warn(line: string) {
-    warning.replaceChildren(el('span', '', line), button('Dismiss', () => { talk.warning = ''; warning.replaceChildren(); }, 'tool', '×'));
+    warning.replaceChildren(el('span', '', line), button('Dismiss', () => { talk.warning = ''; warning.replaceChildren(); }, 'tool', mark('close')));
     live.textContent = line;
   }
   function fit() {
     const stop = talk.busy;
     send.disabled = !stop && (!field.value.trim() || sending);
-    send.textContent = stop ? '■' : '↑';
+    send.replaceChildren(mark(stop ? 'stop' : 'send'));
     send.title = stop ? 'Stop' : 'Send';
     send.setAttribute('aria-label', send.title);
     send.classList.toggle('main', !send.disabled && !stop && !body.querySelector('.main'));
@@ -180,7 +180,7 @@ export function askPanel(at: AskAt): AskPanel {
         const row = el('div', 'pair');
         const pick = button(name, () => { void ui.ask('ask.pick', { chat: id }); back(); }, 'choice');
         pick.disabled = talk.busy;
-        const del = button(`Delete ${name}`, () => remove(id, 'Delete this talk?', row), 'tool', '×');
+        const del = button(`Delete ${name}`, () => remove(id, 'Delete this talk?', row), 'tool', mark('close'));
         del.disabled = talk.busy;
         row.append(pick, del);
         rows.append(row);
@@ -239,7 +239,7 @@ export function askPanel(at: AskAt): AskPanel {
       body.scrollTop = body.scrollHeight - at;
       body.focus({ preventScroll: true });
     }, 'link'));
-    let previous = '';
+    let previous = '', credited = '';
     for (const t of turns) {
       const person = t.who === 'person';
       const block = el('div', 'turn' + (person ? ' person' : ''));
@@ -256,13 +256,15 @@ export function askPanel(at: AskAt): AskPanel {
       for (const card of t.cards.values()) block.append(drawCard(ui, card));
       if (!person && (t.end || !talk.busy)) {
         const credit = answeredBy(t, talk.rows);
-        if (credit) block.append(el('div', 'note credit', credit));
+        // (Once, until another answers: the one asked next is named under the field.)
+        if (credit && credit !== credited) block.append(el('div', 'note credit', credit));
+        credited = credit;
       }
       if (t.small) block.append(el('div', 'note', t.small, ' ', button('Choose an AI', addAI, 'link')));
       blocks.push(block);
     }
     if (talk.busy && !talk.waiting && (talk.doing || !lastWords)) blocks.push(el('div', 'line note', pulse(), talk.status.text));
-    if (talk.queued) blocks.push(el('div', 'pair note', `Next · ${talk.queued}`, button('Remove waiting question', () => { const text = talk.queued; talk.queued = ''; if (!field.value) write(text); draw(); }, 'tool', '×')));
+    if (talk.queued) blocks.push(el('div', 'pair note', `Next · ${talk.queued}`, button('Remove waiting question', () => { const text = talk.queued; talk.queued = ''; if (!field.value) write(text); draw(); }, 'tool', mark('close'))));
     return blocks;
   }
   function addAI() {
@@ -278,18 +280,18 @@ export function askPanel(at: AskAt): AskPanel {
       if (kind === 'question' || kind === 'error') { page = null; at.change('talk'); }
       if (saved.small) restore();
     };
-    const mark = kind === 'busy' ? pulse() : el('span', 'mark', kind === 'question' ? '?' : kind === 'error' ? '!' : talk.last ? '✓' : '↗');
-    mark.setAttribute('aria-hidden', 'true');
+    const sign = kind === 'busy' ? pulse() : el('span', 'mark', kind === 'question' ? '?' : kind === 'error' ? '!' : mark(talk.last ? 'done' : 'out'));
+    sign.setAttribute('aria-hidden', 'true');
     const label = button('Open Ask', open, 'open');
     label.setAttribute('aria-label', 'Open Ask');
-    label.replaceChildren(mark, el('span', 'cut', text));
+    label.replaceChildren(sign, el('span', 'cut', text));
     label.title = text;
     const actions = [label];
     if (kind === 'busy') actions.push(button('Stop', stop));
     else if (kind === 'question' || kind === 'error') actions.push(button(kind === 'question' ? 'Answer' : 'Open', open, 'btn main'));
     else {
       if (undo) actions.push(button('Undo', () => { void ui.ask('ask.press', { card: undo, button: 'main' }); }));
-      actions.push(button('Close Ask', dismiss, 'tool', '×'));
+      actions.push(button('Close Ask', dismiss, 'tool', mark('close')));
     }
     mini.dataset.kind = kind;
     redraw(mini, ...actions);
@@ -306,19 +308,19 @@ export function askPanel(at: AskAt): AskPanel {
     if (saved.small) return drawBar();
     const title = button('Earlier talks', () => { searchText = ''; page = 'history'; draw(); focus(); void ui.ask('ask.open'); }, 'title');
     title.setAttribute('aria-label', 'Earlier talks');
-    title.replaceChildren(el('span', 'cut', talk.title), '⌄');
+    title.replaceChildren(el('span', 'cut', talk.title), mark('down'));
     const top: HTMLElement[] = [];
     if (page || face !== 'talk') {
-      if (page || enabled) top.push(button('Back', () => page ? back() : at.change('talk'), 'tool', '‹'));
+      if (page || enabled) top.push(button('Back', () => page ? back() : at.change('talk'), 'tool', mark('back')));
       top.push(el('span', 'title cut', page ? { history: 'Earlier talks', add: 'Who answers', models: 'Who answers', sent: 'What’s Sent', link: 'Open a page' }[page] : nameShown(rt.themeInfo, rt.host.platform.features)));
     } else {
       top.push(title);
-      if (talk.last && !talk.busy) top.push(button('New talk', () => { void ui.ask('ask.new'); write(''); }, 'tool', '+'));
+      if (talk.last && !talk.busy) top.push(button('New talk', () => { void ui.ask('ask.new'); write(''); }, 'tool', mark('add')));
     }
-    top.push(button('Minimize Ask', minimize, 'tool', '−'), button('Close', close, 'tool close', '×'));
+    top.push(button('Minimize Ask', minimize, 'tool', mark('less')), button('Close', close, 'tool close', mark('close')));
     redraw(head, ...top);
     field.setAttribute('aria-label', names[face]);
-    pick.textContent = pickerName(talk.chosen) + ' ⌄';
+    pick.replaceChildren(el('span', 'cut', pickerName(talk.chosen)), mark('down'));
     pick.hidden = !talk.chosen && !talk.last;
     const bottom = body.scrollHeight - body.clientHeight - body.scrollTop < 36;
     if (page === 'history') redraw(body, history());
@@ -381,7 +383,7 @@ export function askPanel(at: AskAt): AskPanel {
       if (message.type === 'ai') {
         talk.rows = rowsOf(message.rows);
         if (page === 'add' || page === 'models' || talk.waiting?.kind === 'connect' || !talk.busy && body.querySelector('.credit')) draw();
-        else { pick.textContent = pickerName(talk.chosen) + ' ⌄'; pick.hidden = !talk.chosen && !talk.last; }
+        else { pick.replaceChildren(el('span', 'cut', pickerName(talk.chosen)), mark('down')); pick.hidden = !talk.chosen && !talk.last; }
         return;
       }
       const was = talk.busy, waiting = !!talk.waiting, chat = talk.chat;
