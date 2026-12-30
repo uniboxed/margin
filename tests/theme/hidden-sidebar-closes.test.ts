@@ -392,7 +392,17 @@ for (const [name, engine] of ENGINES) test(`what else comes with the pointer goe
   const hover = (at: object = {}) => page.evaluate((at) => (window as any).send('hoverAt', at), at);
   const on = async (selector: string) => {
     await page.locator(selector).first().scrollIntoViewIfNeeded();
-    const b = (await page.locator(selector).first().boundingBox())!;
+    // (Where it has come to rest, three frames running: a list still scrolling takes the row from under the pointer.)
+    const b = await page.locator(selector).first().evaluate((el) => new Promise<{ x: number, y: number, width: number, height: number }>((done) => {
+      let last = '', same = 0;
+      const tick = () => {
+        const { x, y, width, height } = el.getBoundingClientRect(), now = [x, y, width, height].join();
+        same = now === last ? same + 1 : 0;
+        last = now;
+        if (same >= 3) done({ x, y, width, height }); else requestAnimationFrame(tick);
+      };
+      tick();
+    }));
     for (const n of [0, 2]) await hover({ x: b.x + b.width / 2 + n, y: b.y + b.height / 2 });
   };
   const nothing = async (what: string) => {

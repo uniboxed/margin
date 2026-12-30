@@ -48,6 +48,8 @@
   .ui-tool[data-tool="pin"].ui-on { background: none; color: var(--c-link); }
   .site-tiles [data-tool="pin"] { background: none; }
   .site-tiles [data-tool="pin"][aria-pressed="true"] { background: var(--c-fill); color: #ffffff; }
+  .ui-tool[data-tool="pin"]:enabled:hover { background: var(--c-hover); }
+  .site-tiles [data-tool="pin"][aria-pressed="true"]:enabled:hover { background: var(--c-fillh); }
   .ui-tool[data-tool="pin"]:not(.site-tiles *) { width: 40px; padding: 0; justify-content: center; }
   .ui-tool.ui-on { box-shadow: none; }
   .ui-title { padding: 8px 16px; }

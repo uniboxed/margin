@@ -49,7 +49,7 @@
   h2, .ui-heading { font: 18px/24px var(--n-font); }
   .pick, .seg, .seg button, .face, .big, .pic, .th, .th span, .back, .back .b, .b, .sw, .ink, .any, .cap, .link, .undo, .crumb, .groups button { border-radius: 0; }
   .pick { height: 22px; background: none; }
-  .pick:hover { background: none; }
+  .pick:hover { background: none; filter: none; }
   .pick > svg { display: none; }
   .pick i { padding: 0 9px 0 0; margin: 0; }
   .find input { height: 22px; padding-left: 26px; }
@@ -60,15 +60,22 @@
   .seg { gap: 0; padding: 0; background: none; }
   .seg button { height: 24px; padding: 1px 11px 3px; }
   .face, .big, .th span { box-shadow: 0 0 0 1px #000000; }
-  .cap b { font: 13px/20px var(--n-font); }
+  .cap b { justify-self: start; margin-left: -4px; padding: 0 4px; font: 13px/20px var(--n-font); }
+  .card:hover .cap b { background: var(--n-hot); color: #000000; }
+  .card .cap:hover + .pic { outline: 0; }
   .cap .line { color: var(--n-second); font-size: 12px; line-height: 16px; }
   .b { background: var(--n-face); color: var(--n-fg); }
   .b.go { background: var(--n-face); color: var(--n-fg); }
   .b.go:hover { background: var(--n-hot); color: #000000; }
+  .th:hover span { outline: 0; box-shadow: 0 0 0 1px #000000, 0 0 0 3px var(--n-hot); }
   .th[aria-pressed="true"] span { box-shadow: 0 0 0 1px #000000, 0 0 0 4px var(--n-sel); }
   .sw { width: 28px; height: 26px; background: var(--n-face); box-shadow: var(--n-up); }
+  .sw:hover .ink { transform: none; }
+  .sw:hover { background: var(--n-hot); }
   .sw[aria-pressed="true"] { background: var(--n-sel); box-shadow: var(--n-down); }
   .any { background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); }
+  .any:hover { background: var(--n-hot); color: #000000; }
+  .any[data-on] { background: var(--n-sel); box-shadow: var(--n-down); color: #000000; }
   .crumb { background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); }
   .ui-foot { padding-top: 14px; }
 }

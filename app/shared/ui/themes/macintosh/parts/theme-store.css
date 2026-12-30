@@ -11,7 +11,7 @@
   .s-kinds:empty + .body { border-top: 1px double var(--blk); }
   .pick, .seg, .face, .big, .th, .th span, .back, .sw, .ink, .any, .crumb { border-radius: 0; }
   .pick { height: 21px; background: none; gap: 7px; }
-  .pick:hover { background: none; }
+  .pick:hover { background: none; filter: none; }
   .pick i { margin: 0; padding: 0; color: var(--blk); }
   .pick select { height: 21px; }
   .find > svg { left: 5px; z-index: 1; opacity: 1; }
@@ -29,14 +29,18 @@
   .cap .line, .used, .soft, .th, .facts dt, .opt small { color: var(--blk); font: 300 12px/14px var(--k-font); }
   .cap .line { padding: 1px 3px 0; }
   .th[aria-pressed="true"] { font-weight: 300; }
+  .th:hover span { outline: 0; box-shadow: 0 0 0 2px var(--blk); }
   .th[aria-pressed="true"] span { box-shadow: 0 0 0 1px var(--blk), 0 0 0 2px var(--wht), 0 0 0 4px var(--blk); }
   .head h1 { font: 700 16px/20px var(--k-font); }
   .head p, .lead { font: 400 16px/20px var(--k-font); color: var(--blk); }
   .one h2, .foot h2 { font: 700 16px/20px var(--k-font); }
   .ui-row { min-height: 40px; border-color: var(--blk); }
   .ink { width: 20px; height: 16px; box-shadow: inset 0 0 0 1px var(--blk); }
+  .sw:hover .ink { transform: none; }
+  .sw:hover { box-shadow: 0 0 0 1px var(--blk); }
   .sw[aria-pressed="true"], .any[data-on] { box-shadow: 0 0 0 2px var(--blk); }
   .any { height: 20px; background: none; box-shadow: 0 0 0 1px var(--blk); color: var(--blk); }
+  .any:hover:where(:not([data-on])) { box-shadow: 0 0 0 1px var(--blk), inset 0 0 0 1px var(--blk); }
   .link, .undo { color: var(--blk); border-radius: 0; }
   .line.no { color: var(--blk); font-weight: 700; }
 }

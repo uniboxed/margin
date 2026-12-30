@@ -13,8 +13,8 @@
   .ui-bar .ui-field:focus { background: var(--t-sign-2); box-shadow: 0 0 0 2px #ffffff; }
   .ui-bar output { color: #b4bac3; opacity: 1; }
   .ui-bar .ui-button { min-height: 32px; padding: 0 11px; background: var(--t-sign-2); color: #ffffff; }
-  .ui-bar .ui-button:hover { background: var(--s-hover); }
-  .ui-bar .ui-button:active { background: #4b535e; }
+  .ui-bar .ui-button:where(:enabled):hover { background: var(--s-hover); }
+  .ui-bar .ui-button:where(:enabled):active { background: #4b535e; }
   .ui-bar .ui-main { background: #ffffff; color: #14171b; }
   .ui-bar .ui-main:hover { background: #e3e5e1; }
   .ui-bar .ui-main:active { background: #c9ccc7; }

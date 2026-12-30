@@ -24,6 +24,7 @@
 .duolingo .margin-sidebar .ns-label { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .duolingo .margin-sidebar .ns-info { display: none; }
 .duolingo .margin-sidebar .ns-chip { flex: 0 1 auto; display: flex; align-items: center; gap: 6px; min-width: 0; height: 32px; padding: 0 8px 0 10px; border-radius: 9px; background: var(--snow); box-shadow: inset 0 0 0 2px var(--swan), 0 2px 0 var(--swan); color: var(--key); font: 800 14px/18px var(--k-font); }
+.duolingo .margin-sidebar .ns-chip:hover { background: var(--polar); }
 .duolingo .margin-sidebar .ns-chip:active { transform: translateY(2px); box-shadow: inset 0 0 0 2px var(--swan); }
 .duolingo .margin-sidebar .ns-chip-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .duolingo .margin-sidebar .ns-chip svg.k-i { flex: none; width: 14px; height: 14px; }

@@ -6,9 +6,9 @@
 .arcadia:where(.omarchy):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .archive .receiving { display: none; }
 :where(.omarchy) .bar-word { overflow: hidden; white-space: nowrap; }
 :where(.omarchy) .bar-end { flex: none; width: 9px; height: 26px; background: var(--o-press); clip-path: polygon(0 0, 100% 50%, 0 100%); }
-.arcadia.omarchy .margin-sidebar .bar .archive:hover, :where(.omarchy) .archive:hover + .bar-end { background: var(--o-line); }
-.arcadia.omarchy .margin-sidebar .bar .archive:hover { color: var(--o-bg); }
+.arcadia.omarchy .margin-sidebar .bar .archive:hover, :where(.omarchy) .archive:hover + .bar-end { background: color-mix(in srgb, var(--o-fg) 7%, var(--o-press)); }
 .arcadia.omarchy .margin-sidebar .bar .archive:active, :where(.omarchy) .archive:active + .bar-end { background: var(--o-block); }
+.arcadia.omarchy .margin-sidebar .bar .archive:active { color: var(--o-bg); }
 .arcadia.omarchy .margin-sidebar .bar .archive:focus-visible { outline: 1px solid var(--o-fg); outline-offset: -3px; }
 :where(.omarchy) .tab-count { flex: 1; min-width: 0; overflow: hidden; padding-left: 9px; color: var(--o-muted); white-space: nowrap; text-overflow: ellipsis; }
 :where(.omarchy) .tab-count[data-n="1"] .many, :where(.omarchy) .tab-count:not([data-n="1"]) .one { display: none; }

@@ -20,8 +20,9 @@
 .dots .settings-form input.toggle { -webkit-appearance: none; appearance: none; position: relative; flex: none; box-sizing: border-box; width: 52px; height: 30px; margin: 0; border: 1.5px solid var(--k-muted); border-radius: 15px; background: none; cursor: default; }
 .dots .settings-form input.toggle::before { content: ""; position: absolute; top: 5.5px; left: 6px; width: 16px; height: 16px; border-radius: 50%; background: var(--k-muted); }
 .dots .settings-form input.toggle::after { content: none; }
-.dots .settings-form input.toggle:enabled:hover { background: var(--k-hover); }
+.dots .settings-form input.toggle:enabled:hover:not(:checked) { background: var(--k-hover); }
 .dots .settings-form input.toggle:checked { border-color: var(--turned); background: var(--turned); }
+.dots .settings-form input.toggle:checked:enabled:hover { background: color-mix(in srgb, var(--turned) 86%, var(--on-turned)); }
 .dots .settings-form input.toggle:checked::before { background: light-dark(#ff3b43, #d71921); transform: translateX(21px); }
 .dots .settings-form input.toggle:focus-visible { outline: var(--focus); outline-offset: 2px; }
 .dots .settings-form :is(select, input:not(.toggle), textarea) { box-sizing: border-box; flex: none; width: 240px; max-width: 100%; min-height: 36px; margin: 0; padding: 0 14px; border: 0; border-radius: 18px; outline: none; background-color: var(--k-page); box-shadow: var(--line); color: var(--k-fg); font: inherit; font-weight: 500; }

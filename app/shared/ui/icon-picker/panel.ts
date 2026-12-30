@@ -7,7 +7,7 @@
 // Its content is in a closed shadow root, its host in the top layer with its own style pinned, so no theme's rule reaches
 // it; a built-in theme draws it in its own design (ui/own-surfaces.ts `icon-picker`), and its colours, corners, type and
 // light or dark are the theme's as for Margin's other panels (ui/easel-style.ts `panelTokens`). What opens it, and what a pick does: ui/behaviors/icon-picker.ts.
-import { panelTheme, panelTokens } from '../easel-style.ts';
+import { looks, panelTheme, panelTokens } from '../easel-style.ts';
 import { iconsIn, isEmoji } from '../icon-text.ts';
 import { followAppearance, panelRoot, placePanel } from '../panel-root.ts';
 import { marginStyle } from '../own-surfaces.ts';
@@ -41,6 +41,9 @@ h3{all:unset;box-sizing:border-box;display:block;height:${HEAD}px;padding:7px 5p
 .list:not([data-keys]) .icon:hover,.icon.on{background:color-mix(in srgb,var(--m-ink) 12%,transparent)}
 .icon.on{box-shadow:inset 0 0 0 1.5px var(--m-key)}
 .icon[aria-selected=true]{background:color-mix(in srgb,var(--m-key) 22%,transparent)}
+/* (These looks' rule for a small button leaves an icon, no button, without the pointer's ground or the keys' ring.) */
+.panel:is(${looks('luna', 'ubuntu')}) .list:not([data-keys]) .icon:not(.on,[aria-selected=true]):hover{background:color-mix(in srgb,var(--m-ink) 10%,transparent)!important}
+.panel:is(${looks('adwaita', 'luna', 'plasma', 'platinum')}) .icon.on{outline:2px solid var(--m-key);outline-offset:-2px}
 .icon:active{transform:scale(.92)}
 .say{padding:34px 24px;text-align:center;color:color-mix(in srgb,var(--m-ink) 74%,transparent)}
 .groups{flex:none;display:flex;justify-content:space-between;padding:5px 8px 6px;border-top:1px solid var(--m-line)}

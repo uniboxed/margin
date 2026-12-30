@@ -49,7 +49,7 @@
 .nextstep .lib-search .nx-field { flex: 1; }
 .nextstep .lib-filter { flex: none; min-width: 84px; }
 .nextstep .lib-filter.active { background-color: var(--n-sel); color: #000000; }
-.nextstep .lib-ranges { position: absolute; z-index: 2; right: 8px; top: 7px; width: 128px; border: 1px solid #000000; background: var(--n-face); }
+.nextstep .lib-ranges { position: absolute; z-index: 2; right: 8px; top: 25px; width: 128px; border: 1px solid #000000; background: var(--n-face); }
 .nextstep .lib-range { display: block; width: 100%; height: 20px; padding: 0 7px 2px; border: 0; border-bottom: 1px solid #000000; border-radius: 0; background: var(--n-face); box-shadow: var(--n-cell); color: var(--n-fg); font: 13px/17px var(--n-font); text-align: left; outline: none; }
 .nextstep .lib-range:last-child { height: 19px; border-bottom: 0; }
 .nextstep .lib-range:is(:hover, :focus-visible, .active) { background: var(--n-sel); color: #000000; }
@@ -193,7 +193,7 @@
 @layer margin-activity {
   .ui-list { background: var(--n-list); box-shadow: var(--n-well); margin: 0 8px; padding: 2px; }
   .ui-row { min-height: 22px; }
-  .ui-row:is(:hover, .row:hover > *) { background: none; box-shadow: var(--n-cell); }
+  .ui-row:is(:hover, .row:hover > *):not(:active, :focus-visible) { background: none; box-shadow: var(--n-cell); }
   .ui-row:is(:focus-visible, :active) { outline: 0; background: var(--n-sel); color: #000000; --n-second: #444444; }
   .ui-row strong { font-weight: 400; }
   .ui-row b { border-radius: 0; background: none; color: var(--n-fg); font-weight: 400; }
@@ -204,6 +204,7 @@
   .grid { gap: 4px; }
   .grid > button { border-radius: 0; overflow: visible; background: #ffffff; padding: 4px; box-shadow: inset 0 0 0 1px #000000, 2px 2px 0 rgb(0 0 0 / 40%); }
   .grid > button > img { position: absolute; left: 4px; top: 4px; width: calc(100% - 8px); height: calc(100% - 8px); }
+  .grid > button:hover { outline: 2px solid var(--n-sel); outline-offset: 0; }
   .grid > button:is(:focus-visible, :active) { outline: 3px solid var(--n-sel); outline-offset: 0; }
   .grid > button > i { border-radius: 0; background: #000000; }
   .docked .ui-window { display: block; overflow: hidden; border: 0; background: none; box-shadow: none; }
@@ -257,17 +258,22 @@
   .grid strong { font: 18px/22px var(--n-font); }
   figure, article { border: 1px solid #000000; border-radius: 0; box-shadow: 3px 3px 0 rgb(0 0 0 / 40%); }
   article > .ui-button, article.link > button { background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 12px/18px var(--n-font); }
+  article.link > button:hover { background: var(--n-hot); color: #000000; }
+  article.link > button:active { background: var(--n-sel); box-shadow: var(--n-down); color: #000000; }
   .ui-foot { box-shadow: none; }
   nav { gap: 0; padding: 0; border: 1px solid #000000; border-radius: 0; background: var(--n-face); box-shadow: none; }
   nav .ui-tool { height: 30px; min-height: 30px; border-radius: 0; }
   .swatch { width: 24px; height: 24px; min-height: 24px; margin: 3px 1px; border: 4px solid var(--n-face); border-radius: 0; box-shadow: 0 0 0 1px #000000; }
-  .swatch[aria-pressed="true"] { border-color: var(--n-sel); outline: 0; }
+  .swatch:hover { transform: none; border-color: var(--n-hot); }
+  .swatch:is(:active, [aria-pressed="true"]) { border-color: var(--n-sel); outline: 0; }
   .empty { color: #ffffff; }
   .empty strong { color: #ffffff; font: 18px/24px var(--n-font); letter-spacing: 0; }
   .empty svg { color: #ffffff; opacity: 1; }
   .grid .empty, .grid ~ .empty { color: var(--n-second); }
   .more > div { gap: 0; padding: 0; border: 1px solid #000000; border-radius: 0; box-shadow: none; }
   .more summary { border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); }
+  .more summary:hover { background: var(--n-hot); color: #000000; }
+  .more summary:active, .more[open] summary { background: var(--n-sel); box-shadow: var(--n-down); color: #000000; }
   .sharing { background: var(--n-face); }
 }
 @layer margin-boosts {
@@ -285,9 +291,10 @@
   article i, article i::after { border-radius: 0; box-shadow: 0 0 0 1px #000000; }
   .samples { gap: 0; padding: 2px; border-radius: 0; background: var(--n-list); box-shadow: var(--n-well); }
   .samples button { border-radius: 0; background: none; box-shadow: none; color: var(--n-fg); }
-  .samples button:hover { background: none; box-shadow: var(--n-cell); }
+  .samples button:hover:where(:not(.ui-on)) { background: none; box-shadow: var(--n-cell); }
   .samples button.ui-on { background: var(--n-sel); box-shadow: none; color: #000000; }
   .tones i { border-radius: 0; box-shadow: 0 0 0 1px #000000; }
+  .tones button:hover i { transform: none; }
   .well { height: 30px; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/20px var(--n-font); }
   .well.on { background: var(--n-sel); box-shadow: var(--n-down); color: #000000; }
   main { overflow-x: hidden; }

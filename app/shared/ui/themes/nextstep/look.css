@@ -53,6 +53,8 @@
   --n-down: inset 1px 1px 0 var(--n-edge), inset -1px -1px 0 var(--n-hi), inset 2px 2px 0 var(--n-lo);
   --n-well: inset 1px 1px 0 var(--n-lo), inset -1px -1px 0 var(--n-hi), inset 2px 2px 0 var(--n-edge);
   --n-in: inset 2px 2px 0 var(--n-lo), inset -1px -1px 0 var(--n-hi), inset -2px -2px 0 var(--n-g2);
+  /* (A field under the pointer: a thin line inside, where the keys' thick one goes.) */
+  --n-aimed: var(--n-in), inset 0 0 0 3px var(--n-hint);
   --n-cell: inset 1px 1px 0 var(--n-hi), inset -1px -1px 0 var(--n-lo);
   --n-bar-black: inset 1px 1px 0 var(--n-bar-hi), inset -1px 0 0 var(--n-bar-lo), inset 0 -1px 0 var(--n-bar-lo);
   --n-bar-gray: inset 1px 1px 0 var(--n-bar2-hi), inset -1px -1px 0 var(--n-bar2-lo);
@@ -202,9 +204,9 @@
 .nextstep .nx-wb:active { background: #ffffff; box-shadow: inset 1px 1px 0 #000000, inset -1px -1px 0 #aaaaaa; }
 /* A key with words: raised, paler under the pointer, white and sunken while held; ⏎ on the one Return presses. */
 .nextstep .nx-key { position: relative; box-sizing: border-box; min-width: 80px; min-height: 24px; padding: 1px 14px 3px 12px; border: 0; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/20px var(--n-font); text-align: center; white-space: nowrap; outline: none; }
-.nextstep .nx-key:is(:hover, :focus-visible):enabled { background: var(--n-hot); color: #000000; --n-so: #555555; --n-sl: #ffffff; }
+.nextstep .nx-key:is(:hover, :focus-visible):enabled:where(:not([aria-disabled="true"])) { background: var(--n-hot); color: #000000; --n-so: #555555; --n-sl: #ffffff; }
 .nextstep .nx-key:focus-visible { box-shadow: var(--n-up), inset 0 0 0 3px #000000; }
-.nextstep .nx-key:active:enabled { background: var(--n-sel); box-shadow: var(--n-down); color: #000000; }
+.nextstep .nx-key:is(:active, [aria-expanded="true"]):enabled:where(:not([aria-disabled="true"])) { background: var(--n-sel); box-shadow: var(--n-down); color: #000000; }
 .nextstep .nx-key:disabled { color: var(--n-off); }
 .nextstep .nx-ret:not(.danger) { position: relative; padding-right: 34px; text-align: left; }
 .nextstep .nx-ret:not(.danger)::before, .nextstep .nx-ret:not(.danger)::after { content: ""; position: absolute; right: 9px; top: calc(50% - 6px); width: 17px; height: 11px; background: var(--n-so); mask: var(--p-ret) center / 100% no-repeat; pointer-events: none; }
@@ -233,6 +235,7 @@
 /* A list to choose from: what's chosen and a small raised bar. */
 .nextstep .nx-pop { -webkit-appearance: none; appearance: none; box-sizing: border-box; height: 20px; padding: 0 28px 2px 8px; border: 0; border-radius: 0; background: var(--p-pop) right 7px center / 13px 9px no-repeat, var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/17px var(--n-font); text-align: left; white-space: nowrap; text-overflow: ellipsis; outline: none; }
 .nextstep .nx-pop:is(:hover, :focus-visible):enabled { background-color: var(--n-hot); color: #000000; }
+.nextstep .nx-pop:is(:active, [aria-expanded="true"]):enabled { background-color: var(--n-sel); box-shadow: var(--n-down); color: #000000; }
 .nextstep .nx-pop:focus-visible { box-shadow: var(--n-up), inset 0 0 0 3px #000000; }
 .nextstep .nx-pop:disabled { color: var(--n-off); }
 /* A switch: a 15 px raised square, a check in it when it's on. */
@@ -241,12 +244,13 @@
 .nextstep .nx-check::after { content: ""; position: absolute; inset: 0; background: var(--n-fg); mask: var(--p-check) center / 15px no-repeat; opacity: 0; }
 .nextstep .nx-check:checked::after { opacity: 1; }
 .nextstep .nx-check:is(:hover, :focus-visible):enabled { background: var(--n-grain-hover); }
-.nextstep .nx-check:is(:hover, :focus-visible, :active)::after { background: #000000; }
+.nextstep .nx-check:enabled:is(:hover, :focus-visible, :active)::after { background: #000000; }
 .nextstep .nx-check:active:enabled { background: var(--n-sel); box-shadow: var(--n-down); }
 /* A white sunken field. */
 .nextstep .nx-field { -webkit-appearance: none; appearance: none; box-sizing: border-box; min-width: 0; height: 22px; padding: 0 6px 1px; border: 0; border-radius: 0; background: var(--n-field); box-shadow: var(--n-in); color: var(--n-fg); caret-color: var(--n-fg); font: 13px/20px var(--n-font); outline: none; }
 .nextstep .nx-field::placeholder { color: var(--n-hint); opacity: 1; }
 .nextstep .nx-field::selection { background: var(--n-mark); color: var(--n-fg); }
+.nextstep .nx-field:where(:enabled):hover { box-shadow: var(--n-aimed); }
 .nextstep .nx-field:focus-visible { box-shadow: var(--n-in), inset 0 0 0 3px var(--n-fg); }
 /* A group: its title in the frame, the frame etched. */
 /* Copied: a check in the link's place, there and gone in one frame. */
@@ -269,6 +273,8 @@
   input[type="checkbox"]::after { content: ""; position: absolute; inset: 0; width: auto; height: auto; border-radius: 0; background: var(--n-fg); box-shadow: none; mask: var(--p-check) center / 15px no-repeat; opacity: 0; transform: none; }
   input[type="checkbox"]:checked { background: var(--n-face); }
   input[type="checkbox"]:checked::after { opacity: 1; transform: none; }
+  :hover > input[type="checkbox"]:enabled:where(:not(:focus-visible)) { outline: 0; background: var(--n-grain-hover); }
+  :hover > input[type="checkbox"]:enabled:where(:not(:focus-visible))::after { background: #000000; }
   input[type="checkbox"]:focus-visible { outline: 2px solid var(--n-fg); outline-offset: 1px; }
   input[type="range"] { appearance: none; box-sizing: border-box; height: 18px; padding: 2px 1px 1px 2px; border-radius: 0; background: var(--n-grain); box-shadow: var(--n-well); }
   input[type="range"]::-webkit-slider-thumb { appearance: none; width: 28px; height: 15px; border: 0; border-radius: 0; background: radial-gradient(circle at 70% 70%, #ffffff 1.6px, #555555 2px, transparent 3px) center / 6px 6px no-repeat, var(--n-face); box-shadow: var(--n-up); }
@@ -289,16 +295,19 @@
   .ui-heading { color: var(--n-fg); font: 13px/20px var(--n-font); letter-spacing: 0; opacity: 1; }
   .ui-button { min-height: 24px; padding: 1px 12px 3px; border: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/20px var(--n-font); }
   .ui-tool { background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); }
-  .ui-button:enabled:hover, .ui-tool:enabled:hover { background: var(--n-hot); color: #000000; }
-  .ui-button:enabled:active, .ui-tool:enabled:active, .ui-tab.ui-on, .ui-tool.ui-on { background: var(--n-sel); box-shadow: var(--n-down); color: #000000; transform: none; }
+  .ui-tab { background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/20px var(--n-font); }
+  /* (Its own answer, without the shade Margin gives a control that has none.) */
+  :is(button, select, summary):hover { filter: none; }
+  .ui-button:enabled:hover:where(:not(.ui-on)), .ui-tool:enabled:hover:where(:not(.ui-on)), .ui-tab:hover:where(:not(.ui-on)) { background: var(--n-hot); color: #000000; }
+  .ui-button:enabled:is(:active, [aria-expanded="true"]), .ui-tool:enabled:is(:active, [aria-expanded="true"]), .ui-tab:enabled:active, .ui-tab.ui-on, .ui-tool.ui-on, .ui-button.ui-on { background: var(--n-sel); box-shadow: var(--n-down); color: #000000; transform: none; }
   .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible { outline: 0; box-shadow: var(--n-up), inset 0 0 0 3px var(--n-fg); }
   .ui-button:disabled, .ui-tool:disabled { background: var(--n-face); color: var(--n-off); opacity: 1; }
-  .ui-tab { background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/20px var(--n-font); }
   .ui-danger { color: var(--n-fg); }
   .ui-link { background: none; color: var(--n-fg); text-decoration: underline; }
+  .ui-link:hover { text-decoration-thickness: 2px; }
   .ui-field { height: 22px; min-height: 22px; padding: 0 6px 1px; border: 0; background: var(--n-field); box-shadow: var(--n-in); color: var(--n-fg); font: 13px/20px var(--n-font); }
   .ui-field::placeholder { color: var(--n-hint); opacity: 1; }
-  .ui-field:hover { background: var(--n-field); }
+  .ui-field:hover { background: var(--n-field); box-shadow: var(--n-aimed); }
   .ui-field:focus-visible { outline: 0; box-shadow: var(--n-in), inset 0 0 0 3px var(--n-fg); }
   .ui-row { font-weight: 400; }
   .ui-note { color: var(--n-second); opacity: 1; }

@@ -5,7 +5,7 @@
 .shadcn :is(.margin-sidebar, .lib-card) .editor input { box-sizing: border-box; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--k-surface-line); border-radius: 8px; outline: none; background: var(--k-field); color: inherit; box-shadow: var(--xs); font: inherit; font-size: 14px; }
 .shadcn :is(.margin-sidebar, .lib-card) .editor input:focus { border-color: var(--ring); box-shadow: 0 0 0 3px var(--ring-soft); }
 .shadcn :is(.margin-sidebar, .lib-card) .editor .emoji { flex: none; width: 36px; padding: 0; font-size: 15px; text-align: center; cursor: default; caret-color: transparent; }
-.shadcn :is(.margin-sidebar, .lib-card) .editor .emoji:hover { background: var(--soft); }
+.shadcn :is(.margin-sidebar, .lib-card) .editor .emoji:hover { background: var(--btn-hover); }
 .shadcn :is(.margin-sidebar, .lib-card) .editor .emoji::placeholder { color: var(--k-surface-muted); opacity: 1; }
 .shadcn :is(.margin-sidebar, .lib-card) :is(.editor .emoji, .ns-emoji)::selection { background: transparent; }
 .shadcn :is(.margin-sidebar, .lib-card) .editor .name { flex: 1; width: 0; }
@@ -16,7 +16,7 @@
 .shadcn :is(.margin-sidebar, .lib-card) .swatch[aria-checked="true"], .shadcn :is(.margin-sidebar, .lib-card) .swatch:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--k-surface), 0 0 0 4px var(--ring); }
 .shadcn :is(.margin-sidebar, .lib-card) .theme-choice { display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: 32px; margin-top: 6px; padding: 0 8px 0 10px; border: 1px solid var(--k-surface-line); border-radius: 8px; background: var(--k-field); box-shadow: var(--xs); font-size: 13px; text-align: left; }
 .shadcn :is(.margin-sidebar, .lib-card) .theme-choice + .theme-choice { margin-top: 0; }
-.shadcn :is(.margin-sidebar, .lib-card) .theme-choice:hover { background: var(--soft); }
+.shadcn :is(.margin-sidebar, .lib-card) .theme-choice:hover { background: var(--btn-hover); }
 .shadcn :is(.margin-sidebar, .lib-card) .theme-choice svg.k-i { flex: none; width: 14px; height: 14px; color: var(--k-surface-muted); }
 .shadcn :is(.margin-sidebar, .lib-card) .editor .actions { flex-wrap: wrap; margin: 8px 0 0; }
 .shadcn :is(.margin-sidebar, .lib-card) .editor .actions .spacer { flex: 1; }

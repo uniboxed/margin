@@ -19,7 +19,7 @@
 .beos .quick-go { flex: none; max-width: 50%; margin: 0; }
 .beos .quick-go .quick-open { flex: 0 1 auto; gap: 10px; min-width: 0; }
 .beos .quick-bar .quick-open kbd { flex: none; margin: 0; padding: 0; background: none; font: inherit; opacity: 1; color: var(--b-dim); }
-.beos .quick-go .b-btn[m-hover] { background: var(--b-hi); }
+.beos .quick-go .b-btn[m-hover] { background: var(--b-lit); }
 /* The other spaces: a menu with a line to type in, each with its desktop's color. */
 .arcadia.beos .quick-bar-menu { position: absolute; top: 4px; right: 10px; display: flex; flex-direction: column; gap: 0; width: 246px; max-height: calc(100% - 8px); margin: 0; padding: 7px; overflow: hidden; border: 0; border-radius: 0; background: var(--b-panel); box-shadow: var(--b-menu-edge, inset 1px 1px 0 var(--b-l2), inset -1px -1px 0 var(--b-l4), inset 2px 2px 0 var(--b-shine), inset -2px -2px 0 var(--b-l3)); color: var(--b-ink); font: 12px/16px var(--k-font); }
 .beos .quick-find { flex: none; display: flex; padding-bottom: 7px; }

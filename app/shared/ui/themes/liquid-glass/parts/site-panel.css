@@ -28,6 +28,8 @@
   &.site-card .site-tiles button[data-tool=pin]::after { content: ""; position: absolute; inset: -3px; }
   .site-tiles [data-tool=pin] svg { width: 11px; height: 11px; }
   &.site-card .site-tiles button[data-tool=pin][aria-pressed=false] { background: light-dark(#d5d5db, #5a5a64); color: var(--k-surface-fg); }
+  &.site-card .site-tiles button[data-tool=pin][aria-pressed=true]:enabled:hover { background: color-mix(in srgb, var(--blue) 88%, #000000); }
+  &.site-card .site-tiles button[data-tool=pin][aria-pressed=true]:enabled:active { background: color-mix(in srgb, var(--blue) 78%, #000000); }
   /* A setting: its disc, its name, what it is now under it. */
   &.site-card button.site-setting, &.site-card button.site-setting:enabled:hover { gap: 11px; height: 46px; padding: 0 6px; background: none; color: var(--k-surface-fg); font: 550 13px/17px var(--k-font); text-align: left; }
   .site-setting > * { pointer-events: none; }

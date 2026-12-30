@@ -27,6 +27,7 @@
   .beos .ns-colors .swatch { background: light-dark(oklch(from var(--chip-color) clamp(.43, calc(.19 + l * .5), .52) min(c, .1) h), oklch(from var(--chip-color) clamp(.28, calc(.04 + l * .5), .4) min(c, .07) h)); }
 }
 .beos .ns-colors .swatch::after { content: none; }
+.beos .ns-colors .swatch:hover { transform: none; outline: 1px solid var(--b-ctl); outline-offset: 1px; }
 .beos .ns-colors .swatch[aria-checked="true"] { outline: 2px solid var(--b-name); outline-offset: 1px; }
 .beos .ns-colors .swatch:focus-visible { outline: 2px solid var(--b-focus); outline-offset: 1px; }
 .beos .ns-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; }

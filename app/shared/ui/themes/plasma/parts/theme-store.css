@@ -21,6 +21,7 @@
   .face:hover { box-shadow: 0 0 0 4px var(--accent); }
   .big { border-radius: 5px; box-shadow: 0 0 0 1px var(--edge), 0 2px 6px rgb(0 0 0 / 22%); }
   .th span { border-radius: 5px; box-shadow: 0 0 0 1px var(--edge); }
+  .th[aria-pressed="true"] span { box-shadow: 0 0 0 2px var(--k-page), 0 0 0 4px var(--accent); }
   .cap b { font-size: 13px; font-weight: 700; }
   .cap .line { color: var(--k-muted); }
   .head h1 { font: 400 24px/32px var(--k-font); }

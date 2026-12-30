@@ -17,6 +17,8 @@
   .ui-foot { padding: 4px; gap: 2px; border: 1px solid var(--x-line); border-radius: 3px; background: var(--x-bar-face); box-shadow: var(--k-shadow); }
   .ui-foot button { min-height: 28px; font-size: 12px; }
   .swatch { min-height: 20px; border-radius: 0; border: 1px solid light-dark(#716f64, #a9b8e4); }
+  .swatch:hover { transform: none; }
+  .swatch:hover:not([aria-pressed="true"]) { box-shadow: inset 0 0 0 2px #fbc761; }
   article button:not(:has(svg)) { border: 1px solid var(--x-soft); border-radius: 3px; font-weight: 400; }
   article, figure { border-radius: 0; }
   article:not(.link) button { color: #24232d; }

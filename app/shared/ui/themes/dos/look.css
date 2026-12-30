@@ -307,8 +307,9 @@
 .arcadia.dos .btn.btn.primary { background: #ffff55; }
 .arcadia.dos .btn.btn:hover { background: #55ffff; }
 .arcadia.dos .btn.btn:focus-visible, .arcadia.dos .btn.btn:focus { outline: 0; background: #ffff55; }
+.arcadia.dos .btn.btn:focus:hover:not(.confirming) { background: #55ffff; }
 .arcadia.dos .btn.btn.confirming { background: #aa0000; color: #ffff55; }
-.arcadia.dos .btn:active { translate: 9px 10px; box-shadow: none; }
+.arcadia.dos .btn:where(:not(:disabled, [aria-disabled="true"])):active { translate: 9px 10px; box-shadow: none; }
 .arcadia.dos .btn.btn:disabled { translate: none; background: #aaaaaa; box-shadow: none; color: #555555; }
 /* A field: white on blue. */
 .arcadia.dos .field { box-sizing: border-box; min-width: 0; height: 20px; margin: 0; padding: 0 9px; border: 0; border-radius: 0; outline: 0; background: var(--g-field); color: var(--g-field-ink); caret-color: #ffffff; caret-shape: underscore; font: 400 16px/20px var(--k-font); }
@@ -372,14 +373,14 @@
   .ui-title { color: var(--p-ink); font: 400 16px/20px var(--k-font); }
   .ui-heading { color: var(--p-head); font: 400 16px/20px var(--k-font); opacity: 1; }
   .ui-close, .ui-tool { box-shadow: none; background: none; color: var(--p-ink); font: 400 16px/20px var(--k-font); }
-  .ui-close:hover, .ui-tool:enabled:hover { background: var(--p-hov); color: var(--p-hov-ink); }
+  .ui-close:hover, .ui-tool:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--p-hov); color: var(--p-hov-ink); }
   .ui-tool:enabled:active, .ui-close:active { background: #000000; color: #ffffff; transform: none; }
   .ui-tool.ui-on { background: var(--p-cur); color: var(--p-cur-ink); }
   /* A white block with its shadow half a row down and a cell over; yellow under the keys, pressed onto its shadow. */
   .ui-button { height: 20px; min-height: 20px; margin: 0 9px 10px 0; padding: 0 18px; border: 0; background: #ffffff; box-shadow: 9px 10px 0 #000000; color: #000000; font: 400 16px/20px var(--k-font); }
   .ui-main { background: #ffff55; color: #000000; }
   .ui-danger { background: #aa0000; color: #ffffff; }
-  .ui-button:enabled:hover { background: #55ffff; color: #000000; }
+  .ui-button:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: #55ffff; color: #000000; }
   .ui-button:enabled:focus-visible { outline: 0; background: #ffff55; color: #000000; }
   .ui-button:enabled:active { translate: 9px 10px; box-shadow: none; transform: none; }
   .ui-button:disabled { opacity: 1; background: #aaaaaa; box-shadow: none; color: #555555; }
@@ -388,12 +389,12 @@
   /* A few to choose one of: words side by side, the chosen one's on a bar. */
   .ui-tabs { gap: 0; padding: 0; background: none; box-shadow: none; }
   .ui-tab { height: 20px; min-height: 20px; margin: 0; padding: 0 9px; border: 0; background: none; box-shadow: none; color: var(--p-ink); font: 400 16px/20px var(--k-font); }
-  .ui-tab:hover { background: var(--p-hov); color: var(--p-hov-ink); }
+  .ui-tab:hover:not(.ui-on) { background: var(--p-hov); color: var(--p-hov-ink); }
   .ui-tab.ui-on { background: var(--p-cur); color: var(--p-cur-ink); font-weight: 400; box-shadow: none; }
   .ui-field { height: 20px; min-height: 20px; padding: 0 9px; border: 0; background: #0000aa; box-shadow: none; color: #ffffff; font: 400 16px/20px var(--k-font); }
   .ui-field:focus-visible, .ui-field:focus { outline: 0; box-shadow: inset 0 -2px #55ffff; }
   .ui-field::placeholder { color: #aaaaaa; opacity: 1; }
-  .ui-link { background: none; color: #0000aa; font: 400 16px/20px var(--k-font); text-decoration: underline; }
+  .ui-link { border-radius: 0; background: none; color: #0000aa; font: 400 16px/20px var(--k-font); text-decoration: underline; }
   .ui-link:is(:hover, :focus-visible) { outline: 0; background: #0000aa; color: #ffffff; }
   .ui-row { border: 0; color: var(--p-ink); font: 400 16px/20px var(--k-font); }
   .ui-row:hover { background: var(--p-hov); color: var(--p-hov-ink); }

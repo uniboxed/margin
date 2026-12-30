@@ -6,7 +6,7 @@
   .ui-title { font: 700 16px/20px var(--k-font); }
   .ui-list { padding: 0; border-top: 3px double var(--blk); }
   .row, .visit { border-radius: 0; }
-  .row:is(:hover, :focus-within) > button:not(:last-child) { background: none; }
+  .row:is(:hover, :focus-within) > button:not(:last-child, :hover, :active, :focus-visible) { background: none; }
   .ui-row { border-radius: 0; font: 400 16px/18px var(--k-font); }
   .ui-row:hover { background: var(--dotted); }
   .ui-row:is(:active, :focus-visible) { outline: 0; background: var(--blk); color: var(--wht); }

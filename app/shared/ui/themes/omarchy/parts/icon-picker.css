@@ -29,7 +29,7 @@
   [m-picker-empty] { color: var(--o-fg); opacity: 1; }
   .appearance { gap: 4px; }
   .appearance button, .pm button { width: 28px; height: 28px; background: var(--o-bg); box-shadow: inset 0 0 0 1px var(--o-line); color: var(--o-fg); }
-  :is(.appearance, .pm) button:hover { background: var(--o-hover); }
+  :is(.appearance, .pm) button:where(:enabled):hover { background: var(--o-hover); }
   .appearance button[aria-checked="true"] { background: var(--o-hover); box-shadow: inset 0 0 0 1px var(--o-accent); color: var(--o-ink); }
   .pm { gap: 4px; }
   .pm { gap: 2px; }

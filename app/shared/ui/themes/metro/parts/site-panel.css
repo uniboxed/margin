@@ -27,11 +27,14 @@
   :host.site-card .site-actions + .site-actions { margin-top: 8px; }
   :host.site-card :is(section, footer) button { height: 46px; justify-content: center; padding: 0; background: var(--box-hover); }
   :host.site-card .site-actions button { justify-self: center; width: 42px; height: 42px; border: 2px solid currentColor; border-radius: 50%; background: none; }
+  :host.site-card .site-actions button:enabled:hover:not(:active) { background: var(--box-hover); }
   :host.site-card .site-actions button:enabled:active { background: var(--chrome-ink); border-color: var(--chrome-ink); color: var(--chrome); }
   :host.site-card .site-actions button:disabled { opacity: .4; }
   :host.site-card .site-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 12px; gap: 6px; }
   :host.site-card .site-tiles button { border: 0; height: 54px; }
   :host.site-card .site-tiles .site-manage { grid-column: 1 / -1; height: 38px; }
+  /* (Lit at rest already: a step more under the pointer.) */
+  :host.site-card .site-tiles button:enabled:hover:not(:active) { background: color-mix(in srgb, var(--chrome-ink) 12%, var(--box-hover)); }
   .site-tiles > div { position: relative; }
   :host.site-card .site-pin { font-size: 22px; font-weight: 300; }
   :host.site-card .site-pin m-ext-icon { width: 26px; height: 26px; }

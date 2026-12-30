@@ -28,7 +28,8 @@
 .pixel .margin-sidebar :is(.keep-open, .top .bar-button):is(:hover, :focus-visible) { background: var(--hover); }
 .pixel .margin-sidebar :is(.keep-open, .top .bar-button):active { background: var(--press); }
 .pixel .margin-sidebar :is(.keep-open, .bar-button) > svg.k-i { opacity: .82; transition: none; }
-.pixel .margin-sidebar :is(.keep-open, .top .bar-button):is(:hover, :active) > svg.k-i { opacity: 1; }
+/* (Weighs less than what hides Stop, or Reload, below.) */
+.pixel .margin-sidebar :where(.keep-open, .top .bar-button):is(:hover, :active) > svg.k-i { opacity: 1; }
 .pixel .margin-sidebar .top .bar-button:active > .nav-back { transform: translateX(-2px); }
 .pixel .margin-sidebar .top .bar-button:active > .nav-forward { transform: translateX(2px); }
 .pixel .margin-sidebar :is(.keep-open, .top .bar-button:active:not(.nav)) > svg.k-i { transform: none; }

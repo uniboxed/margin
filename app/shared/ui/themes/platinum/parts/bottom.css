@@ -38,7 +38,7 @@
 .platinum .chip::before, .platinum .chip::after { content: ""; position: absolute; z-index: -1; pointer-events: none; }
 .platinum .chip::before { inset: 0; background: var(--o-line); clip-path: polygon(0 100%, 0 2px, 1px 2px, 1px 1px, 2px 1px, 2px 0, calc(100% - 2px) 0, calc(100% - 2px) 1px, calc(100% - 1px) 1px, calc(100% - 1px) 2px, 100% 2px, 100% 100%); }
 .platinum .chip::after { inset: 1px 1px 0; background: linear-gradient(var(--o-hi), var(--o-hi)) 0 0 / 100% 1px no-repeat, linear-gradient(var(--o-hi), var(--o-hi)) 0 0 / 1px 100% no-repeat, linear-gradient(var(--o-lo2), var(--o-lo2)) 100% 1px / 1px 100% no-repeat, var(--o-frame); clip-path: polygon(0 100%, 0 1px, 1px 1px, 1px 0, calc(100% - 1px) 0, calc(100% - 1px) 1px, 100% 1px, 100% 100%); }
-.platinum .chip:not(.active):hover::after { background-color: var(--o-hover); }
+.platinum .chip:not(.active, :active):hover::after { background-color: var(--o-hover); }
 .platinum .chip:active::after { background: var(--o-on); }
 .platinum .chip:active { color: #ffffff; }
 .platinum .chip:focus-visible { outline: 0; }

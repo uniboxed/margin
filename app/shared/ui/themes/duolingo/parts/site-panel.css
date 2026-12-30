@@ -57,6 +57,7 @@
   .ui-row.ui-on { background: none; color: var(--eel); box-shadow: none; }
   .ui-row:enabled:is(:hover, [aria-expanded=true]) { background: var(--polar); color: var(--eel); }
   .site-tiles .ui-tool[data-tool=pin] { background: var(--accent); color: #00283c; }
+  .site-tiles .ui-tool[data-tool=pin]:enabled:hover { background: color-mix(in srgb, var(--accent) 86%, #ffffff); }
   .site-tiles > div > button:first-child { background: var(--snow); box-shadow: inset 0 0 0 2px var(--swan), 0 2px 0 var(--swan); }
   .site-tiles > div > button:first-child:enabled:hover { background: var(--polar); }
 }

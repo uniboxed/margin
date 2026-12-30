@@ -9,7 +9,7 @@
 .beos .editor .swatches .swatch { width: auto; }
 .beos .editor .theme-choice { align-self: flex-start; max-width: 100%; height: 24px; overflow: hidden; }
 .beos .editor .theme-choice.b-pop { outline: none; }
-.beos .editor .theme-choice.b-pop:hover { background: var(--b-face); }
+.beos .editor .theme-choice.b-pop:hover:not(:active, [aria-expanded="true"]) { background: var(--b-face); }
 .beos .editor .theme-choice.b-pop:focus-visible { outline: 2px solid var(--b-focus); outline-offset: -1px; }
 .beos .editor .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .beos .editor .actions .b-btn { min-width: 0; padding: 0 10px; }

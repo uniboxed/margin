@@ -32,7 +32,7 @@
 .blocks .palette .results { grid-area: list; box-sizing: border-box; max-height: calc(var(--rows) * 42px); overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; }
 .blocks .palette .result { position: relative; display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 42px; padding: 0 10px 0 12px; border: solid var(--line); border-width: 0 0 var(--l1) var(--l3); color: inherit; }
 .blocks .palette .result:last-child { border-bottom-width: 0; }
-.blocks .palette .result[aria-disabled="true"]:hover { background: var(--k-hover); }
+.blocks .palette .result[aria-disabled="true"]:not([aria-selected="true"]):hover { background: var(--k-hover); }
 .blocks .palette .result[aria-selected="true"] { background: var(--kind); border-left-color: var(--kind); color: var(--kind-ink); }
 .blocks .palette .result.disabled > * { opacity: .5; }
 .blocks .palette .result.empty { color: var(--k-muted); }

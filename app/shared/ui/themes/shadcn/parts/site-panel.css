@@ -48,5 +48,7 @@
 @layer margin-site-panel {
   .site-tiles [data-tool="pin"] { border-radius: 50%; color: var(--k-surface-muted); }
   .site-tiles [data-tool="pin"][aria-pressed="true"] { color: var(--on-primary); }
+  .site-tiles [data-tool="pin"][aria-pressed="true"]:enabled:hover { background: color-mix(in srgb, var(--primary) 88%, var(--k-surface)); }
+  .site-tiles [data-tool="pin"][aria-pressed="true"]:enabled:active { background: color-mix(in srgb, var(--primary) 80%, var(--k-surface)); }
   .site-actions .ui-button, .site-tiles .ui-button { height: 34px; padding: 0; }
 }

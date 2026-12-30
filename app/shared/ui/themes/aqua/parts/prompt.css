@@ -17,7 +17,8 @@
 .aqua .prompt button:is(.primary, .danger) { background: var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); }
 .aqua .prompt button.danger { font-weight: 700; }
 .aqua .prompt button:is(.primary, .danger)::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(rgb(255 255 255 / 52%), rgb(255 255 255 / 26%)); opacity: 0; pointer-events: none; }
-.aqua .prompt button:active { filter: brightness(.8); }
+.aqua .prompt button:enabled:hover { --gel: var(--gel-lit); filter: brightness(1.05) saturate(1.5); }
+.aqua .prompt button:enabled:active { filter: brightness(.8); }
 .aqua .prompt button:focus-visible { outline: 0; box-shadow: var(--glow); }
 @media (prefers-reduced-motion: no-preference) {
   .aqua .prompt { animation: aqua-sheet 180ms cubic-bezier(.2, .7, .3, 1); }

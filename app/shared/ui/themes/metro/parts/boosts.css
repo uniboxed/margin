@@ -10,9 +10,11 @@
   .editor article i { background: var(--fill); }
   .editor article i::after { background: #d80073; }
   .editor .well { height: 38px; border: 2px solid currentColor; border-radius: 0; background: none; font: 400 15px/20px var(--k-font); }
+  /* (Margin's own word on its hover is an !important ground: pressed, it is painted over from inside.) */
+  .editor .well:enabled:active { box-shadow: inset 0 0 0 20px var(--k-fg); }
   .editor .samples { gap: 2px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
   .editor .samples .ui-tab { min-height: 28px; border-radius: 0; font-size: 15px; }
-  .editor .samples .ui-tab:hover { background: var(--k-hover); }
+  .editor .samples .ui-tab:hover:not(.ui-on) { background: var(--k-hover); }
   .editor .samples .ui-tab.ui-on { background: var(--fill); color: #fff; }
   .editor .tones .ui-tab.ui-on { background: none; box-shadow: inset 0 0 0 2px var(--k-fg); }
   .editor .tones i { border-radius: 0; }

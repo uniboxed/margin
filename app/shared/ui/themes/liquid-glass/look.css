@@ -176,12 +176,13 @@
   .ui-close:hover { background: light-dark(#dedee3, #4c4c55); }
   .ui-heading { font: 600 12px/16px var(--k-font); letter-spacing: 0; text-transform: none; color: var(--k-surface-muted); opacity: 1; }
   .ui-button { min-height: 30px; padding: 0 15px; border-radius: 15px; font: 550 13px/18px var(--k-font); }
-  .ui-button:enabled:hover { background: light-dark(#dedee3, #4c4c55); }
+  .ui-button:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: light-dark(#dedee3, #4c4c55); }
   .ui-main, .ui-main:enabled:hover { background: var(--own-main); color: #ffffff; }
   .ui-main:enabled:hover { background: color-mix(in srgb, var(--own-main) 88%, #000000); }
   .ui-danger { color: var(--danger); }
+  .ui-danger:enabled:hover { background: color-mix(in srgb, var(--danger) 12%, var(--sheet)); }
   .ui-tool { border-radius: 15px; }
-  .ui-tool:enabled:hover { background: var(--k-select); }
+  .ui-tool:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--k-select); }
   .ui-tabs { gap: 2px; padding: 3px; border: 0; border-radius: 17px; background: light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 9%)); }
   .ui-tab { min-height: 28px; border: 0; border-radius: 14px; background: none; color: var(--own-ink); font: 500 12px/16px var(--k-font); }
   .ui-tab:enabled:hover:not(.ui-on) { background: var(--k-select); }

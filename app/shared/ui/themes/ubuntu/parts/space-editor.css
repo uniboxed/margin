@@ -44,7 +44,7 @@
 .ubuntu .editor .actions .delete:enabled:hover, .ubuntu .editor .actions .delete.confirming { background: color-mix(in srgb, var(--u-danger) 14%, transparent); }
 .ubuntu .editor .actions .delete:disabled { opacity: .4; }
 .ubuntu .editor .actions .primary { background: var(--u-go); color: #ffffff; }
-.ubuntu .editor .actions .primary:hover { background: color-mix(in srgb, var(--u-go) 88%, #ffffff); }
+.ubuntu .editor .actions .primary:hover { background: color-mix(in srgb, var(--u-go) 90%, #000000); }
 .ubuntu .editor .actions .primary:active { background: color-mix(in srgb, var(--u-go) 80%, #000000); }
 .ubuntu .editor button:focus-visible { outline: 2px solid var(--u-orange); outline-offset: 1px; }
 .ubuntu .editor .theme-choice:focus-visible { outline-offset: -3px; border-radius: 12px; }

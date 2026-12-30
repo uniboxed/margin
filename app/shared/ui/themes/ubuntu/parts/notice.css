@@ -18,7 +18,7 @@
 .ubuntu .notice button:focus-visible { outline: 2px solid var(--u-orange); outline-offset: 1px; }
 .ubuntu .notice-actions button.primary { background: var(--u-go); color: #ffffff; }
 .ubuntu .notice-actions button.danger { background: #c7162b; color: #ffffff; }
-.ubuntu .notice-actions button:is(.primary, .danger):hover { box-shadow: inset 0 0 0 20px rgb(255 255 255 / 12%); }
-.ubuntu .notice-actions button:is(.primary, .danger):active { box-shadow: inset 0 0 0 20px rgb(0 0 0 / 18%); }
+.ubuntu .notice-actions button:is(.primary, .danger):hover { box-shadow: inset 0 0 0 20px rgb(0 0 0 / 10%); }
+.ubuntu .notice-actions button:is(.primary, .danger):active { box-shadow: inset 0 0 0 20px rgb(0 0 0 / 20%); }
 @media (prefers-reduced-motion: no-preference) { .ubuntu .notice { animation: ubuntu-drop 200ms var(--ease-out-cubic); } }
 @keyframes ubuntu-drop { from { opacity: 0; transform: translateY(-14px); } }

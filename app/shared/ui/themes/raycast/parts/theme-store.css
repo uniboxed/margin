@@ -44,6 +44,7 @@
   .rc-foot .b:focus-visible, .rc-foot .pick select:focus-visible { outline: 0; box-shadow: var(--focus); }
   .seg { gap: 2px; padding: 3px; border-radius: 10px; background: var(--k-field); }
   .seg button { height: 28px; padding: 0 11px; border-radius: 8px; color: var(--k-surface-muted); font: 500 12.500px/18px var(--k-font); }
+  .seg button:enabled:hover:not(.ui-on) { background: var(--k-field); }
   .seg button[aria-pressed="true"], .seg button[aria-checked="true"] { background: var(--k-select); color: var(--k-surface-fg); box-shadow: none; font-weight: 500; }
   .rc-foot .seg button { border-radius: 14px; }
   /* One theme's page, as an extension's in Raycast's Store: its name large, its pictures, its options as a form's rows. */

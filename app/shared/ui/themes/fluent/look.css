@@ -66,8 +66,8 @@
   --w-stroke-flyout: light-dark(rgb(0 0 0 / 12%), rgb(255 255 255 / 9%));
   --w-divider: light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 8.5%));
   --w-control: light-dark(#fefefe, #373737);        /* a button, a list, a field at rest; under the pointer; pressed */
-  --w-control-hover: light-dark(#f9f9f9, #3d3d3d);
-  --w-control-press: light-dark(#f5f5f5, #333);
+  --w-control-hover: light-dark(#f0f0f0, #454545);
+  --w-control-press: light-dark(#e8e8e8, #303030);
   --w-control-off: light-dark(#f5f5f5, #333);
   --w-ink-off: light-dark(#767676, #a0a0a0);
   --w-input: light-dark(#fff, #1f1f1f);
@@ -166,8 +166,8 @@
 .arcadia.fluent :is(.w-button, [m-startup-action], [m-restore-action]):hover:not(:disabled) { background: var(--w-control-hover); background-clip: padding-box; color: var(--w-ink); }
 .arcadia.fluent :is(.w-button, [m-startup-action], [m-restore-action]):active:not(:disabled) { background: var(--w-control-press); background-clip: padding-box; border-bottom-color: var(--w-edge); color: var(--w-dim); }
 .arcadia.fluent .w-button.primary { border-color: light-dark(rgb(255 255 255 / 8%), rgb(255 255 255 / 8%)); border-bottom-color: light-dark(rgb(0 0 0 / 40%), rgb(0 0 0 / 14%)); background: var(--accent); background-clip: border-box; color: var(--on-accent); }
-.arcadia.fluent .w-button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 90%, var(--w-dialog)); background-clip: border-box; color: var(--on-accent); }
-.arcadia.fluent .w-button.primary:active:not(:disabled) { background: color-mix(in srgb, var(--accent) 80%, var(--w-dialog)); background-clip: border-box; border-color: transparent; color: var(--on-accent); }
+.arcadia.fluent .w-button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 92%, var(--w-dialog)); background-clip: border-box; color: var(--on-accent); }
+.arcadia.fluent .w-button.primary:active:not(:disabled) { background: color-mix(in srgb, var(--accent) 80%, light-dark(#000000, var(--w-dialog))); background-clip: border-box; border-color: transparent; color: var(--on-accent); }
 .arcadia.fluent .w-button.danger { color: var(--w-critical); }
 .arcadia.fluent .w-button:disabled { background: var(--w-control-off); color: var(--w-ink-off); }
 /* The keys: the system's two lines, dark round light (light round dark at night). */
@@ -194,7 +194,7 @@
   select:focus-visible { outline: 2px solid var(--w-focus); outline-offset: 1px; }
   option { background: var(--w-flyout); color: var(--w-ink); }
   input[type="checkbox"] { -webkit-appearance: none; appearance: none; position: relative; flex: none; box-sizing: border-box; width: 20px; height: 20px; margin: 0; border: 1px solid var(--w-strong); border-radius: 4px; background: light-dark(rgb(0 0 0 / 2.5%), rgb(0 0 0 / 10%)); }
-  input[type="checkbox"]:hover { background: var(--k-select); }
+  input[type="checkbox"]:where(:enabled):hover { background: var(--k-select); }
   input[type="checkbox"]:checked { border-color: var(--accent); background: var(--accent); }
   input[type="checkbox"]:checked::after { content: ""; position: absolute; left: 6px; top: 2px; box-sizing: content-box; width: 4px; height: 9px; border: solid var(--on-accent); border-width: 0 1.5px 1.5px 0; border-radius: 0; background: none; transform: rotate(43deg); }
   input[type="checkbox"]:focus-visible { outline: 2px solid var(--w-focus); outline-offset: 1px; }
@@ -216,15 +216,16 @@
   .ui-close:hover { background: var(--w-red); color: #fff; }
   .ui-heading { color: var(--w-ink); font: 600 14px/20px var(--k-font); letter-spacing: 0; opacity: 1; }
   .ui-button { box-sizing: border-box; min-height: 32px; padding: 0 12px 1px; border: 1px solid var(--w-edge); border-bottom-color: var(--w-edge-low); border-radius: 4px; background: var(--w-control); box-shadow: none; color: var(--w-ink); font: 400 14px/20px var(--k-font); }
-  .ui-button:enabled:hover { background: var(--w-control-hover); color: var(--w-ink); }
+  .ui-button:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--w-control-hover); color: var(--w-ink); }
   .ui-button:enabled:active { background: var(--w-control-press); color: var(--w-dim); transform: none; }
   .ui-button:disabled { background: var(--w-control-off); color: var(--w-ink-off); opacity: 1; }
   .ui-main { border-color: rgb(255 255 255 / 8%); border-bottom-color: light-dark(rgb(0 0 0 / 40%), rgb(0 0 0 / 14%)); background: var(--accent); color: var(--on-accent); }
-  .ui-main:enabled:is(:hover, :active) { background: color-mix(in srgb, var(--accent) 90%, var(--w-dialog)); color: var(--on-accent); }
+  .ui-main:enabled:is(:hover, :active) { background: color-mix(in srgb, var(--accent) 92%, var(--w-dialog)); color: var(--on-accent); }
+  .ui-main:enabled:active { background: color-mix(in srgb, var(--accent) 80%, light-dark(#000000, var(--w-dialog))); }
   .ui-danger { color: var(--w-critical); }
   .ui-danger:enabled:hover { color: var(--w-critical); }
   .ui-tool, .ui-tab { border: 0; border-radius: 4px; background: none; box-shadow: none; color: var(--w-ink); font-weight: 400; }
-  :is(.ui-tool, .ui-tab):enabled:hover { background: var(--k-select); color: var(--w-ink); }
+  :is(.ui-tool, .ui-tab):enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--k-select); color: var(--w-ink); }
   :is(.ui-tool, .ui-tab):enabled:active { background: var(--k-press); color: var(--w-dim); transform: none; }
   .ui-tool.ui-on { background: var(--k-active); }
   /* (Its line a box of its own: a gradient in its ground would count as the words' ground.) */

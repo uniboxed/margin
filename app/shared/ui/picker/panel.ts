@@ -28,6 +28,7 @@ import { pictureDrop } from './picture.ts';
 import type { PictureRequests } from './picture.ts';
 import { arranged, ownBar } from '../own-layout.ts';
 import { marginStyle } from '../own-surfaces.ts';
+import { LIT } from '../easel-style.ts';
 import { panelRoot, placePanel } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
 
@@ -76,7 +77,7 @@ box-shadow:0 2px 8px rgba(0,0,0,.3),0 0 0 .5px rgba(0,0,0,.2);transition:transfo
 .bar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center}
 .wheel,.own{grid-area:1/1;justify-self:start;max-width:100%;padding:4px 8px;white-space:nowrap;border-radius:999px;background:var(--m-ctl);color:var(--m-soft);font-size:11.5px}
 .own{grid-column:3;justify-self:end}
-.wheel:hover,.own:hover:not(:disabled){color:var(--m-ink)}
+.wheel:hover,.own:hover:not(:disabled){color:var(--m-ink);${LIT}}
 .pm{grid-area:1/2;display:flex;gap:6px}
 .pm button{width:34px;height:34px;border-radius:10px;color:var(--m-soft)}
 .pm button:hover:not(:disabled){background:var(--m-ctl);color:var(--m-ink)}
@@ -85,6 +86,7 @@ box-shadow:0 2px 8px rgba(0,0,0,.3),0 0 0 .5px rgba(0,0,0,.2);transition:transfo
 .presets .nav:hover{background:var(--m-ctl);color:var(--m-ink)}
 .swatches{flex:1;display:grid;grid-template-columns:repeat(9,1fr);gap:4px;justify-items:center}
 .swatches button{width:22px;height:22px;border-radius:50%;background:var(--m-c);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.3),0 1px 2px rgba(0,0,0,.28)}
+.swatches button:hover{transform:scale(1.14)}
 .swatches button[aria-checked="true"]{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.3),0 0 0 2px var(--m-paper),0 0 0 3.5px var(--m-ink)}
 .picture{display:flex;align-items:center;gap:6px;min-height:34px;padding:0 2px}
 .picture .add{flex:1;height:32px;border-radius:9px;background:var(--m-ctl);display:flex;gap:6px;justify-content:center;font-size:12.5px}

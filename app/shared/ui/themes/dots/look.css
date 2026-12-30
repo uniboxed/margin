@@ -126,28 +126,28 @@
   .ui-title { font: 20px/24px var(--matrix); letter-spacing: 0; }
   .ui-heading { color: var(--k-fg); font: 15px/20px var(--matrix); letter-spacing: 0; opacity: 1; }
   .ui-button { min-height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: var(--k-page); color: var(--k-fg); font: 600 14px/20px var(--k-font); box-shadow: var(--line); }
-  .ui-button:enabled:hover { background: var(--k-active); }
+  .ui-button:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--k-active); }
   .ui-button.ui-on, .ui-main { background: var(--turned); color: var(--on-turned); box-shadow: none; }
   .ui-main:enabled:hover, .ui-button.ui-on:enabled:hover { background: color-mix(in srgb, var(--turned) 86%, var(--on-turned)); color: var(--on-turned); }
   .ui-danger { color: var(--red-ink); }
   .ui-button:enabled:active { background: color-mix(in srgb, var(--turned) 80%, var(--on-turned)); color: var(--on-turned); transform: none; }
   .ui-button:disabled, .ui-tool:disabled { opacity: .45; }
   .ui-tool, .ui-close { border-radius: 16px; color: inherit; }
-  .ui-tool:enabled:hover, .ui-close:hover { background: var(--k-active); }
+  .ui-tool:enabled:is(:hover, [aria-expanded=true]):not(.ui-on), .ui-close:hover { background: var(--k-active); }
   .ui-tool:enabled:active, .ui-close:active { background: var(--turned); color: var(--on-turned); transform: none; }
   .ui-link { color: var(--k-fg); text-decoration: underline dotted; text-underline-offset: 3px; }
   .ui-link:hover { text-decoration-style: solid; }
   /* A few to choose one of: pills in a pill, the chosen one black. */
   .ui-tabs { gap: 0; padding: 3px; border-radius: 19px; background: var(--k-page); box-shadow: var(--line); }
   .ui-tab { padding: 0 13px; border-radius: 16px; background: none; color: var(--k-fg); box-shadow: none; font: 500 14px/20px var(--k-font); }
-  .ui-tab:hover { background: var(--k-hover); color: var(--k-fg); }
+  .ui-tab:hover:not(.ui-on) { background: var(--k-hover); color: var(--k-fg); }
   .ui-tab.ui-on { background: var(--turned); color: var(--on-turned); box-shadow: none; font-weight: 600; }
   .ui-field { min-height: 38px; padding: 0 14px; border: 0; border-radius: 19px; background: var(--k-page); color: var(--k-fg); font: 500 14px/20px var(--k-font); box-shadow: var(--line); }
   .ui-field:hover { background: var(--k-field-hover); }
   .ui-field:is(:focus, :focus-visible) { outline: none; box-shadow: inset 0 0 0 1.5px var(--k-fg); }
   .ui-field::placeholder { color: var(--k-muted); opacity: 1; }
   .ui-row { border-radius: 22px; }
-  .ui-row:active { background: var(--k-active); color: var(--k-fg); }
+  .ui-row:enabled:active { background: var(--k-active); color: var(--k-fg); }
   .ui-card { border: 0; border-radius: 22px; background: var(--k-page); box-shadow: var(--line); }
   .ui-note { color: var(--k-muted); font-size: 13px; opacity: 1; }
   .ui-foot { border: 0; }

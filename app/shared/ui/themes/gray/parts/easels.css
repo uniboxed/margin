@@ -6,6 +6,12 @@
   .ui-list { background: radial-gradient(light-dark(#9a9a9a, #5b5b61) 1px, transparent 1.25px) 0 0 / 22px 22px, var(--list); box-shadow: var(--down); }
   nav { border: 0; border-radius: 0; background: var(--face); box-shadow: var(--frame-up); }
   .ui-card { box-shadow: var(--up); }
+  .more summary { border-radius: 0; }
+  .more summary:hover { background: var(--lit); box-shadow: var(--up); color: var(--words); }
+  .more summary:active, .more[open] summary { background: var(--face); box-shadow: var(--pressed); color: var(--words); }
+  .swatch:hover { transform: none; }
+  .swatch:hover:not([aria-pressed="true"]) { outline: 1px dotted var(--words); outline-offset: 2px; }
   article.link > button { background: var(--face); box-shadow: var(--up); color: var(--words); font: 400 12px/16px var(--k-font); }
+  article.link > button:hover { background: var(--lit); color: var(--words); filter: none; }
   article.link > button:active { box-shadow: var(--pressed); }
 }

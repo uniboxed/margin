@@ -22,6 +22,8 @@
 .liquid-glass .settings-form input.toggle { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 44px; height: 22px; margin: 0; border: 0; border-radius: 11px; background: light-dark(rgb(0 0 0 / 17%), rgb(255 255 255 / 24%)); }
 .liquid-glass .settings-form input.toggle::before { content: ""; position: absolute; left: 2px; top: 2px; width: 26px; height: 18px; border-radius: 9px; background: #ffffff; box-shadow: 0 0 0 .5px rgb(0 0 0 / 8%), 0 1px 4px rgb(0 0 0 / 22%); }
 .liquid-glass .settings-form input.toggle:checked { background: var(--blue); }
+.liquid-glass .settings-form label.setting:hover input.toggle:not(:disabled) { background: light-dark(rgb(0 0 0 / 23%), rgb(255 255 255 / 31%)); }
+.liquid-glass .settings-form label.setting:hover input.toggle:checked:not(:disabled) { background: color-mix(in srgb, var(--blue) 88%, light-dark(#000000, #ffffff)); }
 .liquid-glass .settings-form input.toggle:checked::before { transform: translateX(14px); }
 /* Fields. */
 .liquid-glass .settings-form :is(input.number, input.shortcut, textarea) { box-sizing: border-box; flex: none; height: 30px; margin: 0; padding: 0 12px; border: 0; border-radius: 15px; outline: 0; background: light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 10%)); color: var(--k-surface-fg); font: 450 13px/18px var(--k-font); }

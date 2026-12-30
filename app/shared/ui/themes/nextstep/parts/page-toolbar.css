@@ -12,7 +12,7 @@
 /* (Copied: the check in the link's place.) */
 .nextstep m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }
 .arcadia.nextstep m-page-toolbar .m-tool-url { flex: 1; width: auto; height: 24px; margin: 0 4px; padding: 0 8px 1px; background: var(--n-field); box-shadow: var(--n-in); color: var(--n-fg); font: 13px/22px var(--n-font); }
-.arcadia.nextstep m-page-toolbar .m-tool-url:enabled:is(:hover, :active) { background: var(--n-field); box-shadow: var(--n-in); color: var(--n-fg); }
+.arcadia.nextstep m-page-toolbar .m-tool-url:enabled:is(:hover, :active) { background: var(--n-field); box-shadow: var(--n-aimed); color: var(--n-fg); }
 .arcadia.nextstep m-page-toolbar .m-tool-url:focus-visible { background: var(--n-field); box-shadow: var(--n-in), inset 0 0 0 3px var(--n-fg); color: var(--n-fg); }
 .arcadia.nextstep m-page-toolbar .m-tool-title { justify-content: center; font-weight: 700; }
 /* The slim one: the address in the bar's middle, 260 px at least where there's room. */

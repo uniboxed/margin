@@ -7,7 +7,7 @@
 .one-ui m-page-toolbar :is([data-tool=back], [data-tool=forward], [data-tool=reload]) { position: relative; }
 .one-ui m-page-toolbar .m-tool-stop { position: absolute; }
 .arcadia.one-ui m-page-toolbar:not([m-loading]) svg.m-tool-stop, .arcadia.one-ui m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; transform: scale(.7); }
-.one-ui m-page-toolbar button:enabled:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
+.one-ui m-page-toolbar button:enabled:hover:not(:where([aria-expanded=true], [aria-busy=true])) { background: color-mix(in srgb, currentColor 9%, transparent); }
 .one-ui m-page-toolbar button:is([aria-expanded=true], [aria-busy=true]) { background: color-mix(in srgb, currentColor 13%, transparent); }
 .one-ui m-page-toolbar button:enabled:active { background: color-mix(in srgb, currentColor 18%, transparent); }
 .one-ui m-page-toolbar button.m-tool-url:enabled:hover { background: color-mix(in srgb, currentColor 11%, transparent); }

@@ -148,27 +148,27 @@
   .ui-window { border: 0; box-shadow: var(--c-lift); color: var(--c-text); font: 400 14px/18px var(--k-font); }
   .ui-title { font-size: 14px; font-weight: 600; letter-spacing: 0; }
   .ui-heading { color: var(--c-text); font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; opacity: 1; }
-  /* A button is a block of color, its words at its start. */
+  /* A button is a block of color, its words at its start. One that's off doesn't answer the pointer. */
   .ui-button { min-height: 32px; padding: 0 24px 0 16px; border: 0; background: var(--c-second); box-shadow: none; color: #ffffff; font-size: 14px; font-weight: 400; transform: none; }
-  .ui-button:hover { background: var(--c-secondh); }
-  .ui-button:active { background: var(--c-secondp); transform: none; }
+  .ui-button:where(:not(:disabled)):is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--c-secondh); }
+  .ui-button:where(:not(:disabled)):active { background: var(--c-secondp); transform: none; }
   .ui-main, .ui-button.ui-on { background: var(--c-fill); color: #ffffff; }
-  .ui-main:hover, .ui-button.ui-on:hover { background: var(--c-fillh); }
-  .ui-main:active, .ui-button.ui-on:active { background: var(--c-fillp); }
+  .ui-main:where(:not(:disabled)):hover, .ui-button.ui-on:where(:not(:disabled)):hover { background: var(--c-fillh); }
+  .ui-main:where(:not(:disabled)):active, .ui-button.ui-on:where(:not(:disabled)):active { background: var(--c-fillp); }
   .ui-danger { background: var(--c-red); color: #ffffff; }
-  .ui-danger:hover { background: var(--c-redh); }
-  .ui-danger:active { background: var(--c-redp); }
+  .ui-danger:where(:not(:disabled)):hover { background: var(--c-redh); }
+  .ui-danger:where(:not(:disabled)):active { background: var(--c-redp); }
   .ui-tool, .ui-close { border: 0; background: none; box-shadow: none; color: var(--c-text); }
-  .ui-tool:hover, .ui-close:hover { background: var(--c-hover); }
-  .ui-tool:active, .ui-close:active { background: var(--c-press); transform: none; }
+  .ui-tool:where(:not(:disabled)):is(:hover, [aria-expanded=true]):not(.ui-on), .ui-close:hover { background: var(--c-hover); }
+  .ui-tool:where(:not(:disabled)):active, .ui-close:active { background: var(--c-press); transform: none; }
   .ui-tool.ui-on { background: var(--c-sel); box-shadow: inset 0 -2px 0 var(--c-line); }
   .ui-link { color: var(--c-link); font-weight: 400; }
   .ui-link:hover { text-decoration: underline; }
   /* A few to choose one of: tabs, the line on top of the one chosen. */
   .ui-tabs { gap: 0; padding: 0; border: 0; background: var(--c-sel); box-shadow: none; }
   .ui-tab { border: 0; background: none; box-shadow: none; color: var(--c-text2); font-size: 14px; font-weight: 400; }
-  .ui-tab:hover { background: var(--c-selh); color: var(--c-text); }
-  .ui-tab.ui-on { background: var(--c-layer); box-shadow: inset 0 2px 0 var(--c-line); color: var(--c-text); font-weight: 600; }
+  .ui-tab:hover:not(.ui-on) { background: var(--c-selh); color: var(--c-text); }
+  .ui-tab.ui-on, .ui-tab.ui-on:hover { background: var(--c-layer); box-shadow: inset 0 2px 0 var(--c-line); color: var(--c-text); font-weight: 600; }
   /* A field has a line under it, and the ring once it has the keys. */
   .ui-field, .ui-select { min-height: 40px; padding: 0 16px; border: 0; background: var(--k-field); box-shadow: inset 0 -1px 0 var(--c-strong); color: var(--c-text); font-size: 14px; font-weight: 400; }
   .ui-field:hover, .ui-select:hover { background: var(--c-hover); }

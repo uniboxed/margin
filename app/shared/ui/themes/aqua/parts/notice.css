@@ -13,7 +13,9 @@
 .aqua .notice .notice-actions button { min-width: 69px; height: 24px; padding: 0 14px; border-radius: 12px; background: var(--gel); box-shadow: var(--gel-shade); color: var(--gel-words); font: 400 12.5px/22px var(--k-font); white-space: nowrap; }
 .aqua .notice .notice-actions button.primary { background: var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); }
 .aqua .notice .notice-actions button.danger { color: light-dark(#a51d17, #ffb1aa); font-weight: 700; }
-.aqua .notice .notice-actions button:active { filter: brightness(.82); }
+.aqua .notice .notice-actions button:enabled:hover { --gel: var(--gel-lit); filter: brightness(1.05) saturate(1.5); }
+.aqua .notice .notice-actions button.danger:enabled:hover { filter: none; }
+.aqua .notice .notice-actions button:enabled:active { filter: brightness(.82); }
 .aqua .notice .notice-actions button:focus-visible { outline: 0; box-shadow: var(--glow); }
 .arcadia.aqua[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 12px); }
 /* (A window as wide as the sidebar has no page: below its title bar and tools.) */

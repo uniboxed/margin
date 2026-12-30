@@ -24,7 +24,7 @@
   .grid > button > i { right: 0; bottom: 0; min-width: 27px; height: 20px; border-radius: 0; background: #000000; color: #55ff55; font: 400 16px/20px var(--k-font); }
   .ui-foot { padding: 20px 9px 0; gap: 9px; }
   .ui-foot .ui-button { margin: 0; box-shadow: none; background: none; color: var(--p-ink); padding: 0 9px; }
-  .ui-foot .ui-button:enabled:is(:hover, :focus-visible) { background: var(--p-hov); color: var(--p-hov-ink); }
+  .ui-foot .ui-button:enabled:is(:hover:not(.ui-on), :focus-visible, [aria-expanded="true"]) { background: var(--p-hov); color: var(--p-hov-ink); }
   .ui-foot .ui-button.ui-on, .ui-foot .ui-tab.ui-on { background: var(--p-cur); color: var(--p-cur-ink); }
   nav { gap: 9px; padding: 0 9px; border: 0; }
   .empty svg { display: none; }

@@ -34,6 +34,7 @@
   --o-chip-ink: light-dark(#ffffff, #000000);
   --o-hl: light-dark(#ccccff, #4a4a8c);
   --o-hl-ink: light-dark(#000000, #ffffff);
+  --o-well-aim: light-dark(#f4f4ff, #26262f);
   --o-hover: light-dark(var(--o-a1), oklch(from var(--accent) 0.3981 calc(c * 0.28) calc(h + 8.2)));
   /* Pressed in. */
   --o-on: light-dark(#707070, #232326);
@@ -227,8 +228,8 @@
 .platinum .pt-bev:focus-visible { outline: 2px solid var(--o-ring); outline-offset: 0; z-index: 1; }
 /* A push button; the one Return presses has a ring round it. */
 .platinum .pt-btn { position: relative; isolation: isolate; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-width: 58px; height: 20px; padding: 1px 9px 0; border: 1px solid var(--o-line); border-radius: 4px; background: var(--o-face); box-shadow: var(--o-push); color: var(--o-ink); font: 12px/18px var(--o-bold); white-space: nowrap; opacity: 1; }
-.platinum .pt-btn:enabled:hover { background: var(--o-hover); }
-.platinum .pt-btn:enabled:active { background: var(--o-down); box-shadow: inset 1px 1px var(--o-edge), inset -1px -1px var(--o-lo2), inset 2px 2px #555555, inset -2px -2px #888888; color: #ffffff; }
+.platinum .pt-btn:enabled:where(:not([aria-disabled="true"])):hover { background: var(--o-hover); }
+.platinum .pt-btn:is(:enabled:where(:not([aria-disabled="true"])):active, [aria-expanded="true"]) { background: var(--o-down); box-shadow: inset 1px 1px var(--o-edge), inset -1px -1px var(--o-lo2), inset 2px 2px #555555, inset -2px -2px #888888; color: #ffffff; }
 .platinum .pt-btn:is(:disabled, [aria-disabled="true"]) { border-color: var(--o-dim); background: none; box-shadow: none; color: var(--o-dim); }
 .platinum .pt-def { margin: 3px; }
 .platinum .pt-def::before { content: ""; position: absolute; z-index: -1; inset: -4px; border: 1px solid var(--o-line); border-radius: 7px; box-shadow: inset 1px 1px var(--o-face), inset -1px -1px var(--o-lo3), inset 2px 2px light-dark(#aaaaaa, #9a9aa4), inset -2px -2px light-dark(#aaaaaa, #62626b); pointer-events: none; }
@@ -237,6 +238,7 @@
 /* A field: a black line in a groove, white; the ring only while it has the keys. */
 .platinum .pt-field { box-sizing: border-box; min-width: 0; height: 22px; padding: 1px 5px 0; border: 1px solid var(--o-line); border-radius: 0; outline: 0; background: var(--o-well); box-shadow: var(--o-sunk); color: var(--o-ink); font: 12px/16px var(--k-font); caret-color: var(--o-ink); }
 .platinum .pt-field::placeholder { color: var(--o-sub); opacity: 1; }
+.platinum :is(input, textarea).pt-field:enabled:hover { background: var(--o-well-aim); }
 .platinum .pt-field:is(:focus, .has-keys:focus-within) { box-shadow: 0 0 0 2px var(--o-ring); }
 .platinum :is(input, textarea)::selection { background: var(--o-hl); color: var(--o-hl-ink); }
 .platinum .pt-word { flex: none; padding-top: 1px; font: 12px/16px var(--o-bold); white-space: nowrap; }
@@ -246,6 +248,7 @@
   background: linear-gradient(var(--o-ink), var(--o-ink)) 9px 3px / 1px 1px, linear-gradient(var(--o-ink), var(--o-ink)) 8px 4px / 3px 1px, linear-gradient(var(--o-ink), var(--o-ink)) 7px 5px / 5px 1px, linear-gradient(var(--o-ink), var(--o-ink)) 6px 6px / 7px 1px, linear-gradient(var(--o-ink), var(--o-ink)) 6px 9px / 7px 1px, linear-gradient(var(--o-ink), var(--o-ink)) 7px 10px / 5px 1px, linear-gradient(var(--o-ink), var(--o-ink)) 8px 11px / 3px 1px, linear-gradient(var(--o-ink), var(--o-ink)) 9px 12px / 1px 1px; background-repeat: no-repeat; }
 .platinum .pt-pop > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .platinum .pt-pop:hover { background: var(--o-hover); }
+.platinum .pt-pop:is(:active, [aria-expanded="true"]) { --o-ink: #ffffff; background: var(--o-down); box-shadow: inset 1px 1px var(--o-edge), inset -1px -1px var(--o-lo2), inset 2px 2px #555555, inset -2px -2px #888888; }
 .platinum .pt-pop:focus-visible { outline: 2px solid var(--o-ring); outline-offset: 1px; }
 /* A column's header; the sorted one is dark, pressed in. */
 .platinum .pt-th { position: relative; flex: none; display: flex; align-items: center; gap: 5px; box-sizing: border-box; height: 21px; padding: 0 8px 1px; border: 0; border-bottom: 1px solid var(--o-line); border-radius: 0; background: var(--o-head); box-shadow: inset 1px 1px var(--o-hi), inset -1px 0 var(--o-lo2), inset 0 -1px var(--o-lo2); color: var(--o-ink); font: 12px/16px var(--k-font); white-space: nowrap; }
@@ -307,6 +310,7 @@
   input[type="checkbox"] { appearance: none; position: relative; flex: none; box-sizing: border-box; width: 12px; height: 12px; margin: 0; border: 1px solid #000000; border-radius: 0; background: var(--o-face); box-shadow: inset 1px 1px var(--o-hi), inset -1px -1px var(--o-shade); }
   input[type="checkbox"]::after { content: ""; position: absolute; inset: -6px; border: 0; background: none; transform: none; }
   input[type="checkbox"]:checked { background: var(--o-tick), var(--o-face); }
+  :hover > input[type="checkbox"]:enabled:where(:not(:focus-visible)) { outline: 0; background-color: var(--o-hover); }
   input[type="range"] { appearance: none; height: 20px; border: 0; background: var(--o-line-1) 0 7px / 100% 1px no-repeat, var(--o-line-1) 0 12px / 100% 1px no-repeat, linear-gradient(var(--o-a2), var(--o-a2)) 0 8px / 100% 4px no-repeat; }
   input[type="range"]::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 11px; height: 16px; border: 1px solid #000000; border-radius: 0; background: repeating-linear-gradient(90deg, var(--o-a1) 0 1px, var(--o-a4) 1px 2px) 50% 50% / 5px 7px no-repeat, var(--o-a2); box-shadow: inset 1px 1px var(--o-a1), inset -1px -1px var(--o-a3); }
   ::-webkit-scrollbar { width: 16px; height: 16px; background: var(--o-track); }
@@ -326,17 +330,22 @@
   .ui-close:active { background: linear-gradient(135deg, #444444 12%, #999999 92%); }
   .ui-heading { opacity: 1; color: var(--o-ink); font: 12px/16px var(--o-bold); }
   .ui-button { box-sizing: border-box; min-height: 20px; height: 20px; padding: 1px 10px 0; border: 1px solid #000000; border-radius: 4px; background: var(--o-face); box-shadow: var(--o-push); color: var(--o-ink); font: 12px/18px var(--o-bold); }
-  .ui-button:enabled:hover { background: var(--o-hover); }
-  .ui-button:enabled:active, .ui-button.ui-on { background: var(--o-down); box-shadow: inset 1px 1px #222222, inset -1px -1px var(--o-lo2), inset 2px 2px #555555, inset -2px -2px #888888; color: #ffffff; transform: none; }
+  /* (Its own answer, without the shade Margin gives a control that has none.) */
+  :is(button, select, summary):hover { filter: none; }
+  .ui-button:enabled:hover:where(:not(.ui-on, [aria-expanded="true"])) { background: var(--o-hover); }
+  .ui-button:enabled:active, .ui-button.ui-on, .ui-button[aria-expanded="true"] { background: var(--o-down); box-shadow: inset 1px 1px #222222, inset -1px -1px var(--o-lo2), inset 2px 2px #555555, inset -2px -2px #888888; color: #ffffff; transform: none; }
   .ui-main { outline: 1px solid #000000; outline-offset: 2px; }
   .ui-danger { color: var(--o-ink); }
   .ui-tool, .ui-tab { box-sizing: border-box; border: 1px solid; border-color: var(--o-shade) #222222 #222222 var(--o-shade); background: var(--o-frame); box-shadow: var(--o-up); color: var(--o-ink); font: 12px/16px var(--o-bold); opacity: 1; }
-  .ui-tool:enabled:hover, .ui-tab:hover { background: var(--o-hover); }
-  .ui-tool:enabled:active, .ui-tool.ui-on, .ui-tab.ui-on, .ui-tool[aria-expanded="true"] { border-color: #222222 var(--o-shade) var(--o-shade) #222222; background: var(--o-on); box-shadow: var(--o-in); color: #ffffff; --i-n: #ffffff; --i-w: #ffffff; transform: none; }
+  .ui-tool:not(:disabled):hover:where(:not(.ui-on, [aria-expanded="true"])), .ui-tab:hover:where(:not(.ui-on)) { background: var(--o-hover); }
+  .ui-tool:not(:disabled):active, .ui-tool.ui-on, .ui-tab:active, .ui-tab.ui-on, .ui-tool[aria-expanded="true"] { border-color: #222222 var(--o-shade) var(--o-shade) #222222; background: var(--o-on); box-shadow: var(--o-in); color: #ffffff; --i-n: #ffffff; --i-w: #ffffff; transform: none; }
   .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-close:focus-visible { outline: 2px solid var(--o-ring); outline-offset: 1px; }
   .ui-button:disabled, .ui-tool:disabled { opacity: 1; border-color: var(--o-dim); background: none; box-shadow: none; color: var(--o-dim); }
+  :is(.ui-button, .ui-tool):disabled svg { opacity: .4; filter: grayscale(1); }
   .ui-link { background: none; color: light-dark(#333399, #b9b9ff); text-decoration: underline; }
+  .ui-link:hover { text-decoration-thickness: 2px; }
   .ui-field { box-sizing: border-box; height: 22px; min-height: 22px; padding: 1px 5px 0; border: 1px solid #000000; background: var(--o-well); box-shadow: var(--o-sunk); color: var(--o-ink); font: 12px/16px var(--k-font); }
+  .ui-field:hover { background: var(--o-well-aim); }
   .ui-field:focus, .ui-field:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--o-ring); }
   .ui-note { opacity: 1; color: var(--o-sub); font: 12px/15px var(--k-font); }
   .ui-foot { border: 0; background: none; box-shadow: inset 0 1px var(--o-shade), inset 0 2px var(--o-hi); }

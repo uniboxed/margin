@@ -41,7 +41,8 @@
   --k-accent: light-dark(#da1249, #ff7892);
   --k-fg: var(--a-ink);
   --k-muted: var(--a-gray);
-  --k-hover: var(--a-soft);
+  /* (Under the pointer, on what is raised.) */
+  --k-hover: light-dark(#f7f7f7, #272727);
   --k-press: var(--a-fill-over);
   --k-active: var(--a-soft);
   --k-behind: var(--a-soft);
@@ -234,13 +235,13 @@ textarea { caret-color: var(--a-red-ink); }
   .ui-close:hover { background: var(--a-fill); }
   .ui-heading { color: var(--a-ink); font-size: 14px; font-weight: 600; opacity: 1; }
   .ui-button { min-height: 36px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--a-fill); color: var(--a-ink); font-weight: 600; box-shadow: none; }
-  .ui-button:enabled:hover { background: var(--a-fill-over); color: var(--a-ink); }
+  .ui-button:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--a-fill-over); color: var(--a-ink); }
   .ui-main { background: var(--a-black); color: var(--a-on-black); }
   .ui-main:enabled:hover { background: var(--a-black-over); color: var(--a-on-black); }
   .ui-danger { background: none; box-shadow: inset 0 0 0 1px var(--a-error); color: var(--a-error); }
   .ui-danger:enabled:hover { background: var(--a-error); color: var(--a-on-error); }
   .ui-tool { border-radius: 50%; color: var(--a-ink); }
-  .ui-tool:enabled:hover { background: var(--a-fill); color: var(--a-ink); }
+  .ui-tool:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--a-fill); color: var(--a-ink); }
   .ui-button:enabled:active,
 .ui-tool:enabled:active { transform: scale(0.97); }
   .ui-link { color: var(--a-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
@@ -248,7 +249,7 @@ textarea { caret-color: var(--a-red-ink); }
   /* A run of choices: a gray pill, the one chosen a white one on it. */
   .ui-tabs { gap: 0; padding: 4px; border-radius: 24px; background: var(--a-fill); }
   .ui-tab { border-radius: 20px; background: none; color: var(--a-ink); font-weight: 500; }
-  .ui-tab:hover { background: var(--a-fill-over); color: var(--a-ink); }
+  .ui-tab:hover:not(.ui-on) { background: var(--a-fill-over); color: var(--a-ink); }
   .ui-tab.ui-on { border-radius: 20px; background: light-dark(#ffffff, #111111); color: var(--a-ink); box-shadow: 0 1px 4px rgb(0 0 0 / 16%); font-weight: 600; }
   .ui-field { min-height: 48px; padding: 0 16px; border: 1px solid var(--a-edge); border-radius: 12px; background: var(--a-raised); color: var(--a-ink); }
   .ui-field:hover { background: var(--a-raised); }
@@ -297,7 +298,7 @@ textarea { caret-color: var(--a-red-ink); }
   .controls { gap: 16px; }
   .foot { justify-content: space-between; margin: 0 -20px -20px; padding: 14px 20px; border-top: 1px solid var(--a-hair); }
   .foot .all { margin-left: -10px; padding: 0 10px; background: none; color: var(--a-ink); text-decoration: underline; text-underline-offset: 2px; }
-  .foot .all:hover { background: var(--a-soft); }
+  .foot .all:hover { background: var(--k-hover); }
   .foot .done { min-width: 88px; min-height: 40px; }
 }
 @layer margin-try-bar {

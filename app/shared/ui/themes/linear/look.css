@@ -149,7 +149,7 @@
   .ui-close:hover { background: var(--ln-soft); color: var(--k-surface-fg); }
   .ui-heading { color: var(--k-surface-muted); font-size: 12px; font-weight: 450; line-height: 16px; opacity: 1; }
   .ui-button { height: 28px; min-height: 28px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--ln-key); color: var(--k-surface-fg); box-shadow: inset 0 0 0 1px var(--k-surface-line); font-size: 12px; font-weight: 510; }
-  .ui-button:enabled:hover { background: var(--ln-key-hover); }
+  .ui-button:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--ln-key-hover); }
   .ui-button:enabled:active { background: var(--ln-key-press); transform: none; }
   .ui-main { background: var(--ln-invert); color: var(--ln-on-invert); box-shadow: none; }
   .ui-main:enabled:hover { background: var(--ln-invert-hover); color: var(--ln-on-invert); }
@@ -157,13 +157,13 @@
   .ui-danger { color: var(--ln-danger-words); }
   .ui-danger:enabled:is(:hover, :active) { background: color-mix(in srgb, var(--ln-red) 14%, transparent); color: var(--ln-danger-words); }
   .ui-tool { border-radius: 6px; color: var(--k-surface-muted); }
-  .ui-tool:enabled:hover { background: var(--ln-soft); color: var(--k-surface-fg); }
+  .ui-tool:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--ln-soft); color: var(--k-surface-fg); }
   .ui-tool:enabled:active { background: var(--ln-soft-hover); transform: none; }
   .ui-link { color: var(--ln-words); font-weight: 510; text-decoration: none; }
   .ui-link:hover { text-decoration: underline; text-underline-offset: 3px; }
   .ui-tabs { gap: 6px; padding: 0; background: none; }
   .ui-tab { height: 26px; min-height: 26px; padding: 0 10px; border: 0; border-radius: 13px; background: none; color: var(--k-surface-muted); font-size: 12px; font-weight: 510; box-shadow: inset 0 0 0 1px var(--k-surface-line); }
-  .ui-tab:hover { background: var(--ln-soft); color: var(--k-surface-fg); }
+  .ui-tab:hover:not(.ui-on) { background: var(--ln-soft); color: var(--k-surface-fg); }
   .ui-tab.ui-on { background: var(--ln-soft-hover); color: var(--k-surface-fg); box-shadow: inset 0 0 0 1px var(--k-surface-line); }
   .ui-field { height: 30px; min-height: 30px; padding: 0 10px; border: 0; border-radius: 7px; outline: none; background: light-dark(#ffffff, #101113); color: var(--k-surface-fg); box-shadow: inset 0 0 0 1px var(--k-surface-line); font-size: 13px; }
   .ui-field::placeholder { color: var(--k-surface-muted); opacity: 1; }

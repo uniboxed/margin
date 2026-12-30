@@ -29,6 +29,10 @@
   &.site-card .site-tiles button[data-tool=pin]::after { content: ""; position: absolute; inset: -3px; }
   .site-tiles [data-tool=pin] svg { width: 12px; height: 12px; }
   &.site-card .site-tiles button[data-tool=pin][aria-pressed=false] { background: light-dark(#d5d5da, #54545b); color: var(--k-surface-fg); }
+  /* (Its own ground a step on: a tile's wash would leave its white mark on pale gray.) */
+  &.site-card .site-tiles button[data-tool=pin][aria-pressed=true]:enabled:hover { background: color-mix(in srgb, var(--k-surface-fg) 84%, var(--k-surface)); }
+  &.site-card .site-tiles button[data-tool=pin][aria-pressed=true]:enabled:active { background: color-mix(in srgb, var(--k-surface-fg) 70%, var(--k-surface)); }
+  &.site-card .site-tiles button[data-tool=pin][aria-pressed=false]:enabled:hover { background: light-dark(#c6c6cc, #63636b); }
   /* A setting: its extension icon, its name, what it is now in gray. */
   &.site-card button.site-setting, &.site-card button.site-setting:enabled:hover { gap: 11px; height: 40px; padding: 0 9px; background: none; color: var(--k-surface-fg); font: 500 13px/17px var(--k-font); text-align: left; }
   .site-setting > * { pointer-events: none; }

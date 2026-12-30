@@ -8,6 +8,9 @@
   background: var(--k-surface); box-shadow: var(--k-shadow); color: var(--k-fg); font: 473 14px/20px var(--k-font); -webkit-font-smoothing: antialiased;
   translate: min(var(--aside) - var(--down) * 10, 100vw - 4px - var(--m-menu-x, 0px) - 100%) calc(var(--up) + var(--down) * 32);
 }
+/* (A field's list: under it, no arrow.) */
+.ubuntu .tab-menu[data-kind="profile"] { --up: 4px; --aside: 0px; }
+.ubuntu .tab-menu[data-kind="profile"]::before { content: none; }
 .ubuntu .menu-rows { max-height: calc(100vh - 20px); overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border-radius: 10px; }
 .ubuntu .tab-menu:not(.child)::before {
   content: ""; position: absolute; left: -7px; top: clamp(14px, var(--at-y, 0) * 1px - var(--m-menu-y, 0px) - var(--up) - 8px, 100% - 30px); height: 16px;
@@ -40,6 +43,7 @@
 .ubuntu .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; width: 6px; height: 6px; margin: 0 1px 0 14px; border: solid currentColor; border-width: 1.150px 1.150px 0 0; transform: rotate(45deg); }
 .ubuntu .menu-item[data-icon="return"] { font-weight: 600; }
 .ubuntu .tab-menu .menu-item.danger { color: var(--u-danger); }
+.ubuntu .tab-menu .menu-item.danger:where(:active, .confirming:is(:hover, :focus)) { color: color-mix(in srgb, var(--u-danger) 55%, var(--k-fg)); }
 .ubuntu .menu-item.inert { opacity: .5; }
 .ubuntu .menu-item.confirming { background: color-mix(in srgb, var(--u-danger) 14%, transparent); font-weight: 700; }
 .ubuntu .menu-item[aria-expanded="true"]:not([m-hover-away]),

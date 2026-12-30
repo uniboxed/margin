@@ -41,6 +41,8 @@
   :host .site-tiles:not(:has(> :not(.site-manage))) { grid-template-columns: 1fr; }
   :host .site-pin m-ext-icon { width: 20px; height: 20px; }
   :host .site-tiles button[data-tool=pin] { position: absolute; right: -5px; bottom: -5px; width: 22px; height: 22px; border-radius: 50%; background: #14171b; box-shadow: 0 0 0 2px #ffffff; color: #ffffff; opacity: 0; }
+  :host .site-tiles button[data-tool=pin]:enabled:hover { background: #3b424b; }
+  :host .site-tiles button[data-tool=pin]:enabled:active { background: #4b535e; }
   :host .site-tiles div:is(:hover, :focus-within) > button[data-tool=pin] { opacity: 1; }
   :host .site-tiles [data-tool=pin] svg.k-i { width: 13px; height: 13px; }
   /* A setting: its pictogram, its name, what it says; one to turn on, a round switch after that. */
@@ -53,6 +55,7 @@
   :host footer { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding-top: 8px; border-top: 2px solid #3a4049; }
   :host .site-host { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 600; }
   :host footer button { width: 34px; height: 30px; background: var(--t-sign-2); }
+  :host footer button:enabled:is(:hover, [aria-expanded=true]):not(:active) { background: #3f4650; }
   :host .site-origin { padding: 6px 0; overflow-wrap: anywhere; white-space: normal; }
   :host .site-origin[hidden] { display: none; }
   /* The extensions' list: one that's pinned has its pin filled, as in the tiles; the others' are plain. */

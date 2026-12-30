@@ -2,6 +2,7 @@
   .ui-bar { padding: 0 9px; background: #000000; color: #ffffff; }
   .ui-bar .ui-title { color: #ffffff; }
   .ui-bar .ui-button { margin: 0; box-shadow: none; }
+  .browse:hover { background: var(--p-hov); color: var(--p-hov-ink); }
   .dismiss svg { padding: 0; background: none; }
   .dismiss path { stroke: currentColor; }
   .samples { gap: 0; padding: 0; background: none; box-shadow: none; }

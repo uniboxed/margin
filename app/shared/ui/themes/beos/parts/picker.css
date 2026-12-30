@@ -30,6 +30,7 @@
 .beos .b-radios { display: flex; flex-wrap: wrap; gap: 0 13px; min-width: 0; }
 .beos .b-radio { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: 400 12px/22px var(--k-font); white-space: nowrap; outline: none; }
 .beos .b-radio::before { content: ""; flex: none; box-sizing: border-box; width: 14px; height: 14px; border: 1px solid var(--b-ctl); border-radius: 50%; background: var(--b-doc); box-shadow: 0 0 0 .5px var(--b-l1), 1px 1px 0 var(--b-etch-lit); }
+.beos .b-radio:hover::before { box-shadow: inset 0 0 0 1px var(--b-ctl), 0 0 0 .5px var(--b-l1), 1px 1px 0 var(--b-etch-lit); }
 .beos .b-radio[aria-checked="true"]::before { background: radial-gradient(circle, var(--b-mark) 0 3px, transparent 3.6px), var(--b-doc); }
 .beos .b-radio:active::before { background-color: var(--b-l1); }
 .beos .b-radio:focus-visible { outline: 2px solid var(--b-focus); outline-offset: 1px; }

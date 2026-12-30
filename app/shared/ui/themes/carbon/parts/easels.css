@@ -8,8 +8,8 @@
   .ui-bar > .ui-title { display: flex; align-items: center; padding: 0 16px; }
   .ui-bar > output { align-self: center; padding: 0 8px; color: #c6c6c6; font: 400 12px/16px var(--k-font); opacity: 1; }
   .ui-bar .ui-button { min-height: 48px; padding: 0 16px; background: none; color: #f4f4f4; }
-  .ui-bar .ui-button:hover { background: #333333; }
-  .ui-bar .ui-button:active { background: #525252; }
+  .ui-bar .ui-button:where(:enabled):hover { background: #333333; }
+  .ui-bar .ui-button:where(:enabled):active { background: #525252; }
   .ui-bar .ui-button.ui-main { background: var(--c-fill); color: #ffffff; }
   .ui-bar .ui-button.ui-main:hover { background: var(--c-fillh); }
   .ui-bar .ui-button:focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; box-shadow: none; }
@@ -22,6 +22,8 @@
   .ui-bar .ui-select { height: 48px; background: var(--c-pick), #161616; box-shadow: none; color: #f4f4f4; }
   .ui-bar .ui-select:hover { background: var(--c-pick), #333333; }
   .more summary { width: 48px; height: 48px; border-radius: 0; }
+  .more summary:hover { background: #333333; }
+  .more[open] summary, .more summary:active { background: #525252; }
   .more > div { border: 0; border-radius: 0; background: var(--c-layer); box-shadow: var(--c-lift); color: var(--c-text); }
   .more > div .ui-button { min-height: 40px; color: var(--c-text); }
   .more > div .ui-button:hover { background: var(--c-hover); }

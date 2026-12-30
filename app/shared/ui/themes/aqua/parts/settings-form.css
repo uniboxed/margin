@@ -21,14 +21,16 @@
 .arcadia.aqua .settings-form svg.ready-mark { flex: none; width: 14px; height: 14px; margin-top: 2px; color: light-dark(#2f7d1c, #8fdc72); }
 /* A push button. */
 .aqua .settings-form .setting-button { min-width: 76px; max-width: 100%; height: 24px; padding: 0 14px; overflow: hidden; border: 0; border-radius: 12px; background: var(--gel); box-shadow: var(--gel-shade); color: var(--gel-words); font: 400 12.5px/22px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
-.aqua .settings-form .setting-button:active { background: var(--gel-down); }
+.aqua .settings-form .setting-button:enabled:hover:not(:active) { --gel: var(--gel-lit); filter: brightness(1.05) saturate(1.5); }
+.aqua .settings-form .setting-button:where(:enabled):active { background: var(--gel-down); }
 .aqua .settings-form .setting-button:disabled { opacity: .5; }
 .aqua .settings-form .setting-button:focus-visible { outline: 0; box-shadow: var(--glow); }
 /* A check box: clear gel, blue once it is on, its check black and out over the corner. */
 .aqua .settings-form input.toggle { -webkit-appearance: none; appearance: none; position: relative; width: 16px; height: 16px; margin: 0; border: 0; border-radius: 3px; background: var(--gel); box-shadow: var(--gel-shade); }
 .aqua .settings-form input.toggle:checked { background: var(--blue-gel); box-shadow: var(--blue-shade); }
 .aqua .settings-form input.toggle:checked::before { content: ""; position: absolute; left: 3px; top: -2px; width: 14px; height: 15px; background: light-dark(#0b0c0e, var(--blue-words)); clip-path: path("M0 7.500 2.200 6 5 9.800Q8 3.500 12.500 0L13.500 1Q8.500 6.500 5.500 14Z"); }
-.aqua .settings-form input.toggle:active { filter: brightness(.84); }
+.aqua .settings-form .setting:hover input.toggle:enabled { --gel: var(--gel-lit); filter: brightness(1.05) saturate(1.5); }
+.aqua .settings-form .setting:active input.toggle:enabled { filter: brightness(.84); }
 .aqua .settings-form input.toggle:focus-visible { outline: 0; box-shadow: var(--glow); }
 /* Fields. */
 .aqua .settings-form :is(input.number, input.shortcut, textarea) { box-sizing: border-box; height: 24px; margin: 0; padding: 0 7px; border: 0; border-radius: 0; outline: 0; background: var(--k-field); box-shadow: var(--well); color: var(--k-fg); font: 400 13px/18px var(--k-font); }
@@ -42,11 +44,13 @@
 .aqua .settings-form input.color { -webkit-appearance: none; appearance: none; width: 48px; height: 26px; margin: 0; padding: 5px; border: 0; border-radius: 3px; background: var(--gel); box-shadow: var(--gel-shade); }
 .aqua .settings-form input.color::-webkit-color-swatch-wrapper { padding: 0; }
 .aqua .settings-form input.color::-webkit-color-swatch { border: 0; border-radius: 0; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 42%); }
+.aqua .settings-form input.color:enabled:hover { --gel: var(--gel-lit); }
 .aqua .settings-form input.color:focus-visible { outline: 0; box-shadow: var(--glow); }
 .aqua .settings-form .theme-own input.color { opacity: .72; }
 /* A pop-up menu: a clear tube, its end blue with the two triangles. */
 .aqua .settings-form select { -webkit-appearance: none; appearance: none; box-sizing: border-box; max-width: 100%; height: 24px; margin: 0; padding: 0 31px 1px 11px; border: 0; border-radius: 6px; color: var(--gel-words); font: 400 13px/22px var(--k-font); text-overflow: ellipsis; background: var(--popup); box-shadow: var(--gel-shade); }
-.aqua .settings-form select:active { filter: brightness(.86); }
+.aqua .settings-form select:enabled:hover { --gel: var(--gel-lit); --popup: var(--popup-lit); filter: brightness(1.05) saturate(1.5); }
+.aqua .settings-form select:enabled:active { filter: brightness(.86); }
 .aqua .settings-form select:focus-visible { outline: 0; box-shadow: var(--glow); }
 .aqua .settings-form select option { color: var(--k-fg); background: var(--list); }
 @container (max-width: 380px) {
@@ -54,3 +58,5 @@
   .aqua .settings-form .setting:not(.check) > :is(.label, .control, .help) { grid-column: 1; text-align: left; }
   .aqua .settings-form :is(.setting.check, .setting.info) { padding-left: 0; }
 }
+/* (A setting pointed at anywhere: its box too.) */
+@layer margin-controls { label:hover input[type="checkbox"]:enabled { --gel: var(--gel-lit); outline: 0; filter: brightness(1.05) saturate(1.5); } }

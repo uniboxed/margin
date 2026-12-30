@@ -12,9 +12,9 @@
 .blocks .prompt-actions button { flex: none; min-height: 48px; padding: 10px 16px; border: 0; border-top: var(--l2) solid var(--line); border-radius: 0; background: var(--paper); color: var(--k-fg); font: 700 15px/20px var(--k-font); text-align: left; }
 .blocks .prompt-actions button:hover { background: var(--k-press); }
 .blocks .prompt-actions button.primary { background: var(--blue); color: #ffffff; }
-.blocks .prompt-actions button.primary:hover { background: #1f53c0; }
+.blocks .prompt-actions button.primary:hover:not(:active) { background: #1f53c0; }
 .blocks .prompt-actions button.danger { background: var(--red); color: #ffffff; }
-.blocks .prompt-actions button.danger:hover { background: #b3120e; }
+.blocks .prompt-actions button.danger:hover:not(:active) { background: #b3120e; }
 .blocks .prompt-actions button:active { background: var(--yellow); color: #0c0c0e; }
 .blocks .prompt-actions button:focus-visible { outline: 3px solid var(--focus); outline-offset: -5px; }
 .blocks .prompt-actions button:is(.primary, .danger):focus-visible { outline-color: #ffffff; }

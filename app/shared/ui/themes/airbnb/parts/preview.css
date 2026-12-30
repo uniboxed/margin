@@ -33,7 +33,7 @@
 .airbnb .preview-backdrop.quick-tab .preview-card:not(:has(.quick-options)) .preview-bar { border-bottom: 0; }
 .airbnb .quick-options { padding: 10px 12px 14px; overflow-y: auto; background: var(--a-raised); pointer-events: auto; }
 .airbnb .quick-option { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; height: 52px; padding: 0 12px 0 8px; border-radius: 12px; text-align: left; }
-.airbnb .quick-option:is(:hover, .chosen) { background: var(--a-soft); }
+.airbnb .quick-option:is(:hover, .chosen) { background: var(--k-hover); }
 .airbnb .quick-option img, .airbnb .quick-letter { flex: none; box-sizing: border-box; width: 36px; height: 36px; padding: 8px; border-radius: 10px; background: var(--a-fill); object-fit: contain; font-size: 14px; font-weight: 600; line-height: 1.429; text-align: center; }
 .airbnb :is(.quick-name, .quick-site) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .airbnb .quick-name { font-size: 15px; font-weight: 500; }

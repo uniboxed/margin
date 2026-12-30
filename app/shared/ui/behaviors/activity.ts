@@ -1,5 +1,5 @@
 // History stays in the app. A theme can open the panel but never receives a file name, path or history result.
-import { followAppearance, panelRoot, placePanel } from '../panel-root.ts';
+import { dismissBeside, followAppearance, panelRoot, placePanel } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
 import { PANEL_STYLE, panelTheme } from '../easel-style.ts';
 import { easelLink } from '../easel-art.ts';
@@ -565,7 +565,7 @@ export function installActivity(rt: Rt) {
     close = dismiss;
     dialog.oncancel = e => { e.preventDefault(); dismiss(); };
     dialog.onkeydown = e => e.stopPropagation();
-    dialog.onclick = e => { if (!dock && e.target === dialog) dismiss(); };
+    if (!dock) dismissBeside(dialog, dismiss);
     main.append(header, nav, list, footer);
     dialog.append(main);
     shadow.append(dialog);
@@ -584,6 +584,8 @@ export function installActivity(rt: Rt) {
         if (listKeys(e, field(), keys)) return;
         if (e.key !== 'Escape' || e.isComposing) return;
         e.preventDefault();
+        // (Its options first, as an Easel's.)
+        if (more.isConnected && more.getAttribute('aria-expanded') === 'true') return more.click();
         rt.behaviors.ends.back();
       };
     } else {

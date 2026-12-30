@@ -25,6 +25,7 @@
 .dots :is(.margin-sidebar, .lib-card) .editor .actions button:hover { background: var(--k-hover); }
 .dots :is(.margin-sidebar, .lib-card) .editor .actions .primary { background: var(--turned); color: var(--on-turned); }
 .dots :is(.margin-sidebar, .lib-card) .editor .actions .primary:hover { background: color-mix(in srgb, var(--turned) 86%, var(--on-turned)); }
+.dots :is(.margin-sidebar, .lib-card) .editor .actions .primary:active { background: color-mix(in srgb, var(--turned) 80%, var(--on-turned)); color: var(--on-turned); }
 .dots :is(.margin-sidebar, .lib-card) .editor :is(.theme-choice, .actions button):active { background: var(--k-active); color: var(--k-fg); }
 .dots :is(.margin-sidebar, .lib-card) .editor .actions .delete { order: 2; grid-column: 1 / -1; height: 32px; box-shadow: none; color: var(--red-ink); }
 .dots :is(.margin-sidebar, .lib-card) .editor .actions .delete.confirming { background: var(--red); color: #fff; }

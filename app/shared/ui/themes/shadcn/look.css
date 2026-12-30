@@ -14,7 +14,7 @@
   --k-active: light-dark(#ebebeb, #2b2b2b);
   --k-line: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 11%));
   --k-field: light-dark(#ffffff, rgb(255 255 255 / 5%));
-  --k-field-hover: light-dark(#f7f7f7, rgb(255 255 255 / 8%));
+  --k-field-hover: light-dark(#f4f4f4, rgb(255 255 255 / 11%));
   --k-surface: light-dark(#ffffff, #1c1c1c);
   --k-surface-fg: light-dark(#0a0a0a, #fafafa);
   --k-surface-muted: light-dark(#666666, #a1a1a1);
@@ -43,6 +43,9 @@
   --on-primary: light-dark(#ffffff, #171717);
   --soft: light-dark(#f4f4f4, #262626);
   --soft-hover: light-dark(#ebebeb, #303030);
+  /* An outlined button under the pointer and pressed: in the dark its field is as light as --soft. */
+  --btn-hover: light-dark(#f4f4f4, #333333);
+  --btn-press: light-dark(#ebebeb, #3d3d3d);
   --danger: light-dark(#c70a10, #ff6467);
   --ring: light-dark(#737373, #a1a1a1);
   --ring-soft: light-dark(rgb(115 115 115 / 28%), rgb(161 161 161 / 32%));
@@ -163,19 +166,19 @@
   .ui-close:hover { background: var(--soft); color: var(--k-surface-fg); }
   .ui-heading { color: var(--k-surface-muted); font-size: 12px; font-weight: 500; line-height: 16px; opacity: 1; }
   .ui-button { height: 32px; min-height: 32px; padding: 0 12px; border: 1px solid var(--k-surface-line); border-radius: 8px; background: var(--k-field); color: var(--k-surface-fg); box-shadow: var(--xs); font-size: 14px; font-weight: 500; }
-  .ui-button:enabled:hover { background: var(--soft); }
-  .ui-button:enabled:active { background: var(--soft-hover); transform: none; }
+  .ui-button:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--btn-hover); }
+  .ui-button:enabled:active { background: var(--btn-press); transform: none; }
   .ui-main { border-color: transparent; background: var(--primary); color: var(--on-primary); }
   .ui-main:enabled:is(:hover, :active) { background: color-mix(in srgb, var(--primary) 88%, var(--k-surface)); color: var(--on-primary); }
   .ui-danger { color: var(--danger); }
   .ui-danger:enabled:is(:hover, :active) { border-color: transparent; background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); }
   .ui-tool { border-radius: 6px; color: var(--k-surface-muted); }
-  .ui-tool:enabled:hover { background: var(--soft); color: var(--k-surface-fg); }
+  .ui-tool:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--soft); color: var(--k-surface-fg); }
   .ui-tool:enabled:active { background: var(--soft-hover); transform: none; }
   .ui-link { color: var(--k-surface-fg); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
   .ui-tabs { gap: 0; padding: 3px; border-radius: 8px; background: var(--soft); }
   .ui-tab { border: 0; border-radius: 6px; background: none; color: var(--k-surface-muted); font-weight: 500; box-shadow: none; }
-  .ui-tab:hover { background: none; color: var(--k-surface-fg); }
+  .ui-tab:hover:not(.ui-on) { background: none; color: var(--k-surface-fg); }
   .ui-tab.ui-on { background: light-dark(#ffffff, rgb(255 255 255 / 12%)); color: var(--k-surface-fg); box-shadow: 0 1px 2px rgb(0 0 0 / 10%); }
   .ui-field { height: 36px; min-height: 36px; padding: 0 12px; border: 1px solid var(--k-surface-line); border-radius: 8px; outline: none; background: var(--k-field); color: var(--k-surface-fg); box-shadow: var(--xs); font-size: 14px; }
   .ui-field::placeholder { color: var(--k-surface-muted); opacity: 1; }

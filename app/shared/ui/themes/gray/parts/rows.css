@@ -47,6 +47,7 @@
 /* Close: a caption's button at the row's end, under the pointer. */
 .gray .margin-sidebar .icon { position: absolute; top: calc((var(--rh) - 24px) / 2); right: 2px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 0; color: var(--words); visibility: hidden; }
 .gray .margin-sidebar .icon::before { content: ""; position: absolute; inset: 4px 3px; background: var(--face); box-shadow: var(--up); }
+.gray .margin-sidebar .icon:hover::before { background: var(--lit); }
 .gray .margin-sidebar .icon:active::before { box-shadow: var(--pressed); }
 .gray .margin-sidebar .icon:focus-visible { outline: 1px dotted var(--words); outline-offset: -1px; }
 .arcadia.gray .margin-sidebar .icon svg.k-i { position: relative; width: 16px; height: 16px; pointer-events: none; }
@@ -65,6 +66,7 @@
 /* Today's branch, the last: its line ends at it. Clear is a button on it. */
 .gray .margin-sidebar .today-split { background-size: 1px 50%, 9px 1px; }
 .gray .margin-sidebar .clear { display: none; align-items: center; height: 20px; margin-left: auto; padding: 0 7px 1px 4px; border-radius: 0; background: var(--face); box-shadow: var(--up); font: 400 11px/14px var(--k-font); }
+.gray .margin-sidebar .clear:hover { background: var(--lit); }
 .gray .margin-sidebar .clear:active { box-shadow: var(--pressed); }
 .gray .margin-sidebar .clear:focus-visible { outline: 1px dotted var(--words); outline-offset: -4px; }
 .arcadia.gray .margin-sidebar .clear svg.k-i { width: 16px; height: 16px; }

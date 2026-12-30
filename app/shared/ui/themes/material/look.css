@@ -194,12 +194,12 @@ textarea { caret-color: var(--primary); }
   .ui-close:hover { background: var(--k-hover); }
   .ui-heading { color: var(--primary); font-size: 14px; font-weight: 600; opacity: 1; }
   .ui-button { min-height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: var(--secondary-container); color: var(--on-secondary-container); font-weight: 600; box-shadow: none; }
-  .ui-button:enabled:hover { background: color-mix(in srgb, var(--on-secondary-container) 8%, var(--secondary-container)); }
+  .ui-button:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: color-mix(in srgb, var(--on-secondary-container) 8%, var(--secondary-container)); }
   .ui-main { background: var(--primary); color: var(--on-primary); }
   .ui-main:enabled:hover { background: color-mix(in srgb, var(--on-primary) 8%, var(--primary)); color: var(--on-primary); }
   .ui-danger { background: light-dark(#f9dedc, #8c1d18); color: light-dark(#410e0b, #f9dedc); }
   .ui-tool { border-radius: 18px; color: var(--on-surface-variant); }
-  .ui-tool:enabled:hover { background: var(--k-hover); color: var(--on-surface); }
+  .ui-tool:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--k-hover); color: var(--on-surface); }
   .ui-button:enabled:active,
 .ui-tool:enabled:active { border-radius: 10px; transform: none; }
   .ui-link { color: var(--primary); text-decoration: none; font-weight: 600; }
@@ -209,7 +209,7 @@ textarea { caret-color: var(--primary); }
   .ui-tab { border-radius: 6px; background: var(--sc-highest); color: var(--on-surface-variant); font-weight: 600; }
   .ui-tab:first-child { border-radius: 16px 6px 6px 16px; }
   .ui-tab:last-child { border-radius: 6px 16px 16px 6px; }
-  .ui-tab:hover { color: var(--on-surface); }
+  .ui-tab:hover:not(.ui-on) { color: var(--on-surface); }
   .ui-tab.ui-on { border-radius: 16px; background: var(--primary); color: var(--on-primary); box-shadow: none; }
   .ui-field { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--sc-highest); color: var(--on-surface); }
   .ui-field:hover { background: color-mix(in srgb, var(--on-surface) 8%, var(--sc-highest)); }
@@ -264,7 +264,10 @@ textarea { caret-color: var(--primary); }
   .ui-title { font: inherit; }
   .ui-button { height: 36px; padding: 0 16px; border-radius: 18px; font: 600 14px/1 var(--k-font); }
   .ui-button:first-of-type { background: none; color: inherit; }
+  .ui-button:first-of-type:enabled:hover { background: color-mix(in srgb, currentColor 12%, transparent); color: inherit; }
+  .ui-button:first-of-type:enabled:active { background: color-mix(in srgb, currentColor 18%, transparent); color: inherit; }
   .ui-main { background: var(--primary-container); color: var(--on-primary-container); }
+  .ui-main:enabled:hover { background: color-mix(in srgb, var(--on-primary-container) 8%, var(--primary-container)); color: var(--on-primary-container); }
 }
 /* The page, and what floats, at Material's corners. */
 .material .card-edge { box-shadow: none; }

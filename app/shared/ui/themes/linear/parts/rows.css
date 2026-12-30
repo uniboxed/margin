@@ -51,6 +51,7 @@
 .linear .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):hover { --row: var(--hover); }
 .linear .margin-sidebar :is(.tab, .pin, .new-tab-row).active { --row: var(--active); color: var(--fg); font-weight: var(--k-active-weight); }
 .linear .margin-sidebar :is(.tab, .pin, .new-tab-row).behind { --row: var(--behind); }
+.linear .margin-sidebar .new-tab-row.active:hover:not(.m-pressed) { --row: color-mix(in srgb, var(--fg) 5%, var(--active)); }
 .linear .margin-sidebar :is(.tab, .pin).away { opacity: .55; }
 .linear .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder).m-pressed { --row: var(--press); }
 .linear .margin-sidebar :is(.tab, .pin, .new-tab-row).active.m-pressed { --row: var(--active); }

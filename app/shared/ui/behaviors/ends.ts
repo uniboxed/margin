@@ -91,9 +91,10 @@ export function installEnds(rt: Rt) {
     remove: (row) => archived('archive.remove', row),
   };
 
-  /** Escape in the Library: out of a search, else out of the Library. */
+  /** Escape in the Library: out of a search, then its filter, else out of the Library. */
   function back() {
     if (lib().query) rt.setUi({ library: { ...lib(), query: '' } });
+    else if (lib().filtering) rt.setUi({ library: { ...lib(), filtering: false } });
     else rt.dispatch('library.close', undefined, 'behavior');
   }
   // What the field's keys do, by the section shown.

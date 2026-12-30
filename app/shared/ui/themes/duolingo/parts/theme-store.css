@@ -15,6 +15,9 @@
   .pick:hover { background: light-dark(#f0f0f0, #2a3a42); }
   .pick i { color: var(--wolf); }
   .pick select, .pick select:hover { min-height: 0; height: 40px; padding: 0 34px 0 14px; border: 0; background: none; font: 800 15px/20px var(--k-font); }
+  /* (The ring round all of the field, not through its "for".) */
+  .pick:has(select:focus-visible) { outline: 2px solid var(--m-key); outline-offset: 2px; }
+  .pick select:focus-visible { outline: none; }
   .pick > svg { right: 12px; width: 14px; height: 14px; color: var(--wolf); stroke-width: 2.4; opacity: 1; }
   .find input { width: 210px; height: 40px; padding: 0 12px 0 38px; border: 2px solid var(--swan); border-radius: 12px; background: var(--polar); font: 700 15px/20px var(--k-font); }
   .find input:focus { border-color: var(--pick-line); outline: none; }

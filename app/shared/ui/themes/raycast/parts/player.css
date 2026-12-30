@@ -8,6 +8,7 @@
 .raycast .mini-player:not(:hover, :has(:focus-visible)):has(.mini-card + .mini-card)::before { content: ""; position: absolute; left: 12px; right: 12px; top: -5px; height: 12px; border-radius: 10px; background: var(--rc-pill); box-shadow: var(--rc-pill-edge); clip-path: inset(-1px -1px 7px); }
 .raycast .mini-card { position: relative; flex: none; display: flex; align-items: center; gap: 4px; height: 48px; padding: 0 8px; }
 .raycast .mini-info { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; height: 40px; padding: 0; border-radius: 9px; background: none; color: inherit; text-align: left; outline: 0; }
+.raycast .mini-info:hover { background: var(--k-hover); }
 .raycast .mini-art { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; object-fit: cover; }
 .raycast .mini-art.letter { background: linear-gradient(rgb(255 255 255 / 20%), transparent), var(--letter-ground); color: #ffffff; font-size: 14px; font-weight: 600; }
 .raycast .mini-text { min-width: 0; flex: 1; display: grid; }

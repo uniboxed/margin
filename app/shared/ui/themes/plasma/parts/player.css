@@ -7,6 +7,7 @@
 .plasma .mini-text { flex: 0 1 196px; min-width: 0; display: grid; text-align: left; line-height: 16px; }
 .plasma :is(.mini-title, .mini-sub) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .plasma .mini-title { font-size: 13px; }
+.plasma .mini-info:hover .mini-title { text-decoration: underline; text-underline-offset: 2px; }
 .plasma .mini-sub { color: var(--k-muted); font-size: 11px; line-height: 14px; }
 .plasma .mini-controls { position: relative; flex: none; display: flex; align-items: center; }
 .plasma .margin-sidebar :is(.mini-btn, .mini-dismiss) { position: relative; flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 5px; color: var(--k-fg); outline: none; }

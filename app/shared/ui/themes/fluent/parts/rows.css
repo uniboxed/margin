@@ -15,7 +15,7 @@
 .fluent .scroll-jump.up { top: 6px; }
 .fluent .scroll-jump.down { bottom: 8px; }
 .arcadia.fluent .margin-sidebar .scroll-jump svg.k-i { width: 16px; height: 16px; }
-.fluent .margin-sidebar .scroll-jump:hover { background: var(--w-control-hover); }
+.fluent .margin-sidebar .scroll-jump:hover { background: linear-gradient(var(--k-hover), var(--k-hover)), var(--w-flyout); }
 .fluent .margin-sidebar .scroll-jump:focus-visible { outline: 2px solid var(--w-focus); outline-offset: 1px; }
 .fluent .scroll-jump[hidden], .fluent.m-dragging .scroll-jump, .fluent .m-swipe-ghost .scroll-jump { display: none; }
 

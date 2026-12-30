@@ -4,6 +4,7 @@
 .material .mini-card { position: relative; flex: none; display: flex; align-items: flex-start; justify-content: space-between; box-sizing: border-box; height: 92px; padding: 8px 8px 52px; border-radius: 16px; background: var(--tertiary-container); color: var(--on-tertiary-container); }
 .material .mini-player svg { pointer-events: none; }
 .material .mini-info { position: absolute; inset: auto 52px 6px 6px; display: flex; align-items: center; gap: 10px; height: 36px; padding: 0; border-radius: 11px; color: inherit; text-align: left; }
+.material .mini-info:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
 .material .mini-art { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; object-fit: cover; }
 .material .mini-art.letter { background: var(--letter, var(--primary)); color: #ffffff; font-size: 17px; font-weight: 600; }
 .material .mini-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }

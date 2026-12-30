@@ -148,22 +148,23 @@
   .ui-title { font-size: 15px; font-weight: 400; line-height: 20px; letter-spacing: 0; }
   .ui-heading { color: var(--k-muted); font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; }
   .ui-button { min-height: 32px; padding: 0 12px; border: 0; border-radius: 5px; background: var(--btn); color: var(--k-fg); box-shadow: inset 0 0 0 1px var(--edge), 0 1px 1px rgb(0 0 0 / 12%); font-size: 13px; font-weight: 400; }
-  .ui-button:hover { background: var(--btn); box-shadow: inset 0 0 0 1px var(--accent), 0 1px 1px rgb(0 0 0 / 12%); }
-  .ui-button:active, .ui-button.ui-on { background: color-mix(in srgb, var(--accent) 45%, var(--btn)); box-shadow: inset 0 0 0 1px var(--accent); }
+  .ui-button:where(:not(:disabled)):is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--btn); box-shadow: inset 0 0 0 1px var(--accent), 0 1px 1px rgb(0 0 0 / 12%); }
+  .ui-button:where(:not(:disabled)):active, .ui-button.ui-on { background: color-mix(in srgb, var(--accent) 45%, var(--btn)); box-shadow: inset 0 0 0 1px var(--accent); }
   .ui-main { background: color-mix(in srgb, var(--accent) 20%, var(--btn)); color: var(--k-fg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, var(--edge)), 0 1px 1px rgb(0 0 0 / 12%); }
-  .ui-main:hover { background: color-mix(in srgb, var(--accent) 20%, var(--btn)); }
+  .ui-main:where(:not(:disabled)):hover { background: color-mix(in srgb, var(--accent) 20%, var(--btn)); }
+  .ui-main:where(:not(:disabled)):active { background: color-mix(in srgb, var(--accent) 45%, var(--btn)); }
   .ui-danger { color: var(--red); }
   :is(.ui-button, .ui-tab, .ui-row, .ui-tool, .ui-card):focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
   .ui-tool, .ui-close { border: 0; border-radius: 5px; background: none; color: var(--k-fg); box-shadow: none; }
-  .ui-tool:hover, .ui-close:hover { background: var(--hov); box-shadow: inset 0 0 0 1px var(--accent); }
-  .ui-tool:active { background: var(--prs); }
+  .ui-tool:where(:not(:disabled)):is(:hover, [aria-expanded=true]):not(.ui-on), .ui-close:hover { background: var(--hov); box-shadow: inset 0 0 0 1px var(--accent); }
+  .ui-tool:where(:not(:disabled)):active { background: var(--prs); }
   .ui-tool.ui-on { background: var(--wash); box-shadow: inset 0 0 0 1px var(--accent); }
   .ui-field { height: 32px; padding: 0 10px; border: 0; border-radius: 5px; background: var(--view); color: var(--k-fg); box-shadow: inset 0 0 0 1px var(--edge); font-size: 13px; }
   .ui-field:focus { outline: none; box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 1px var(--accent); }
   .ui-field::placeholder { color: var(--k-muted); }
   .ui-tabs { gap: 2px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
   .ui-tab { min-height: 30px; padding: 0 10px; border: 0; border-radius: 5px; background: none; color: var(--k-fg); box-shadow: none; font-weight: 400; }
-  .ui-tab:hover { background: var(--hov); box-shadow: inset 0 0 0 1px var(--hov-line); }
+  .ui-tab:hover:not(.ui-on) { background: var(--hov); box-shadow: inset 0 0 0 1px var(--hov-line); }
   .ui-tab.ui-on { background: var(--wash); color: var(--k-fg); box-shadow: inset 0 0 0 1px var(--accent); }
   .ui-row { border-radius: 5px; }
   .ui-row:hover { background: var(--hov); box-shadow: inset 0 0 0 1px var(--hov-line); }

@@ -14,7 +14,7 @@
   .grid > button > i { border-radius: 9px; background: rgb(0 0 0 / 70%); }
   .ui-foot { gap: 0; padding: 12px; }
   .ui-foot .ui-tab { border-radius: 0; background: var(--own-button); }
-  .ui-foot .ui-tab:enabled:hover { background: color-mix(in srgb, var(--k-fg) 9%, var(--own-button)); }
+  .ui-foot .ui-tab:enabled:hover:not(.ui-on) { background: color-mix(in srgb, var(--k-fg) 9%, var(--own-button)); }
   .ui-foot .ui-tab:first-of-type { border-radius: 6px 0 0 6px; }
   .ui-foot .ui-tab:last-of-type { border-radius: 0 6px 6px 0; }
   .ui-foot .ui-tab.ui-on { background: light-dark(#c9c9c9, #5c5c5c); color: var(--u-strong); }

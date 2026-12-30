@@ -116,7 +116,11 @@ export function installTabSelection(rt: Rt, copyText: (text: string, label: stri
       && rows.every(({ pick }, i) => pick.tabId === group.picks[i].tabId && pick.pinId === group.picks[i].pinId);
   }
 
+  const ROWS = new Set(['folder.toggle', 'split.focus', 'favorite.open', 'space.switch', 'private.show']);
+  const adds = (e: MouseEvent) => toggle(e) || e.shiftKey;
   function press(name: string, id: any, el: Element, event: MouseEvent, down: boolean) {
+    // (With tabs chosen, a press that adds to them on a row that can't be chosen does nothing: they stay chosen.)
+    if (selected && ROWS.has(name) && adds(event)) { event.preventDefault(); return 'select'; }
     if (!host.appWindow || (name !== 'tab.activate' && name !== 'pin.open')) return false;
     const kind = name === 'pin.open' ? 'pin' : 'tab';
     if (!toggle(event) && !event.shiftKey) {
@@ -266,7 +270,7 @@ export function installTabSelection(rt: Rt, copyText: (text: string, label: stri
   rt.listen(rt.container, 'pointerdown', (e: PointerEvent) => {
     if (!selected || e.button !== 0 || (mac && e.ctrlKey) || rt.ui.palette.open) return;
     const hit = view.actionAt(e.target);
-    if (hit?.name === 'tab.activate' || hit?.name === 'pin.open' || (e.target as Element)?.closest?.('m-menu')) return;
+    if (hit?.name === 'tab.activate' || hit?.name === 'pin.open' || hit && ROWS.has(hit.name) && adds(e) || (e.target as Element)?.closest?.('m-menu')) return;
     clear();
   }, true);
   rt.listen(rt.doc, 'keydown', (e: KeyboardEvent) => {

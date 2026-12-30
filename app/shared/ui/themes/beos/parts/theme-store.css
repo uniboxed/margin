@@ -12,9 +12,9 @@
   .b-gap { flex: 1; }
   .b-second { padding: 0 12px 8px; }
   h1 { font: 700 15px/20px var(--k-font); }
-  .crumb { height: 24px; margin: 0; padding: 0 9px 0 6px; border-radius: 0; background: var(--b-face); box-shadow: var(--b-up); color: var(--b-ink); }
+  .crumb { height: 24px; margin: 0; padding: 0 9px 0 6px; border-radius: 0; }
   .pick { height: 24px; background: none; gap: 6px; }
-  .pick:hover { background: none; }
+  .pick:hover { background: none; filter: none; }
   .pick i { margin: 0; padding: 0; color: var(--b-ink); }
   .pick select { height: 24px; }
   .pick > svg { display: none; }
@@ -39,8 +39,13 @@
   .one h2, .foot h2 { color: var(--b-doc-ink); font: 700 13px/18px var(--k-font); }
   .ui-foot { border: 0; background: none; box-shadow: inset 0 1px 0 var(--b-l1); }
   .ui-row { min-height: 40px; border-color: var(--b-l1); }
+  .th:hover span { box-shadow: 0 0 0 1px var(--b-l3), 0 0 0 2px var(--b-l1), 0 0 0 3px var(--b-l3); }
   .th[aria-pressed="true"] span { box-shadow: 0 0 0 2px var(--b-name); }
+  .sw:hover .ink { transform: none; }
+  .sw:where(:not([aria-pressed="true"])):hover { box-shadow: 0 0 0 1px var(--b-ctl); }
   .ink { border-radius: 0; box-shadow: inset 0 0 0 1px #00000080; }
   .any { background: var(--b-face); box-shadow: var(--b-up); color: var(--b-ink); }
+  .any:hover { background: var(--b-lit); }
+  .any[data-on] { background: var(--b-l2); box-shadow: var(--b-down); }
   .plain, .foot, .say, .soft, .lead + p { color: var(--b-doc-dim); }
 }

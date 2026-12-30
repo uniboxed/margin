@@ -11,12 +11,15 @@
 .arcadia.gray .margin-sidebar .address-bar:is(:hover, :focus-within) .address-tools { visibility: visible; }
 .gray .margin-sidebar .address-tool { position: relative; display: grid; place-items: center; width: 24px; height: 22px; padding: 0; border-radius: 0; background: var(--face); box-shadow: var(--up); color: var(--words); }
 .arcadia.gray .margin-sidebar .address-tool svg.k-i { width: 16px; height: 16px; }
-.gray .margin-sidebar .address-tool:enabled:active { box-shadow: var(--pressed); }
+.gray .margin-sidebar .address-tool:enabled:hover { background: var(--lit); }
+.gray .margin-sidebar .address-tool:enabled:is(:active, [aria-expanded="true"]) { box-shadow: var(--pressed); }
 .gray .margin-sidebar .address-tool:focus-visible { outline: 1px dotted var(--words); outline-offset: -4px; }
 .arcadia.gray[m-site-tools] .margin-sidebar .address { padding-right: calc(var(--tools-width) + 10px); }
 .arcadia.gray[m-site-tools] .margin-sidebar .address-bar .address-tools { right: calc(var(--tools-width) + 5px); }
 .arcadia.gray[m-site-tools] .address-tool.site { display: none; }
 .arcadia.gray[m-site-tools] .address-bar:is(:hover, :focus-within) .host { margin-right: 24px; }
-.gray m-site-tools button:is([aria-expanded=true], [aria-busy=true]) { background: var(--dither); box-shadow: var(--thin-down); }
+.gray m-site-tools button { border-radius: 0; }
+.gray m-site-tools button:enabled:hover { background: var(--lit); box-shadow: var(--up); }
+.gray m-site-tools button:enabled:is(:active, [aria-expanded=true], [aria-busy=true]) { background: var(--dither); box-shadow: var(--thin-down); }
 @media (prefers-reduced-motion: reduce) { .gray .address-tool { transition: none; } }
 .arcadia.gray.creating .margin-sidebar .address-bar { display: none; }

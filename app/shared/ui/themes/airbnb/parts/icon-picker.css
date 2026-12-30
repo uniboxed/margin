@@ -4,7 +4,7 @@
   .ui-bar { gap: 8px; height: auto; min-height: 0; padding: 16px 16px 10px; border-bottom: 0; background: none; }
   .ui-field { flex: 1; min-width: 0; height: 40px; min-height: 40px; padding: 0 18px; border: 1px solid var(--a-line); border-radius: 20px; background: var(--a-raised); box-shadow: none; font: 500 14px/20px var(--k-font); }
   .none { height: 40px; min-height: 40px; min-width: 0; padding: 0 8px; border-radius: 8px; background: none; color: var(--a-ink); text-decoration: underline; text-underline-offset: 2px; }
-  .none:enabled:hover { background: var(--a-soft); }
+  .none:enabled:hover { background: var(--k-hover); }
   .ui-list { background: none; box-shadow: none; }
   .ui-heading { color: var(--a-ink); font: 600 14px/20px var(--k-font); }
   .icon { border-radius: 10px; }

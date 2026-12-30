@@ -20,7 +20,7 @@
 .metro .palette .results { flex: 0 1 auto; box-sizing: content-box; min-height: 0; margin: 14px calc(-1 * var(--side)) 0; padding: 0 var(--side) 24px; overflow-y: auto; overscroll-behavior: none; overflow-anchor: none; scrollbar-width: none; scroll-padding: 0 0 24px; }
 .metro .palette:not(:has(.result)) .results { display: none; }
 .metro .palette .result { position: relative; display: flex; align-items: center; gap: 14px; height: 54px; margin: 0 -12px; padding: 0 12px; color: inherit; text-decoration: none; }
-.metro .palette .result[aria-disabled="true"]:hover { background: rgb(0 0 0 / 12%); }
+.metro .palette .result[aria-disabled="true"]:not([aria-selected="true"]):hover { background: rgb(0 0 0 / 12%); }
 .metro .palette .result[aria-selected="true"] { background: #fff; color: #000; }
 .metro .palette .result.empty { height: 54px; font-size: 25px; font-weight: 300; line-height: 1.36; text-transform: lowercase; }
 .metro .palette .result-section { margin-top: 10px; overflow: hidden; font-size: 15px; line-height: 1.733; white-space: nowrap; text-overflow: ellipsis; text-transform: lowercase; }

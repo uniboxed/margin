@@ -18,3 +18,4 @@
 .beos .pane-help:empty { display: none; }
 .beos .launcher-slot:has(> .settings-page) { container-type: inline-size; }
 @container (max-width: 460px) { .beos .settings-nav { width: 34px; } .beos .settings-search { display: none; } .beos .settings-category { padding: 0 6px; } .beos .category-label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } }
+.beos .settings-front { margin-top: 8px; }

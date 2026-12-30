@@ -23,6 +23,7 @@
 .beos .b-tabs .b-desk { flex: 1 1 40px; min-width: 40px; height: 32px; margin-top: -10px; pointer-events: auto; }
 .beos .b-tab > .b-box { margin: 0 -3px; }
 .beos .b-tab .b-name { flex: 0 1 auto; min-width: 0; overflow: hidden; margin: 0; padding: 1px 16px 0 20px; border: 0; background: none; color: inherit; font: 700 13px/22px var(--k-font); white-space: nowrap; text-overflow: ellipsis; outline: none; }
+.beos .b-tab:not(.front) .b-name:hover { color: var(--b-ink); }
 .beos .b-tab .b-name:focus-visible { box-shadow: inset 0 0 0 2px var(--b-focus); }
 /* Side by side, each over its own pane, none under its 220 or its even part of a small page; stacked or nested, one after the
    other over the whole, as windows put together. */

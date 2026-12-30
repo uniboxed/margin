@@ -28,7 +28,8 @@
 .aqua .preview-btn.round { width: 24px; padding: 0; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 85%), rgb(255 255 255 / 15%) 88%, transparent), var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); }
 .aqua .preview-btn.primary { background: var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); }
 .arcadia.aqua .preview-btn svg.k-i { width: 13px; height: 13px; }
-.aqua :is(.preview-btn, .preview-round):active { filter: brightness(.76); }
+.aqua :is(.preview-btn, .preview-round):enabled:hover { --gel: var(--gel-lit); filter: brightness(1.05) saturate(1.5); }
+.aqua :is(.preview-btn, .preview-round):enabled:is(:active, [aria-expanded="true"]) { filter: brightness(.76); }
 .aqua :is(.preview-btn, .preview-round):focus-visible { outline: 0; box-shadow: var(--glow); }
 /* Large drops, beside a card with no bar of its own. */
 .aqua .preview-tools { position: absolute; left: calc(100% - var(--beside) + 13px); top: calc(18px - var(--m-bar-height, 0px)); display: grid; gap: 9px; animation: aqua-preview-fade-in 140ms ease-out both; }

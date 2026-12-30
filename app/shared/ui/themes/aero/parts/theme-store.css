@@ -25,7 +25,7 @@
   .seg button + button { box-shadow: inset 1px 0 0 light-dark(#a9aeb3, #0a1118); }
   .seg button:first-child { border-radius: 2px 0 0 2px; }
   .seg button:last-child { border-radius: 0 2px 2px 0; }
-  .seg button:hover { background: var(--w-btn-hov); }
+  .seg button:hover:not(.ui-on) { background: var(--w-btn-hov); }
   .seg button.ui-on { background: linear-gradient(light-dark(#dff1fb, #26425b), light-dark(#c2e3f5, #2c5273)); box-shadow: inset 0 1px 3px rgb(0 0 0 / 30%); color: light-dark(#0c2b47, #fff); }
   .body { padding: 14px 13px 40px; background: var(--w-pane); }
   .grid { gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 262px), 1fr)); }

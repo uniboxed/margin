@@ -25,7 +25,7 @@
 :where(.dos) .ns-chip:is(:hover, :focus-visible) .ns-chevron { background: #ffff55; }
 /* Eight papers as blocks; the chosen one between brackets (their shape: two lines at its sides). */
 :where(.dos) .ns-colors { flex: none; display: flex; justify-content: space-between; margin-top: 20px; padding: 0 9px; background: #ffffff; }
-:where(.dos) .ns-colors > .swatch { position: relative; flex: 0 1 18px; height: 20px; margin: 0; padding: 0; border: 0; background: none; color: #000000; }
+:where(.dos) .ns-colors > .swatch { position: relative; flex: 0 1 18px; height: 20px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: #000000; }
 :where(.dos) .swatch::before { content: ""; position: absolute; inset: 2px 1px; background: var(--d-paper); }
 /* (One step beside the sixteen: a screen of one ink swaps those, and here they're what's chosen between.) */
 :where(.dos) .ns-colors > .swatch::before { background: var(--p, #0000ab); }
@@ -38,7 +38,7 @@
   background-repeat: no-repeat;
 }
 :where(.dos) .swatch:focus-visible { outline: 0; }
-:where(.dos) .ns-colors > .swatch:is(:hover, :focus-visible) { background: #ffff55; }
+:where(.dos) .ns-colors > .swatch:is(:hover, :focus-visible) { background: #ffff55; transform: none; }
 :where(.dos) .ns-actions { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 20px 18px; margin: 40px 0; padding-right: 9px; }
 .arcadia.dos .ns-actions .btn { padding: 0 9px; }
 

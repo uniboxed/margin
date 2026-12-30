@@ -36,7 +36,7 @@
 .material .settings-form input.toggle:checked { background: var(--primary); box-shadow: none; }
 .material .settings-form input.toggle:checked::before { background: var(--on-primary); transform: translateX(20px); }
 .material .settings-form input.toggle:checked::after { opacity: 1; transform: rotate(42deg); }
-.material .settings-form input.toggle:hover::before { box-shadow: 0 0 0 8px var(--k-hover); }
+.material .settings-form input.toggle:where(:enabled):hover::before { box-shadow: 0 0 0 8px var(--k-hover); }
 .material .settings-form input.toggle:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 .material .setting-button { flex: none; box-sizing: border-box; max-width: 100%; height: 40px; padding: 0 20px; overflow: hidden; border-radius: 20px; background: var(--secondary-container); color: var(--on-secondary-container); font: 600 14px/20px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
 .material .setting-button:hover { background: color-mix(in srgb, var(--on-secondary-container) 9%, var(--secondary-container)); }

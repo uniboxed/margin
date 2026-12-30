@@ -51,10 +51,15 @@
 @layer margin-site-panel {
   .site-tiles [data-tool="pin"] { border-radius: 4px; color: var(--k-surface-muted); }
   .site-tiles [data-tool="pin"][aria-pressed="true"] { background: var(--main); color: var(--on-main); }
+  .site-tiles [data-tool="pin"][aria-pressed="true"]:enabled:hover { background: var(--main-hover); }
   .site-actions .ui-button, .site-tiles .ui-button { height: 44px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
   .site-actions .ui-button + .ui-button { box-shadow: -1px 0 0 var(--k-surface-line); }
   .site-tiles .site-manage { box-shadow: 0 -1px 0 var(--k-surface-line); }
-  .site-actions .ui-button:hover, .site-tiles .ui-button:hover { background: var(--k-select); }
+  /* (The two at the card's own corners are cut as it is, or their ground under the pointer would stand out of it.) */
+  .site-actions:first-child .ui-button:first-child { border-top-left-radius: 12px; }
+  .site-actions:first-child .ui-button:last-child { border-top-right-radius: 12px; }
+  :is(.site-actions, .site-tiles) .ui-button:where(:enabled):hover { background: var(--k-select); }
+  :is(.site-actions, .site-tiles) .ui-button:where(:enabled):active { background: var(--soft-2); }
   /* The extensions' list: one that's pinned has its pin filled, as in the tiles; the others' are plain. */
   :host:not(.site-card) button[data-tool=pin][aria-pressed=true] svg { box-sizing: border-box; width: 20px; height: 20px; padding: 3px; border-radius: 5px; background: var(--main); color: var(--on-main); }
 }

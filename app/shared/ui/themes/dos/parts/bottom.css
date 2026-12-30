@@ -35,7 +35,7 @@
 :where(.dos) .line-bottom > .short { flex: 0 0 9px; display: none; }
 .arcadia:where(.dos):is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) :is(.nav-room, .line-bottom > .short) { display: block; }
 :where(.dos) .line-bottom > .ln { background: linear-gradient(var(--d-line), var(--d-line)) 0 9px / 100% 1px no-repeat, linear-gradient(var(--d-line), var(--d-line)) 0 7px / 100% 1px no-repeat; }
-:where(.dos) .add[aria-expanded="true"] { background: var(--d-cur); color: var(--d-cur-ink); }
+.arcadia.dos .margin-sidebar .bar-button.add[aria-expanded="true"]:not(:active) { background: var(--d-cur); color: var(--d-cur-ink); }
 :where(.dos) .add[aria-expanded="true"] > b { color: inherit; }
 /* Something being downloaded: a line under the Library's word, as long as how much of it has come. */
 :where(.dos) .receiving { position: absolute; left: 9px; right: 9px; bottom: 1px; height: 2px; overflow: hidden; background: var(--d-off); }

@@ -1,6 +1,6 @@
 // Boards live in Margin's library, outside a theme's view model. A single panel owns editing and input.
 import { identify, documentDrawing, mergeDrawing, type DocumentDrawing } from '../shared-easel.ts';
-import { followAppearance, panelRoot, placePanel } from '../panel-root.ts';
+import { dismissBeside, followAppearance, panelRoot, placePanel } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
 import { EASEL_STYLE, BOARD_ICONS, panelTheme } from '../easel-style.ts';
 
@@ -240,7 +240,7 @@ function createPanel(rt: Rt, closed: () => void, inLibrary: boolean) {
     else if (drawing) mode(null);
     else void leave();
   };
-  dialog.onclick = e => { if (e.target === dialog) void leave(); };
+  dismissBeside(dialog, () => void leave());
   const title = el('input');
   title.maxLength = 100;
   title.placeholder = 'Untitled Easel';

@@ -53,7 +53,7 @@
 .adwaita .adw-status strong { font-size: 25px; font-weight: 800; line-height: 32px; }
 .adwaita .adw-status > span { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .adwaita .adw-pill { margin-top: 18px; padding: 10px 32px; border-radius: 9999px; background: var(--fill); color: #ffffff; font-size: 14px; font-weight: 700; line-height: 24px; }
-.adwaita .adw-pill:hover { background: color-mix(in srgb, #ffffff 8%, var(--fill)); }
+.adwaita .adw-pill:hover { background: color-mix(in srgb, #000006 8%, var(--fill)); }
 .adwaita .adw-pill:active { background: color-mix(in srgb, #000006 20%, var(--fill)); }
 .adwaita .adw-pill:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 @media (max-height: 460px) { .arcadia.adwaita .adw-status-icon { display: none; } }

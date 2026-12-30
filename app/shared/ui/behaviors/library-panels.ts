@@ -12,6 +12,7 @@ import { drawMark } from '../look-marks.ts';
 import { LIBRARY_SHAPES } from '../library-shapes.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
 import { arranged } from '../own-layout.ts';
+import { LIT } from '../easel-style.ts';
 
 /** A section as the Library works it: the keys its search field gives it, and what's typed there. */
 export interface LibraryPart {
@@ -32,6 +33,7 @@ footer{border-top:1px solid var(--m-edge);padding-top:8px;flex-wrap:wrap}
 footer:empty{display:none}
 button,select{margin:0;font:inherit;color:inherit;appearance:none;border:none;background:none;border-radius:9px;padding:8px}
 select{appearance:auto;background:var(--m-wash);width:100%;padding:0 12px}form select{height:34px;border-radius:9px;background:var(--m-wash);font:inherit}
+select:hover{background:var(--m-edge);${LIT}}
 option{color:CanvasText;background:Canvas}
 button{cursor:default;font-weight:500;flex:none}
 button:hover{background:var(--m-wash)}button:active{background:var(--m-edge)}
@@ -48,10 +50,11 @@ section{min-height:56px;padding:0 4px;gap:4px}
 section button{font-size:12px;padding:5px}section button svg{display:block;width:12px;height:12px;stroke-width:2.4}
 label{position:relative;display:flex;max-width:100%;align-items:center;gap:3px;width:max-content;font-size:12px;opacity:.9;line-height:1.4;border-radius:5px}
 label:hover,label:focus-within{opacity:1}label:focus-within{outline:2px solid Highlight;outline-offset:1px}
-label b{overflow:hidden;text-overflow:ellipsis;font-weight:400}
+label b{overflow:hidden;text-overflow:ellipsis;font-weight:400}label:hover b{text-decoration:underline;text-underline-offset:2px}
 label svg{flex:none;width:9px;height:9px;stroke-width:3}
 label select{position:absolute;inset:0;width:100%;height:100%;padding:0;opacity:0}
 button[role=switch]{width:29px;border-radius:16px;background:var(--m-edge);padding:2px}
+button[role=switch]:not(:focus-visible):hover{outline:3px solid color-mix(in srgb,currentColor 13%,transparent);outline-offset:0}
 button[role=switch]:after{content:'';display:block;width:14px;height:14px;background:white;border-radius:50%;box-shadow:0 1px 3px #0003}
 button[aria-checked=true]{background:var(--accent,Highlight)}
 button[aria-checked=true]:after{margin-left:auto}

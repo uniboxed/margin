@@ -10,7 +10,7 @@
 .airbnb .prompt-text { font-size: 16px; line-height: 1.5; text-align: center; text-wrap: pretty; }
 .airbnb .prompt-actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 24px; border-top: 1px solid var(--a-hair); }
 .airbnb .prompt button { box-sizing: border-box; min-height: 48px; margin-left: -12px; padding: 10px 12px; border-radius: 8px; color: var(--a-ink); font-size: 16px; font-weight: 600; line-height: 1.25; text-decoration: underline; text-underline-offset: 2px; }
-.airbnb .prompt button:hover { background: var(--a-soft); }
+.airbnb .prompt button:hover { background: var(--k-hover); }
 .airbnb .prompt button:is(.primary, .danger) { order: 1; margin-left: 0; padding: 10px 24px; background: var(--a-black); color: var(--a-on-black); text-decoration: none; }
 .airbnb .prompt button.primary:hover { background: var(--a-black-over); }
 .airbnb .prompt button.danger { background: var(--a-error); color: var(--a-on-error); }

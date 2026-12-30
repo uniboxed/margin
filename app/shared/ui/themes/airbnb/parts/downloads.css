@@ -3,7 +3,7 @@
   :host { color: var(--a-ink); font: 500 13px/18px var(--k-font); }
   ul { gap: 6px; padding: 8px 0 0; }
   .ui-card { border-radius: 12px; background: var(--a-raised); box-shadow: inset 0 0 0 1px var(--a-hair); }
-  .ui-card:hover { background: var(--a-soft); }
+  .ui-card:hover { background: var(--k-hover); }
   .ui-title { font: 600 13px/18px var(--k-font); text-align: left; }
   .open { border-radius: inherit; }
   .open:focus-visible { outline: 2px solid var(--a-ring); outline-offset: -2px; }

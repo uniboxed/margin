@@ -126,6 +126,12 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       assert.equal((await edits(page)).length, 3);
       await click(page, 6);
       await click(page, 3);
+      // (A row that can't be chosen, pressed as one is added: they stay chosen. Pressed plainly: they aren't any more.)
+      const folder = page.locator('[data-folder-id="f-read"], .folder').first();
+      await folder.click({ modifiers: ['Meta'] });
+      await folder.click({ modifiers: ['Shift'] });
+      assert.deepEqual(await selected(page), ['6', '3']);
+      assert.equal(await page.evaluate(() => T.rtSent().filter(([n]) => n === 'toggleFolder').length), 0);
       await click(page, 3, []);
       assert.deepEqual(await selected(page), []);
       assert.equal(await page.evaluate(() => T.rtSent().filter(([n]) => n === 'activateTab').length), 1);

@@ -14,7 +14,7 @@
 .arcadia.beos m-page-toolbar :is([data-tool=back], [data-tool=forward]):is(:disabled, [m-nowhere]) .k-go { fill: var(--b-l1); stroke: var(--b-off); }
 .arcadia.beos m-page-toolbar :is([data-tool=back], [data-tool=forward]):is(:disabled, [m-nowhere]) .k-lit { stroke: var(--b-hi); }
 .arcadia.beos m-page-toolbar .m-tool-url { flex: 1 1 0; justify-content: flex-start; width: auto; min-width: 40px; height: 22px; padding: 0 7px; background: var(--b-doc); box-shadow: var(--b-well); color: var(--b-doc-ink); font: 400 13px/20px var(--k-font); }
-.arcadia.beos m-page-toolbar .m-tool-url:enabled:is(:hover, :active) { background: var(--b-doc); box-shadow: var(--b-well); }
+.arcadia.beos m-page-toolbar .m-tool-url:enabled:is(:hover, :active) { background: var(--b-doc); box-shadow: var(--b-aimed); }
 .arcadia.beos m-page-toolbar .m-tool-url:focus-visible { outline: 0; box-shadow: var(--b-typed); }
 .arcadia.beos m-page-toolbar button { order: 5; }
 .arcadia.beos m-page-toolbar :is([data-tool^="ext:"], [data-tool=extensions], [data-tool=camera]) { order: 3; }

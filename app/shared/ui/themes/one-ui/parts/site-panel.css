@@ -38,7 +38,9 @@
 .arcadia.one-ui .site-card .site-origin { padding: 9px 8px 0; color: var(--k-surface-muted); font-size: 12.5px; white-space: normal; overflow-wrap: anywhere; }
 .arcadia.one-ui .site-card .site-origin[hidden] { display: none; }
 .arcadia.one-ui m-site-panel button:enabled:hover, .arcadia.one-ui m-site-panel button[aria-expanded=true] { background: var(--k-field-hover); }
-.arcadia.one-ui .site-card button.site-setting:enabled:hover { background: light-dark(#fafafc, #2f3036); }
+.arcadia.one-ui .site-card button.site-setting:enabled:hover:not(:active) { background: light-dark(#e9eaf0, #2f3036); }
+.arcadia.one-ui .site-card button.site-setting:enabled:hover:not(:active, [aria-pressed=true]) svg { background: light-dark(#d9dbe2, #45464e); }
+.arcadia.one-ui .site-card button.site-setting:enabled:active small { color: color-mix(in srgb, var(--k-surface-fg) 30%, var(--k-surface-muted)); }
 .arcadia.one-ui m-site-panel button:enabled:active { background: light-dark(#d5d7df, #4d4e58); }
 .arcadia.one-ui m-site-panel button[data-tool=pin][aria-pressed=true] { color: var(--key); }
 @media (prefers-reduced-motion: no-preference) { .arcadia.one-ui m-site-panel { animation: one-ui-pop 220ms var(--out); } }
@@ -48,6 +50,9 @@
   .ui-tool[data-tool="pin"].ui-on { background: none; color: var(--key); }
   .site-tiles [data-tool="pin"] { background: light-dark(#dcdee6, #4d4e58); }
   .site-tiles [data-tool="pin"][aria-pressed="true"] { background: var(--fill); color: #ffffff; }
+  /* (A round light in a taller row.) */
+  .ui-tool[data-tool="pin"]:enabled:hover { background: radial-gradient(circle, var(--k-field-hover) 15.5px, transparent 16px); }
+  .site-tiles [data-tool="pin"][aria-pressed="true"]:enabled:hover { background: color-mix(in srgb, #000000 10%, var(--fill)); }
   .site-actions .ui-button { height: 44px; padding: 0; }
   .site-tiles .ui-button { height: 48px; padding: 0; }
   .site-tiles > .ui-button:not(.site-manage) { justify-self: center; width: 48px; border-radius: 18px; }

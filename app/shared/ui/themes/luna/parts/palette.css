@@ -29,7 +29,7 @@
 .luna .palette:not(:has(.result)) .results { display: none; }
 .luna .palette .result { position: relative; display: flex; align-items: center; gap: 7px; box-sizing: border-box; height: 30px; padding: 0 6px; }
 .luna .palette .result-section { padding: 8px 7px 4px; color: var(--x-dim); font-size: 11px; font-weight: 700; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.luna .palette .result[aria-disabled="true"]:hover { background: var(--k-hover); }
+.luna .palette .result[aria-disabled="true"]:hover { background: var(--k-hover); color: inherit; }
 .luna .palette .result[aria-selected="true"] { background: var(--k-active); color: #fff; }
 .luna .palette .result.empty { justify-content: center; color: var(--x-dim); }
 .luna .palette .avatar { flex: none; width: 24px; height: 24px; }
@@ -56,7 +56,7 @@
 /* A command: its line drawing, its words, a space's or a folder's name in a small tile, its keys. */
 .luna .palette .cmd-icon { flex: none; display: grid; place-items: center; width: 24px; height: 24px; }
 .luna .palette .cmd-icon img { width: 16px; height: 16px; }
-.luna .palette [aria-selected="true"] .cmd-icon img { filter: invert(1); }
+.luna .palette [aria-selected="true"]:not([aria-disabled="true"]:hover) .cmd-icon img { filter: invert(1) hue-rotate(180deg); }
 .luna .palette .cmd-title { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; white-space: nowrap; }
 .luna .palette .cmd-words { flex: none; }
 .luna .palette .cmd-chip { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 4px; min-width: 0; height: 20px; padding: 0 6px; border: 1px solid color-mix(in srgb, var(--capsule, var(--x-dim)) 55%, transparent); border-radius: 3px; background: color-mix(in srgb, var(--capsule, var(--x-dim)) 14%, transparent); }
@@ -70,9 +70,9 @@
 .luna .palette .keys { flex: none; display: inline-flex; gap: 2px; }
 .luna .palette [aria-selected="true"] :is(.cap, .search-glyph svg *, .cmd-chip-folder *) { border-color: rgb(255 255 255 / 60%); background: none; color: #fff; }
 .luna .palette .result.disabled > * { opacity: .45; }
-@media (prefers-color-scheme: dark) { .arcadia.luna:not([m-appearance=light]) .palette :not([aria-selected=true]) > .cmd-icon img { filter: invert(1); } }
-.arcadia.luna[m-appearance=dark] .palette :not([aria-selected=true]) > .cmd-icon img { filter: invert(1); }
-.arcadia.luna[m-appearance=light] .palette :not([aria-selected=true]) > .cmd-icon img { filter: none; }
+@media (prefers-color-scheme: dark) { .arcadia.luna:not([m-appearance=light]) .palette :is(:not([aria-selected=true]), [aria-disabled="true"]:hover) > .cmd-icon img { filter: invert(1) hue-rotate(180deg); } }
+.arcadia.luna[m-appearance=dark] .palette :is(:not([aria-selected=true]), [aria-disabled="true"]:hover) > .cmd-icon img { filter: invert(1) hue-rotate(180deg); }
+.arcadia.luna[m-appearance=light] .palette :is(:not([aria-selected=true]), [aria-disabled="true"]:hover) > .cmd-icon img { filter: none; }
 .luna .palette .result svg { pointer-events: none; }
 
 /* With the toolbar there, the address's list is where the address is, as wide. */

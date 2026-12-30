@@ -7,6 +7,7 @@
   .ui-list { margin: 0 6px; padding: 2px 0 2px 2px; background: var(--list); box-shadow: var(--down); }
   .ui-heading { color: var(--words); font: 700 11px/14px var(--k-font); }
   .ui-tool { background: none; box-shadow: none; }
+  .icon:hover { background: none; }
   .ui-list:not([data-keys]) .icon:hover, .icon.on { background: var(--k-hover); box-shadow: none; outline: 1px dotted var(--words); outline-offset: -2px; }
   .icon[aria-selected="true"] { background: var(--navy); outline: 1px dotted var(--dots); outline-offset: -2px; }
   .icon:active { transform: none; }

@@ -41,6 +41,7 @@
 .gray .lib-tools { flex: none; display: none; gap: 2px; }
 .gray .lib-row:is(:hover, :focus-within) .lib-tools { display: flex; }
 .gray .lib-tool { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 0; background: var(--face); box-shadow: var(--up); color: var(--words); }
+.gray .lib-tool:hover { background: var(--lit); }
 .gray .lib-tool:active { box-shadow: var(--pressed); }
 .gray .lib-tool:focus-visible { outline: 1px dotted var(--words); outline-offset: -4px; }
 .arcadia.gray .lib-tool svg.k-i { width: 16px; height: 16px; }
@@ -59,6 +60,7 @@
 .gray .lib-card { position: relative; flex: none; display: flex; flex-direction: column; width: 236px; min-height: 168px; max-height: 100%; overflow: hidden; }
 .gray .lc-head { position: relative; padding-left: 0; cursor: default; }
 .gray .lc-open { flex: 1; display: flex; align-items: center; gap: 5px; min-width: 0; height: 100%; padding-left: 4px; outline: 0; color: inherit; }
+.gray .lc-open:hover > .lc-name { text-decoration: underline; }
 .gray .lc-open:focus-visible { outline: 1px dotted currentColor; outline-offset: -2px; }
 .gray .lc-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .gray .lc-name.m-renaming { --mark: var(--navy-words); --mark-fg: var(--navy); }

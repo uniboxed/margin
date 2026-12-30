@@ -110,7 +110,12 @@ export function installFolderCard(rt: Rt) {
     rt.setUi({ folderCard: { ...rt.ui.folderCard, query: f.value } });
   });
   rt.listen(container, 'keydown', (e: KeyboardEvent) => {
-    if (!slot()?.contains(e.target as Node)) { opening = stop(opening); return; }
+    if (!slot()?.contains(e.target as Node)) {
+      opening = stop(opening);
+      // (Open with the pointer on its folder, the keys elsewhere.)
+      if (e.key === 'Escape' && rt.ui.folderCard && !rt.ui.menu && !e.isComposing) { close(); e.preventDefault(); e.stopPropagation(); }
+      return;
+    }
     if (!rt.ui.folderCard || e.isComposing) return;
     const all = rows();
     if (e.key === 'Escape') close();

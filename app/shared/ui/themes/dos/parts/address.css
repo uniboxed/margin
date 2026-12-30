@@ -19,4 +19,6 @@
 :where(.dos) .address-tool:active { background: var(--d-dos-ink); color: var(--d-dos); }
 :where(.dos) .address-tool > .ok { display: none; }
 :where(.dos) .address-tool[m-copied] > .ok { display: inline; }
-.arcadia:where(.dos) :is(m-site-tools) button:is([aria-expanded=true], [aria-busy=true]) { background: var(--d-hov); color: var(--d-hov-ink); }
+/* (28 px tall on a line of 20: the block is the line's.) */
+.arcadia:where(.dos) m-site-tools button:enabled:is(:hover, [aria-expanded=true], [aria-busy=true]) { border-radius: 0; background: linear-gradient(var(--d-hov) 0 0) center / 100% 20px no-repeat; color: var(--d-hov-ink); }
+.arcadia:where(.dos) m-site-tools button:enabled:active { background-image: linear-gradient(var(--d-dos-ink) 0 0); color: var(--d-dos); }

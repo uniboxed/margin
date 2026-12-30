@@ -38,6 +38,7 @@
 .aqua .lib-range:first-child { margin-left: 0; border-radius: 6px 0 0 6px; }
 .aqua .lib-range:last-child { border-radius: 0 6px 6px 0; }
 .aqua .lib-range.active { position: relative; background: var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); }
+.aqua :is(.lib-back, .lib-further, .lib-filter, .lib-range):hover:not(:active) { --gel: var(--gel-lit); filter: brightness(1.05) saturate(1.5); }
 .aqua :is(.lib-filter, .lib-range):active { filter: brightness(.84); }
 .aqua :is(.lib-back, .lib-further, .lib-filter, .lib-range, .lc-edit, .lc-clear, .lc-more):focus-visible { position: relative; z-index: 1; outline: 0; box-shadow: var(--glow); }
 .aqua .lib-list { flex: 1; min-height: 0; padding: 1px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; background: var(--list); box-shadow: inset 0 0 0 1px var(--edge); }
@@ -89,6 +90,7 @@
 .aqua .lc-head { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: 5px; height: 28px; padding: 0 2px 0 9px; border-radius: 8px 8px 0 0; background: linear-gradient(light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 13%)), transparent 15px) no-repeat, linear-gradient(var(--groove), var(--groove)) 0 100% / 100% 1px no-repeat, var(--stripes), var(--body); box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 34%), rgb(0 0 0 / 80%)); }
 .aqua .lib-card.active .lc-head { background: var(--blue-gel); box-shadow: 0 0 0 1px var(--blue-edge); color: var(--blue-words); }
 .aqua .lc-open { flex: 1; min-width: 0; height: 28px; display: flex; align-items: center; gap: 5px; color: inherit; }
+.aqua .lc-open:hover > .lc-name { text-decoration: underline; }
 .aqua .lc-open:active { opacity: .7; }
 .aqua .lc-open:focus-visible { outline: 0; border-radius: 4px; box-shadow: var(--glow); }
 .aqua .lc-emoji { flex: none; width: 18px; font-size: 13px; text-align: center; }
@@ -110,6 +112,7 @@
 .arcadia.aqua .lc-folder.open .fold-front svg.k-i { opacity: 1; }
 .aqua .lc-split { display: flex; align-items: center; justify-content: space-between; height: 24px; padding: 0 3px 0 9px; background: var(--head); box-shadow: inset 0 1px var(--groove), inset 0 -1px var(--groove); font: 400 11px/24px var(--k-font); }
 .aqua .lc-clear { height: 24px; padding: 0 7px; border-radius: 0; background: none; color: inherit; font: inherit; }
+.aqua .lc-clear:hover { background: light-dark(rgb(0 0 0 / 9%), rgb(255 255 255 / 12%)); }
 .aqua .lc-clear:active { background: light-dark(rgb(0 0 0 / 18%), rgb(0 0 0 / 36%)); }
 /* Its foot: where it's held to be moved, and what can be done with it. */
 .aqua .lc-foot { flex: none; display: flex; align-items: center; justify-content: space-between; height: 26px; padding: 0 1px; background: var(--stripes), var(--body); box-shadow: inset 0 1px var(--edge), 0 0 0 1px light-dark(rgb(0 0 0 / 34%), rgb(0 0 0 / 80%)), 0 7px 16px rgb(0 0 0 / 40%); clip-path: inset(0 -20px -26px); }

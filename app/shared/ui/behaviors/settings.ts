@@ -348,11 +348,18 @@ export function installSettings(rt: SettingsHost, focusFirst = true) {
       if (front && !label.hasAttribute('data-front')) {
         place = doc.createComment('');
         label.before(place);
-        slot.before(label);
+        // (In a holder of its own: a child of the pane takes the theme's column, where the page's heading and settings are.)
+        const holder = doc.createElement('div');
+        holder.className = 'settings-front';
+        holder.style.cssText = 'box-sizing:border-box;flex:none;padding-bottom:18px';
+        slot.before(holder);
+        holder.append(label);
         label.setAttribute('data-front', '');
-        label.style.cssText = 'width:100%;max-width:640px;box-sizing:border-box;flex:none;margin:0 auto 18px';
+        label.style.cssText = 'width:100%;max-width:760px;box-sizing:border-box;margin:0';
       } else if (!front && label.hasAttribute('data-front') && place?.isConnected) {
+        const holder = label.closest('.settings-front');
         place.replaceWith(label);
+        holder?.remove();
         label.removeAttribute('data-front');
         label.removeAttribute('style');
         place = null;

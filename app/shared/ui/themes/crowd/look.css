@@ -90,16 +90,17 @@
 .crowd .space-pane[data-crowd="2"] { --k-row: 20.5px; --k-size: 13.5px; }
 .crowd .space-pane[data-crowd="3"] { --k-row: 18.5px; --k-size: 13px; --k-icon: 14px; }
 
-/* A sign's button with words: white on a lighter black; the main one the other way round; what deletes, red. */
+/* A sign's button with words: white on a lighter black; the main one the other way round; what deletes, red. (One that's off
+   doesn't answer the pointer.) */
 .arcadia.crowd .t-b { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 72px; min-height: 30px; margin: 0; padding: 0 14px; border: 0; border-radius: var(--k-r-field); background: var(--t-sign-2); color: #ffffff; font: 600 14px/20px var(--k-font); white-space: nowrap; cursor: default; }
-.arcadia.crowd .t-b:hover { background: #3b424b; }
-.arcadia.crowd .t-b:active { background: #4b535e; }
+.arcadia.crowd .t-b:where(:enabled):hover { background: #3b424b; }
+.arcadia.crowd .t-b:where(:enabled):active { background: #4b535e; }
 .arcadia.crowd .t-b.primary { background: #ffffff; color: #14171b; }
-.arcadia.crowd .t-b.primary:hover { background: #e3e5e1; }
-.arcadia.crowd .t-b.primary:active { background: #c9ccc7; }
+.arcadia.crowd .t-b.primary:where(:enabled):hover { background: #e3e5e1; }
+.arcadia.crowd .t-b.primary:where(:enabled):active { background: #c9ccc7; }
 .arcadia.crowd .t-b.danger { background: var(--t-red); color: #ffffff; }
-.arcadia.crowd .t-b.danger:hover { background: #bd1c21; }
-.arcadia.crowd .t-b.danger:active { background: #9e1418; }
+.arcadia.crowd .t-b.danger:where(:enabled):hover { background: #bd1c21; }
+.arcadia.crowd .t-b.danger:where(:enabled):active { background: #9e1418; }
 .arcadia.crowd .t-b:focus-visible { outline: 2px solid var(--t-out); outline-offset: 2px; }
 .arcadia.crowd .t-b:disabled { opacity: 0.45; }
 
@@ -132,16 +133,16 @@
   .ui-title { color: var(--own-ink); font: 600 19px/26px var(--k-font); letter-spacing: 0; }
   .ui-heading { color: var(--t-out); font: 600 14px/20px var(--k-font); letter-spacing: 0; opacity: 1; }
   .ui-button { min-height: 30px; padding: 0 13px; border: 0; border-radius: 4px; background: var(--own-button); box-shadow: none; color: var(--own-on-button); font: 600 14px/20px var(--k-font); transform: none; }
-  .ui-button:hover { background: color-mix(in srgb, var(--own-on-button) 12%, var(--own-button)); }
-  .ui-button:active { background: color-mix(in srgb, var(--own-on-button) 24%, var(--own-button)); transform: none; }
+  .ui-button:where(:not(:disabled)):is(:hover, [aria-expanded=true]):not(.ui-on) { background: color-mix(in srgb, var(--own-on-button) 12%, var(--own-button)); }
+  .ui-button:where(:not(:disabled)):active { background: color-mix(in srgb, var(--own-on-button) 24%, var(--own-button)); transform: none; }
   .ui-main { background: var(--own-main); color: var(--own-on-main); }
-  .ui-main:hover { background: color-mix(in srgb, var(--own-on-main) 12%, var(--own-main)); }
-  .ui-main:active { background: color-mix(in srgb, var(--own-on-main) 24%, var(--own-main)); }
+  .ui-main:where(:not(:disabled)):hover { background: color-mix(in srgb, var(--own-on-main) 12%, var(--own-main)); }
+  .ui-main:where(:not(:disabled)):active { background: color-mix(in srgb, var(--own-on-main) 24%, var(--own-main)); }
   .ui-danger { color: light-dark(#b0151a, #ff9d99); }
-  .ui-danger:is(:hover, :active) { background: var(--t-red); color: #ffffff; }
+  .ui-danger:where(:not(:disabled)):is(:hover, :active) { background: var(--t-red); color: #ffffff; }
   .ui-tool, .ui-close { border-radius: 3px; color: inherit; transform: none; }
-  .ui-tool:hover, .ui-close:hover { background: color-mix(in srgb, var(--own-ink) 15%, transparent); color: inherit; }
-  .ui-tool:active, .ui-close:active { background: color-mix(in srgb, var(--own-ink) 28%, transparent); transform: none; }
+  .ui-tool:where(:not(:disabled)):is(:hover, [aria-expanded=true]):not(.ui-on), .ui-close:hover { background: color-mix(in srgb, var(--own-ink) 15%, transparent); color: inherit; }
+  .ui-tool:where(:not(:disabled)):active, .ui-close:active { background: color-mix(in srgb, var(--own-ink) 28%, transparent); transform: none; }
   .ui-link { color: var(--own-key); }
   .ui-tab { border-radius: 3px; }
   .ui-tab.ui-on, .ui-tab.ui-on:is(:hover, :active) { background: var(--own-ink); box-shadow: none; color: var(--own-paper); font-weight: 600; }

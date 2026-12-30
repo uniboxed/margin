@@ -34,6 +34,7 @@
 .pixel .px-paints .px-turn:hover { background: var(--k-select); }
 .pixel .px-tubes { gap: 4px; }
 .pixel .px-paints .px-tube { flex: 1 1 0; min-width: 0; height: 24px; background: var(--swatch); box-shadow: inset 0 -5px 0 rgb(0 0 0 / 20%); }
+.pixel .px-paints .px-tube:hover { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--k-surface-fg) 55%, var(--k-surface)), inset 0 -5px 0 rgb(0 0 0 / 20%); }
 .pixel .px-paints .px-tube[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--k-surface-fg), inset 0 0 0 4px var(--k-surface); }
 .pixel .px-label { margin: 4px 0 -4px; color: var(--k-surface-muted); font: 400 8px/12px var(--tiny); text-transform: uppercase; }
 .pixel .px-blocks { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); margin: 2px; background: var(--slot); box-shadow: 0 -2px 0 var(--float-ink), 0 2px 0 var(--float-ink), -2px 0 0 var(--float-ink), 2px 0 0 var(--float-ink); }

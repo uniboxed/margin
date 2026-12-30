@@ -36,6 +36,7 @@
 .arcadia.aqua .margin-sidebar .tool-face svg.k-i { position: relative; width: 14px; height: 14px; opacity: 1; filter: none; transform: none; color: var(--blue-words); }
 .aqua .tool-word { display: none; }
 .aqua .margin-sidebar .top :is(.keep-open, .nav):active { transform: none; }
+.aqua .margin-sidebar .top :is(.keep-open, .nav):enabled:hover:not(:active) .tool-face { filter: brightness(1.1) saturate(1.15); }
 .aqua .margin-sidebar .top :is(.keep-open, .nav):active .tool-face { filter: brightness(.74); }
 .aqua .margin-sidebar .top :is(.keep-open, .nav):focus-visible { outline: 0; }
 .aqua .margin-sidebar .top :is(.keep-open, .nav):focus-visible .tool-face { box-shadow: var(--glow); }

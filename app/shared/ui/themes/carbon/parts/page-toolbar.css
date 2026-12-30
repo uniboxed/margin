@@ -10,7 +10,7 @@
 .carbon m-page-toolbar .m-tool-stop { position: absolute; }
 .arcadia.carbon m-page-toolbar:not([m-loading]) svg.m-tool-stop, .arcadia.carbon m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; transform: scale(.7); }
 .carbon m-page-toolbar button:is([aria-expanded=true], [aria-busy=true]) { background: color-mix(in srgb, currentColor 20%, transparent); }
-.carbon m-page-toolbar button:enabled:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.carbon m-page-toolbar button:enabled:hover:not(:where([aria-expanded=true], [aria-busy=true])) { background: color-mix(in srgb, currentColor 12%, transparent); }
 .carbon m-page-toolbar button:enabled:active { background: color-mix(in srgb, currentColor 28%, transparent); }
 .carbon m-page-toolbar button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .carbon m-page-toolbar button:disabled { opacity: .42; }

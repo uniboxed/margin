@@ -81,7 +81,7 @@
 .macintosh .new-tab-row .plus { display: none; }
 .macintosh .margin-sidebar .new-tab-row .title { flex: none; }
 .macintosh .new-tab-row .row-key:not([data-os="mac"]) { display: none; }
-.macintosh .new-tab-row:hover { box-shadow: inset 0 0 0 3px var(--wht), inset 0 0 0 4px transparent; background: linear-gradient(var(--blk) 0 0) 50% 1px / calc(100% - 4px) 1px no-repeat, linear-gradient(var(--blk) 0 0) 50% calc(100% - 1px) / calc(100% - 4px) 1px no-repeat, linear-gradient(var(--blk) 0 0) 1px 50% / 1px calc(100% - 4px) no-repeat, linear-gradient(var(--blk) 0 0) calc(100% - 1px) 50% / 1px calc(100% - 4px) no-repeat, var(--face); box-shadow: none; }
+.macintosh .new-tab-row:hover { background: var(--face-aim); }
 .macintosh .new-tab-row:focus-visible::after { content: ""; position: absolute; inset: 3px; background: var(--dotted); }
 .macintosh .new-tab-row:is(.active, :active) { background: var(--face-on); color: var(--wht); }
 .macintosh .new-tab-row.behind { background: var(--face); }

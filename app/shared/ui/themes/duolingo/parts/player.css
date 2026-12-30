@@ -4,6 +4,7 @@
 .duolingo .mini-card { position: relative; flex: none; box-sizing: border-box; height: 92px; border-radius: 13px; background: var(--snow); box-shadow: inset 0 0 0 2px var(--swan), 0 var(--lip) 0 var(--swan); color: var(--k-fg); }
 .duolingo .mini-player svg { pointer-events: none; }
 .duolingo .mini-info { position: absolute; left: 0; right: 52px; bottom: 0; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 0 0 8px; border-radius: 13px; color: inherit; text-align: left; outline: none; }
+.duolingo .mini-info:hover .mini-title { text-decoration: underline 2px; text-underline-offset: 2px; }
 .duolingo .mini-art { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 33px; height: 33px; border-radius: 9px; background: var(--polar); object-fit: cover; }
 .duolingo .mini-art.letter { background: var(--letter, var(--beetle)); color: #ffffff; font-size: 17px; font-weight: 800; line-height: 33px; }
 .duolingo .mini-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }

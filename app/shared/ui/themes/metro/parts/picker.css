@@ -9,6 +9,7 @@
 .metro .pick-tile.on { box-shadow: 0 0 0 3px var(--chrome-ink); }
 .metro .pick-step { grid-column: 5; background: var(--box-hover); }
 .metro .pick-step + .pick-step { grid-column: 6; }
+.metro .pick-step:hover { background: color-mix(in srgb, var(--chrome-ink) 12%, var(--box-hover)); }
 .metro .pick-step:active { background: var(--fill); color: #fff; }
 .metro .pick svg.k-i { width: 20px; height: 20px; }
 .metro .pick button:focus-visible { outline: 2px solid var(--chrome-ink); outline-offset: 2px; }

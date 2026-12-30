@@ -124,9 +124,10 @@
 .gray .g-x:active svg { transform: translate(1px, 1px); }
 /* A push button: 75 by 25, pressed a point down and right; the default one in a black line, the one with the keys dotted. */
 .gray .g-btn { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 75px; height: 25px; padding: 0 12px; border-radius: 0; background: var(--face); box-shadow: var(--up); color: var(--words); font: 400 12px/16px var(--k-font); white-space: nowrap; }
-.gray :is(.g-btn, .g-x):enabled:hover:not(:active) { background: var(--lit); }
+.gray :is(.g-btn, .g-x):where(:enabled:not(:active, [aria-expanded="true"], [aria-disabled="true"])):hover { background: var(--lit); }
+.gray :is(.g-btn, .g-x)[aria-expanded="true"] { box-shadow: var(--pressed); }
 .gray .g-btn:is(.primary, .g-default) { box-shadow: var(--up-default); }
-.gray .g-btn:enabled:active { padding: 2px 11px 0 13px; box-shadow: var(--pressed); }
+.gray .g-btn:enabled:where(:not([aria-disabled="true"])):active { padding: 2px 11px 0 13px; box-shadow: var(--pressed); }
 .gray .g-btn:disabled,
 .gray .g-btn[aria-disabled="true"] { color: var(--grayed); text-shadow: 1px 1px var(--hi); }
 .gray :is(.g-btn, .g-x):focus-visible { outline: 1px dotted var(--words); outline-offset: -4px; }
@@ -153,7 +154,8 @@
 .gray .g-drop { position: relative; display: inline-flex; max-width: 100%; }
 .gray .g-drop > select { -webkit-appearance: none; appearance: none; width: 100%; padding-right: 24px; text-overflow: ellipsis; }
 .gray .g-drop::after { content: ""; position: absolute; top: 2px; right: 2px; width: 17px; height: calc(100% - 4px); background-color: var(--face); background-repeat: no-repeat; box-shadow: var(--up); pointer-events: none; }
-.gray .g-drop:active::after { box-shadow: var(--pressed); }
+.gray .g-drop:hover:not(:active, [aria-expanded="true"], :has(> :disabled))::after { background-color: var(--lit); }
+.gray .g-drop:is(:active, [aria-expanded="true"])::after { box-shadow: var(--pressed); }
 .gray .g-drop > select:focus-visible { outline: 1px dotted var(--words); outline-offset: -4px; }
 .arcadia.gray[data-side="right"] { --k-address: calc(100vw - var(--k-start) - var(--k-last) - 6px); }
 .gray .card-edge { box-shadow: 0 0 0 1px var(--dk), -1px -1px 0 1px var(--lo), 1px 1px 0 1px var(--hi); }
@@ -203,7 +205,8 @@
   --l-hi: linear-gradient(var(--hi), var(--hi)) no-repeat;
   --l-dk: linear-gradient(var(--dk), var(--dk)) no-repeat;
   --l-face: linear-gradient(var(--face), var(--face)) no-repeat;
-  --drop: var(--ink) right 7px top 11px / 7px 1px, var(--ink) right 8px top 12px / 5px 1px, var(--ink) right 9px top 13px / 3px 1px, var(--ink) right 10px top 14px / 1px 1px,
+  --arrow: var(--ink) right 7px top 11px / 7px 1px, var(--ink) right 8px top 12px / 5px 1px, var(--ink) right 9px top 13px / 3px 1px, var(--ink) right 10px top 14px / 1px 1px;
+  --drop: var(--arrow),
     var(--l-face) right 4px top 3px / 14px calc(100% - 7px), var(--l-lo) right 3px top 3px / 15px calc(100% - 6px), var(--l-hi) right 3px top 2px / 16px calc(100% - 5px), var(--l-dk) right 2px top 2px / 17px calc(100% - 4px);
   --tick: var(--ink) 3px 5px / 1px 3px, var(--ink) 4px 6px / 1px 3px, var(--ink) 5px 7px / 1px 3px, var(--ink) 6px 6px / 1px 3px, var(--ink) 7px 5px / 1px 3px, var(--ink) 8px 4px / 1px 3px, var(--ink) 9px 3px / 1px 3px;
 }
@@ -211,11 +214,14 @@
   ::selection { background: var(--navy); color: var(--navy-words); }
   select, input { border-radius: 0; }
   select { appearance: none; height: 25px; padding: 0 24px 0 7px; border: 0; background: var(--drop), var(--list); box-shadow: var(--down); color: var(--words); font: 400 12px/16px var(--k-font); }
+  select:enabled:hover { filter: none; background: var(--arrow), linear-gradient(var(--lit), var(--lit)) right 4px top 3px / 14px calc(100% - 7px) no-repeat, var(--drop), var(--list); }
   select:focus-visible { outline: 1px dotted var(--words); outline-offset: -4px; }
   option { background: var(--list); color: var(--words); }
   input[type="checkbox"] { appearance: none; flex: none; width: 13px; height: 13px; margin: 0; background: var(--list); box-shadow: var(--down); }
   input[type="checkbox"]:checked { background: var(--tick), var(--list); }
   input[type="checkbox"]::after { content: none; }
+  input[type="checkbox"]:enabled:hover { background-color: var(--lt); }
+  input[type="checkbox"]:hover:not(:focus-visible) { outline: 0; }
   input[type="range"] { appearance: none; height: 25px; background: var(--l-dk) 0 12px / 100% 1px, var(--l-lo) 0 11px / 100% 1px, var(--l-hi) 0 14px / 100% 1px; }
   input[type="range"]::-webkit-slider-thumb { appearance: none; width: 11px; height: 21px; border: 0; border-radius: 0; background: var(--face); box-shadow: var(--up); }
   ::-webkit-scrollbar { width: 17px; height: 17px; }
@@ -237,11 +243,15 @@
   .ui-heading { opacity: 1; font-weight: 400; }
   .ui-button { min-height: 25px; padding: 0 12px; border: 0; font: 400 12px/16px var(--k-font); }
   .ui-main { box-shadow: var(--up-default); }
-  .ui-tab.ui-on { background: var(--dither); box-shadow: var(--down); }
-  .ui-button:enabled:active, .ui-tool:enabled:active, .ui-close:active { box-shadow: var(--pressed); transform: none; }
+  .ui-tab.ui-on, .ui-tool.ui-on, .ui-button.ui-on { background: var(--dither); box-shadow: var(--down); }
+  /* (Of the lightest weight there is: what a panel says of its own, chosen or open, stands.) */
+  :is(.ui-button, .ui-tool, .ui-tab, .ui-close):where(:not(:disabled, :active, .ui-on, [aria-expanded="true"])):hover { background: var(--lit); }
+  :is(.ui-button, .ui-tool, .ui-tab, .ui-close):hover { filter: none; }
+  :is(.ui-button, .ui-tool):enabled:is(:active, [aria-expanded="true"]), .ui-tab:enabled:active:where(:not(.ui-on)), .ui-close:active { box-shadow: var(--pressed); transform: none; }
   .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-close:focus-visible { outline: 1px dotted var(--words); outline-offset: -4px; }
   .ui-button:disabled, .ui-tool:disabled { opacity: 1; color: var(--grayed); text-shadow: 1px 1px var(--hi); }
   .ui-link { background: none; color: light-dark(#0000c8, #a9b4ff); text-decoration: underline; }
+  .ui-link:hover { text-decoration-thickness: 2px; }
   .ui-field { height: 25px; min-height: 25px; padding: 0 7px; border: 0; background: var(--list); box-shadow: var(--down); color: var(--words); font: 400 12px/16px var(--k-font); }
   .ui-field:focus-visible { outline: 0; }
   .ui-note { opacity: 1; color: var(--quiet); }

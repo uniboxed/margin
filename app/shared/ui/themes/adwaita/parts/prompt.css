@@ -9,10 +9,10 @@
 .adwaita .prompt button:hover { background: var(--k-field-hover); }
 .adwaita .prompt button:active { background: light-dark(rgb(0 0 6 / 26%), rgb(255 255 255 / 30%)); }
 .adwaita .prompt button.primary { order: 1; background: var(--fill); color: #ffffff; }
-.adwaita .prompt button.primary:hover { background: color-mix(in srgb, #ffffff 8%, var(--fill)); }
+.adwaita .prompt button.primary:hover { background: color-mix(in srgb, #000006 8%, var(--fill)); }
 .adwaita .prompt button.primary:active { background: color-mix(in srgb, #000006 20%, var(--fill)); }
 .adwaita .prompt button.danger { order: 1; background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
-.adwaita .prompt button.danger:hover { background: color-mix(in srgb, var(--danger) 20%, transparent); }
-.adwaita .prompt button.danger:active { background: color-mix(in srgb, var(--danger) 35%, transparent); }
+.adwaita .prompt button.danger:hover { background: color-mix(in srgb, var(--danger) 20%, transparent); color: color-mix(in srgb, var(--danger) 85%, var(--k-surface-fg)); }
+.adwaita .prompt button.danger:active { background: color-mix(in srgb, var(--danger) 35%, transparent); color: color-mix(in srgb, var(--danger) 40%, var(--k-surface-fg)); }
 .adwaita .prompt button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 @media (prefers-reduced-motion: no-preference) { .adwaita .prompt { animation: adwaita-in 200ms var(--out); } .adwaita .prompt-layer { animation: adwaita-fade 200ms var(--out); } }

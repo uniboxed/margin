@@ -6,8 +6,8 @@
 .shadcn .notice .text { align-self: center; font-weight: 500; text-wrap: pretty; }
 .shadcn .notice .notice-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .shadcn .notice-actions button { box-sizing: border-box; min-height: 32px; padding: 0 12px; border: 1px solid var(--k-surface-line); border-radius: 8px; background: var(--k-field); box-shadow: var(--xs); font-size: 14px; font-weight: 500; }
-.shadcn .notice-actions button:hover { background: var(--soft); }
-.shadcn .notice-actions button:active { background: var(--soft-hover); }
+.shadcn .notice-actions button:hover { background: var(--btn-hover); }
+.shadcn .notice-actions button:active { background: var(--btn-press); }
 .shadcn .notice button.primary { border-color: transparent; background: var(--primary); color: var(--on-primary); }
 .shadcn .notice button.danger { border-color: transparent; background: #dc2626; color: #ffffff; }
 .shadcn .notice button.primary:is(:hover, :active) { background: color-mix(in srgb, var(--primary) 88%, var(--k-surface)); }

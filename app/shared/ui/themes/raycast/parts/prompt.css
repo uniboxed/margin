@@ -14,7 +14,7 @@
 .raycast .prompt button.primary { background: var(--k-surface-fg); color: light-dark(#ffffff, #19191b); }
 .raycast .prompt button.primary:hover { background: color-mix(in srgb, var(--k-surface-fg) 86%, var(--k-surface)); }
 .raycast .prompt button.danger { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
-.raycast .prompt button.danger:hover { background: color-mix(in srgb, var(--danger) 25%, transparent); }
+.raycast .prompt button.danger:hover { background: color-mix(in srgb, var(--danger) 21%, transparent); color: color-mix(in srgb, var(--danger) 86%, var(--k-fg)); }
 .raycast .prompt button:active { opacity: .76; }
 .raycast .prompt button:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--k-surface), 0 0 0 4px var(--k-surface-fg); }
 @media (prefers-reduced-motion: no-preference) { .raycast .prompt-layer { animation: raycast-fade 110ms ease-out; } .raycast .prompt { animation: raycast-pop 140ms cubic-bezier(.2, .8, .3, 1); } }

@@ -17,7 +17,8 @@
 .adwaita .preview-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .arcadia.adwaita .preview-btn svg.k-i { width: 16px; height: 16px; }
 .adwaita .preview-btn.primary { width: auto; padding: 0 17px; background: var(--fill); color: #ffffff; }
-.adwaita .preview-btn.primary:hover { background: color-mix(in srgb, #ffffff 8%, var(--fill)); }
+.adwaita .preview-btn.primary:hover { background: color-mix(in srgb, #000006 8%, var(--fill)); }
+.adwaita .preview-btn.primary:active { background: color-mix(in srgb, #000006 20%, var(--fill)); }
 .adwaita .preview-btn.preview-close { width: 24px; height: 24px; margin: 0 5px; border-radius: 50%; background: var(--k-field); }
 .adwaita .preview-btn.preview-close:hover { background: var(--k-field-hover); }
 .arcadia.adwaita .preview-btn.preview-close svg.k-i { width: 11px; height: 11px; }

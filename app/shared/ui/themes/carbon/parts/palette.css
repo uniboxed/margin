@@ -32,8 +32,7 @@
 /* The pointer and the keys choose the same one row. */
 :where(.carbon) .palette .result[aria-selected="true"] { background: var(--c-sel); }
 :where(.carbon) .palette .result[aria-selected="true"]::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--c-line); }
-:where(.carbon) .palette .result:not(.empty):active { background: var(--c-press); }
-:where(.carbon) .palette .result[aria-disabled="true"]:hover { background: none; }
+:where(.carbon) .palette .result:not(.empty, [aria-disabled="true"]):active { background: var(--c-press); }
 :where(.carbon) .palette .result.empty { padding-left: 48px; color: var(--c-text2); }
 :where(.carbon) .palette .result.disabled > * { opacity: 0.42; }
 :where(.carbon) .palette .avatar { flex: none; width: 16px; height: 16px; border-radius: 0; }

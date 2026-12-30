@@ -43,3 +43,4 @@
   :where(.omarchy) .settings-search { box-sizing: border-box; width: 36px; }
   :where(.omarchy) .settings-search:focus-within { width: 220px; background: var(--o-bg); }
 }
+.omarchy .settings-front { margin-left: 44px; margin-right: 14px; }

@@ -212,10 +212,14 @@ export function installPalette(rt: Rt) {
     while (layer && layer.parentElement !== root) layer = layer.parentElement;
     return layer;
   }
+  // What a press there opens it as (`palette.by`): the address, in the sidebar or a page's toolbar, or a button's action.
+  const openerAt = (target: EventTarget | null) => ((target as Element).closest?.('.address, .m-toolbar-address, .m-tool-url') ? 'address' : view.actionAt(target)?.name);
   const outside = (e: MouseEvent) => {
     if (!rt.ui.palette.open || !pressedOpen) return;
     const layer = layerOf();
     if (!layer || layer.contains(e.target as Node)) return;
+    // (The button it's open from, pressed again: closed, not opened anew.)
+    if (e.type === 'click' && openerAt(e.target) === rt.ui.palette.by) { e.stopPropagation(); e.preventDefault(); }
     rt.dispatch('palette.close', undefined, 'behavior');
   };
   // A press on the bar beside its field (the magnifier, a heading, its padding) leaves the keys in the field: they'd go

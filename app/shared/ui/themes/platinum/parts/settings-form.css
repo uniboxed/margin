@@ -24,7 +24,7 @@
 .arcadia.platinum .settings-form input.toggle:checked { background: var(--o-face); box-shadow: inset 1px 1px var(--o-hi), inset -1px -1px var(--o-shade); }
 .arcadia.platinum .settings-form input.toggle:checked::before { opacity: 1; }
 .platinum .setting:hover input.toggle:enabled { background: var(--o-hover); }
-.arcadia.platinum .settings-form input.toggle:active { background: var(--o-on); }
+.arcadia.platinum .settings-form input.toggle:where(:enabled):active { background: var(--o-on); }
 .platinum .settings-form input.toggle:disabled { opacity: .45; }
 .platinum .settings-form input.toggle:focus-visible { outline: 2px solid var(--o-ring); outline-offset: 1px; }
 /* A pop-up menu; the open list is the system's. */

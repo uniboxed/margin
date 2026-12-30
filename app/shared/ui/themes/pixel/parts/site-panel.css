@@ -47,6 +47,7 @@
   .site-tiles > div > button:first-child:enabled:hover { background: var(--k-select); }
   .ui-tool[data-tool=pin]:enabled:hover { background: color-mix(in srgb, var(--plate) 88%, #000); }
   .ui-row:enabled:is(:hover, [aria-expanded=true]) { background: var(--k-select); }
+  footer button:enabled:is(:hover, [aria-expanded=true]) { background: color-mix(in srgb, var(--key) 90%, var(--k-surface-fg)); }
   /* The extensions' list: a pin that isn't in is gray; one that is, red; the row's light under the pointer (on the tiles' dark plate a gray one was gone). */
   :host:not(.site-card) button[data-tool=pin]:enabled:hover { background: var(--k-select); }
   :host:not(.site-card) button[data-tool=pin][aria-pressed=false] svg { filter: grayscale(1); opacity: .6; }

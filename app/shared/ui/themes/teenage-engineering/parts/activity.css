@@ -10,8 +10,9 @@
   .ui-heading { margin: 0; padding: 7px 12px 6px; background: var(--k-behind); box-shadow: inset 0 -1px 0 var(--k-line); color: var(--k-fg); font: 550 12.5px/18px var(--k-font); }
   .ui-foot { gap: 6px; padding: 8px; }
   .ui-foot .ui-button { min-height: 28px; border-radius: 4px; }
+  .ui-foot .ui-button[aria-expanded="true"] { background: color-mix(in srgb, currentColor 11%, transparent); }
   .ui-tab { min-height: 26px; padding: 0 10px; border-radius: 4px; background: var(--key); box-shadow: var(--up); color: var(--k-fg); font-size: 13px; font-weight: 420; }
-  .ui-tab:hover { background: var(--key-hover); }
+  .ui-tab:hover:not(.ui-on) { background: var(--key-hover); }
   .ui-tab.ui-on { background: var(--pad-key); box-shadow: var(--pad-down); color: var(--pad-ink); }
   nav { gap: 5px; border: 0; }
   .bar { height: 5px; border-radius: 0; background: repeating-linear-gradient(90deg, light-dark(#a9a7a2, #55555a) 0 2px, transparent 2px 4px); }

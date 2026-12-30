@@ -35,7 +35,7 @@
 .dots .palette .result + .result { margin-top: 2px; }
 .dots .palette .result[role="option"]::before { content: ""; position: absolute; inset: -1px 0 100%; }
 .dots .palette .result[role="option"]::after { content: ""; position: absolute; inset: 100% 0 -1px; }
-.dots .palette .result[aria-disabled="true"]:hover { background: var(--k-hover); }
+.dots .palette .result[aria-disabled="true"]:not([aria-selected="true"]):hover { background: var(--k-hover); }
 .dots .palette .result[aria-selected="true"] { background: var(--turned); color: var(--on-turned); }
 .dots .palette .result:active { opacity: .85; }
 .dots .palette .result.disabled > * { opacity: .5; }

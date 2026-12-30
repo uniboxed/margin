@@ -28,7 +28,7 @@
   .pick:focus-within { box-shadow: 0 0 0 1px var(--k-surface-fg), 0 0 0 4px var(--k-hover); }
   .pick i { margin: 0; padding-left: 12px; color: var(--k-surface-muted); }
   .pick i::first-letter { text-transform: uppercase; }
-  .pick i + select { padding-left: 6px; }
+  .pick i + select, .pick i + select:is(:hover, :focus-visible) { padding-left: 6px; }
   .pick select, .pick select:is(:hover, :focus-visible) { flex: 1; min-width: 0; max-width: none; height: 100%; padding: 0 30px 0 12px; background: none; box-shadow: none; }
   .pick > svg { right: 11px; color: var(--k-surface-muted); opacity: 1; }
   .find { flex: 0 1 260px; }

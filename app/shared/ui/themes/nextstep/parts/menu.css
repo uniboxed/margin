@@ -46,7 +46,7 @@
   .ui-heading { height: 26px; padding: 5px 4px 0; color: var(--n-second); font: 12px/18px var(--n-font); }
   .icon { border-radius: 0; background: none; box-shadow: none; }
   .list:not([data-keys]) .icon:hover, .icon.on { background: none; box-shadow: var(--n-up); }
-  .icon[aria-selected="true"], .icon:active { background: var(--n-sel); box-shadow: none; transform: none; color: #000000; }
+  .icon[aria-selected="true"], .list:not([data-keys]) .icon:active { background: var(--n-sel); box-shadow: none; transform: none; color: #000000; }
   .ui-foot { gap: 1px; padding: 6px 7px 7px; border: 0; box-shadow: none; }
-  .ui-tab { flex: 1; width: auto; height: 24px; padding: 0; color: var(--n-fg); }
+  .ui-tab { flex: 1; width: auto; height: 24px; padding: 0; }
 }

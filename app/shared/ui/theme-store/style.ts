@@ -1,6 +1,13 @@
 // The theme store's own look (ui/theme-store/page.ts): laid out once, drawn in the colours, corners, lines and type of
 // the theme the window has (ui/easel-style.ts, as every panel of Margin's). The pictures carry the colour here.
-import { panelTokens } from '../easel-style.ts';
+import { checkPointed, LIT, looks, panelTokens, POINTED } from '../easel-style.ts';
+
+// (The looks that mark a card, or a small picture, in their own way under the pointer: no ring round it as well.)
+const OWN_CARDS = looks('aero', 'aqua', 'beos', 'carbon', 'crowd', 'dos', 'duolingo', 'fluent', 'gray', 'linear', 'luna', 'macintosh', 'nextstep', 'omarchy', 'plasma', 'platinum', 'raycast', 'teenage-engineering', 'vercel');
+const OWN_SHOTS = looks('beos', 'gray');
+// (And the ones whose own rule for a part's look at rest is over this file's under the pointer.)
+const PLAIN_COLORS = looks('aero', 'blocks', 'pixel', 'vercel'), PLAIN_LINKS = looks('carbon', 'shadcn', 'ubuntu');
+const OWN_GROUND = looks('carbon', 'crowd', 'omarchy', 'teenage-engineering');
 
 export const STORE_STYLE = `
 ${panelTokens('.store')}
@@ -28,7 +35,7 @@ svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:roun
 .bar{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 h1{font-size:25px;line-height:1.15;font-weight:680;letter-spacing:-.018em}
 .pick{position:relative;display:inline-flex;align-items:center;height:30px;border-radius:var(--m-rb);background:var(--m-fill)}
-.pick:hover{background:var(--m-fill2)}
+.pick:hover{background:var(--m-fill2);${LIT}}
 .pick select{appearance:none;border:0;background:none;height:100%;padding:0 25px 0 11px;border-radius:inherit;max-width:230px;text-overflow:ellipsis}
 .pick option{color:CanvasText;background:Canvas}
 .pick>svg{position:absolute;right:9px;pointer-events:none;opacity:.7}
@@ -36,6 +43,7 @@ h1{font-size:25px;line-height:1.15;font-weight:680;letter-spacing:-.018em}
 .gap{flex:1}
 .find{position:relative;display:inline-flex;align-items:center}
 .find input{appearance:none;text-overflow:ellipsis;height:30px;width:200px;border:0;border-radius:var(--m-rb);background:var(--m-fill);padding:0 10px 0 30px;user-select:text;-webkit-user-select:text;outline-offset:0}
+.find input:hover:not(:focus){background:var(--m-fill2)}
 .find input::placeholder{color:var(--m-soft)}
 .find input::-webkit-search-decoration{appearance:none}
 .find>svg{position:absolute;left:10px;pointer-events:none;opacity:.7}
@@ -47,6 +55,8 @@ h1{font-size:25px;line-height:1.15;font-weight:680;letter-spacing:-.018em}
 .seg{display:inline-flex;background:var(--m-fill);border-radius:var(--m-rb);padding:2px;gap:2px}
 .seg button{height:26px;padding:0 11px;border-radius:calc(var(--m-rb) - 2px);color:var(--m-soft);white-space:nowrap}
 .seg button:hover{color:var(--m-ink)}
+.store[data-look=pixel] .seg button:not([aria-pressed=true],[aria-checked=true]):hover{${LIT}}
+.store[data-look=raycast] .seg button:not([aria-pressed=true],[aria-checked=true]):hover{color:var(--m-ink)!important}
 .seg button[aria-pressed=true],.seg button[aria-checked=true]{background:var(--m-surface);color:var(--m-ink);font-weight:600;box-shadow:0 0 0 1px var(--m-line)}
 
 .body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:10px 26px 40px;outline:0}
@@ -65,8 +75,8 @@ h1{font-size:25px;line-height:1.15;font-weight:680;letter-spacing:-.018em}
 .back .few{margin-top:auto;font-size:12px;display:flex;gap:2px 12px;flex-wrap:wrap}
 .acts{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
 .b{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:30px;padding:0 13px;border-radius:var(--m-rb);font-weight:600;white-space:nowrap;background:var(--own-button,var(--m-fill));color:var(--own-on-button,inherit);border:var(--own-button-edge,0)}
-.b:hover{background:color-mix(in srgb,var(--m-ink) 7%,var(--own-button,var(--m-fill)))}
-.b.go{background:var(--m-go);color:var(--m-on-go)}.b.go:hover{background:color-mix(in srgb,var(--m-go) 86%,var(--m-on-go))}
+.b:where(:enabled):hover{background:color-mix(in srgb,var(--m-ink) 7%,var(--own-button,var(--m-fill)))}
+.b.go{background:var(--m-go);color:var(--m-on-go)}.b.go:where(:enabled):hover{background:color-mix(in srgb,var(--m-go) 86%,var(--m-on-go))}
 .b:disabled{opacity:.5}
 .b.no{color:light-dark(#ae1e2c,#ffb1b6)}
 .back .b{min-height:28px;padding:0 12px;border-radius:min(var(--m-rb),9px);background:color-mix(in srgb,var(--m-ti) 13%,var(--m-tp))}
@@ -77,6 +87,7 @@ h1{font-size:25px;line-height:1.15;font-weight:680;letter-spacing:-.018em}
 .cap{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;padding-top:10px;border-radius:var(--m-rb)}
 .cap b{font-size:14.5px;font-weight:640;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cap .line{grid-column:1/-1;color:var(--m-soft);min-height:1.45em}
+.store:not(${OWN_CARDS}) .card:hover .face,.store[data-look=plasma] .cap:hover+.pic{outline:${POINTED};outline-offset:2px}
 .used{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--m-soft);max-width:150px;overflow:hidden;white-space:nowrap}
 .used.now{color:var(--m-ink);font-weight:600}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--m-c,currentColor);flex:none}
@@ -107,6 +118,9 @@ h1{font-size:25px;line-height:1.15;font-weight:680;letter-spacing:-.018em}
 .spaces li{display:flex;align-items:center;gap:9px;min-height:42px;border-bottom:1px solid var(--m-line)}
 .spaces b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:auto}
 .check{display:inline-flex;align-items:center;gap:7px;min-height:30px}.check input{width:15px;height:15px;accent-color:var(--m-key)}
+${checkPointed('.store')}
+/* (A box the system draws is round, and no ring follows it.) */
+.store:is(:not([data-look]),${looks('adwaita', 'blank', 'one-ui', 'teenage-engineering')}) label:hover>input[type=checkbox]:enabled:not(:focus-visible){outline:0;filter:contrast(.8)}
 .crumb{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px 0 6px;margin-left:-6px;border-radius:var(--m-rb);color:var(--m-soft);justify-self:start}
 .crumb:hover{background:var(--m-fill);color:var(--m-ink)}
 .one{margin:0 auto}
@@ -121,6 +135,7 @@ h1{font-size:25px;line-height:1.15;font-weight:680;letter-spacing:-.018em}
 .th{width:104px;font-size:12px;color:var(--m-soft);text-align:center;border-radius:min(var(--m-rb),8px)}
 .th span{display:block;position:relative;aspect-ratio:16/10;border-radius:min(var(--m-rb),8px);overflow:hidden;box-shadow:0 0 0 1px var(--m-line);margin-bottom:5px;background:var(--m-tp,var(--m-fill))}
 .th img{display:block;width:100%;height:100%;object-fit:cover}
+.th:hover{color:var(--m-ink)}.store:not(${OWN_SHOTS}) .th:not([aria-pressed=true]):hover span{outline:${POINTED}}
 .th[aria-pressed=true]{color:var(--m-ink);font-weight:600}.th[aria-pressed=true] span{box-shadow:0 0 0 2px var(--m-paper),0 0 0 4px var(--m-key)}
 .strip .seg{margin-left:auto}
 .stage{display:grid;grid-template-columns:minmax(0,1fr) 206px;gap:30px}
@@ -130,6 +145,7 @@ h1{font-size:25px;line-height:1.15;font-weight:680;letter-spacing:-.018em}
 .oh .again{display:flex;align-items:center;gap:10px;text-align:right}
 .soft{color:var(--m-soft)}
 .link{color:var(--m-key);text-decoration:underline;text-underline-offset:2px;border-radius:4px}.link:hover{text-decoration-thickness:2px}
+.store:is(${PLAIN_LINKS}) :is(.link,.undo):hover{text-decoration-thickness:2px!important}
 .options{max-width:820px}.opts{margin-top:8px}
 .opt{display:grid;grid-template-columns:minmax(150px,230px) minmax(0,1fr);align-items:center;gap:6px 20px;min-height:48px;padding:8px 0;border-top:1px solid var(--m-line)}
 .opt .what{display:grid}.opt small{font-size:12px;line-height:1.35;color:var(--m-soft)}
@@ -143,9 +159,10 @@ h1{font-size:25px;line-height:1.15;font-weight:680;letter-spacing:-.018em}
 .sw{width:26px;height:26px;display:grid;place-items:center;border-radius:50%}
 .ink{width:18px;height:18px;border-radius:50%;background:var(--m-c);box-shadow:inset 0 0 0 1px #0000002e}
 .sw:hover .ink{transform:scale(1.12)}
+.store:is(${PLAIN_COLORS}) .sw:not([aria-pressed=true]):hover{outline:${POINTED}}
 .sw[aria-pressed=true]{box-shadow:0 0 0 2px var(--m-ink)}
 .any{position:relative;display:inline-flex;align-items:center;gap:6px;height:28px;margin-left:6px;padding:0 10px;border-radius:14px;background:var(--m-fill);color:var(--m-soft)}
-.any:hover{background:var(--m-fill2);color:var(--m-ink)}.any .ink{margin-left:-4px}
+.any:hover{background:var(--m-fill2);color:var(--m-ink)}.store:is(${OWN_GROUND}) .any:hover{${LIT}}.any .ink{margin-left:-4px}
 .any input{position:absolute;inset:0;width:100%;height:100%;opacity:0}
 .any:focus-within{outline:2px solid var(--m-key);outline-offset:2px}
 .any[data-on]{box-shadow:0 0 0 2px var(--m-ink);color:var(--m-ink);font-weight:600}

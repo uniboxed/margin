@@ -28,6 +28,15 @@ export function panelRoot(host: HTMLElement, rt: Rt, name: OwnName, css: string,
   return root;
 }
 
+/** A press beside a panel dismisses it: begun there and let go there. (Words marked in a field and let go past the panel's
+ *  edge are a click on its dialog too, and took the panel with what was typed.) */
+export function dismissBeside(dialog: HTMLElement, dismiss: () => void) {
+  let beside = false;
+  dialog.addEventListener('pointerdown', (e) => { beside = e.target === dialog; }, true);
+  dialog.addEventListener('pointerup', (e) => { if (e.target !== dialog) beside = false; }, true);
+  dialog.onclick = (e) => { if (beside && e.target === dialog) dismiss(); };
+}
+
 const borrowed = new WeakMap<HTMLElement, { style: HTMLStyleElement, css: string }>();
 /** What an imported theme lends the panel on `host`, read and checked from `root` as it is now (a built-in theme's: nothing). */
 export function lendAgain(host: HTMLElement, root: Element | null, id: string) {

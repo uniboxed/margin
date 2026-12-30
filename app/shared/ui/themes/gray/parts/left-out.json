@@ -64,9 +64,6 @@
  "loader": {
   ".with-icon": "the app's picture and the globe stand in the same place, the same size"
  },
- "settings-form": {
-  ":hover": "every push button's states are in look.css (.g-btn), one for all of them"
- },
  "page-toolbar": {
   "prefers-reduced-motion": "it is there at once and gone at once, as in Windows 95, so nothing moves to be made still"
  },

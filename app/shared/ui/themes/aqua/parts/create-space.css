@@ -27,7 +27,8 @@
 .aqua .ns-actions button { position: relative; flex: 0 1 auto; min-width: 66px; height: 24px; padding: 0 13px; border-radius: 12px; background: var(--gel); box-shadow: var(--gel-shade); color: var(--gel-words); font: 400 12px/22px var(--k-font); white-space: nowrap; }
 .aqua .ns-actions .ns-create { opacity: .55; }
 .aqua .ns-actions .ns-create.ready { background: var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); opacity: 1; }
-.aqua :is(.ns-chip, .ns-cancel, .ns-create.ready):active { filter: brightness(.82); }
+.aqua :is(.ns-chip, .ns-cancel, .ns-create.ready):hover:not(:active) { --gel: var(--gel-lit); --popup: var(--popup-lit); filter: brightness(1.05) saturate(1.5); }
+.aqua :is(.ns-chip, .ns-cancel, .ns-create.ready):active, .aqua .ns-chip[aria-expanded="true"] { filter: brightness(.82); }
 .aqua :is(.ns-chip, .ns-cancel, .ns-create):focus-visible { outline: 0; box-shadow: var(--glow); }
 
 .aqua .pull-new { display: none; position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }

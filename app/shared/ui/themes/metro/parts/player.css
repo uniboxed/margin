@@ -8,6 +8,7 @@
 /* (More than one: a strip of each behind it over the tile.) */
 .metro .mini-player:has(.mini-card + .mini-card):not(:hover, :has(:focus-visible))::before { content: ""; position: absolute; left: 0; right: 0; top: -4px; height: 4px; background: color-mix(in srgb, var(--fill) 68%, #000); }
 .metro .mini-info { position: absolute; inset: 0 34px auto 0; display: block; height: 26px; overflow: visible; padding: 0; text-align: left; color: inherit; }
+.metro .mini-info:hover .mini-title { text-decoration: underline 1px; text-underline-offset: 3px; }
 .metro .mini-art { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: var(--art); height: 56px; overflow: hidden; border-radius: 0; object-fit: cover; background: rgb(0 0 0 / 22%); }
 .metro .mini-art.small { padding: 14px calc(var(--art) * .25); object-fit: contain; }
 .metro .mini-art.letter { color: #fff; font-size: 30px; font-weight: 300; }

@@ -26,6 +26,8 @@
   &.site-card section button { min-width: 0; height: 24px; }
   &.site-card .site-tiles button:not([data-tool=pin], .site-manage) { height: 32px; border-radius: 6px; }
   &.site-card .site-actions svg { width: 14px; height: 14px; }
+  &.site-card :is(section, footer) button:not(.site-setting, :active, [aria-expanded=true]):enabled:hover { --gel: var(--gel-lit); filter: brightness(1.05) saturate(1.5); }
+  &.site-card footer button:enabled:hover { background: var(--gel); }
   &.site-card :is(section, footer) button:is(:enabled:active, [aria-expanded=true]) { background: var(--gel-down); }
   &.site-card button:enabled:hover { background-color: transparent; }
   &.site-card button:disabled { opacity: 1; color: var(--k-muted); }

@@ -17,7 +17,7 @@
 .material .tab-menu .menu-item[data-icon=return] { color: var(--primary); font-weight: 600; }
 .material .tab-menu .menu-keys { flex: none; margin-left: 16px; color: var(--on-surface-variant); font-size: 13px; }
 .material .tab-menu .menu-item.inert { opacity: .5; }
-.material m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert) { background: var(--k-hover); }
+.material m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert, [aria-expanded=true]) { background: var(--k-hover); }
 .material m-menu .menu-item[aria-expanded=true]:not([m-hover-away]), .material m-menu[m-keyboard] .tab-menu .menu-item:focus { border-radius: 14px; background: var(--secondary-container); color: var(--on-secondary-container); }
 .material m-menu .tab-menu .menu-item:enabled:active:not(.inert) { border-radius: 14px; background: var(--k-press); }
 .material m-menu :is(.menu-item[aria-expanded=true]:not([m-hover-away]), .menu-item:focus) :is(.menu-icon, .menu-keys) { color: inherit; }

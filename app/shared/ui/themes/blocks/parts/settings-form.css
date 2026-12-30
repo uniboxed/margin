@@ -33,6 +33,7 @@
 .blocks .settings-form input.toggle::before { content: ""; position: absolute; left: 0; top: 0; width: 28px; height: 26px; border-radius: 0; background: light-dark(#9a9ea8, #6b6e78); box-shadow: none; transform: none; transition: none; }
 .blocks .settings-form input.toggle::after { content: none; }
 .blocks .settings-form input.toggle:checked { background: linear-gradient(var(--line), var(--line)) 28px 0 / 2px 100% no-repeat, var(--paper); }
+.blocks .settings-form label.setting:hover input.toggle:not(:disabled) { background: linear-gradient(var(--line), var(--line)) 28px 0 / 2px 100% no-repeat, var(--k-hover); }
 .blocks .settings-form input.toggle:checked::before { left: 0; background: var(--red); transform: translateX(30px); }
 .blocks .setting-button { flex: none; box-sizing: border-box; max-width: min(300px, 60%); min-height: 34px; padding: 5px 14px; border: 2px solid var(--line); border-radius: 0; background: var(--paper); color: var(--k-fg); font: 700 14px/20px var(--k-font); }
 .blocks .setting-button:hover { background: var(--k-hover); }

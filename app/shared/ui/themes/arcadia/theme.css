@@ -1138,6 +1138,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 :is(.margin-sidebar, .lib-card) .editor .name { flex: 1; }
 :is(.margin-sidebar, .lib-card) .swatches { display: flex; align-items: center; gap: 6px; }
 :is(.margin-sidebar, .lib-card) .swatch { flex: 0 1 20px; min-width: 0; aspect-ratio: 1; padding: 0; border-radius: 50%; background: var(--chip-color); }
+:is(.margin-sidebar, .lib-card) .swatch:hover { transform: scale(1.12); }
 :is(.margin-sidebar, .lib-card) .swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--frame), 0 0 0 4px var(--chip-color); }
 :is(.margin-sidebar, .lib-card) .theme-choice { align-self: flex-start; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; height: 24px; padding: 0 9px; border-radius: 7px; font-size: 12px; color: color-mix(in srgb, var(--fg) 88%, transparent); background: var(--hover); }
 :is(.margin-sidebar, .lib-card) .theme-choice:hover { color: var(--fg); background: var(--field-hover); }
@@ -1441,6 +1442,8 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .arcadia .site-card button:enabled:hover,
 .arcadia .site-card button[aria-expanded=true] { background: var(--surface-focus); }
 .arcadia .site-card button:enabled:active { background: color-mix(in srgb,currentColor 20%,transparent); }
+/* (More site actions has a ground of its own at rest: the others' light would be that one.) */
+.arcadia .site-card footer button:enabled:is(:hover, [aria-expanded=true]):not(:active) { background: light-dark(rgba(0, 0, 0, 0.14), rgba(255, 255, 255, 0.12)); }
 .arcadia .site-tiles button[data-tool=pin]:enabled:is(:hover,:active) { background: #173349; }
 
 /* ---- Notices and prompts (Margin's <m-notice> and <m-prompt>) --------------- */
@@ -1659,7 +1662,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .palette .result-section { padding: 12px 10px 5px; color: var(--bar-muted); font-size: 12px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* Both pointer and keyboard select one row. A stationary pointer over
    rearranged results must never paint a second selection. */
-.palette .result[aria-disabled="true"]:hover { background: var(--bar-hover); }
+.palette .result[aria-disabled="true"]:hover { background: var(--bar-hover); color: inherit; }
 .palette { --pick-ink: #fff; }
 .palette.dark-ink { --pick-ink: #111; }
 .palette .result[aria-selected="true"] { background: color-mix(in srgb, var(--space-color) 86%, transparent); color: var(--pick-ink); }
@@ -1845,9 +1848,12 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .settings-form :is(select, input, textarea) { font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; }
 .settings-form ::placeholder { color: var(--muted); }
 .settings-form select { flex: none; min-height: 26px; max-width: 100%; text-overflow: ellipsis; }
+.settings-form select:hover:not(:disabled) { background-color: color-mix(in srgb, var(--fg) 6%, var(--card)); }
 .settings-form input.number { width: 6em; flex: none; }
 .settings-form input.color { flex: none; width: 44px; height: 26px; padding: 2px; border-radius: 6px; cursor: default; }
 .settings-form input.toggle { flex: none; width: auto; padding: 0; margin: 0; accent-color: var(--accent); cursor: default; }
+/* (The system draws the switch: only a filter reaches it.) */
+.settings-form label.setting:hover input.toggle:not(:disabled) { filter: contrast(.85); }
 .settings-form input.shortcut { width: 9em; flex: none; cursor: default; }
 .settings-form input.shortcut.recording { border-color: var(--accent); }
 .settings-form textarea { resize: vertical; }
@@ -2766,6 +2772,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .margin-sidebar .ns-row-icon { flex: none; width: 14px; height: 14px; fill: none; stroke: var(--muted); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .margin-sidebar .ns-label { flex: none; font-size: 13px; font-weight: 600; }
 .margin-sidebar .ns-chip { min-width: 0; display: inline-flex; align-items: center; gap: 4px; height: 22px; margin-left: 2px; padding: 0 7px 0 8px; border-radius: 11px; background: var(--field-hover); font-size: 12px; font-weight: 600; }
+.margin-sidebar .ns-chip:hover { background: color-mix(in srgb, currentColor 9%, var(--field-hover)); }
 .margin-sidebar .ns-chip-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .margin-sidebar .ns-chip .ns-chevron { flex: none; width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .margin-sidebar .ns-info { flex: none; margin-left: auto; display: grid; place-items: center; color: var(--muted); }

@@ -39,7 +39,7 @@
 .aqua .palette .result { position: relative; display: flex; align-items: center; gap: 7px; height: var(--row-h); padding: 0 8px 0 9px; border-radius: 0; }
 .aqua .palette .result:nth-of-type(even) { background: var(--band); }
 .aqua .palette .result-section { height: 20px; padding: 0 9px; overflow: hidden; background: var(--head); box-shadow: inset 0 1px var(--groove), inset 0 -1px var(--groove); color: var(--k-fg); font: 700 11px/20px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
-.aqua .palette .result[aria-disabled="true"]:hover { background: var(--k-hover); }
+.aqua .palette .result[aria-disabled="true"]:hover { background: var(--k-hover); box-shadow: none; color: inherit; }
 .aqua .palette .result[aria-selected="true"] { background: var(--selected); box-shadow: inset 0 1px var(--sel-line), inset 0 -1px var(--sel-line); color: #ffffff; }
 .aqua .palette .result.empty { justify-content: center; color: var(--k-muted); }
 .aqua .palette:not(:has(.result)) :is(.find-head, .results) { display: none; }

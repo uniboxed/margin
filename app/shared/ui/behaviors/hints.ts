@@ -24,8 +24,10 @@ export function installHints(rt: Rt) {
   const hover = hoverSelector(rt.host.windowHover);
   let hint: HTMLElement | null = null;
   let owner: HTMLElement | null = null;
+  let pressed: HTMLElement | null = null; // the one just pressed: its label isn't shown again until the pointer has left it
   let waiting: ReturnType<typeof setTimeout> | null = null;
-  function hide() {
+  function hide(press?: Element | null) {
+    if (press) pressed = press.closest<HTMLElement>(selector);
     if (waiting != null) rt.cancel(waiting);
     waiting = null;
     owner?.removeAttribute('m-hover-hint');
@@ -36,7 +38,7 @@ export function installHints(rt: Rt) {
   function blocked(button: HTMLElement) {
     return !button.isConnected || rt.vm?.prompt
       || (rt.ui.menu && !button.closest('m-menu'))
-      || (rt.ui.palette.open && !view.actionOf(button)?.name.startsWith('palette.'))
+      || (rt.ui.palette.open && !/^palette\.(?!open)/.test(view.actionOf(button)?.name ?? ''))
       || button.closest('[hidden], [inert], [m-closing], .m-dragging, .m-resizing, [aria-haspopup][aria-expanded=true]')
       || (rt.behaviors.toolbar.busy?.() && !button.closest('m-site-panel'));
   }
@@ -89,7 +91,8 @@ export function installHints(rt: Rt) {
     const button = target?.closest<HTMLElement>(selector);
     if (owner && button === owner) return;
     if (owner) hide();
-    if (!moved) return;
+    if (button !== pressed) pressed = null;
+    if (!moved || pressed) return;
     if (!button || blocked(button)) return;
     if (button.dataset.help) waiting = rt.later(show, 550);
     else if (compact && button.classList.contains('chip')) button.setAttribute('m-hover-hint', '');

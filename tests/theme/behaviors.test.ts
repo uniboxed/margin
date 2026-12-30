@@ -194,8 +194,10 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await page.keyboard.press('Escape');
         assert.equal((await ui()).palette.open, false);
         assert.equal((await sent()).length, count, 'Escape sends nothing');
-        // The new-tab palette (+ New Tab) works the same way.
-        await click('.new-tab');
+        // The new-tab palette (+ New Tab) works the same way. (Once its list has stopped: scrolled into view, the button
+        // went on moving for some frames, and a press where it was read found another row.)
+        const add = await settled('.new-tab');
+        await page.mouse.click(add.x, add.y);
         assert.equal((await ui()).palette.newTab, true);
         assert.equal((await ev(() => T.rtFocus()))!.value, '');
         await page.keyboard.type('margins.example');

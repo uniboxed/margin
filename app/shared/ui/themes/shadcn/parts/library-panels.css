@@ -1,6 +1,6 @@
 /* Easels, Link Routing and Boosts in the Library, on its ground and in its ink; a heading, a search and an empty state as Archived Tabs has. */
 @layer margin-library-panels {
-  :host { --k-surface-fg: var(--fg); --k-surface-muted: var(--muted); --k-surface-line: var(--border); --k-field: var(--field); --soft: var(--hover); --soft-hover: var(--press); gap: 0; padding: 0 0 12px; }
+  :host { --k-surface-fg: var(--fg); --k-surface-muted: var(--muted); --k-surface-line: var(--border); --k-field: var(--field); --soft: var(--hover); --soft-hover: var(--press); --btn-hover: light-dark(var(--active), color-mix(in srgb, var(--fg) 11%, transparent)); --btn-press: light-dark(var(--press), color-mix(in srgb, var(--fg) 16%, transparent)); gap: 0; padding: 0 0 12px; }
   form { gap: 8px; padding: 0 16px 12px; }
   .ui-list { padding: 0; border-top: 1px solid var(--border); }
   form select, form .ui-button { height: 36px; }

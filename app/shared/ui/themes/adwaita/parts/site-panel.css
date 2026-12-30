@@ -52,5 +52,8 @@
   .ui-tool[data-tool="pin"].ui-on { background: none; color: var(--link); }
   .site-tiles [data-tool="pin"] { background: light-dark(#e0e0e3, #55555a); }
   .site-tiles [data-tool="pin"][aria-pressed="true"] { background: var(--fill); color: #ffffff; }
+  .ui-tool[data-tool="pin"]:enabled:hover { background: var(--k-field-hover); }
+  .site-tiles [data-tool="pin"][aria-pressed="true"]:enabled:hover { background: color-mix(in srgb, #000006 8%, var(--fill)); }
+  .site-tiles [data-tool="pin"][aria-pressed="true"]:enabled:active { background: color-mix(in srgb, #000006 20%, var(--fill)); }
   .site-actions .ui-button, .site-tiles .ui-button { height: 40px; padding: 0; }
 }

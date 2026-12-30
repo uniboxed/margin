@@ -998,7 +998,12 @@ export function installToolbar(rt: Rt) {
   function paneMenu(el: HTMLElement, tabId: string | number) {
     const r = el.getBoundingClientRect();
     const site = el.closest('m-page-toolbar')?.querySelector<HTMLElement>('[data-tool=controls]');
-    rt.behaviors.menus.open({ kind: 'pane', id: tabId, controls: !!site && !site.offsetWidth }, { x: r.left, y: r.bottom + 4 }, {});
+    rt.behaviors.menus.open({ kind: 'pane', id: tabId, controls: !!site && !site.offsetWidth }, { x: r.left, y: r.bottom + 4 }, { button: el,
+      // (Its bar is drawn anew with its page's title: the same button there. The pane in front has the page's own bar.)
+      again: () => {
+        const pane = lastVm?.split?.panes.find((p) => String(p.tabId) === String(tabId));
+        return (pane && faces.get(String(pane.id))?.el || bar)?.querySelector<HTMLElement>('[data-tool=panes]') ?? null;
+      } });
   }
   /** The site controls of a split's pane, from its menu: at once for the pane with the keys, another's once it has them. */
   function controls(tabId: string | number) {

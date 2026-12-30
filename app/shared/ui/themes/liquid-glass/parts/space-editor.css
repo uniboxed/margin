@@ -17,8 +17,10 @@
 .liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions button { flex: 1 1 auto; min-width: 0; height: 30px; padding: 0 11px; border-radius: 15px; background: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 13%)); color: var(--k-fg); font: 550 12px/16px var(--k-font); white-space: nowrap; }
 .liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions .spacer { display: none; }
 .liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions button:enabled:hover { background: light-dark(rgb(0 0 0 / 12%), rgb(255 255 255 / 20%)); }
-.liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions .primary, .liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions .primary:enabled:hover { background: var(--blue); color: #ffffff; }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions .primary { background: var(--blue); color: #ffffff; }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions .primary:enabled:hover { background: color-mix(in srgb, var(--blue) 90%, #000000); }
 .liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions .delete { color: light-dark(#a80f22, #ffc9c5); }
+.liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions .delete:enabled:hover { color: light-dark(#a80f22, #ffe2df); }
 .liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions .delete.confirming, .liquid-glass :is(.margin-sidebar, .lib-card) .editor .actions .delete.confirming:enabled:hover { flex-basis: 100%; background: #c4162a; color: #ffffff; }
 .liquid-glass :is(.margin-sidebar, .lib-card) .editor .delete:disabled { color: var(--k-muted); opacity: .6; }
 .liquid-glass :is(.margin-sidebar, .lib-card) .editor :is(.theme-choice, .actions button):active { opacity: .74; }

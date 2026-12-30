@@ -34,6 +34,8 @@
 .duolingo .settings-form input.toggle::before { content: ""; position: absolute; left: 0; top: -4px; box-sizing: border-box; width: 32px; height: 32px; border: 2px solid light-dark(#afafaf, #52656d); border-radius: 11px; background: light-dark(#ffffff, #f1f7fb); box-shadow: 0 2px 0 light-dark(#afafaf, #52656d); transform: translateX(-1px); }
 .duolingo .settings-form input.toggle::after { content: none; }
 .duolingo .settings-form input.toggle:checked { background: var(--accent); }
+.duolingo .settings-form label.setting:hover input.toggle:not(:disabled) { background: light-dark(#bfbfbf, #445661); }
+.duolingo .settings-form label.setting:hover input.toggle:checked:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, #ffffff); }
 .duolingo .settings-form input.toggle:checked::before { border-color: color-mix(in srgb, var(--accent) 82%, #000000); box-shadow: 0 2px 0 color-mix(in srgb, var(--accent) 82%, #000000); transform: translateX(25px); }
 .duolingo .settings-form input.toggle:focus-visible { outline: 3px solid var(--key); outline-offset: 5px; }
 .duolingo .setting-button { flex: none; box-sizing: border-box; max-width: min(300px, 60%); min-height: 42px; margin: 0 0 2px; padding: 8px 18px; border: 0; border-radius: 12px; background: var(--snow); box-shadow: inset 0 0 0 2px var(--swan), 0 2px 0 var(--swan); color: var(--key); font: 800 14px/19px var(--k-font); letter-spacing: .7px; text-transform: uppercase; }

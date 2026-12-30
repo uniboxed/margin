@@ -64,6 +64,16 @@ export const panelTokens = (selector: string) => [
   ...Object.entries(LOOK_PANELS).map(([id, own]) => `${selector}[data-look=${id}]{${asked(own)}}`),
 ].join('\n');
 
+/** A control's face under the pointer where its theme gave it a ground and said nothing of the pointer (what a theme says
+ *  of the ground is over a panel's own): a light one a little darker, a dark one lighter. */
+export const LIT = 'filter:contrast(.9)';
+/** The ring round a picture pointed at (one that's chosen has the key color's). */
+export const POINTED = '2px solid color-mix(in srgb,var(--m-ink) 38%,transparent)';
+/** A panel in one of these looks (`panelTheme`), for what only they need. */
+export const looks = (...ids: string[]) => ids.map((id) => `[data-look=${id}]`).join();
+/** A check box in `panel` pointed at, or its words (Aero's and Luna's light up in their own way). */
+export const checkPointed = (panel: string) => `${panel}:not(${looks('aero', 'luna')}) label:hover>input[type=checkbox]:enabled:not(:focus-visible){outline:3px solid color-mix(in srgb,var(--m-ink) 13%,transparent);outline-offset:0}`;
+
 export const PANEL_STYLE = `
 dialog{color-scheme:light dark;color:var(--m-ink);position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
  padding:clamp(6px,2vw,32px);border:0;background:#15152666;overflow:hidden;font:500 14px/1.4 -apple-system,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
@@ -72,7 +82,7 @@ dialog::backdrop{background:none}
 dialog[data-theme=arcadia] header{background:linear-gradient(112deg,color-mix(in srgb,var(--m-tint) 32%,var(--m-paper)),color-mix(in srgb,var(--m-tint) 11%,var(--m-paper)))}
 dialog[data-theme=arcadia] nav{background:color-mix(in srgb,var(--m-surface) 88%,transparent);box-shadow:0 2px 5px #1018370a,0 10px 36px #1018371c}
 dialog[data-theme=arcadia] header input{letter-spacing:-.02em}
-dialog[data-theme=arcadia] button:active{transform:scale(.96)}
+dialog[data-theme=arcadia] button:active:where(:enabled){transform:scale(.96)}
 dialog[data-look=pixel] button svg{shape-rendering:crispEdges}
 dialog[data-look=liquid-glass] nav{border-radius:30px}
 main{height:100%;display:flex;flex-direction:column;background:var(--m-paper);border:var(--m-edge);border-radius:calc(var(--m-r)*1.4);overflow:hidden;box-shadow:0 24px 80px #0004}
@@ -82,11 +92,15 @@ button,input,textarea{appearance:none;background:none;color:inherit;font:inherit
 :is(input,textarea)::placeholder{color:color-mix(in srgb,currentColor 74%,transparent);opacity:1}
 button{cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px}
 header>svg,.row svg,button svg{flex:none;width:18px;height:18px}
-button:hover,button[aria-pressed=true],input:hover{background:var(--m-line)}
+button:hover:where(:enabled),button:is([aria-pressed=true],[aria-expanded=true]),input:hover{background:var(--m-line)}
 button[aria-pressed=true]{color:var(--m-key)}
 button:disabled{opacity:.35;cursor:default}
 :focus-visible{outline:2px solid var(--m-key);outline-offset:-2px}
+/* (The panel itself has the keys until something in it does: no ring round the window.) */
+dialog:focus-visible{outline:none}
 button.primary{background:var(--m-main);color:var(--m-on-main);font-weight:650}
+button.primary:where(:enabled):hover{background:color-mix(in srgb,var(--m-main) 86%,var(--m-on-main))}
+.grid>button:hover{outline:${POINTED}}
 button.danger{color:var(--m-danger,light-dark(#ba2432,#ffa6ad))}
 ${panelTokens('dialog')}
 dialog[data-look] header{background:var(--m-paper)}
@@ -142,7 +156,7 @@ article textarea{resize:none;line-height:1.45;font-size:16px;cursor:text;height:
 article.link{background:var(--m-surface);color:var(--m-ink);border-top:5px solid var(--m-stripe)}
 article.link textarea{height:72px;font-size:14px}
 article.link>button{background:var(--m-line);overflow:hidden;text-overflow:ellipsis;display:block;font-weight:650;text-align:left;padding:7px 10px}
-article.link>button:hover{color:var(--m-key)}
+article.link>button:where(:enabled):hover{background:color-mix(in srgb,var(--m-ink) 12%,var(--m-line))}dialog:is(${looks('airbnb', 'crowd', 'dots', 'material', 'omarchy', 'vercel')}) article.link>button:where(:enabled):hover{${LIT}}
 article:focus-within{z-index:1}
 .empty{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:7px;pointer-events:none;color:color-mix(in srgb,var(--m-ink) 72%,transparent)}
 .empty svg{width:60px;height:60px;color:var(--m-key)}
@@ -151,10 +165,13 @@ footer{position:absolute;z-index:2;bottom:18px;left:0;right:0;justify-content:ce
 nav{pointer-events:auto;background:var(--m-surface);backdrop-filter:blur(16px);padding:5px;gap:2px;border:var(--m-edge);border-radius:var(--m-r);box-shadow:var(--m-lift);max-width:97%;overflow:auto;cursor:default}
 nav button{padding:7px 8px;flex:none}
 .swatch{width:20px;height:20px;min-height:20px;border-radius:50%;margin:5px;border:1px solid #0002;flex:none}
+.swatch:hover{transform:scale(1.15)}
 .swatch[aria-pressed=true]{outline:2px solid var(--m-ink);outline-offset:2px}
 .grid{overflow:auto;display:grid;padding:28px;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));align-content:start}
 .grid button{align-items:start;flex-direction:column;min-height:148px;white-space:normal;overflow-wrap:anywhere;text-align:left;border:var(--m-edge);padding:18px;border-radius:var(--m-r);box-shadow:var(--m-lift);background:var(--m-surface)}
-.grid button:hover{border-color:var(--m-key)}
+.grid button:hover{border-color:var(--m-key);outline:0}
+/* (Without a line of their own to color, or with one of their theme's that stays.) */
+dialog:is(${looks('adwaita', 'blocks', 'dos', 'duolingo', 'linear', 'one-ui', 'pixel', 'plasma', 'shadcn', 'ubuntu')}) .grid button:hover{outline:2px solid var(--m-key);outline-offset:-1px}
 .grid svg{color:var(--m-key);width:36px;height:36px}
 .grid strong{font-size:17px}
 small{opacity:.76}

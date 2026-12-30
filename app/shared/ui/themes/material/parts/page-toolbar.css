@@ -6,7 +6,7 @@
 .arcadia.material m-page-toolbar button svg { width: 20px; height: 20px; opacity: 1; }
 .material m-page-toolbar .m-tool-url { flex: 0 1 320px; box-sizing: border-box; width: auto; min-width: 0; height: 30px; padding: 0 16px; border-radius: 15px; background: var(--pill); font-size: 13.5px; font-weight: 500; }
 .material m-page-toolbar .m-tool-url:enabled:hover { background: color-mix(in srgb, currentColor 15%, transparent); }
-.material m-page-toolbar button:not(.m-tool-url):enabled:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.material m-page-toolbar button:not(.m-tool-url):enabled:hover:not(:where([aria-expanded=true], [aria-busy=true])) { background: color-mix(in srgb, currentColor 10%, transparent); }
 .material m-page-toolbar button:not(.m-tool-url):is([aria-expanded=true], [aria-busy=true]) { background: color-mix(in srgb, currentColor 16%, transparent); }
 .material m-page-toolbar button:enabled:active { border-radius: 10px; background: color-mix(in srgb, currentColor 18%, transparent); }
 .material m-page-toolbar button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }

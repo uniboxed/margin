@@ -22,7 +22,7 @@ m-quick-bar .adwaita.blurred button.quick-light:not([m-hover]) svg { opacity: .5
 .arcadia.adwaita .quick-copy .k-copied { opacity: 0; }
 .adwaita .quick-go { flex: none; display: flex; align-items: center; box-sizing: border-box; max-width: 45%; height: min(34px, 100% - 6px); overflow: hidden; border-radius: 9px; background: var(--fill); color: #ffffff; }
 .adwaita .quick-go button { flex: none; height: 100%; padding: 0; color: inherit; }
-.adwaita .quick-go button[m-hover] { background: rgb(255 255 255 / 12%); }
+.adwaita .quick-go button[m-hover] { background: rgb(0 0 6 / 9%); }
 .adwaita .quick-go button:active { background: rgb(0 0 6 / 20%); }
 .adwaita .quick-go .quick-open { flex: 0 1 auto; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 12px 0 14px; font-size: 14px; font-weight: 700; }
 .adwaita .quick-open b { font-weight: 800; }

@@ -141,14 +141,14 @@
   .ui-title { font-size: 16px; font-weight: 600; line-height: 24px; letter-spacing: -.32px; }
   .ui-heading { color: var(--k-surface-muted); font-size: 13px; font-weight: 500; line-height: 20px; letter-spacing: 0; }
   .ui-button { border: 0; border-radius: 6px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--button-line); font-size: 14px; font-weight: 500; }
-  .ui-button:hover { background: var(--soft); }
+  .ui-button:is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--soft); }
   .ui-button:active { background: var(--soft-2); }
   .ui-main { background: var(--main); color: var(--on-main); box-shadow: none; }
   .ui-main:is(:hover, :active) { background: var(--main-hover); color: var(--on-main); }
   .ui-danger { color: var(--red); }
   .ui-button:disabled { background: var(--soft); color: light-dark(#8f8f8f, #7d7d7d); opacity: 1; }
   .ui-tool, .ui-close { border: 0; border-radius: 6px; background: none; color: var(--k-surface-muted); box-shadow: none; }
-  :is(.ui-tool, .ui-close):hover { background: var(--k-hover); color: var(--k-surface-fg); }
+  :is(.ui-tool, .ui-close):is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--k-hover); color: var(--k-surface-fg); }
   .ui-tool:active { background: var(--k-press); }
   .ui-link { color: var(--blue); }
   .ui-field { border: 0; border-radius: 6px; background: var(--k-field); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--button-line); font-size: 14px; }
@@ -156,7 +156,7 @@
   .ui-field:focus, .ui-field:focus-visible { outline: none; box-shadow: 0 0 0 1px var(--k-surface-fg), 0 0 0 4px var(--k-hover); }
   .ui-field::placeholder { color: var(--faint); opacity: 1; }
   .ui-tab { border: 0; border-radius: 4px; background: none; color: var(--k-surface-muted); box-shadow: none; font-size: 13px; font-weight: 400; }
-  .ui-tab:hover { background: none; color: var(--k-surface-fg); }
+  .ui-tab:hover:not(.ui-on) { background: none; color: var(--k-surface-fg); }
   .ui-tab.ui-on { background: var(--k-active); color: var(--k-surface-fg); box-shadow: none; font-weight: 500; }
   .ui-switch { display: block; box-sizing: content-box; width: 28px; height: 14px; min-height: 0; margin: -5px; padding: 5px; border: 0; border-radius: 12px; background: light-dark(#dcdcdc, #3a3a3a) content-box; box-shadow: none; }
   .ui-switch::after { content: ""; display: block; width: 12px; height: 12px; margin: 1px; border: 0; border-radius: 50%; background: #ffffff; box-shadow: none; }

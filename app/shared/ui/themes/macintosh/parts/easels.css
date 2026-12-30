@@ -13,9 +13,11 @@
   .ui-bar .ui-button:disabled { color: var(--blk); background: none; & > svg { mask: var(--thin); } }
   .ui-bar output { padding: 0 9px; opacity: 1; font: 300 12px/14px var(--k-font); }
   .ui-bar .ui-button { min-height: 24px; height: 24px; margin: 0; padding: 0 9px; border: 0; border-left: 1px solid var(--blk); background: none; &::before, &::after { content: none; } }
-  .ui-bar .ui-button:is(:active, .ui-on) { background: var(--blk); color: var(--wht); }
+  .ui-bar .ui-button:where(:not(:disabled)):hover { background: var(--dotted); }
+  .ui-bar .ui-button:is(:where(:enabled):active, .ui-on) { background: var(--blk); color: var(--wht); }
   .more summary { width: 30px; height: 24px; border-left: 1px solid var(--blk); border-radius: 0; font: 300 12px/14px var(--k-font); }
-  .more summary:hover, .more[open] summary { background: var(--blk); color: var(--wht); }
+  .more summary:hover { background: var(--dotted); }
+  .more summary:active, .more[open] summary { background: var(--blk); color: var(--wht); }
   .more > div { top: 100%; padding: 8px; gap: 8px; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); box-shadow: 1px 1px 0 var(--blk); }
   .more .ui-button { justify-content: center; height: 20px; border: 0; }
   .ui-list { background: var(--wht); }
@@ -31,6 +33,7 @@
   nav .ui-tool:hover { background: var(--dotted); }
   nav .ui-tool:is(:active, .ui-on) { background: var(--blk); color: var(--wht); }
   .swatch { width: 22px; height: 20px; min-height: 0; margin: 6px 4px 0; border: 1px solid var(--blk); border-radius: 0; }
+  .swatch:hover { transform: none; outline: 1px solid var(--blk); outline-offset: 1px; }
   .swatch[aria-pressed="true"] { outline: 2px solid var(--blk); outline-offset: 1px; }
   .empty { color: var(--blk); }
   .empty svg { width: 32px; height: 32px; color: var(--blk); opacity: 1; }
@@ -41,9 +44,11 @@
   article textarea { font: 400 16px/20px var(--k-font); }
   article.link { border-top: 9px solid var(--m-stripe); }
   article.link > button { border-radius: 0; background: none; color: inherit; font: 700 16px/18px var(--k-font); text-decoration: underline; }
+  article.link > button:hover { background: var(--dotted); }
+  article.link > button:active { background: var(--blk); color: var(--wht); }
   .grid { padding: 18px; gap: 14px; }
   .grid button { min-height: 116px; padding: 12px; border: 1px solid var(--blk); background: var(--wht); font: 400 16px/20px var(--k-font); }
-  .grid button:hover { outline: 1px solid var(--blk); }
+  .grid button:hover { outline: 1px solid var(--blk); outline-offset: 0; }
   .grid svg { width: 32px; height: 32px; color: var(--blk); }
   .grid strong { font: 700 16px/20px var(--k-font); }
   small { opacity: 1; font: 300 12px/14px var(--k-font); }

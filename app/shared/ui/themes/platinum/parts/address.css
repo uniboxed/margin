@@ -3,7 +3,7 @@
 .arcadia.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid > .address-bar { top: 27px; }
 .arcadia.platinum[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid > .address-bar { left: 111px; right: 47px; }
 .platinum .address { flex: 1; display: flex; align-items: center; gap: 6px; padding-top: 0; text-align: left; }
-.platinum .address:hover { background: light-dark(#f4f4ff, #26262f); }
+.platinum .address:hover { background: var(--o-well-aim); }
 .platinum .address:focus-visible { box-shadow: 0 0 0 2px var(--o-ring); }
 .platinum .addr-icon { flex: none; width: 16px; height: 16px; }
 .platinum .address .host { flex: 1; min-width: 0; padding-top: 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

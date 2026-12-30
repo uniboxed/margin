@@ -6,6 +6,7 @@
   .ui-row strong { font-weight: 400; }
   .ui-heading { font-weight: 700; }
   b, .ui-card { border-radius: 0; background: var(--face); box-shadow: var(--up); color: var(--words); }
+  .grid > button:hover { outline: 1px dotted var(--words); outline-offset: 1px; }
   .bar { position: relative; height: 12px; padding: 2px; border-radius: 0; background: var(--list); box-shadow: var(--thin-down); }
   .bar i { border-radius: 0; background: var(--mark-navy); }
   .bar::after { content: ""; position: absolute; inset: 2px; background: repeating-linear-gradient(90deg, transparent 0 6px, var(--list) 6px 8px); }

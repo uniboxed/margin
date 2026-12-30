@@ -22,7 +22,7 @@
     "prefers-reduced-motion": "nothing in it moves"
   },
   "update": {
-    ":hover": "every push button's and gel button's states are in look.css, one for all of them; one had no hover in Mac OS X",
+    ":hover": "every push button's and gel button's states are in look.css, one for all of them",
     "prefers-reduced-motion": "nothing in it moves"
   },
   "bottom": {
@@ -41,17 +41,8 @@
   "folder-card": {
     "[m-left]": "it opens at once, so it has no side to grow from"
   },
-  "prompt": {
-    ":hover": "every push button's and gel button's states are in look.css, one for all of them; one had no hover in Mac OS X"
-  },
   "launcher": {
     ".open": "the triangle turns by the button's own aria-expanded"
-  },
-  "settings": {
-    ":hover": "a pane's picture goes dark as it's pressed, as the Dock's; Mac OS X's toolbars did nothing before that"
-  },
-  "settings-form": {
-    ":hover": "every push button's and gel button's states are in look.css, one for all of them; one had no hover in Mac OS X"
   },
   "quick-bar": {
     ".iconless": "a space without a picture is its drop of gel, the same as with one"

@@ -32,13 +32,15 @@
 .airbnb .settings-form input.toggle::before { content: ""; position: absolute; top: 2px; left: 2px; width: 28px; height: 28px; margin: 0; border: 0; border-radius: 50%; background: #ffffff; box-shadow: none; }
 .airbnb .settings-form input.toggle::after { content: ""; position: absolute; top: 9px; left: 27px; box-sizing: border-box; width: 7px; height: 11px; margin: 0; border: solid var(--a-black); border-width: 0 2px 2px 0; border-radius: 0; background: none; opacity: 0; transform: rotate(42deg) scale(.5); }
 .airbnb .settings-form input.toggle:checked { background: var(--a-black); }
+.airbnb .settings-form label.setting:hover input.toggle:not(:disabled) { background: light-dark(#767676, #7d7d7d); }
+.airbnb .settings-form label.setting:hover input.toggle:checked:not(:disabled) { background: var(--a-black-over); }
 .airbnb .settings-form input.toggle:checked::before { background: var(--a-on-black); transform: translateX(16px); }
 .airbnb .settings-form input.toggle:checked::after { opacity: 1; transform: rotate(42deg); }
 .airbnb .settings-form input.toggle:focus-visible { outline: 2px solid var(--a-ring); outline-offset: 2px; box-shadow: none; }
 /* What a row's button does, underlined, as the account pages' "Edit". */
 .airbnb .setting-button { flex: none; box-sizing: border-box; max-width: 100%; height: 36px; margin-right: -8px; padding: 0 8px; overflow: hidden; border-radius: 8px; background: none; color: var(--a-ink); font: 600 14px/20px var(--k-font); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; text-overflow: ellipsis; }
-.airbnb .setting-button:hover { background: var(--a-soft); }
-.airbnb .setting-button:active { background: var(--a-fill-over); }
+.airbnb .setting-button:where(:enabled):hover { background: var(--a-soft); }
+.airbnb .setting-button:where(:enabled):active { background: var(--a-fill-over); }
 .airbnb .setting-button:focus-visible { outline: 2px solid var(--a-ring); outline-offset: 0; }
 .airbnb .setting-button:disabled { opacity: .5; }
 @media (prefers-contrast: more) { .airbnb .setting { border-top-color: var(--a-ink); } .airbnb .settings-form .help { color: var(--a-ink); } }

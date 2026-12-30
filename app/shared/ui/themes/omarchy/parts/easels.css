@@ -16,6 +16,8 @@
   .ui-bar .ui-button:is([aria-label="Undo"], [aria-label="Redo"]):enabled:hover { background: var(--o-hover); }
   .ui-select { appearance: none; padding: 0 26px 0 9px; background: var(--o-pick), var(--o-fill); }
   .more summary { width: 28px; height: 28px; border-radius: 0; }
+  .more summary:hover { background: var(--o-hover); }
+  .more[open] summary, .more summary:active { background: var(--o-press); }
   .more > div { border: 2px solid var(--o-fg); border-radius: 0; background: var(--o-bg); box-shadow: var(--o-edge); }
   section { background-image: radial-gradient(var(--o-hair) 1px, transparent 1.25px); }
   figure { border-radius: 0; box-shadow: 0 0 0 1px var(--o-line); }

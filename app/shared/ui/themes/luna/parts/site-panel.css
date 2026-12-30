@@ -40,7 +40,6 @@
 .arcadia.luna .site-card button.site-setting { gap: 9px; width: 100%; height: 40px; padding: 0 5px; border-radius: 3px; }
 .arcadia.luna .site-setting > * { pointer-events: none; }
 .arcadia.luna .site-setting small { display: block; padding: 0; font-size: 11px; }
-.arcadia.luna .site-card button.site-setting:enabled:is(:hover, :active) small { color: #e0eaff; }
 .arcadia.luna .site-setting svg { box-sizing: border-box; width: 28px; height: 28px; padding: 4px; border: 1px solid var(--x-body-edge); border-radius: 3px; background: linear-gradient(135deg, light-dark(#fff, #46568a), light-dark(#c6d3f7, #32406d)); color: light-dark(#1f56b8, #dbe5ff); }
 .arcadia.luna .site-setting[aria-pressed="false"] svg { filter: grayscale(1); opacity: .7; }
 .arcadia.luna .site-card .site-setting[aria-pressed]::after { content: none; }
@@ -56,6 +55,7 @@
   .ui-bar { margin: -2px -2px 5px; border-radius: 5px 5px 0 0; }
   &.site-card header { margin: -8px -9px 9px; }
   .ui-close { height: 21px; }
+  .site-setting:enabled:is(:hover, :active) small { color: #e0eaff; }
   /* The extensions' list: one that's pinned has its pin pressed in, also under the pointer; the others get an empty edge there. */
   :host:not(.site-card) button[data-tool=pin][aria-pressed=true] { background: light-dark(#c1d2ee, #4a68b8); border-color: light-dark(#316ac5, #9db8f2); }
   :host:not(.site-card) button[data-tool=pin][aria-pressed=true]:enabled:hover { background: light-dark(#d4e0f4, #5b7acb); }

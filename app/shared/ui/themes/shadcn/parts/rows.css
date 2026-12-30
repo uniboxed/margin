@@ -32,6 +32,7 @@
 .shadcn .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):hover { --row: var(--hover); }
 .shadcn .margin-sidebar :is(.tab, .pin, .new-tab-row).active { --row: var(--active); font-weight: var(--k-active-weight); }
 .shadcn .margin-sidebar :is(.tab, .pin, .new-tab-row).behind { --row: var(--behind); }
+.shadcn .margin-sidebar .new-tab-row.active:hover:not(.m-pressed) { --row: color-mix(in srgb, var(--fg) 5%, var(--active)); }
 .shadcn .margin-sidebar :is(.tab, .pin).away { opacity: .55; }
 .shadcn .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder).m-pressed { --row: var(--press); }
 .shadcn .margin-sidebar :is(.tab, .pin, .new-tab-row).active.m-pressed { --row: var(--active); }

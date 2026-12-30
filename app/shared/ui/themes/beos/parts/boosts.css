@@ -5,6 +5,7 @@
   .ui-window:has(.browse:not([hidden])) { width: min(204px, 100%); }
   section { flex: 0 1 auto; min-height: 0; overflow: auto; }
   .browse { display: flex; align-items: center; gap: 6px; width: auto; min-height: 0; padding: 0 10px 1px 27px; }
+  .browse:hover { filter: brightness(1.08); }
   .browse svg { width: 9px; opacity: 1; }
   nav { padding: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none; }
   .tools { gap: 6px; justify-content: flex-start; }
@@ -13,11 +14,15 @@
   .ui-foot { padding: 6px 11px 11px; }
   .dismiss { order: -1; }
   .dismiss svg { padding: 0; background: none; }
+  .dismiss path { stroke: currentColor; }
   .samples { gap: 1px; padding: 0; background: none; box-shadow: none; }
   .samples button { border-radius: 0; }
+  .tones button:hover i { transform: none; }
   .well { height: 30px; border-radius: 1px; background: var(--b-face); box-shadow: var(--b-up); color: var(--b-ink); font: 400 12px/16px var(--k-font); }
+  .well:hover { background: var(--b-lit); }
   .well:active, .well.on { background: var(--b-l2); box-shadow: var(--b-down); }
   .row > button { min-height: 24px; padding: 0 12px; border-radius: 1px; background: var(--b-face); box-shadow: var(--b-up); color: var(--b-ink); font: 400 12px/16px var(--k-font); }
+  .row > button:hover { background: var(--b-lit); }
   .row > button:active { background: var(--b-l2); box-shadow: var(--b-down); }
   article, .gallery button, .gallery strong { border-radius: 0; }
   small { opacity: 1; color: var(--b-dim); }

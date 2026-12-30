@@ -13,6 +13,8 @@
   .ui-switch { position: relative; width: 21px; height: 21px; margin: 0 2px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
   .ui-switch::before { content: ""; position: absolute; left: 4px; top: 4px; width: 13px; height: 13px; background: var(--list); box-shadow: var(--down); }
   .ui-switch::after { content: none; }
+  .ui-switch:hover { filter: none; }
+  .ui-switch:hover::before { background-color: var(--lt); }
   .ui-switch.ui-on::before { background: var(--tick), var(--list); }
   .ui-switch:focus-visible { outline: 1px dotted var(--words); outline-offset: -1px; }
   .ui-tool { min-width: 22px; height: 22px; padding: 0 5px; line-height: 20px; }

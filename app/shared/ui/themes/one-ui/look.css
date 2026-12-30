@@ -130,3 +130,9 @@
 .arcadia.one-ui .avatar:not(.app) { }
 .arcadia.one-ui .avatar.letter { background: var(--letter, var(--fill)); color: #ffffff; font-weight: 700; }
 .one-ui .card-edge { box-shadow: 0 2px 16px rgb(18 21 34 / 9%); }
+/* The one that does it, in Margin's own panels: darker under the pointer, its words are white (a store card's back and the bar of a theme tried
+   have colors of their own). */
+@layer margin-panels {
+  .ui-main:where(:enabled:not(.back *, .try *)):hover { background: color-mix(in srgb, #000000 10%, var(--own-main)); }
+  .ui-main:where(:enabled:not(.back *, .try *)):active { background: color-mix(in srgb, #000000 22%, var(--own-main)); }
+}

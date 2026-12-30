@@ -28,7 +28,8 @@
 .aqua .chip.active::after { content: ""; position: absolute; bottom: 0; border: solid transparent; border-width: 0 4px 5px; border-bottom-color: light-dark(#101114, #f1f1f3); }
 .aqua .chip.m-drop-into .chip-face, .aqua .dock-item:focus-visible :is(.chip-face, .add-face), .aqua .dock-item:focus-visible > .dock-art { box-shadow: var(--glow); border-radius: 50%; }
 .aqua .dock-item:focus-visible { outline: 0; }
-.aqua .dock-item:active :is(.chip-face, .add-face), .aqua .dock-item:active > .dock-art, .aqua .add[aria-expanded="true"] .add-face, .aqua .ask[aria-expanded="true"] .dock-art { filter: brightness(.66); }
+.aqua .dock-item:where(:not(:active)):hover > :is(.add-face, .dock-art) { filter: brightness(1.08); }
+.aqua .dock-item:active :is(.chip-face, .add-face), .aqua .dock-item:active > .dock-art, .aqua .add[aria-expanded="true"] .add-face, .aqua .ask[aria-expanded="true"] .dock-art, .aqua.library-open .archive .dock-art { filter: brightness(.66); }
 .aqua .chip.making { pointer-events: none; }
 /* Too many for their drops: the one in front whole, the rest small ones that grow under the pointer. (Out over the page a row
    the sidebar's width, every drop with its picture down to 20 px; more: it scrolls.) */

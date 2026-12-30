@@ -25,7 +25,7 @@
 .arcadia.duolingo .margin-sidebar .address-tool[m-copied] svg.k-copied { opacity: 1; animation: duolingo-pop 240ms linear; }
 /* (Margin's own for the site: they stay.) */
 .duolingo .margin-sidebar .address-bar m-site-tools { top: 4px; bottom: 4px; right: 5px; height: auto; display: flex; align-items: stretch; gap: 0; transform: none; color: var(--k-muted); }
-.duolingo m-site-tools button:is([aria-expanded=true], [aria-busy=true]) { background: var(--pick); color: var(--key); }
+.duolingo .margin-sidebar :is(.address-tool, m-site-tools button):is([aria-expanded=true], [aria-busy=true]) { background: var(--pick); color: var(--key); }
 .duolingo m-site-tools [data-tool=controls] svg { opacity: 1; }
 .duolingo[m-site-tools] .margin-sidebar .address-bar .address { padding-right: calc(var(--tools-width) + 10px); }
 .duolingo[m-site-tools] .margin-sidebar .address-bar:is(:hover, :focus-within) .address:not(:has(.hint)) { padding-right: calc(var(--tools-width) + 44px); }

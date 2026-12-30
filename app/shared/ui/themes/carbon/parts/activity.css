@@ -48,7 +48,7 @@
   .ui-foot { gap: 0; padding: 0; border-top: 1px solid var(--c-rule); background: var(--c-layer); }
   .ui-foot .ui-tab { min-height: 40px; padding: 0 16px; }
   .ui-foot .ui-button:not(.ui-tab, .ui-main) { min-height: 40px; background: none; color: var(--c-link); }
-  .ui-foot .ui-button:not(.ui-tab, .ui-main):hover { background: var(--c-hover); }
+  .ui-foot .ui-button:not(.ui-tab, .ui-main):is(:hover, [aria-expanded="true"]) { background: var(--c-hover); }
   .ui-foot .ui-button:not(.ui-tab, .ui-main):active { background: var(--c-press); }
 
   /* In the Library: the page beside the navigation. */

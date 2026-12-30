@@ -39,11 +39,11 @@
 :where(.crowd).look .settings-form input.toggle::after { content: none; }
 :where(.crowd).look .settings-form input.toggle:checked { background: var(--f-ink); box-shadow: none; }
 :where(.crowd).look .settings-form input.toggle:checked::before { border: 0; background: var(--f-paper); transform: translateX(22px); }
-:where(.crowd).look .settings-form input.toggle:hover { box-shadow: 0 0 0 3px var(--k-hover); }
+:where(.crowd).look .settings-form input.toggle:where(:enabled):hover { box-shadow: 0 0 0 3px var(--k-hover); }
 :where(.crowd).look .settings-form input.toggle:focus-visible { box-shadow: 0 0 0 2px var(--k-page), 0 0 0 4.5px var(--t-focus); }
 .arcadia.crowd .settings-form .setting-button { flex: 0 1 auto; min-height: 32px; min-width: 0; overflow: hidden; text-overflow: ellipsis; background: light-dark(#14171b, #f4f5f2); color: light-dark(#ffffff, #14171b); }
-.arcadia.crowd .settings-form .setting-button:hover { background: light-dark(#363c45, #d9dcd6); }
-.arcadia.crowd .settings-form .setting-button:active { background: light-dark(#4b535e, #b7bbb4); }
+.arcadia.crowd .settings-form .setting-button:where(:enabled):hover { background: light-dark(#363c45, #d9dcd6); }
+.arcadia.crowd .settings-form .setting-button:where(:enabled):active { background: light-dark(#4b535e, #b7bbb4); }
 .arcadia.crowd .settings-form .setting-button:focus-visible { outline-color: var(--t-focus); }
 :where(.crowd) .settings-form :is(select, input, textarea):disabled { opacity: 1; cursor: default; }
 @container (max-width: 460px) { :where(.crowd) .setting:not(:has(> .toggle, > .color)) { flex-wrap: wrap; } }

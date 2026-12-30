@@ -8,7 +8,7 @@
   header .ui-field:focus-visible { background: var(--k-field); box-shadow: inset 0 0 0 1.5px var(--k-fg); }
   .ui-foot { gap: 4px; padding: 5px; border-radius: 8px; background: var(--face); color: var(--k-fg); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--seam), 0 8px 24px rgb(0 0 0 / 24%); }
   .ui-foot .ui-tool { min-height: 32px; padding: 6px 10px; border-radius: 4px; background: var(--key); box-shadow: var(--up); font: 420 13px/18px var(--k-font); }
-  .ui-foot .ui-tool:hover { background: var(--key-hover); }
+  .ui-foot .ui-tool:hover:not(.ui-on) { background: var(--key-hover); }
   .ui-foot .ui-tool.ui-on { background: var(--pad-key); box-shadow: var(--pad-down); color: var(--pad-ink); }
   .swatch { width: 22px; height: 22px; min-height: 22px; border: 0; border-radius: 50%; }
   .grid { gap: 14px; }

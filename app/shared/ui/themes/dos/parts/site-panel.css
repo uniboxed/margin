@@ -56,7 +56,7 @@
   .ui-foot > button svg { width: 16px; height: 16px; }
   .ui-foot > button:enabled:is(:hover, [aria-expanded=true]) { background: #55ffff; }
   .ui-foot > button:focus-visible { outline: 0; background: #ffff55; }
-  .ui-foot > button:enabled:active { translate: 9px 10px; box-shadow: none; }
+  .ui-foot > button:enabled:active { translate: 9px 10px; box-shadow: none; color: #000000; }
   .site-origin { height: auto; margin: 0; padding: 0 9px 10px; white-space: normal; overflow-wrap: anywhere; font: inherit; opacity: 1; }
   button[hidden], small[hidden] { display: none; }
 }

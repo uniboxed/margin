@@ -41,3 +41,27 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
     } finally { await stage.close(); await browser.close(); }
   });
 }
+
+for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
+  test('the front page\'s search field starts where the theme\'s settings do, in a wide window', { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      // (Pages at the left, centered, cut into cards and with padding of their own.)
+      await Promise.all(['crowd', 'shadcn', 'metro', 'aqua', 'dots', 'luna', 'plasma', 'omarchy', 'macintosh', 'arcadia'].map(async (theme) => {
+        const stage = await Stage.open(browser, theme, 'light');
+        try {
+          await stage.mount({ library: { full: true }, over: 'own', size: [1710, 1000], features: { appSearch: true }, ui: { settingsPage: true } });
+          const { field, column, right } = await stage.page.locator('.settings-front .settings-search').evaluate((el) => {
+            const slot = el.closest('.settings-front')!.nextElementSibling!, setting = slot.querySelector('.setting')!.getBoundingClientRect();
+            const card = slot.querySelector('.setting-group')!.getBoundingClientRect(), box = el.getBoundingClientRect();
+            return { field: box.left, column: [card.left, setting.left], right: [box.right, card.right] };
+          });
+          const near = Math.min(...column.map((x) => Math.abs(x - field)));
+          assert.ok(near <= 20 || theme === 'plasma' && right[0] < right[1] && field > column[0], `${theme}: the field at ${field}, its settings at ${column}`);
+          assert.ok(right[0] <= right[1] + 1, `${theme}: ends at ${right[0]}, past its settings' ${right[1]}`);
+          assert.deepEqual(stage.errors, []);
+        } finally { await stage.close(); }
+      }));
+    } finally { await browser.close(); }
+  });
+}

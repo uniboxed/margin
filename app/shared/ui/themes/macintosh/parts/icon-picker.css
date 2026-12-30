@@ -8,7 +8,7 @@
   .icon { height: 34px; border-radius: 0; filter: grayscale(1); }
   .ui-list:not([data-keys]) .icon:hover, .icon.on { background: var(--dotted-i); box-shadow: none; }
   .icon.on { box-shadow: inset 0 0 0 1px var(--blk); }
-  .icon[aria-selected="true"], .icon:active { transform: none; background: var(--blk); color: var(--wht); }
+  .icon[aria-selected="true"], .ui-list:not([data-keys]) .icon:active { transform: none; background: var(--blk); color: var(--wht); }
   .say { color: var(--blk); }
   .ui-foot { gap: 0; padding: 0; border-top: 1px solid var(--blk); }
   .ui-tab { flex: 1; height: 26px; border: 0; border-radius: 0; color: var(--blk); }

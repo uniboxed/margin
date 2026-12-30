@@ -10,6 +10,7 @@
   .tools { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
   aside nav:has(> [aria-pressed]) { justify-self: start; gap: 0; padding: 3px; border-radius: 8px; background: var(--soft); box-shadow: none; }
   aside nav > [aria-pressed] { height: 26px; min-height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--k-surface-muted); box-shadow: none; }
+  aside nav > [aria-pressed="false"]:enabled:is(:hover, :active) { background: none; color: var(--k-surface-fg); }
   aside nav > [aria-pressed="true"] { background: light-dark(#ffffff, rgb(255 255 255 / 12%)); color: var(--k-surface-fg); box-shadow: 0 1px 2px rgb(0 0 0 / 10%); }
   label:has(> input[type="checkbox"]) { min-height: 24px; }
   .samples { background: var(--soft); box-shadow: none; }

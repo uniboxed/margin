@@ -68,7 +68,7 @@
 :where(.omarchy) .lib-tool:hover { background: var(--o-press); }
 :where(.omarchy) .lib-tool:active { background: var(--o-line); color: var(--o-bg); }
 :where(.omarchy) .lib-tool:focus-visible { box-shadow: inset 0 0 0 1px var(--o-fg); }
-:where(.omarchy) .lib-tool[data-help="Delete"]:hover { color: var(--o-red); }
+:where(.omarchy) .lib-tool[data-help="Delete"]:hover:not(:active) { color: var(--o-red); }
 @container lib (max-width: 330px) { :where(.omarchy) .lib-row .lib-sub { display: none; } }
 :where(.omarchy) .lib-note { margin: 8px 8px 4px; color: var(--o-muted); font-size: 12px; line-height: 18px; }
 
@@ -84,9 +84,9 @@
 :where(.omarchy) .lib-bottom { grid-column: 1 / -1; display: flex; align-items: center; height: 26px; background: var(--o-fill); font-size: 12px; }
 :where(.omarchy) .lib-back { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px 0 12px; background: var(--o-press); color: var(--o-fg); font: inherit; font-weight: 500; outline: none; }
 :where(.omarchy) .lib-end { width: 9px; height: 26px; background: var(--o-press); clip-path: polygon(0 0, 100% 50%, 0 100%); }
-:where(.omarchy) .lib-back:hover, :where(.omarchy) .lib-back:hover + .lib-end { background: var(--o-line); }
-:where(.omarchy) .lib-back:hover { color: var(--o-bg); }
+:where(.omarchy) .lib-back:hover, :where(.omarchy) .lib-back:hover + .lib-end { background: color-mix(in srgb, var(--o-fg) 7%, var(--o-press)); }
 :where(.omarchy) .lib-back:active, :where(.omarchy) .lib-back:active + .lib-end { background: var(--o-block); }
+:where(.omarchy) .lib-back:active { color: var(--o-bg); }
 :where(.omarchy) .lib-back:focus-visible { outline: 1px solid var(--o-fg); outline-offset: -3px; }
 :where(.omarchy) .lib-status { overflow: hidden; padding: 0 9px; color: var(--o-muted); white-space: nowrap; text-overflow: ellipsis; }
 

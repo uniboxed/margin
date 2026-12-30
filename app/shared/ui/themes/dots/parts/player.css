@@ -13,6 +13,7 @@
 .dots .mini-player:is(:hover, :has(:focus-visible)) .mini-deck:has(.mini-card + .mini-card) > .mini-card { background: none; box-shadow: none; }
 .dots .mini-player .mini-card ~ .mini-card::after { content: ""; position: absolute; inset: auto 14px -1px; height: 3px; background: var(--dotted); pointer-events: none; }
 .dots .mini-info { position: absolute; left: 0; right: 40px; bottom: 4px; height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 4px 0 14px; text-align: left; color: inherit; border-radius: 18px; }
+.dots .mini-info:hover { background: var(--k-hover); }
 .dots .mini-art { flex: none; display: grid; place-items: center; width: 24px; height: 24px; overflow: hidden; border-radius: 50%; object-fit: cover; }
 .dots .mini-art.small { padding: 3px; border-radius: 0; object-fit: contain; }
 .dots .mini-art.letter { width: 20px; height: 20px; margin: 0 2px; border-radius: 50%; background: var(--letter, var(--k-active)); color: #fff; font: 600 12px/20px var(--k-font); text-align: center; }

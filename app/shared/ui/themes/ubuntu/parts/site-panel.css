@@ -17,6 +17,7 @@
   .site-tiles > div { position: relative; }
   .site-tiles .ui-tool { position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; justify-content: center; padding: 0; border-radius: 10px; background: var(--u-accent-bg); color: #ffffff; box-shadow: 0 0 0 2px var(--k-surface); }
   .site-tiles .ui-tool svg { width: 12px; height: 12px; }
+  .site-tiles .ui-tool:enabled:active { background: color-mix(in srgb, var(--u-accent-bg) 78%, #000000); }
   .ui-row { width: 100%; height: 34px; padding: 0 10px; border-radius: 10px; background: none; }
   .ui-row:enabled:hover { background: var(--k-hover); }
   .ui-row:enabled:active { background: var(--k-press); }
@@ -33,11 +34,14 @@
   .site-setting[aria-pressed="true"] small { color: inherit; }
   .ui-tool { height: 34px; border-radius: 10px; }
   .ui-tool[aria-pressed="true"] { color: var(--u-accent-fg); }
+  .ui-tool[aria-pressed="true"]:enabled:hover:not(:active) { background: var(--k-hover); }
+  .ui-tool[aria-pressed="true"]:where(:enabled):active { color: color-mix(in srgb, var(--u-accent-fg) 70%, var(--k-fg)); }
   .site-tiles .ui-tool[aria-pressed="true"] { color: #ffffff; }
+  .site-tiles .ui-tool[aria-pressed="true"]:enabled:hover:not(:active) { background: var(--u-accent-bg); }
   .ui-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 12px; padding: 12px 0 0; border-top: 1px solid var(--u-rule); }
   .ui-foot .ui-tool { width: 34px; justify-content: center; padding: 0; border-radius: 17px; background: var(--k-hover); }
-  .ui-foot .ui-tool:hover { background: color-mix(in srgb, var(--k-fg) 18%, transparent); }
-  .ui-foot .ui-tool[aria-expanded="true"] { background: var(--k-press); }
+  .ui-foot .ui-tool:enabled:hover { background: color-mix(in srgb, var(--k-fg) 18%, transparent); }
+  .ui-foot .ui-tool:enabled[aria-expanded="true"] { background: var(--k-press); }
   .site-host { min-width: 0; display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 6px; background: var(--k-hover); color: var(--k-fg); font-size: 13px; }
   .site-host svg { width: 14px; height: 14px; }
   .site-origin { flex: none; padding: 10px 10px 6px; white-space: normal; overflow-wrap: anywhere; }

@@ -112,6 +112,7 @@
 .arcadia:where(.carbon).m-dragging .margin-sidebar .clear { pointer-events: none; }
 :where(.carbon) .margin-sidebar .clear:hover { background: var(--c-selh); }
 :where(.carbon) .margin-sidebar .clear:active { background: var(--c-press); }
+:where(.carbon) .margin-sidebar .clear:is(:hover, :active) { color: color-mix(in srgb, var(--c-link) 60%, var(--c-text)); }
 
 /* A split: a row of two cells or more, a line between them, the bar at the one in front. */
 .arcadia:where(.carbon) .split-row { position: relative; box-sizing: border-box; flex: none; display: flex; align-items: stretch; gap: 1px; height: var(--k-row); padding: 0 0 1px; border-radius: 0; background: none; box-shadow: inset 0 -1px 0 var(--c-rule); font: 400 14px/18px var(--k-font); }

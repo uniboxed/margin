@@ -45,6 +45,7 @@
 @layer margin-site-panel {
   .site-tiles [data-tool="pin"] { border-radius: 50%; color: var(--k-surface-muted); }
   .site-tiles [data-tool="pin"][aria-pressed="true"] { color: var(--on-accent); }
+  .site-tiles [data-tool="pin"][aria-pressed="true"]:enabled:active { background: color-mix(in srgb, var(--accent) 80%, #000000); }
   .site-actions .ui-button, .site-tiles .ui-button { height: 32px; min-height: 0; padding: 0; border-radius: 7px; }
   /* The extensions' list: one that's pinned has its pin filled, as in the tiles; the others' are plain. */
   :host:not(.site-card) button[data-tool=pin][aria-pressed=true] { background: radial-gradient(circle, var(--accent) 10px, transparent 10.5px); color: var(--on-accent); }

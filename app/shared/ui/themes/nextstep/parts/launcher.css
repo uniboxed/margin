@@ -5,6 +5,7 @@
 .nextstep .nx-glass { flex: none; width: 48px; height: 48px; background: var(--p-glass) center / contain no-repeat; }
 .nextstep .launcher .launcher-query { flex: 1; height: 32px; padding: 0 9px 1px; font-size: 18px; }
 .nextstep .launcher .nx-ask { flex: 1; min-width: 0; height: 32px; padding: 0 9px 1px; border: 0; background: var(--n-field); box-shadow: var(--n-in); color: var(--n-hint); font: 18px/28px var(--n-font); text-align: left; outline: none; }
+.nextstep .launcher .nx-ask:hover { box-shadow: var(--n-aimed); }
 .nextstep .launcher .nx-ask:focus-visible { box-shadow: var(--n-in), inset 0 0 0 3px var(--n-fg); }
 /* (Find or Open itself, open: this one isn't left behind it.) */
 .nextstep .launcher .nx-behind:has(> .nx-ways) { visibility: hidden; }

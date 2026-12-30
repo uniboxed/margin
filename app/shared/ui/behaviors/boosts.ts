@@ -1,8 +1,8 @@
 import { curated, look, lookName, readLook, shareLook, type Look } from '../../../../extension/shared/gallery.ts';
 import { boosts, boostSite, cases, fonts, initialBoost, sizes, tones, type Boost } from '../../../../extension/shared/boosts.ts';
 import { menuGlyphs } from '../compact-glyphs.ts';
-import { PANEL_STYLE, panelTheme } from '../easel-style.ts';
-import { followAppearance, panelRoot, placePanel } from '../panel-root.ts';
+import { checkPointed, LIT, looks, PANEL_STYLE, panelTheme } from '../easel-style.ts';
+import { dismissBeside, followAppearance, panelRoot, placePanel } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
 import { drawMark } from '../look-marks.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
@@ -39,6 +39,10 @@ dialog[data-theme=arcadia].editor.right{justify-items:end}
  background:var(--m-well);padding:0 12px;font-size:14px;font-weight:580;color:inherit}
 .editor[data-theme=arcadia] .tray .well{justify-content:center;padding:0}
 .editor[data-theme=arcadia] .well:not(:disabled):hover,.editor[data-theme=arcadia] .well.on{background:var(--m-line)}
+/* (A look's own rule for a button gives these their ground, and says nothing of the pointer.) */
+.editor:is(${looks('blocks', 'dots', 'duolingo', 'fluent', 'linear', 'luna', 'nextstep', 'pixel', 'platinum', 'shadcn', 'ubuntu')}) label.well:hover,.editor[data-look=dots] button.well:not(:disabled,.on):hover{${LIT}}
+.editor[data-look=metro] .well:not(:disabled,.on):hover{background:color-mix(in srgb,var(--m-ink) 14%,var(--m-paper))!important}
+.editor[data-look=dos] label.well:hover{background:#5ff!important}
 .editor[data-theme=arcadia] .well svg{width:18px;height:18px}
 .editor[data-theme=arcadia] .well select{position:absolute;inset:0;opacity:0;width:100%;height:100%;max-width:none;min-width:0;padding:0}
 .editor[data-theme=arcadia] label:has(:focus-visible){outline:2px solid var(--m-key);outline-offset:1px}
@@ -49,6 +53,7 @@ dialog[data-theme=arcadia].editor.right{justify-items:end}
 .editor[data-theme=arcadia] .samples button[aria-pressed=true]{font-weight:650}
 .editor[data-theme=arcadia] .tones{grid-template-columns:repeat(7,minmax(0,1fr));padding:2px;background:none;box-shadow:none}
 .editor[data-theme=arcadia] .tones i{width:14px;height:14px}
+.editor[data-theme=arcadia] .tones button:hover i{transform:scale(1.2)}
 .editor[data-theme=arcadia] .tones button[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--m-line)}
 .editor[data-theme=arcadia] .field{gap:3px;display:grid;min-width:0}
 .editor[data-theme=arcadia] .field select{font-size:12px;border:0;background:transparent;max-width:100%;min-height:20px;padding:0;text-overflow:ellipsis}
@@ -85,6 +90,8 @@ section{flex:none;padding:16px 20px;display:grid;gap:13px}
 label{display:flex;align-items:center;justify-content:space-between;gap:12px}
 select{max-width:70%;min-width:110px;color:inherit;font:inherit;padding:6px;background:var(--m-surface);border-radius:calc(var(--m-r)*.6);border:var(--m-edge)}
 input[type=checkbox]{appearance:auto;accent-color:var(--m-key);width:17px;height:17px}
+${checkPointed('dialog')}
+dialog[data-look=liquid-glass] label:not(.well)>select:hover{${LIT}}dialog[data-look=raycast] label:not(.well)>select:hover{background-color:color-mix(in srgb,var(--m-ink) 12%,var(--m-paper))!important}dialog[data-look=luna] label:not(.well)>select:hover{outline:2px solid #fbc761;outline-offset:-3px}
 article{display:flex;align-items:center;gap:14px;min-height:94px;padding:16px;border-radius:var(--m-r);background:var(--m-surface);box-shadow:var(--m-lift);overflow-wrap:anywhere}
 i{flex:none;width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 30% 25%,#fff6b5,#f59278 32%,#b078d7 60%,#5383c4)}
 small{font-size:12px;opacity:.76}
@@ -93,13 +100,21 @@ footer button:first-child{margin-right:auto}
 [hidden]{display:none!important}
 .gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:10px}
 .gallery button{min-width:0;display:grid;text-align:left;justify-content:stretch;align-content:start;gap:3px;background:var(--m-surface);box-shadow:var(--m-lift);border:var(--m-edge);border-radius:var(--m-r);padding:10px;white-space:normal}
-.gallery button:hover{outline:2px solid var(--m-key)}
+.gallery button:hover{outline:2px solid var(--m-key)}dialog[data-look=airbnb] .gallery button:hover strong{outline:1px solid var(--m-ink)}
 .gallery strong{font-size:20px;line-height:40px;border-radius:calc(var(--m-r)*.72);padding:0 10px;background:linear-gradient(120deg,#b4baff,#f4c5e8 54%,#ffdaae);color:#202332}
 .gallery b{margin-top:5px}
 .gallery small{opacity:.72}
 aside{padding:12px 18px;display:grid;gap:10px}
 aside input{width:100%;border:var(--m-edge);background:var(--m-surface);user-select:text;-webkit-user-select:text}
 aside nav{display:flex;gap:6px;flex-wrap:wrap}
+/* (Featured or Community: buttons to a theme, whose ground for one would be on both. The one chosen in what each says is chosen.) */
+dialog:is(${looks('airbnb', 'crowd', 'dos', 'material', 'nextstep', 'omarchy', 'pixel')}) aside nav button[aria-pressed=true]{background:var(--m-key)!important;color:var(--own-on-key,var(--m-paper))!important}
+dialog[data-look=crowd] aside nav button[aria-pressed=true]{background:var(--m-ink)!important;color:var(--m-paper)!important}
+dialog[data-look=pixel] aside nav button[aria-pressed=true]{background:var(--m-main)!important;color:var(--m-on-main)!important}
+dialog[data-look=one-ui] aside nav button:not([aria-pressed=true]):hover{background:color-mix(in srgb,var(--m-ink) 11%,var(--m-paper))!important}
+dialog:is(${looks('linear', 'raycast', 'vercel')}) aside nav button:not([aria-pressed=true]):hover{color:var(--m-ink)!important}
+dialog[data-look=teenage-engineering] :is(.samples:not(.tones) button:not([aria-pressed=true]),.tools button):hover{${LIT}}
+dialog[data-look=luna] .browse:hover{outline:1px solid color-mix(in srgb,currentColor 60%,transparent);outline-offset:-3px}
 header button{font-size:13px}
 header strong{margin-right:auto}
 `;
@@ -529,9 +544,10 @@ export function installBoosts(rt: Rt) {
     done.onclick = dismiss;
     dialog.onkeydown = e => e.stopPropagation();
     dialog.oncancel = e => { e.preventDefault(); dismiss(); };
-    dialog.onclick = e => { if (e.target === dialog) dismiss(); };
+    dismissBeside(dialog, dismiss);
     placePanel(host, rt);
     dialog.showModal();
+    if (showGallery) search.focus({ preventScroll: true });
     if (compact && sites.value) {
       main.tabIndex = -1;
       if (!showGallery) main.focus({ preventScroll: true });

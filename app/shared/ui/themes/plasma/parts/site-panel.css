@@ -14,6 +14,7 @@
   .ui-button { height: 32px; padding: 0; justify-content: center; }
   .ui-button svg { width: 22px; height: 22px; }
   .site-tiles button[data-tool="pin"] { position: absolute; right: -6px; bottom: -6px; width: 20px; min-width: 0; height: 20px; min-height: 0; padding: 0; border-radius: 50%; background: var(--accent); color: var(--on-blue); box-shadow: 0 0 0 1px var(--pop); }
+  .site-tiles button[data-tool="pin"]:enabled:hover { box-shadow: 0 0 0 1px var(--pop), 0 0 0 2.5px var(--accent); }
   .site-tiles [data-tool="pin"] svg { width: 11px; height: 11px; }
   .site-tiles m-ext-icon { width: 18px; height: 18px; }
   .ui-row { height: 32px; padding: 0 8px; justify-content: flex-start; gap: 10px; font-weight: 400; }

@@ -19,6 +19,7 @@
 .adwaita m-menu .menu-item[aria-expanded=true]:not([m-hover-away]), .adwaita m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert), .adwaita m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--k-select); }
 .adwaita m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: light-dark(rgb(0 0 6 / 17%), rgb(255 255 255 / 19%)); }
 .adwaita .tab-menu .menu-item.danger { color: var(--danger); }
+.adwaita .tab-menu .menu-item.danger:where(:active) { color: color-mix(in srgb, var(--danger) 55%, var(--k-surface-fg)); }
 .adwaita .tab-menu .menu-item.danger .menu-keys { color: inherit; opacity: .8; }
 .adwaita .tab-menu .menu-item.confirming { background: color-mix(in srgb, currentColor 14%, transparent); font-weight: 700; }
 .adwaita .menu-separator { height: 1px; margin: 6px -6px; background: var(--k-surface-line); }

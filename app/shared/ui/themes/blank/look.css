@@ -100,6 +100,7 @@
 /* Rows and favorites. */
 .arcadia.blank .margin-sidebar .new-tab-row { color: var(--b-new-ink, color-mix(in srgb, var(--k-fg) 55%, var(--k-muted))); background: var(--b-new, none); box-shadow: var(--b-new-edge, none); }
 .arcadia.blank .margin-sidebar .new-tab-row .plus { color: inherit; }
+.arcadia.blank .margin-sidebar .new-tab-row:hover { color: var(--k-fg); background-image: linear-gradient(var(--k-hover) 0 0); }
 .arcadia.blank .mini-player { box-shadow: var(--b-card-edge, 0 0 0 1px var(--k-surface-line)); }
 /* The next player peeks up 7px behind the first. Its pale top needs its own room below the last tab. */
 .arcadia.blank .mini-player:has(.mini-card + .mini-card) { margin-top: 8px; }
@@ -115,6 +116,7 @@
 .arcadia.blank .favorite-tile .avatar.app { width: calc(var(--b-icon, 18px) + 4px); height: calc(var(--b-icon, 18px) + 4px); }
 .arcadia.blank .favorite-tile.active { background: var(--k-active); box-shadow: inset 0 0 0 1.5px var(--b-lit); }
 .arcadia.blank .margin-sidebar .address { background: var(--b-field); box-shadow: var(--b-field-edge); }
+.arcadia.blank .margin-sidebar .address:hover { background-image: linear-gradient(var(--k-hover) 0 0); }
 .arcadia.blank .margin-sidebar .address .hint { color: inherit; opacity: .9; }
 
 /* Panels. */
@@ -128,7 +130,8 @@
 /* (A space being edited, or made, on the wall: its quiet buttons in the wall's own ink, whole.) */
 .arcadia.blank .margin-sidebar .theme-choice, .arcadia.blank .margin-sidebar .editor .actions button:not(.primary), .arcadia.blank .margin-sidebar :is(.ns-cancel, .ns-chip) { color: var(--fg); }
 .arcadia.blank .margin-sidebar :is(.theme-choice:not([aria-checked=true]), .ns-chip) { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent); }
-.arcadia.blank .margin-sidebar :is(.theme-choice:not(:hover, [aria-checked=true]), .ns-chip) { background: none; }
+.arcadia.blank .margin-sidebar :is(.theme-choice:not(:hover, [aria-checked=true]), .ns-chip:not(:hover)) { background: none; }
+.arcadia.blank .margin-sidebar .ns-cancel:hover { text-decoration: underline; text-underline-offset: 3px; }
 /* (Margin's start, held up: its words and two choices in paper's ink.) */
 .arcadia.blank > m-startup, .arcadia.blank > m-startup [m-startup-action] { color: var(--k-surface-fg); }
 .arcadia.blank m-menu .menu-item[aria-expanded=true]:not([m-hover-away]), .arcadia.blank m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert), .arcadia.blank m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--b-pick); color: var(--b-pick-ink); box-shadow: var(--b-pick-edge); }
@@ -138,6 +141,7 @@
 .arcadia.blank .palette { --pick-ink: var(--b-button-ink); }
 .arcadia.blank .palette .query { font-family: var(--k-font); }
 .arcadia.blank :is(.notice, .prompt) button.primary { background: var(--b-button); color: var(--b-button-ink); box-shadow: var(--b-button-edge); border-radius: var(--b-button-r); }
+.arcadia.blank :is(.notice, .prompt) button.primary:hover { box-shadow: var(--b-button-edge), inset 0 0 0 20px #0001; }
 
 /* Settings, New Tab, the Library. */
 .arcadia.blank .settings-page { font-family: var(--k-font); }
@@ -164,7 +168,10 @@
   :host { --ui-font: var(--k-font); font-family: var(--k-font); }
   .ui-title { font-family: var(--b-name); font-weight: var(--b-name-weight); text-transform: var(--b-name-case); }
   .ui-button.ui-on, .ui-tab.ui-on { color: var(--k-surface-fg); }
+  .ui-button[aria-expanded="true"] { background: color-mix(in srgb, currentColor 11%, transparent); }
   .ui-main { background: var(--b-button); color: var(--b-button-ink); box-shadow: var(--b-button-edge); border-radius: var(--b-button-r); }
+  .ui-main:enabled:hover { box-shadow: var(--b-button-edge), inset 0 0 0 40px #0001; }
+  .ui-main:enabled:active { box-shadow: var(--b-button-edge), inset 0 0 0 40px #0003; }
   .ui-card { border-radius: var(--k-r-card); }
 }
 

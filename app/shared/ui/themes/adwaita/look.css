@@ -124,25 +124,26 @@
   .ui-title { font-weight: 800; }
   .ui-heading { font-size: 14px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--k-surface-fg); opacity: 1; }
   .ui-button { min-height: 34px; padding-inline: 17px; border: 0; border-radius: 9px; background: var(--k-field); color: var(--k-surface-fg); font-weight: 700; box-shadow: none; }
-  .ui-button:hover { background: var(--k-field-hover); }
-  .ui-button:active { background: light-dark(rgb(0 0 6 / 26%), rgb(255 255 255 / 30%)); }
+  .ui-button:where(:not(:disabled)):is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--k-field-hover); }
+  .ui-button:where(:not(:disabled)):active { background: light-dark(rgb(0 0 6 / 26%), rgb(255 255 255 / 30%)); }
   .ui-button.ui-on { background: light-dark(rgb(0 0 6 / 22%), rgb(255 255 255 / 26%)); }
   .ui-button:disabled { opacity: .5; }
   .ui-main { background: var(--fill); color: #ffffff; }
-  .ui-main:hover { background: color-mix(in srgb, #ffffff 8%, var(--fill)); }
-  .ui-main:active { background: color-mix(in srgb, #000006 20%, var(--fill)); }
+  .ui-main:where(:not(:disabled)):hover { background: color-mix(in srgb, #000006 8%, var(--fill)); }
+  .ui-main:where(:not(:disabled)):active { background: color-mix(in srgb, #000006 20%, var(--fill)); }
   .ui-danger { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
-  .ui-danger:hover { background: color-mix(in srgb, var(--danger) 20%, transparent); }
+  .ui-danger:where(:not(:disabled)):hover { background: color-mix(in srgb, var(--danger) 20%, transparent); color: color-mix(in srgb, var(--danger) 85%, var(--k-surface-fg)); }
+  .ui-danger:where(:not(:disabled)):active { background: color-mix(in srgb, var(--danger) 35%, transparent); color: color-mix(in srgb, var(--danger) 40%, var(--k-surface-fg)); }
   .ui-tool, .ui-close { border: 0; border-radius: 9px; background: none; color: inherit; box-shadow: none; }
-  .ui-tool:hover { background: var(--k-hover); }
-  .ui-tool:active { background: var(--k-press); }
+  .ui-tool:where(:not(:disabled)):is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--k-hover); }
+  .ui-tool:where(:not(:disabled)):active { background: var(--k-press); }
   .ui-tool.ui-on { background: var(--k-active); }
   .ui-close { border-radius: 50%; background: var(--k-field); }
   .ui-close:hover { background: var(--k-field-hover); }
   .ui-link { color: var(--link); font-weight: 700; }
   .ui-tabs { gap: 3px; padding: 3px; border: 0; border-radius: 9px; background: var(--k-field); box-shadow: none; }
   .ui-tab { border: 0; border-radius: 6px; background: none; color: var(--k-surface-fg); font-weight: 700; box-shadow: none; }
-  .ui-tab:hover { background: var(--k-hover); }
+  .ui-tab:hover:not(.ui-on) { background: var(--k-hover); }
   .ui-tab.ui-on { background: var(--toggle); color: var(--k-surface-fg); box-shadow: var(--toggle-shadow); }
   .ui-field, .ui-select { min-height: 34px; border: 0; border-radius: 9px; background: var(--k-field); color: var(--k-surface-fg); box-shadow: none; }
   .ui-field:hover, .ui-select:hover { background: var(--k-field-hover); }
@@ -161,8 +162,11 @@
   .ui-window { padding: 6px 6px 6px 18px; border: 0; border-radius: 23px; background: #505053; color: #ffffff; box-shadow: 0 1px 3px 1px rgb(0 0 6 / 7%), 0 2px 6px 2px rgb(0 0 6 / 3%); }
   .ui-title { color: #ffffff; font-weight: 700; }
   .ui-button { border-radius: 17px; background: rgb(255 255 255 / 10%); color: #ffffff; }
-  .ui-button:hover { background: rgb(255 255 255 / 15%); }
+  .ui-button:where(:not(:disabled)):is(:hover, [aria-expanded=true]):not(.ui-on) { background: rgb(255 255 255 / 15%); }
+  .ui-button:where(:not(:disabled)):active { background: rgb(255 255 255 / 21%); }
   .ui-main { background: var(--fill); color: #ffffff; }
+  .ui-main:where(:not(:disabled)):hover { background: color-mix(in srgb, #000006 8%, var(--fill)); }
+  .ui-main:where(:not(:disabled)):active { background: color-mix(in srgb, #000006 20%, var(--fill)); }
 }
 @layer margin-page-cards {
   .ui-button { min-height: 44px; padding-inline: 32px; border-radius: 22px; }

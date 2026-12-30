@@ -18,6 +18,7 @@
   .body { padding: 20px 27px 40px; background: none; }
   .grid { gap: 20px 27px; }
   .face, .big, .th span { box-shadow: 0 0 0 2px #000000; }
+  .th[aria-pressed="true"] span { box-shadow: 0 0 0 2px #000000, 0 0 0 4px #ffffff; }
   .back { padding: 10px 9px; }
   .back p, .back .few { font: inherit; }
   .cap { padding-top: 10px; }

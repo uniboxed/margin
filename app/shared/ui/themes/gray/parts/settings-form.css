@@ -25,6 +25,7 @@
 /* A check box: a sunken box of 13, its tick drawn point by point. */
 .gray .settings-form input.toggle { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 13px; height: 13px; margin: 1px 0 0; border: 0; border-radius: 0; background: var(--list); box-shadow: var(--down); }
 .gray .settings-form input.toggle:checked::before { content: ""; position: absolute; left: 3px; top: 3px; width: 7px; height: 7px; background: var(--words); clip-path: polygon(0 2px, 1px 2px, 1px 3px, 2px 3px, 2px 4px, 3px 4px, 3px 3px, 4px 3px, 4px 2px, 5px 2px, 5px 1px, 6px 1px, 6px 0, 7px 0, 7px 3px, 6px 3px, 6px 4px, 5px 4px, 5px 5px, 4px 5px, 4px 6px, 3px 6px, 3px 7px, 2px 7px, 2px 6px, 1px 6px, 1px 5px, 0 5px); }
+.gray .setting.check:hover input.toggle:enabled { background-color: var(--lt); }
 .gray .setting.check:active input.toggle:enabled { background: var(--face); }
 .gray .settings-form input.toggle:focus-visible { outline: 0; }
 .gray .settings-form input.toggle:focus-visible + .words > .label { width: fit-content; outline: 1px dotted var(--words); outline-offset: 2px; }
@@ -38,3 +39,5 @@
 .gray .settings-form input.color { flex: none; width: 52px; height: 25px; padding: 5px; border: 0; border-radius: 0; background: var(--face); box-shadow: var(--up); cursor: default; }
 .gray .settings-form input.color::-webkit-color-swatch-wrapper { padding: 0; }
 .gray .settings-form input.color::-webkit-color-swatch { border: 1px solid var(--dk); border-radius: 0; }
+/* (A setting pointed at anywhere: its box too.) */
+@layer margin-controls { label:hover input[type="checkbox"]:enabled { background-color: var(--lt); outline: 0; } }

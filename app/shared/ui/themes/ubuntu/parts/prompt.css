@@ -18,5 +18,6 @@
 .ubuntu .prompt-actions button.danger { color: var(--u-danger); }
 .ubuntu .prompt-actions button:hover { background: var(--k-hover); }
 .ubuntu .prompt-actions button:active { background: var(--k-press); }
+.ubuntu .prompt-actions button.danger:active { color: color-mix(in srgb, var(--u-danger) 40%, var(--k-fg)); }
 .ubuntu .prompt-actions button:focus-visible { outline: 2px solid var(--u-orange); outline-offset: -4px; border-radius: 6px; }
 @media (prefers-reduced-motion: no-preference) { .ubuntu .prompt { animation: ubuntu-bubble 150ms ease-out; } .ubuntu .prompt-layer { animation: ubuntu-show 120ms linear; } }

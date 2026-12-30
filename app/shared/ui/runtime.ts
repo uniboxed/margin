@@ -2442,7 +2442,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         setUi({
           // Blank palettes start on the first row. A typed or prefilled
           // address must still honor results that require an explicit choice.
-          palette: { open: true, query, selected: query ? undefined : 0, newTab: !!arg?.newTab || (!at && !!address), selectAll: !!arg?.selectAll || !!address, inPlace: at?.tabId ?? null, ...(arg?.split && splitsWithFront() ? { split: true } : {}) },
+          palette: { open: true, query, selected: query ? undefined : 0, newTab: !!arg?.newTab || (!at && !!address), selectAll: !!arg?.selectAll || !!address, inPlace: at?.tabId ?? null, by: arg?.address ? 'address' : info?.element ? view.actionOf(info.element)?.name : arg?.newTab ? 'tab.new' : 'palette.open', ...(arg?.split && splitsWithFront() ? { split: true } : {}) },
           menu: null, newTabPending: false,
         });
         return true;
@@ -2572,7 +2572,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       // (A Library card's own •••: its space's menu, above the button, which is at the card's foot.)
       case 'space.menu': {
         const box = info?.element?.getBoundingClientRect?.();
-        return behaviors.menus.open({ kind: 'space', id: arg }, box ? { x: box.left, y: box.top } : { x: 0, y: 0 }, { above: true });
+        return behaviors.menus.open({ kind: 'space', id: arg }, box ? { x: box.left, y: box.top } : { x: 0, y: 0 }, { above: true, button: info?.element });
       }
       case 'library.searchHistory': {
         const query = String(ui.library?.query ?? '').trim();
@@ -2581,32 +2581,32 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         return local('palette.open', { query }, info);
       }
       case 'menu.open': {
-        const box = info?.element?.getBoundingClientRect?.();
+        const button = info?.element ?? null, box = button?.getBoundingClientRect?.();
         // The space's menu (a button beside its name, at the sidebar's top): the space in front's, under the button.
         // "add" (the bottom bar's "+"): above it; under it where a theme has that bar in the window's upper half.
         if (arg === 'preview') {
           if (!ui.peek || ui.peek.littleArc) return false;
-          return behaviors.menus.open({ kind: 'preview' }, box ? { x: box.left, y: box.bottom } : { x: 0, y: 0 }, {});
+          return behaviors.menus.open({ kind: 'preview' }, box ? { x: box.left, y: box.bottom } : { x: 0, y: 0 }, { button });
         }
         if (arg === 'space') {
           const id = vm?.space?.id;
           if (!id) return false;
-          return behaviors.menus.open({ kind: 'space', id }, box ? { x: box.left, y: box.bottom } : { x: 0, y: 0 }, { above: false });
+          return behaviors.menus.open({ kind: 'space', id }, box ? { x: box.left, y: box.bottom } : { x: 0, y: 0 }, { above: false, button });
         }
         // The row in front's, whichever it is (a menu bar's "Tab"): the menu a right-click on it opens.
         if (arg === 'tab') {
           const row = frontRow(vm);
           if (!row) return false;
-          return behaviors.menus.open({ kind: row.kind, id: row.id }, box ? { x: box.left, y: box.bottom } : { x: 0, y: 0 }, { above: false });
+          return behaviors.menus.open({ kind: row.kind, id: row.id }, box ? { x: box.left, y: box.bottom } : { x: 0, y: 0 }, { above: false, button });
         }
         // Create a Space's profiles, or the space editor's: under its Profile chip, while it's open.
         if (arg === 'profile') {
           const picking = ui.newSpace ?? ui.editor;
           if (!picking) return false;
-          return behaviors.menus.open({ kind: 'profile', id: ui.newSpace ? null : ui.editor!.spaceId, profile: picking.profile }, box ? { x: box.left, y: box.bottom } : { x: 0, y: 0 }, { above: false });
+          return behaviors.menus.open({ kind: 'profile', id: ui.newSpace ? null : ui.editor!.spaceId, profile: picking.profile }, box ? { x: box.left, y: box.bottom } : { x: 0, y: 0 }, { above: false, button });
         }
         const above = !box || box.top + box.bottom >= win.innerHeight;
-        return behaviors.menus.open({ kind: arg, id: null }, box ? { x: box.left, y: above ? box.top : box.bottom } : { x: 0, y: 0 }, { above });
+        return behaviors.menus.open({ kind: arg, id: null }, box ? { x: box.left, y: above ? box.top : box.bottom } : { x: 0, y: 0 }, { above, button });
       }
       case 'menu.run': return behaviors.menus.run(arg);
       case 'menu.close': behaviors.menus.close(); return true;
@@ -2622,6 +2622,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         if (info?.askTarget && (LIBRARY_SECTIONS as readonly string[]).includes(info.askTarget)) {
           return behaviors.ends.openLibrary({ section: info.askTarget, query: info.askSearch });
         }
+        // (Its button, in sight beside it in some themes, pressed again: by where it's going, as it slides. An entry in the
+        // command bar's own menu, a Start menu's: to the Library, open or not.)
+        const start = !!ui.palette.open;
+        if (start) dispatch('palette.close', undefined, 'behavior');
+        else if (info?.element && (behaviors.swipe?.libraryTo?.() ?? ui.library?.open)) return local('library.close', undefined, info);
         return behaviors.swipe?.slideLibrary?.(true) || behaviors.ends.openLibrary();
       }
       case 'library.close': return behaviors.swipe?.slideLibrary?.(false) || behaviors.ends.closeLibrary();

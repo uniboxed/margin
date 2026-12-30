@@ -9,14 +9,15 @@
 .adwaita .notice-actions button:hover { background: var(--k-field-hover); }
 .adwaita .notice-actions button:active { background: light-dark(rgb(0 0 6 / 26%), rgb(255 255 255 / 30%)); }
 .adwaita .notice button.primary { background: var(--fill); color: #ffffff; }
-.adwaita .notice button.primary:hover { background: color-mix(in srgb, #ffffff 8%, var(--fill)); }
+.adwaita .notice button.primary:hover { background: color-mix(in srgb, #000006 8%, var(--fill)); }
 .adwaita .notice button.primary:active { background: color-mix(in srgb, #000006 20%, var(--fill)); }
 .adwaita .notice button.danger { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
-.adwaita .notice button.danger:hover { background: color-mix(in srgb, var(--danger) 20%, transparent); }
+.adwaita .notice button.danger:hover { background: color-mix(in srgb, var(--danger) 20%, transparent); color: color-mix(in srgb, var(--danger) 85%, var(--k-surface-fg)); }
+.adwaita .notice button.danger:active { background: color-mix(in srgb, var(--danger) 35%, transparent); color: color-mix(in srgb, var(--danger) 40%, var(--k-surface-fg)); }
 .adwaita .notice button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 .adwaita .notice .notice-close { align-self: start; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 50%; background: var(--k-field); }
 .adwaita .notice .notice-close:hover { background: var(--k-field-hover); }
-.adwaita .notice .notice-close:active { background: var(--k-press); }
+.adwaita .notice .notice-close:active { background: light-dark(rgb(0 0 6 / 26%), rgb(255 255 255 / 30%)); }
 .arcadia.adwaita .notice .notice-close svg.k-i { width: 10px; height: 10px; }
 .adwaita[data-side="right"] .notice { transform-origin: 50% 0; }
 @media (prefers-reduced-motion: no-preference) { .adwaita .notice { animation: adwaita-drop 250ms var(--out); } }

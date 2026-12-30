@@ -17,6 +17,7 @@
   /* The groups: the pivot's headings. */
   .groups { gap: 0 24px; margin: 0; }
   .groups .ui-tab { height: 40px; padding: 0; font-size: 28px; line-height: 40px; letter-spacing: -.02em; }
+  .groups .ui-tab:hover:not(.ui-on) { color: color-mix(in srgb, var(--k-fg) 55%, var(--k-muted)); }
   .groups .ui-tab.ui-on { color: var(--k-fg); font-weight: 300; }
   .body { padding: 14px 32px 40px; }
   .grid { gap: 28px 14px; }

@@ -11,9 +11,9 @@ export function installHover(rt: Rt) {
   let lastX = NaN, lastY = NaN; // where the pointer was last, in Margin or out: NaN before its first event
   let dismissed = false;
 
-  function dismiss() {
+  function dismiss(e?: Event) {
     dismissed = true;
-    behaviors.hints.hide?.();
+    behaviors.hints.hide?.(e?.type === 'pointerdown' ? target : null);
     behaviors.menus.stopHover();
   }
   /** `chooses`: whether it may take the command bar's selection: only a pointer known to have moved. */

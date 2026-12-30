@@ -15,7 +15,7 @@
 .teenage-engineering m-page-toolbar .m-tool-url:enabled:hover:not([aria-expanded=true]) { background: var(--glass-2); }
 .teenage-engineering m-page-toolbar .m-tool-url:enabled:active:not([aria-expanded=true]) { background: var(--glass-hover); box-shadow: var(--glass-edge); }
 .teenage-engineering[m-page-toolbar=compact] m-page-toolbar { gap: 1px; padding: 0 3px; }
-.teenage-engineering[m-page-toolbar=compact] m-page-toolbar .m-tool-url { height: 24px; padding: 0 8px; }
+.teenage-engineering[m-page-toolbar=compact] m-page-toolbar .m-tool-url, .teenage-engineering[m-page-toolbar=compact] m-page-toolbar .m-tool-url:enabled:hover:not([aria-expanded=true]) { height: 24px; padding: 0 8px; }
 .teenage-engineering[m-page-toolbar=compact] m-page-toolbar button:not(.m-tool-url) { width: 25px; height: 25px; }
 .teenage-engineering m-page-toolbar .m-tool-stop { position: absolute; }
 .teenage-engineering m-page-toolbar:not([m-loading]) .m-tool-stop, .teenage-engineering m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }

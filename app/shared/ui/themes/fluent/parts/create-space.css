@@ -47,7 +47,8 @@
 .fluent .margin-sidebar .ns-cancel:hover { background: var(--k-field-hover); }
 .fluent .margin-sidebar .ns-create { color: var(--muted); background: var(--k-press); }
 .fluent .margin-sidebar .ns-create.ready { border-color: rgb(255 255 255 / 8%); border-bottom-color: light-dark(rgb(0 0 0 / 40%), rgb(0 0 0 / 14%)); background: var(--accent); color: var(--on-accent); }
-.fluent .margin-sidebar .ns-create.ready:hover { background: color-mix(in srgb, var(--accent) 90%, var(--w-dialog)); }
+.fluent .margin-sidebar .ns-create.ready:hover { background: color-mix(in srgb, var(--accent) 92%, var(--w-dialog)); }
+.fluent .margin-sidebar .ns-create.ready:active { background: color-mix(in srgb, var(--accent) 80%, light-dark(#000000, var(--w-dialog))); }
 .fluent .margin-sidebar :is(.ns-create, .ns-cancel, .ns-chip):focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
 .fluent :is(.margin-sidebar, .lib-card) .ns-emoji::selection { background: transparent; }
 

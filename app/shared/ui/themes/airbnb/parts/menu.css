@@ -15,7 +15,7 @@
 .airbnb .tab-menu .menu-item[data-icon=return] { font-weight: 600; }
 .airbnb .tab-menu .menu-keys { flex: none; margin-left: 16px; color: var(--a-gray); font-size: 13px; }
 .airbnb .tab-menu .menu-item.inert { opacity: .5; }
-.airbnb m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert), .airbnb m-menu .menu-item[aria-expanded=true]:not([m-hover-away]) { background: var(--a-soft); }
+.airbnb m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert), .airbnb m-menu .menu-item[aria-expanded=true]:not([m-hover-away]) { background: var(--k-hover); }
 .airbnb m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--a-fill); }
 .airbnb m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: var(--a-fill-over); }
 .airbnb .tab-menu .menu-item.danger, .airbnb .tab-menu .menu-item.danger .menu-icon { color: var(--a-error); }

@@ -28,7 +28,7 @@
   .more .ui-button:enabled:hover { background: var(--k-select); }
   nav { gap: 2px; padding: 6px; border: 0; border-radius: 12px; background: var(--k-surface); box-shadow: var(--float); }
   nav .ui-tool { height: 32px; min-height: 32px; border: 0; border-radius: 6px; color: var(--k-surface-fg); font-size: 14px; font-weight: 400; }
-  nav .ui-tool:hover { background: var(--k-select); }
+  nav .ui-tool:hover:not(.ui-on) { background: var(--k-select); }
   nav .ui-tool.ui-on { background: var(--soft-2); }
   nav .ui-tool[aria-label="Reset view"] { font: 400 13px/20px var(--mono); }
   .swatch { width: 18px; height: 18px; min-height: 18px; margin: 0 5px; border: 0; }

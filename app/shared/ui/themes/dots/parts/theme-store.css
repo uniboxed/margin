@@ -15,7 +15,7 @@
   .b { min-height: 36px; padding: 0 18px; }
   .groups { gap: 6px; margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; }
   .groups .ui-tab { height: 36px; padding: 0 16px; border-radius: 18px; background: var(--card); box-shadow: var(--line); }
-  .groups .ui-tab:hover { background: var(--k-field-hover); }
+  .groups .ui-tab:hover:not(.ui-on) { background: var(--k-field-hover); }
   .groups .ui-tab.ui-on { background: var(--turned); color: var(--on-turned); box-shadow: none; }
   .body { padding: 12px 28px 40px; }
   .grid { gap: 22px 14px; }

@@ -12,8 +12,8 @@
   .crumb { height: 26px; margin: 0; padding: 0 10px 0 6px; color: var(--o-fg); }
   .crumb:hover { background: var(--o-hover); }
   .pick { height: 26px; background: none; }
+  .pick:hover { background: var(--o-hover); filter: none; }
   .pick i { padding: 0; margin: 0 6px 0 0; color: var(--o-muted); }
-  .pick .ui-select { height: 26px; padding: 0 26px 0 9px; }
   .pick > svg { right: 7px; }
   .find > svg { left: 8px; z-index: 1; color: var(--o-muted); opacity: 1; }
   .find .ui-field { height: 26px; padding: 0 9px 0 30px; }

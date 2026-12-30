@@ -9,7 +9,10 @@
   .crumb:hover { background: var(--c-hover); }
   .crumb:active { background: var(--c-press); }
   .pick { height: 40px; background: none; }
-  .pick .ui-select { height: 40px; }
+  .pick:hover { background: var(--c-hover); filter: none; }
+  /* (The ring round all of the field: its list is narrower.) */
+  .pick:has(select:focus-visible) { box-shadow: inset 0 0 0 2px var(--c-focus); }
+  .pick select:focus-visible { outline: none; }
   .find .ui-field { height: 40px; padding: 0 16px 0 44px; background: var(--c-layer); }
   .find .ui-field:hover { background: var(--c-hover); }
   .find > svg { left: 16px; z-index: 1; color: var(--c-text2); opacity: 1; }

@@ -11,8 +11,10 @@
   article textarea { font: 400 15px/20px var(--k-font); }
   .ui-foot { gap: 4px; padding: 6px; border-radius: 0; background: var(--k-surface); box-shadow: var(--box), var(--lift); }
   .ui-foot button { min-height: 28px; font: 400 15px/20px var(--k-font); }
-  .ui-tool:enabled:hover { background: var(--k-select); }
+  .ui-tool:enabled:hover:not(.ui-on) { background: var(--k-select); }
   .swatch, .swatch i, .swatch span { border-radius: 0; }
+  .swatch:hover { transform: none; }
+  .swatch:hover:not([aria-pressed="true"]) { box-shadow: inset 0 0 0 3px rgb(255 255 255 / 45%); }
   small, output { font: 400 15px/18px var(--k-font); opacity: 1; }
   .more summary { width: 28px; height: 28px; border-radius: 0; }
   .more > div { border: 0; border-radius: 0; box-shadow: var(--box), var(--lift); }

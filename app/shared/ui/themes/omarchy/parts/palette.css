@@ -31,7 +31,7 @@
 :where(.omarchy) .palette .result-section::after { content: ""; flex: 1; min-width: 20px; height: 1px; background: var(--o-hair); }
 /* The pointer and the keys choose the same one row. */
 :where(.omarchy) .palette .result[aria-selected="true"] { background: var(--o-hover); color: var(--o-ink); }
-:where(.omarchy) .palette .result[aria-disabled="true"]:hover { background: var(--o-fill); }
+:where(.omarchy) .palette .result[aria-disabled="true"]:not([aria-selected="true"]):hover { background: var(--o-fill); }
 :where(.omarchy) .palette .result.empty { padding: 0 10px; color: var(--o-muted); }
 :where(.omarchy) .palette .result.disabled > * { opacity: 0.42; }
 :where(.omarchy) .palette .avatar { flex: none; width: 20px; height: 20px; }

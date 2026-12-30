@@ -3,7 +3,7 @@
   .ui-bar { padding: 8px 12px 8px 20px; }
   .ui-row { border-radius: 12px; }
   .ui-row b { border-radius: 10px; background: var(--a-fill); color: var(--a-ink); }
-  .ui-row:hover { background: var(--a-soft); }
+  .ui-row:hover { background: var(--k-hover); }
   /* Keep the ring inside the list and Show in Finder above the focused row. */
   .ui-list .ui-row:focus-visible { outline-offset: -2px; z-index: auto; }
   .ui-list .ui-row:is(:focus-visible, :hover) small { color: color-mix(in srgb, var(--a-ink) 20%, var(--a-gray)); }
@@ -21,7 +21,7 @@
   .docked .ui-foot { gap: 8px; padding: 9px 8px; border-top: 0; }
   .docked .ui-button { min-height: 32px; padding: 0 14px; border-radius: 16px; font-size: 13px; }
   .docked .ui-foot .ui-tab { border-radius: 16px; background: none; box-shadow: inset 0 0 0 1px var(--a-line); color: var(--a-ink); }
-  .docked .ui-foot .ui-tab:hover { background: none; box-shadow: inset 0 0 0 1px var(--a-ink); }
+  .docked .ui-foot .ui-tab:hover:not(.ui-on) { background: none; box-shadow: inset 0 0 0 1px var(--a-ink); }
   .docked .ui-foot .ui-tab.ui-on { border-radius: 16px; background: var(--a-black); box-shadow: none; color: var(--a-on-black); }
   .docked .empty::before { content: ""; display: block; flex: none; width: 120px; height: 120px; margin: 0 0 14px; background: var(--pic-empty, none) 50% / contain no-repeat; }
   /* (With something to press under it, a smaller one: the rail over it leaves less room here.) */

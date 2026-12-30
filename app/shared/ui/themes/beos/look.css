@@ -14,7 +14,7 @@
   --b-panel: light-dark(#d8d8d8, #2b2b2b); --b-hi: light-dark(#efefef, #4a4a4a); --b-shine: light-dark(#ffffff, #6c6c6c);
   --b-l1: light-dark(#b8b8b8, #1b1b1b); --b-l2: light-dark(#989898, #121212); --b-l3: light-dark(#888888, #141414); --b-l4: light-dark(#606060, #050505);
   --b-ink: light-dark(#000000, #fdfdfd); --b-dim: light-dark(#4a4a4a, #c0c0c0); --b-off: light-dark(#808080, #8c8c8c);
-  --b-face: light-dark(#e8e8e8, #3a3a3a); --b-low: light-dark(#d8d8d8, #2c2c2c); --b-sunk: light-dark(#b8b8b8, #1d1d1d);
+  --b-face: light-dark(#e8e8e8, #3a3a3a); --b-lit: light-dark(#f9f9f9, #505050); --b-low: light-dark(#d8d8d8, #2c2c2c); --b-sunk: light-dark(#b8b8b8, #1d1d1d);
   --b-menu: light-dark(#d8d8d8, #1c1c1c); --b-sel: light-dark(#989898, #5a5a5a); --b-sel-ink: light-dark(#000000, #ffffff);
   --b-doc: light-dark(#ffffff, #101010); --b-doc-ink: light-dark(#000000, #eaeaea); --b-doc-dim: light-dark(#505050, #ababab);
   --b-list: light-dark(#bebebe, #5a5a5a); --b-head: light-dark(#dcdcdc, #343434); --b-trough: light-dark(#c8c8c8, #1a1a1a);
@@ -29,7 +29,7 @@
   --b-x-line: light-dark(#b78200, #a87700); --b-x-lit: light-dark(#ffff3f, #fff27a); --b-x-a: #fff36a; --b-x-b: #ffcb00; --b-x-c: light-dark(#e6ae00, #e0a800); --b-x-deep: #8a5f00;
   --b-idle: light-dark(#e8e8e8, #454545); --b-idle-hi: light-dark(#ffffff, #6a6a6a); --b-idle-lo: light-dark(#989898, #1c1c1c); --b-idle-ink: light-dark(#505050, #dcdcdc);
   --b-i-line: light-dark(#a0a0a0, #242424); --b-i-lit: light-dark(#ffffff, #747474); --b-i-b: light-dark(#e8e8e8, #525252); --b-i-c: light-dark(#d3d3d3, #404040);
-  /* A window's frame, from outside in; a button; what's sunk; a field, and one with the keys. */
+  /* A window's frame, from outside in; a button; what's sunk; a field, one with the keys, and one (or a box) under the pointer. */
   --b-frame: inset 1px 1px 0 var(--b-l2), inset -1px -1px 0 var(--b-l4), inset 2px 2px 0 var(--b-shine), inset -2px -2px 0 var(--b-l3), inset 3px 3px 0 var(--b-panel), inset -3px -3px 0 var(--b-panel),
     inset 4px 4px 0 var(--b-l3), inset -4px -4px 0 var(--b-shine), inset 5px 5px 0 var(--b-l2), inset -5px -5px 0 var(--b-l2);
   --b-up: inset 0 0 0 1px var(--b-l4), inset 2px 2px 0 var(--b-face), inset -2px -2px 0 var(--b-l2), inset 4px 4px 0 var(--b-shine), inset -3px -3px 0 var(--b-low);
@@ -37,6 +37,7 @@
   --b-pop: inset 1px 1px 0 var(--b-l2), inset -1px -1px 0 var(--b-l4), inset 2px 2px 0 var(--b-face), inset -2px -2px 0 var(--b-l1);
   --b-well: inset 1px 1px 0 var(--b-l1), inset -1px -1px 0 var(--b-shine), inset 2px 2px 0 var(--b-l4), inset -2px -2px 0 var(--b-panel);
   --b-typed: inset 1px 1px 0 var(--b-l1), inset -1px -1px 0 var(--b-shine), inset 0 0 0 2px var(--b-focus);
+  --b-aimed: inset 1px 1px 0 var(--b-l1), inset -1px -1px 0 var(--b-shine), inset 0 0 0 2px var(--b-ctl);
   --b-row: inset 0 1px 0 var(--b-hi), inset 0 -1px 0 var(--b-l1);
   --b-front: inset 1px 1px 0 var(--b-tab-hi), inset -1px -1px 0 var(--b-tab-lo);
   --b-grip: radial-gradient(circle at 1px 1px, var(--b-l3) 1px, transparent 1.2px) 0 0 / 4px 4px;
@@ -132,15 +133,19 @@
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 76px; height: 24px; padding: 0 14px; border: 0; border-radius: 1px;
   background: var(--b-face); box-shadow: var(--b-up); color: var(--b-ink); font: 400 12px/22px var(--k-font); white-space: nowrap; outline: none;
 }
-.beos .b-btn:active:not(:disabled) { background: var(--b-l2); box-shadow: var(--b-down); }
+/* (Be's buttons had nothing for the pointer: here their face gets lighter.) */
+.beos .b-btn:where(:not(:disabled, [aria-disabled="true"], .active)):hover { background: var(--b-lit); }
+.beos .b-btn:is(:active, [aria-expanded="true"]):not(:disabled):where(:not([aria-disabled="true"])) { background: var(--b-l2); box-shadow: var(--b-down); }
 .beos .b-btn:disabled { color: var(--b-off); }
 /* The one Return presses: a ring round it. */
 .beos .b-btn.def { margin: 4px; }
 .beos .b-btn.def::after { content: ""; position: absolute; inset: -4px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--b-l4), inset 2px 2px 0 var(--b-l1), inset -2px -2px 0 var(--b-l1); pointer-events: none; }
 .beos .b-btn:focus-visible { outline: 2px solid var(--b-focus); outline-offset: -5px; }
 .beos .b-pop { display: inline-flex; align-items: center; gap: 8px; height: 22px; padding: 0 7px 0 8px; border: 0; border-radius: 0; background: var(--b-panel); box-shadow: var(--b-pop); color: var(--b-ink); font: 400 12px/20px var(--k-font); white-space: nowrap; }
+.beos button.b-pop:is(:active, [aria-expanded="true"]) { background: var(--b-l2); box-shadow: var(--b-down); }
 .beos .b-pop::after { content: ""; flex: none; border: 3.5px solid transparent; border-top: 4px solid var(--b-ink); border-bottom: 0; }
 .beos .b-field { height: 22px; padding: 0 7px; border: 0; border-radius: 0; background: var(--b-doc); box-shadow: var(--b-well); color: var(--b-doc-ink); font: 400 13px/20px var(--k-font); outline: none; }
+.beos .b-field:hover { box-shadow: var(--b-aimed); }
 .beos .b-field:focus, .beos .b-field:focus-within { box-shadow: var(--b-typed); }
 /* A label's colon, drawn: the words are Margin's. */
 .beos .b-lb::after { content: ""; display: inline-block; width: 2px; height: 6px; margin-left: 2px; background: linear-gradient(currentColor, currentColor) 0 0 / 1.5px 1.5px no-repeat, linear-gradient(currentColor, currentColor) 0 100% / 1.5px 1.5px no-repeat; }
@@ -185,6 +190,7 @@
   option { background: var(--b-doc); color: var(--b-doc-ink); }
   input { border-radius: 0; }
   input[type="checkbox"] { appearance: none; flex: none; width: 15px; height: 15px; margin: 0; padding: 0; border-radius: 0; background: var(--b-doc); box-shadow: inset 1px 1px 0 var(--b-l1), inset -1px -1px 0 var(--b-shine), inset 2px 2px 0 var(--b-ctl), inset -2px -2px 0 var(--b-panel); }
+  :hover > input[type="checkbox"]:enabled:where(:not(:focus-visible)) { outline: 0; box-shadow: var(--b-aimed); }
   input[type="checkbox"]:checked { background: var(--b-cross), var(--b-doc); }
   input[type="checkbox"]::after { content: none; }
   input[type="range"] { appearance: none; height: 24px; background: linear-gradient(#505050, #505050) 0 50% / 100% 4px no-repeat, linear-gradient(#000, #000) 0 50% / 100% 6px no-repeat; }
@@ -207,13 +213,19 @@
   .ui-heading { opacity: 1; font: 700 12px/16px var(--k-font); }
   .ui-button, .ui-tool, .ui-tab { border: 0; border-radius: 1px; background: var(--b-face); box-shadow: var(--b-up); color: var(--b-ink); font: 400 12px/16px var(--k-font); }
   .ui-button { min-height: 24px; padding: 0 12px; }
+  /* (Its own answer, without the shade Margin gives a control that has none.) */
+  :is(button, select, summary):hover { filter: none; }
+  .ui-button:where(:not(:disabled, :active, .ui-on, [aria-expanded="true"])):hover, .ui-tool:where(:not(:disabled, :active, .ui-on)):hover, .ui-tab:where(:not(:active, .ui-on)):hover { background: var(--b-lit); }
   .ui-button:enabled:active, .ui-tool:enabled:active, .ui-tab:active, .ui-tab.ui-on, .ui-button[aria-pressed="true"], .ui-button[aria-expanded="true"] { background: var(--b-l2); box-shadow: var(--b-down); transform: none; }
   .ui-main { outline: 1px solid var(--b-l4); outline-offset: 2px; }
   .ui-danger { color: var(--b-bad); }
   .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-close:focus-visible, .ui-row:focus-visible { outline: 2px solid var(--b-focus); outline-offset: -2px; }
   .ui-button:disabled, .ui-tool:disabled { opacity: 1; color: var(--b-off); }
+  :is(.ui-button, .ui-tool):disabled svg { opacity: .4; filter: grayscale(1); }
   .ui-link { background: none; box-shadow: none; color: light-dark(#0000c8, #a9c4ff); text-decoration: underline; }
+  .ui-link:hover { background: none; color: light-dark(#00006a, #dfe8ff); text-decoration-thickness: 2px; }
   .ui-field { height: 24px; min-height: 24px; padding: 0 7px; border: 0; background: var(--b-doc); box-shadow: var(--b-well); color: var(--b-doc-ink); font: 400 12px/16px var(--k-font); }
+  .ui-field:hover { box-shadow: var(--b-aimed); }
   .ui-field:focus-visible { outline: 0; box-shadow: var(--b-typed); }
   .ui-field::placeholder { opacity: 1; color: var(--b-doc-dim); }
   .ui-note { opacity: 1; color: var(--b-dim); }

@@ -13,7 +13,8 @@
 // keys go back to where they were). A press
 // anywhere else, the window losing focus, or the row going away closes it. Its row keeps the look it has under the
 // pointer until then (`m-menu-row`): whose menu it is stays in sight.
-// An item that asks first (Clear Archive) says "Really delete?" on its first press.
+// The button that opened it keeps that look too, and `aria-expanded`; pressed again, it closes the menu. So does the button
+// of the Library, of its filter and of Ask, open. An item that asks first (Clear Archive) says "Really delete?" on its first press.
 import { prepareControlRules } from '../control-rules.ts';
 import { HOVER_ATTR, hoverSelector, MENU_ROW_ATTR } from '../hover-marks.ts';
 import type { Rt } from '../runtime.ts';
@@ -39,6 +40,8 @@ export function installMenus(rt: Rt) {
   let before: HTMLElement | null = null; // what had the keys as the menu opened, and whether it gets them back
   let back = false;
   let rows: Element[] = []; // the open menu's row (a split's part: its row too)
+  let from: { el: Element, again: () => Element | null } | null = null; // the button that opened it, and it drawn anew (a right-click: none)
+  let said = new Map<Element, string | null>(); // the buttons told they're open (`aria-expanded`), and what they said before
   let typed = '', typedAt = 0; // the letters typed at the items, and when the last one was
 
   const slot = () => ((view.rootElement()?.querySelector('m-menu') ?? null) as HTMLElement | null);
@@ -83,13 +86,58 @@ export function installMenus(rt: Rt) {
     for (const el of rows) {
       if (next.includes(el)) continue;
       el.removeAttribute(MENU_ROW_ATTR);
-      if (rt.host.windowHover && !rt.behaviors.hover.on(el)) el.removeAttribute(HOVER_ATTR);
+      // (Another window in front: the app's own marks stay on what the pointer is still on, down to its drawing.)
+      if (rt.host.windowHover && !rt.behaviors.hover.on(el) && !el.querySelector(`[${HOVER_ATTR}]`)) el.removeAttribute(HOVER_ATTR);
     }
     rows = next;
     for (const el of rows) {
       el.setAttribute(MENU_ROW_ATTR, '');
       if (rt.host.windowHover) el.setAttribute(HOVER_ATTR, '');
     }
+  }
+
+  // The button that opened the menu, wherever it's drawn now, and whether `target` is on it. (Two buttons of a theme can
+  // open the same menu: only the one pressed is it.)
+  const buttonsOf = (name: string, arg: unknown) => view.actionElements(name).filter((b) => view.actionOf(b)?.arg === arg);
+  function openedBy(button: Element, again?: () => Element | null) {
+    const hit = view.actionOf(button), nth = hit ? buttonsOf(hit.name, hit.arg).indexOf(button as HTMLElement) : -1;
+    return { el: button, again: again ?? (() => (hit && nth >= 0 ? buttonsOf(hit.name, hit.arg)[nth] ?? null : null)) };
+  }
+  function fromNow() {
+    if (!from) return null;
+    if (from.el.isConnected) return from.el;
+    const el = from.again();
+    if (el) from.el = el;
+    return el;
+  }
+  const isFrom = (target: EventTarget | null) => !!fromNow()?.contains(target as Node);
+  // Each says it's open to a screen reader too, and what it said before once it isn't. (One a theme already tells: left to it.)
+  function say(open: Element[]) {
+    for (const [el, was] of said) {
+      if (open.includes(el)) continue;
+      if (el.getAttribute('aria-expanded') === 'true') { if (was == null) el.removeAttribute('aria-expanded'); else el.setAttribute('aria-expanded', was); }
+      said.delete(el);
+    }
+    for (const el of open) {
+      if (el.getAttribute('aria-expanded') === 'true') continue;
+      if (!said.has(el)) said.set(el, el.getAttribute('aria-expanded'));
+      el.setAttribute('aria-expanded', 'true');
+    }
+  }
+  // What's open from a button besides a menu: its button keeps its look too.
+  function openFrom(vm: ViewModel): Element[] {
+    const library = rt.ui.library?.open ? rt.ui.library : null;
+    return [...(library ? view.actionElements('library.open') : []), ...(library?.filtering ? view.actionElements('library.filter').filter((b) => view.actionOf(b)?.arg === 'toggle') : []),
+      ...(vm.ask?.open ? view.actionElements('ask.toggle') : [])];
+  }
+  // (With what it stands in: a button some themes show only while the pointer is on its row or title stays in sight.)
+  const withRow = (el: Element | null) => (el ? [el, el.parentElement].filter((e): e is Element => !!e) : []);
+  let menuRows: Element[] = [];
+  function mark(vm: ViewModel | null) {
+    const button = vm?.menu ? fromNow() : null, open = vm ? openFrom(vm) : [];
+    const next = [...menuRows.filter((e) => e.isConnected), ...withRow(button), ...open];
+    if (next.length || rows.length) markRows([...new Set(next)]);
+    if (button || open.length || said.size) say([...(button ? [button] : []), ...open]);
   }
 
   // The theme's way of drawing "+" (`--m-add-menu` on its root: `arc`, Arc's popover and items; M2.10).
@@ -99,15 +147,17 @@ export function installMenus(rt: Rt) {
     const look = root ? (rt.win as Window).getComputedStyle(root).getPropertyValue('--m-add-menu').trim() : '';
     return look === 'arc' ? 'arc' : null;
   };
-  function show({ row, ...target }: { kind: any; id?: any; profile?: string | null; row?: Element }, point: { x: number; y: number; }, { above = false } = {}) {
+  function show({ row, ...target }: { kind: any; id?: any; profile?: string | null; row?: Element }, point: { x: number; y: number; }, { above = false, button = null, again }: { above?: boolean, button?: Element | null, again?: () => Element | null } = {}) {
     stopHover();
-    if (compact && target.kind === 'add' && rt.ui.menu?.kind === 'add') { close(); return true; }
+    // (Its button pressed again closes it.)
+    if (open() && (button && from ? isFrom(button) : compact && target.kind === 'add' && rt.ui.menu?.kind === 'add')) { close(); return true; }
     const selection = rt.behaviors.selection.menuFor(target.kind, target.id);
     // (A favorite's tile shows no name in most themes: nothing to rename there.)
     const named = target.kind === 'favorite' || target.kind === 'tab' ? rt.behaviors.rename.shown(target.kind, target.id) : undefined;
     if (!open()) [before, back, typed] = [focusToReturn(container.activeElement), false, ''];
     const creates = view.reads('newSpace') || undefined;
-    markRows(row ? [row, view.behaviorAt(row, 'm-drag')?.el].filter((el, i, all): el is NonNullable<typeof el> => !!el && all.indexOf(el) === i) : []);
+    from = button ? openedBy(button, again) : null;
+    markRows(menuRows = row ? [row, view.behaviorAt(row, 'm-drag')?.el].filter((el, i, all): el is NonNullable<typeof el> => !!el && all.indexOf(el) === i) : withRow(button));
     rt.setUi({ menu: { ...target, kind: target.kind, named, creates, id: target.id ?? null, x: point.x, y: point.y, above, confirming: null, look: lookOf(target.kind), selection } });
     if (!rt.vm?.menu) { rt.setUi({ menu: null }); return false; }
     return true;
@@ -251,7 +301,8 @@ export function installMenus(rt: Rt) {
     if (!open()) return;
     stopHover();
     if (slot()?.contains(e.target as Node)) return;
-    if (compact && rt.ui.menu?.kind === 'add') {
+    if (isFrom(e.target)) return; // (its button: the click closes it)
+    if (compact && !from && rt.ui.menu?.kind === 'add') {
       const hit = view.actionAt(e.target);
       if (hit?.name === 'menu.open' && hit.arg === 'add') return;
     }
@@ -263,10 +314,10 @@ export function installMenus(rt: Rt) {
   rt.listen(rt.win, 'blur', () => close());
 
   return {
-    open: (target: { kind: string, id?: any, profile?: string | null }, point: { x: number, y: number }, options: { above?: boolean }) => show(target, point, options),
+    open: (target: { kind: string, id?: any, profile?: string | null }, point: { x: number, y: number }, options: { above?: boolean, button?: Element | null, again?: () => Element | null }) => show(target, point, options),
     close, showAt,
     /** The row whose menu is open. */
-    row: () => (open() ? rows[0] ?? null : null),
+    row: () => (open() ? menuRows[0] ?? null : null),
     pointAt, stopHover,
     /** An item chosen: its action, checked; one that asks first, asked. */
     run(itemId: string) {
@@ -314,7 +365,9 @@ export function installMenus(rt: Rt) {
         before = null;
         if (back && had?.isConnected && (!now || now === rt.doc.body || now.localName === 'm-menu')) had.focus({ preventScroll: true });
         back = false;
-        markRows([]);
+        from = null;
+        menuRows = [];
+        mark(vm);
         stopHover();
         keyboardMenu?.removeAttribute('m-keyboard');
         keyboardMenu = null;
@@ -329,6 +382,7 @@ export function installMenus(rt: Rt) {
         slot()?.focus({ preventScroll: true });
         return;
       }
+      mark(vm);
       const s = slot();
       if (!s?.firstElementChild) return;
       if (!compact && vm.menu.kind === 'profile') {
@@ -377,8 +431,15 @@ export function installMenus(rt: Rt) {
       placed = key;
       const win = rt.win;
       const y0 = rt.ui.menu?.above ? vm.menu.y * k - h - (creation ? 16 : 6) : vm.menu.y * k + (creation ? 16 : 0);
-      const x = Math.max(4, Math.min(vm.menu.x * k + (creation ? 32 - w : 0), win.innerWidth * k - w - 4));
-      const y = Math.max(4, Math.min(y0, win.innerHeight * k - h - 4));
+      const wide = win.innerWidth * k, low = win.innerHeight * k - h - 4;
+      let x = Math.max(4, Math.min(vm.menu.x * k + (creation ? 32 - w : 0), wide - w - 4)), y = Math.max(4, Math.min(y0, low));
+      // (Never on its button, whose second press closes it: no room on the one side, it's on the other, or beside it.)
+      const at = fromNow()?.getBoundingClientRect();
+      if (at && y < at.bottom * k && y + h > at.top * k && x < at.right * k && x + w > at.left * k) {
+        const sides = [at.top * k - h - 4, at.bottom * k + 4], to = (rt.ui.menu?.above ? sides : sides.reverse()).find((v) => v >= 4 && v <= low);
+        const beside = [at.right * k + 4, at.left * k - w - 4].find((v) => v >= 4 && v <= wide - w - 4);
+        if (to != null) y = to; else if (beside != null) x = beside;
+      }
       s.style.setProperty('--m-menu-x', `${Math.round(x)}px`);
       s.style.setProperty('--m-menu-y', `${Math.round(y)}px`);
       if (child) {

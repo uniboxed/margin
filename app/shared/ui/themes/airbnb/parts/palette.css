@@ -27,7 +27,7 @@
 .airbnb .palette .result-section { padding: 14px 12px 6px; overflow: hidden; color: var(--a-ink); font-size: 12px; font-weight: 500; line-height: 1.333; white-space: nowrap; text-overflow: ellipsis; }
 .airbnb .palette .result-section:first-child { padding-top: 4px; }
 .airbnb .palette .result { position: relative; display: flex; align-items: center; gap: 14px; box-sizing: border-box; height: 60px; padding: 0 14px 0 8px; border-radius: 14px; font-size: 15px; font-weight: 500; }
-.airbnb .palette .result[aria-selected="true"] { background: var(--a-soft); }
+.airbnb .palette .result[aria-selected="true"] { background: var(--k-hover); }
 .airbnb .palette .result[aria-disabled="true"] > * { opacity: .5; }
 .airbnb .palette .result.empty { justify-content: center; height: 88px; color: var(--a-gray); }
 .airbnb .palette .result svg { pointer-events: none; }

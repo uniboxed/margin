@@ -12,6 +12,9 @@
   .pick { height: 32px; padding: 0; }
   .pick i { margin: 0; padding: 0 0 0 11px; color: inherit; }
   .pick select { padding: 0 26px 0 9px; font-weight: 600; }
+  /* (The ring round all of the field, not through its "for".) */
+  .pick:has(select:focus-visible) { outline: 2px solid var(--t-out); outline-offset: 2px; }
+  .pick select:focus-visible { outline: none; }
   .pick > svg { right: 8px; opacity: 1; }
   .t-head .pick, .t-head .find .ui-field { background: var(--t-sign-2); color: #ffffff; }
   .t-head .pick:hover, .t-head .find .ui-field:hover { background: #3b424b; }

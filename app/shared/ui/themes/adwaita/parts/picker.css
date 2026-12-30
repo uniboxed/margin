@@ -20,10 +20,10 @@
 .adwaita .ap-field [m-picker-empty] { inset: auto; left: 50%; top: 50%; max-width: 240px; padding: 6px 12px; border-radius: 9px; background: var(--osd); color: #ffffff; font-size: 13px; line-height: 18px; white-space: nowrap; transform: translate(-50%, -50%); }
 .adwaita .ap-presets { display: flex; align-items: center; justify-content: space-between; }
 .adwaita .adw-picker .ap-round { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; }
-.adwaita .adw-picker .ap-round:hover { background: var(--k-hover); }
+.adwaita .adw-picker .ap-round:where(:not(:disabled)):hover { background: var(--k-hover); }
 .adwaita .adw-picker .ap-round.filled { background: var(--k-field); }
-.adwaita .adw-picker .ap-round.filled:hover { background: var(--k-field-hover); }
-.adwaita .adw-picker .ap-round:active { background: var(--k-press); }
+.adwaita .adw-picker .ap-round.filled:where(:not(:disabled)):hover { background: var(--k-field-hover); }
+.adwaita .adw-picker .ap-round:where(:not(:disabled)):active { background: var(--k-press); }
 .adwaita .adw-picker button:disabled { opacity: .4; }
 .adwaita .adw-picker .ap-swatch { position: relative; width: 24px; height: 24px; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 6 / 14%), rgb(255 255 255 / 16%)); }
 .adwaita .adw-picker .ap-swatch:hover { box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 6 / 14%), rgb(255 255 255 / 16%)), 0 0 0 3px var(--k-field); }
@@ -42,7 +42,8 @@
 .adwaita .adw-picker .ap-btn:hover { background: var(--k-field-hover); }
 .adwaita .adw-picker .ap-btn:active { background: light-dark(rgb(0 0 6 / 26%), rgb(255 255 255 / 30%)); }
 .adwaita .adw-picker .ap-btn.suggested { flex: 1; background: var(--fill); color: #ffffff; }
-.adwaita .adw-picker .ap-btn.suggested:hover { background: color-mix(in srgb, #ffffff 8%, var(--fill)); }
+.adwaita .adw-picker .ap-btn.suggested:hover { background: color-mix(in srgb, #000006 8%, var(--fill)); }
+.adwaita .adw-picker .ap-btn.suggested:active { background: color-mix(in srgb, #000006 20%, var(--fill)); }
 .adwaita .adw-picker footer { display: flex; gap: 12px; }
 .adwaita .adw-picker footer .ap-btn { flex: 1 1 0; padding: 0 4px; }
 .adwaita .adw-picker m-picker-slider { flex: 1 1 60px; min-width: 60px; height: 24px; color: var(--fill); }

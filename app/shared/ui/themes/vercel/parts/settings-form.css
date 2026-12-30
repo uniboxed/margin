@@ -36,6 +36,8 @@
 .vercel .settings-form input.toggle { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 28px; height: 14px; margin: 0; padding: 0; border-radius: 7px; background: light-dark(#dcdcdc, #3a3a3a); box-shadow: none; cursor: default; }
 .vercel .settings-form input.toggle::before { content: ""; position: absolute; top: 1px; left: 1px; width: 12px; height: 12px; border-radius: 50%; background: #ffffff; }
 .vercel .settings-form input.toggle:checked { background: var(--main); }
+.vercel .settings-form label.setting:hover input.toggle:not(:disabled) { background: light-dark(#c9c9c9, #4a4a4a); }
+.vercel .settings-form label.setting:hover input.toggle:checked:not(:disabled) { background: var(--main-hover); }
 .vercel .settings-form input.toggle:checked::before { background: var(--on-main); transform: translateX(14px); }
 .vercel .settings-form input.toggle:focus-visible { box-shadow: 0 0 0 2px var(--k-page-card), 0 0 0 4px var(--ring); }
 .arcadia.vercel .setting-button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }

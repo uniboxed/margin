@@ -22,7 +22,8 @@
 .adwaita :is(.margin-sidebar, .lib-card) .editor .actions button { flex: 1 1 auto; height: 34px; padding: 0 9px; border-radius: 9px; background: var(--k-field); font-size: 14px; font-weight: 700; }
 .adwaita :is(.margin-sidebar, .lib-card) .editor .actions button:hover { background: var(--k-field-hover); }
 .adwaita :is(.margin-sidebar, .lib-card) .editor .actions .primary { background: var(--fill); color: #ffffff; }
-.adwaita :is(.margin-sidebar, .lib-card) .editor .actions .primary:hover { background: color-mix(in srgb, #ffffff 8%, var(--fill)); }
+.adwaita :is(.margin-sidebar, .lib-card) .editor .actions .primary:hover { background: color-mix(in srgb, #000006 8%, var(--fill)); }
+.adwaita :is(.margin-sidebar, .lib-card) .editor .actions .primary:active { background: color-mix(in srgb, #000006 20%, var(--fill)); }
 .adwaita :is(.margin-sidebar, .lib-card) .editor .actions .delete { background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); }
 .adwaita :is(.margin-sidebar, .lib-card) .editor .actions .delete:is(:hover, .confirming) { background: color-mix(in srgb, var(--danger) 14%, transparent); }
 .adwaita :is(.margin-sidebar, .lib-card) .editor .actions .delete:disabled { opacity: .4; }

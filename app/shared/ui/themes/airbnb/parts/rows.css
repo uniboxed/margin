@@ -151,7 +151,7 @@
 .airbnb .scroll-jump.up { top: 4px; }
 .airbnb .scroll-jump.down { bottom: 4px; }
 .airbnb .margin-sidebar .scroll-jump svg.k-i { position: relative; z-index: 1; width: 16px; height: 16px; pointer-events: none; }
-.airbnb .margin-sidebar .scroll-jump:hover::after { background: var(--a-soft); }
+.airbnb .margin-sidebar .scroll-jump:hover::after { background: var(--k-hover); }
 .airbnb .margin-sidebar .scroll-jump:active { transform: scale(.94); }
 .airbnb .margin-sidebar .scroll-jump:focus-visible { outline: none; }
 .airbnb .margin-sidebar .scroll-jump:focus-visible::after { outline: 2px solid var(--a-ring); outline-offset: 2px; }

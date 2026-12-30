@@ -18,6 +18,7 @@
 .aero .strip .address-bar:is(:hover, :focus-within) .address-tools { opacity: 1; visibility: visible; }
 .aero .strip .address-tool { position: relative; display: grid; place-items: center; width: 26px; height: 24px; padding: 0; border-radius: 2px; color: light-dark(#2a5487, #a9d1f7); }
 .aero .strip .address-tool svg { width: 15px; height: 15px; pointer-events: none; }
+.arcadia.aero m-site-tools button { border-radius: 2px; }
 .aero .strip .address-tool:is(:hover, :focus-visible), .arcadia.aero m-site-tools button:is(:hover, [aria-expanded=true], [aria-busy=true]) { background: var(--w-btn-hov); box-shadow: var(--w-tool-edge); }
 .aero .strip .address-tool:active, .arcadia.aero m-site-tools button:active { background: var(--w-btn-down); }
 .arcadia.aero[m-site-tools] .strip .address-bar .address { padding-right: calc(var(--tools-width) + 6px); }

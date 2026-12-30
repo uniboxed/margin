@@ -9,10 +9,12 @@
 /* The box with its minus, or its plus: 9 points, and all of the line's room to press. */
 .gray .title-chevron { position: absolute; left: 0; top: 0; width: 21px; height: 100%; padding: 0; border-radius: 0; background: linear-gradient(var(--words), var(--words)) 8px 50% / 5px 1px no-repeat, linear-gradient(var(--list), var(--list)) 7px 50% / 7px 7px no-repeat, linear-gradient(var(--twig), var(--twig)) 6px 50% / 9px 9px no-repeat; }
 .gray .title-chevron[aria-expanded="false"] { background: linear-gradient(var(--words), var(--words)) 8px 50% / 5px 1px no-repeat, linear-gradient(var(--words), var(--words)) 10px 50% / 1px 5px no-repeat, linear-gradient(var(--list), var(--list)) 7px 50% / 7px 7px no-repeat, linear-gradient(var(--twig), var(--twig)) 6px 50% / 9px 9px no-repeat; }
+.gray .title-chevron:hover { filter: brightness(.86); }
 .gray .title-chevron:focus-visible { outline: 1px dotted var(--words); outline-offset: -5px; }
 .gray .title-more { visibility: hidden; flex: none; display: grid; place-items: center; width: 24px; height: 20px; margin-left: auto; padding: 0; border-radius: 0; background: var(--face); box-shadow: var(--up); color: var(--words); }
 .arcadia.gray .margin-sidebar .title-more svg.k-i { width: 16px; height: 16px; }
-.gray .title-more:active { box-shadow: var(--pressed); }
+.gray .title-more:hover { background: var(--lit); }
+.gray .title-more:is(:active, [aria-expanded="true"]) { box-shadow: var(--pressed); }
 .gray .space-title:hover > .title-more, .gray .title-more:focus-visible { visibility: visible; }
 .gray .title-more:focus-visible { outline: 1px dotted var(--words); outline-offset: -4px; }
 .gray .margin-sidebar .space-title > .m-renaming[contenteditable] ~ .title-more { visibility: hidden; }

@@ -11,6 +11,7 @@
 .arcadia.aqua .margin-sidebar .mini-btn svg.k-i { width: 12px; height: 12px; opacity: 1; transform: none; }
 .arcadia.aqua .margin-sidebar .mini-play svg.k-i { width: 15px; height: 15px; }
 .aqua .mini-btn:disabled svg { opacity: .32 !important; }
+.aqua .mini-btn:enabled:hover:not(:active) { --gel: var(--gel-lit); filter: brightness(1.05) saturate(1.5); }
 .aqua .mini-btn:enabled:active, .aqua .mini-btn.muted { background: var(--gel-down); }
 .aqua .mini-btn:not(.muted) .k-off, .aqua .mini-btn.muted .k-i:not(.k-off) { display: none; }
 .aqua :is(.mini-btn, .mini-dismiss, .mini-info):focus-visible { outline: 0; box-shadow: var(--glow); }

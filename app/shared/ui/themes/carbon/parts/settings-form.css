@@ -36,6 +36,8 @@
 :where(.carbon) .settings-form input.toggle { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: var(--k-switch); height: var(--k-switch-h); margin: 0; padding: 0; border-radius: 12px; background: var(--k-off); box-shadow: none; cursor: default; }
 :where(.carbon) .settings-form input.toggle::before { content: ""; position: absolute; top: var(--k-knob-in); left: var(--k-knob-in); width: var(--k-knob); height: var(--k-knob-h); border-radius: 50%; background: #ffffff; }
 :where(.carbon) .settings-form input.toggle:checked { background: var(--k-on); }
+:where(.carbon) .settings-form label.setting:hover input.toggle:not(:disabled) { background: light-dark(#7a7a7a, #808080); }
+:where(.carbon) .settings-form label.setting:hover input.toggle:checked:not(:disabled) { background: light-dark(#166f31, #2bb553); }
 :where(.carbon) .settings-form input.toggle:checked::before { transform: translateX(calc(var(--k-switch) - var(--k-knob) - 2 * var(--k-knob-in))); }
 :where(.carbon) .settings-form input.toggle:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 1px; }
 :where(.carbon) .settings-form .setting-button { grid-column: 1 / -1; justify-self: start; box-sizing: border-box; min-width: 160px; max-width: 100%; height: 40px; padding: 0 48px 0 15px; overflow: hidden; border: 1px solid var(--c-link); border-radius: 0; background: none; color: var(--c-link); font: 400 14px/18px var(--k-font); text-align: left; white-space: nowrap; text-overflow: ellipsis; }

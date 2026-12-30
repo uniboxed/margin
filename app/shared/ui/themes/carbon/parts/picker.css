@@ -23,11 +23,12 @@
 :where(.carbon) .c-picker .cp-word { height: 40px; padding: 0 16px; color: var(--c-link); }
 :where(.carbon) .c-picker .cp-cell { flex: none; display: grid; place-items: center; width: 32px; height: 32px; }
 :where(.carbon) .c-picker .cp-colors .cp-cell { width: 40px; height: 40px; }
-:where(.carbon) .c-picker :is(.cp-cell, .cp-word):hover { background: var(--c-hover); }
-:where(.carbon) .c-picker :is(.cp-cell, .cp-word):active { background: var(--c-press); }
+:where(.carbon) .c-picker :is(.cp-cell, .cp-word):where(:enabled):hover { background: var(--c-hover); }
+:where(.carbon) .c-picker :is(.cp-cell, .cp-word):where(:enabled):active { background: var(--c-press); }
 :where(.carbon) .c-picker button:disabled { color: color-mix(in srgb, var(--c-text) 36%, transparent); }
 :where(.carbon) .c-picker .cp-presets { gap: 0; justify-content: space-between; margin-inline: 8px; }
 :where(.carbon) .c-picker .cp-swatch { width: 28px; height: 28px; background: var(--swatch); box-shadow: inset 0 0 0 1px light-dark(rgb(22 22 22 / 24%), rgb(244 244 244 / 24%)); }
+:where(.carbon) .c-picker .cp-swatch:hover { box-shadow: 0 0 0 1px var(--c-strong); }
 :where(.carbon) .c-picker .cp-swatch.on { box-shadow: inset 0 0 0 2px var(--c-layer), 0 0 0 2px var(--c-text); }
 :where(.carbon) .cp-value { flex: none; min-width: 40px; color: var(--c-text); font: 400 12px/16px var(--c-mono); text-align: right; }
 :where(.carbon) .cp-step { flex: none; display: flex; align-items: center; width: 160px; background: light-dark(#ffffff, #393939); box-shadow: inset 0 -1px 0 var(--c-strong); }

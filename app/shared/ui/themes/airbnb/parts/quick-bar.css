@@ -37,7 +37,7 @@ m-quick-bar .airbnb .quick-open kbd { flex: none; margin: 0; font: 600 12px/20px
 .airbnb .quick-find .quick-more svg { transform: scaleY(-1); }
 .airbnb .quick-list { min-height: 0; padding: 8px; overflow-y: auto; }
 .airbnb .quick-list .quick-menu-item { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: 44px; padding: 0 8px; border-radius: 10px; }
-.airbnb .quick-menu-item[m-hover] { background: var(--a-soft); }
+.airbnb .quick-menu-item[m-hover] { background: var(--k-hover); }
 .airbnb .quick-menu-item.chosen { background: var(--a-soft); box-shadow: inset 0 0 0 2px var(--a-black); font-weight: 600; }
 .airbnb .quick-tile { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: color-mix(in srgb, var(--row-color, var(--a-red)) 16%, var(--a-raised)); font-size: 16px; }
 .airbnb .iconless > .quick-tile { width: 14px; height: 14px; margin: 0 8px; border-radius: 50%; background: var(--row-color, var(--a-red)); }

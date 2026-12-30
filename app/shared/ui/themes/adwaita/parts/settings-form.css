@@ -37,14 +37,14 @@
 .adwaita .settings-form textarea { width: 100%; min-height: 78px; padding: 8px 10px; line-height: 20px; resize: vertical; }
 /* The switch: 46 by 26, its knob 20. */
 .adwaita .settings-form input.toggle { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: var(--k-switch); height: var(--k-switch-h); margin: 0; padding: 0; border-radius: 14px; background: light-dark(rgb(0 0 6 / 15%), rgb(255 255 255 / 16%)); cursor: default; }
-.adwaita .settings-form input.toggle:hover { background: light-dark(rgb(0 0 6 / 20%), rgb(255 255 255 / 21%)); }
+.adwaita .settings-form input.toggle:where(:enabled):hover { background: light-dark(rgb(0 0 6 / 20%), rgb(255 255 255 / 21%)); }
 .adwaita .settings-form input.toggle::before { content: ""; position: absolute; top: var(--k-knob-in); left: var(--k-knob-in); width: var(--k-knob); height: var(--k-knob-h); border-radius: 50%; background: light-dark(#ffffff, #d2d2d2); box-shadow: 0 2px 4px rgb(0 0 6 / 20%); }
 .adwaita .settings-form input.toggle:checked { background: var(--fill); }
 .adwaita .settings-form input.toggle:checked::before { background: #ffffff; transform: translateX(20px); }
 .adwaita .settings-form input.toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 .adwaita .setting-button { flex: none; box-sizing: border-box; max-width: 100%; height: 34px; padding: 0 17px; overflow: hidden; border-radius: 9px; background: var(--k-field); color: inherit; font: 700 14px/20px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
-.adwaita .setting-button:hover { background: var(--k-field-hover); }
-.adwaita .setting-button:active { background: light-dark(rgb(0 0 6 / 26%), rgb(255 255 255 / 30%)); }
+.adwaita .setting-button:where(:enabled):hover { background: var(--k-field-hover); }
+.adwaita .setting-button:where(:enabled):active { background: light-dark(rgb(0 0 6 / 26%), rgb(255 255 255 / 30%)); }
 .adwaita .setting-button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .adwaita .setting-button:disabled { opacity: .5; }
 .adwaita .settings-form .help.error { color: var(--danger); }

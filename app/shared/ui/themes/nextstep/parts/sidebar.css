@@ -116,6 +116,7 @@
 
 /* ---- The Dock ---- */
 .nextstep .nx-tile { position: relative; flex: none; display: block; width: 64px; height: var(--k-tile); padding: 0; border: 0; border-radius: 0; background: linear-gradient(135deg, var(--n-tile1), var(--n-tile2)); box-shadow: var(--n-tile); color: var(--n-fg); outline: none; }
+.nextstep button.nx-tile:hover { filter: brightness(1.09); }
 .nextstep button.nx-tile:active { background: #ffffff; }
 .nextstep button.nx-tile:focus-visible::after { content: ""; position: absolute; inset: 2px; box-shadow: inset 0 0 0 2px #ffffff, inset 0 0 0 3px #000000; }
 .nextstep :is(.nx-paper, .nx-cycle)::before { content: ""; position: absolute; left: 8px; top: 7px; width: 50px; height: 50px; background: var(--p-sheet) center / contain no-repeat; }

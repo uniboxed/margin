@@ -12,7 +12,6 @@
 .nextstep .nx-new .nx-wells { flex: none; margin-top: 14px; }
 .nextstep .ns-actions { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-top: 6px; }
 .nextstep .ns-create:not(.ready) { color: var(--n-off); }
-.nextstep .ns-create:not(.ready):hover { background: var(--n-face); }
 .nextstep .ns-cancel:hover { background: var(--n-hot); }
 /* The pull: a tile of the Dock, coming 64 px in as the space goes past the end. */
 .nextstep .margin-sidebar .pull-new { display: none; position: absolute; z-index: 5; inset: 0; overflow: hidden; pointer-events: none; }

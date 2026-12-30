@@ -24,6 +24,7 @@
   .site-tiles .site-pin { font: 700 13px/20px var(--k-font); }
   .site-tiles .site-pin m-ext-icon { width: 18px; height: 18px; }
   .site-tiles [data-tool="pin"] { position: absolute; display: grid; place-items: center; right: 1px; bottom: 1px; width: 13px; height: 13px; min-height: 0; padding: 0; border-radius: 0; background: #ffcb00; box-shadow: inset 0 0 0 1px #8a5f00; color: #000; }
+  .site-tiles [data-tool="pin"]:enabled:hover { background: #ffe680; }
   .site-tiles [data-tool="pin"]::before { content: ""; position: absolute; inset: -4px -1px -1px -4px; }
   .site-tiles [data-tool="pin"] svg { width: 11px; height: 11px; }
   /* All of the browser's extensions: a line each, its pin at the end, pressed in while it's pinned. */
@@ -39,6 +40,9 @@
   .ui-row { flex: none; gap: 9px; width: auto; min-height: 26px; height: 26px; padding: 0 10px; border-radius: 0; background: none; color: var(--b-ink); font: 400 12px/16px var(--k-font); }
   .ui-row:enabled:is(:hover, :focus-visible) { background: var(--b-sel); color: var(--b-sel-ink); outline: 0; }
   .ui-row svg { width: 18px; height: 18px; }
+  /* (The browser's own settings, under the list: a row as the ones over it.) */
+  [data-tool="extensions"] { border-radius: 0; }
+  [data-tool="extensions"]:enabled:is(:hover, :focus-visible) { background: var(--b-sel); color: var(--b-sel-ink); outline: 0; }
   .ui-row[aria-pressed]::after { content: none; }
   :host > .ui-row { margin: 0 5px; }
   :host > .site-actions ~ .ui-row { margin-top: 4px; }

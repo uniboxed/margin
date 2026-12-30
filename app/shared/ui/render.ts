@@ -107,7 +107,7 @@ m-divider[m-tools-over]::before,m-divider[m-tools-over]::after,m-divider[m-tools
 [m-card-moving] m-page>m-page-toolbar{inset:var(--m-tools-inset,0 0 auto);border-radius:var(--m-tools-radius,inherit);border-bottom-left-radius:0;border-bottom-right-radius:0;clip-path:inset(var(--m-tools-cut,0px) 0 0);background-color:var(--m-tools-bg,var(--tool-bg));color:var(--m-tools-fg,var(--tool-fg));transition:none}
 :is(m-page-toolbar,m-site-tools,m-site-panel) button{box-sizing:border-box;display:flex;flex:none;align-items:center;justify-content:center;gap:9px;width:28px;height:28px;padding:0;border:0;border-radius:var(--m-toolbar-radius,7px);background:none;color:inherit;font:inherit;cursor:default;min-width:0}
 :is(m-page-toolbar,m-site-tools,m-site-panel) [hidden]{display:none!important}
-:is(m-page-toolbar,m-site-tools,m-site-panel) button:enabled:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
+:is(m-page-toolbar,m-site-tools,m-site-panel) button:enabled:is(:hover,[aria-expanded=true]){background:color-mix(in srgb,currentColor 10%,transparent)}
 :is(m-page-toolbar,m-site-tools,m-site-panel) button:enabled:is(:active,[aria-busy=true]){background:color-mix(in srgb,currentColor 18%,transparent)}
 :is(m-page-toolbar,m-site-tools,m-site-panel) button:focus-visible{outline:2px solid Highlight;outline-offset:-2px}
 :is(m-page-toolbar,m-site-tools,m-site-panel) svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
@@ -129,6 +129,8 @@ m-site-panel>div>div{display:flex}
 m-site-panel>div>div>button:first-child{flex:1}
 m-site-panel button[data-tool="pin"]{justify-content:center;width:32px;padding:0}
 m-site-panel [data-tool="pin"][aria-pressed=true] svg{fill:currentColor}
+/* (These looks give the pin on a card a ground of their own, which the hover above is under. Darker by its filter, with its mark as clear.) */
+.arcadia:is(.airbnb,.fluent,.linear,.luna,.material,.shadcn,.ubuntu) m-site-panel .site-tiles [data-tool="pin"]:enabled:hover{filter:brightness(.87) contrast(1.15)}
 /* The compact bar (docs/ARC-SIDEBAR.md "The page toolbar"): the address in the middle of the bar, not between its buttons, moved
    only as far as they make it (each side takes the same room, never less than its buttons and a gap); Copy URL hangs off
    the address's left, so it's the address that's centred. */

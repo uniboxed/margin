@@ -4,6 +4,6 @@
   .ui-button:enabled:hover { background: var(--a-black-over); color: var(--a-on-black); }
   .ui-button:focus-visible { outline: 2px solid var(--a-ring); outline-offset: 2px; }
   [m-startup-action="skip"] { margin: 0 -12px 0 2px; padding: 0 12px; background: none; color: var(--a-ink); text-decoration: underline; }
-  [m-startup-action="skip"]:enabled:hover { background: var(--a-soft); color: var(--a-ink); }
+  [m-startup-action="skip"]:enabled:hover { background: var(--k-hover); color: var(--a-ink); }
   .ui-note { color: var(--a-gray); font: 450 16px/24px var(--k-font); opacity: 1; }
 }

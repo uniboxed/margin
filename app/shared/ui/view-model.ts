@@ -76,6 +76,8 @@ export type UiState = {
   palette?: { open?: boolean, query?: string, selected?: number, newTab?: boolean, selectAll?: boolean,
     /** The tab whose address is edited (⌘L, or a click on it): what's chosen goes there in it, not in a new tab. */
     inPlace?: number | string | null,
+    /** What opened it, so its button pressed again closes it: `address`, or the action (a key's: its button's own). */
+    by?: string,
     /** Opened to pick a split's new pane (⌃⇧= with nothing else to split with): what's taken opens beside the page in front. */
     split?: boolean,
     /** The rows down to the chosen one, as they were when it was chosen (shared/search.ts `keptRow`): they stay in their

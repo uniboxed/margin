@@ -61,6 +61,8 @@
 .arcadia.one-ui .margin-sidebar .icon svg.k-i { width: 15px; height: 15px; }
 .one-ui .margin-sidebar :is(.icon, .row-sound):hover { background: var(--k-press); }
 .one-ui .margin-sidebar :is(.icon, .row-sound):active { background: light-dark(rgb(20 24 40 / 18%), rgb(255 255 255 / 24%)); }
+/* (The speaker is dimmed at rest; on its own darker disc it's in full, or it's hard to see.) */
+.one-ui .margin-sidebar .row-sound:hover { --icon-a: 1; }
 .one-ui .margin-sidebar :is(.icon, .row-sound):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .one-ui .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .one-ui .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: visible; }

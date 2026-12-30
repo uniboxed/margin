@@ -13,7 +13,7 @@
 .macintosh .lib-symbol { flex: none; display: block; width: 32px; height: 32px; }
 .macintosh .lib-symbol svg { display: block; }
 .macintosh .lib-label { max-width: 100%; padding: 0 2px; overflow: hidden; font: 300 12px/14px var(--k-font); white-space: nowrap; }
-.macintosh .lib-section:hover:not(.active) .lib-label { background: var(--dotted-i); }
+.macintosh .lib-section:hover:not(.active, :active) .lib-label { background: var(--dotted-i); }
 .macintosh .lib-section:is(.active, :active) :is(.lib-symbol, .lib-label) { background: var(--accent); color: var(--on-accent); }
 .macintosh .lib-section:focus-visible { outline: 0; box-shadow: 0 1px 0 var(--wht), 0 2px 0 var(--blk); }
 @media (prefers-reduced-motion: no-preference) { .macintosh .lib-section.active[m-changed] :is(.lib-symbol, .lib-label) { animation: mac-blink 160ms steps(1); } }

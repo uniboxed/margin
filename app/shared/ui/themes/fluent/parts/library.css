@@ -45,6 +45,7 @@
 .fluent .lib-filter { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; height: 32px; padding: 0 11px 1px; border: 1px solid var(--w-edge); border-bottom-color: var(--w-edge-low); border-radius: 4px; background: var(--w-control); color: var(--w-ink); font: 400 14px/20px var(--k-font); }
 .arcadia.fluent .lib-filter svg.k-i { width: 15px; height: 15px; }
 .fluent .lib-filter:hover { background: var(--w-control-hover); }
+.fluent .lib-filter:is(:active, [aria-expanded="true"]) { background: var(--w-control-press); }
 .fluent .lib-ranges { flex: none; display: flex; flex-wrap: wrap; gap: 4px; padding: 0 16px 8px; }
 .fluent .lib-range { flex: 1; box-sizing: border-box; min-height: 30px; padding: 0 9px 1px; border: 1px solid var(--w-edge); border-radius: 4px; background: var(--w-control); color: var(--w-ink); font: 400 13px/18px var(--k-font); white-space: nowrap; }
 .fluent .lib-range:hover { background: var(--w-control-hover); }
