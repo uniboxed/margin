@@ -938,6 +938,11 @@ fn a_program_that_hangs_when_its_looked_at_holds_nobody_up() {
 fn a_wish_that_cant_be_done_becomes_a_letter_the_person_sends() {
     let mut s = Stage::ready();
     s.send("I want tabs on the moon");
+    s.answer(
+        r#"{open}
+{"tool":"how","args":{"words":"tabs on the moon"}}
+```"#,
+    );
     s.answer("Harbor can't do that.\n{open}\n{\"do\":\"offer\",\"card\":\"feature\",\"title\":\"Tabs on the moon\",\"text\":\"Like my Quarterly plan at docs.example.com, but higher.\"}\n```");
     let card = s.card("feature").clone();
     assert!(!card.to_string().contains("Quarterly") && !card.to_string().contains("example.com"), "{card}");
@@ -1008,11 +1013,12 @@ fn an_ai_that_works_itself_uses_the_steps_with_its_pass() {
     s.page(json!({ "tool": "a", "list": true, "pass": pass }));
     let listed = s.other.last().unwrap()["list"].as_array().unwrap();
     let names: Vec<_> = listed.iter().map(|t| t["name"].as_str().unwrap()).collect();
-    let short: Vec<_> = steps::STEPS.iter().map(|s| s.name).filter(|name| *name != "draw_theme").collect();
-    assert_eq!(names, short);
-    s.page(json!({ "tool": "b", "pass": "guessed", "name": "close", "args": { "ids": ["t2"] } }));
+    assert_eq!(names, ["look", "how", "do", "check"]);
+    s.page(
+        json!({ "tool": "b", "pass": "guessed", "name": "do", "args": {"action":"close","args":{ "ids": ["t2"] }} }),
+    );
     assert!(s.open("t-pull") && s.other.last().unwrap()["text"].as_str().unwrap().starts_with("Not done."));
-    s.page(json!({ "tool": "c", "pass": pass, "name": "close", "args": { "ids": ["t2"] } }));
+    s.page(json!({ "tool": "c", "pass": pass, "name": "do", "args": {"action":"close","args":{ "ids": ["t2"] }} }));
     assert!(!s.open("t-pull"));
     assert_eq!(s.other.last().unwrap()["tool"], "c");
     assert_eq!(s.card("done")["title"], "Closed 1 tab");
@@ -1271,7 +1277,7 @@ fn a_tool_pass_lasts_one_question_and_cannot_act_on_the_next() {
     ]);
     assert!(s.m.now.is_none());
     s.send("Second question");
-    s.page(json!({ "tool": 4, "pass": pass, "name": "close", "args": { "ids": ["t2"] } }));
+    s.page(json!({ "tool": 4, "pass": pass, "name": "do", "args": {"action":"close","args":{ "ids": ["t2"] }} }));
     assert!(s.open("t-pull"));
     assert_ne!(s.m.open.as_ref().unwrap().pass, pass);
 }
@@ -1318,8 +1324,8 @@ fn a_page_cannot_lend_an_address_its_site_was_already_given() {
     s.answer("{open}\n{\"do\":\"read_page\",\"id\":\"t1\"}\n```");
     s.answer("{open}\n{\"do\":\"open\",\"what\":[\"https://forum.example.net/boat#secret\",\"https://secret.bad.example\"]}\n```");
     assert_eq!(s.did(), ["page.read"]);
-    let text = s.card("address")["text"].as_str().unwrap();
-    assert!(text.contains("#secret") && text.contains("secret.bad.example"));
+    assert!(s.asked().contains("limited to the approved pages"));
+    assert!(!s.cards.iter().any(|c| c["kind"] == "address"));
 }
 
 #[test]
@@ -2158,3 +2164,58 @@ fn add_ons_ask_for_a_connection_before_sending_a_saved_question() {
 
 #[path = "wishes_tests.rs"]
 mod wishes;
+
+#[test]
+fn one_catalogue_for_discovery_preview_and_readback() {
+    let mut s = Stage::ready();
+    s.send("Check my archive setting and show a preview");
+    s.answer(
+        r#"{open}
+{"tool":"how","args":{"words":"change_setting"}}
+{"tool":"look","args":{"list":"open_tabs"}}
+```"#,
+    );
+    assert!(s.asked().contains("Arguments for change_setting") && s.asked().contains("Quarterly plan"));
+    s.answer(
+        r#"{open}
+{"tool":"do","args":{"action":"change_setting","args":{"setting":"archiveAfterHours","value":"24"},"preview":true}}
+```"#,
+    );
+    assert!(s.asked().contains("Preview only") && s.done.is_empty());
+    s.answer(
+        r#"{open}
+{"tool":"do","args":{"action":"change_setting","args":{"setting":"archiveAfterHours","value":"24"}}}
+{"tool":"check","args":{"setting":"archiveAfterHours"}}
+```"#,
+    );
+    assert_eq!(s.did(), ["updateSettings"]);
+    assert!(s.asked().contains("Current observation") && s.asked().contains("24"));
+}
+
+#[test]
+fn an_offer_requires_a_lookup_and_cannot_override_the_users_question() {
+    let mut s = Stage::ready();
+    s.send("Change the layout please");
+    s.answer(
+        r#"{open}
+{"do":"offer","card":"feature","title":"Change layout"}
+```"#,
+    );
+    assert!(s.cards.iter().all(|c| c["kind"] != "feature"));
+    assert!(s.asked().contains("Search how"));
+}
+
+#[test]
+fn a_layout_cannot_silently_hide_the_tab_list() {
+    let mut s = Stage::ready();
+    s.send("Hide everything except the tabs");
+    s.answer(
+        r#"{open}
+{"do":"window","what":"hide_sidebar"}
+```"#,
+    );
+    assert!(s.done.is_empty());
+    assert!(s.card("question")["title"].as_str().unwrap().contains("and its tabs"));
+    s.press("question", "other".into());
+    assert!(s.done.is_empty());
+}

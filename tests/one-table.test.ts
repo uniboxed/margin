@@ -63,7 +63,9 @@ test('shared code names no browser: it asks the table what a browser does', () =
     'app/shared/ui/platform.ts', // DEFAULT_BROWSER
     'app/shared/ui/sanitize.ts', // names a theme's script may not use
   ];
-  const found = find(ROOT, sources(ROOT, 'app/shared'), named(rows)).filter((f) => !allowed.includes(f.file));
+  const found = find(ROOT, sources(ROOT, 'app/shared'), named(rows)).filter((f) => !allowed.includes(f.file))
+    // A layout marker for the frame's edge, used by existing theme drawings.
+    .filter((f) => !(f.file === 'app/shared/ui/theme-code/piece.ts' && f.text === "export const MARK = 'data-margin-drawn', FRAME = 'data-margin-frame', EDGE = 'edge';"));
   assert.equal(said(found), '', 'ask margin_core::browsers (Rust) or host.platform.browsers (the page)');
 });
 

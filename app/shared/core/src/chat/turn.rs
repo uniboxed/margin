@@ -190,6 +190,10 @@ struct Now {
     rounds: u32,
     in_answer: usize,
     steps: usize,
+    inspection_only: bool,
+    searched: bool,
+    outcome: String,
+    page_task: bool,
     refused: HashSet<String>,
     in_a_row: u32,
     wrong: Vec<String>,
@@ -1860,6 +1864,10 @@ impl Machine {
             rounds: 0,
             in_answer: 0,
             steps: 0,
+            inspection_only: true,
+            searched: false,
+            outcome: String::new(),
+            page_task: false,
             refused: HashSet::new(),
             in_a_row: 0,
             wrong: vec![],
@@ -2172,12 +2180,54 @@ impl Machine {
         if now.steps > STEPS_A_TURN {
             return self.give_up("That’s as much as fits into one go. Say how to go on.", w, out);
         }
+        let preview = match tools::unpack(&mut todo.raw) {
+            Ok(preview) => preview,
+            Err(why) => return self.refused(&todo, why, w, out),
+        };
+        let name = json::string(todo.raw.get("do")).unwrap_or("");
+        // Page observations never give a model ambient access to other tools,
+        // including later operations queued in the very same answer.
+        if now.page_task && !matches!(name, "read_page" | "act" | "quote") {
+            return self.refused(&todo, "This task is limited to the approved pages. Answer in words. Start a separate request for browser changes.", w, out);
+        }
+        if matches!(name, "snapshot" | "check") {
+            if now.drawing.is_some() || self.saved || self.local {
+                return self.refused(&todo, "This session cannot inspect the library.", w, out);
+            }
+            if todo.raw.keys().any(|k| k != "do" && !(name == "check" && k == "setting")) {
+                return self.refused(&todo, "Unknown field.", w, out);
+            }
+            let result = if let Some(value) = todo.raw.get("setting") {
+                let Some(f) = value.as_str().and_then(|id| w.facts.setting(id)).filter(|f| !steps::off_limits(&f.id))
+                else {
+                    return self.refused(&todo, "That setting isn't available.", w, out);
+                };
+                f.line(&w.settings())
+            } else {
+                let hidden = self.choice.now.hidden.iter().cloned().collect();
+                let opening = self.open.as_ref().map_or_else(|| Opening::new(&self.here.app), |o| o.opening.clone());
+                Teller { world: w, ids: &mut self.ids, opening: &opening, hidden: &hidden, app: &self.here.app }.text(
+                    Form::Usual,
+                    &[],
+                    &[],
+                )
+            };
+            let result = if name == "check" {
+                format!(
+                    "Last operation: {}. Current observation:\n{result}",
+                    if now.outcome.is_empty() { "none recorded" } else { &now.outcome }
+                )
+            } else {
+                result
+            };
+            return self.told(&todo, result, w, out);
+        }
         if let Some((is, real)) = now.new.take() {
             steps::resolve_new(&mut todo.raw, &self.ids.of(is, &real));
         }
         let step = match steps::check(&todo.raw, &self.ids, w) {
             Ok(step) => step,
-            Err(why) if json::string(todo.raw.get("do")) == Some("draw_theme") => {
+            Err(why) if !preview && json::string(todo.raw.get("do")) == Some("draw_theme") => {
                 return if now.drawing.is_some() {
                     self.wrong_drawing(&todo, &why, w, out)
                 } else {
@@ -2186,6 +2236,9 @@ impl Machine {
             }
             Err(why) => return self.refused(&todo, &why, w, out),
         };
+        if !preview && !matches!(step.name, "help" | "find" | "needs_drawing" | "draw_theme") {
+            now.inspection_only = false;
+        }
         if step.name.contains("add_on") && (self.saved || self.local || self.said.read) {
             return self.give_up("Ask for that add-on in a new talk.", w, out);
         }
@@ -2222,11 +2275,36 @@ impl Machine {
         if now.ai.is_some() && steps::hidden(&step, &self.ids, w, &self.choice.now.hidden) {
             return self.refused(&todo, "That space is hidden from you.", w, out);
         }
+        if preview {
+            let names = Names { ids: &self.ids, new: None };
+            return match carry::plan(&step, &names, w, &now.wish, &self.talk.id) {
+                Ok(plan) => self.told(
+                    &todo,
+                    format!(
+                        "Preview only. Planned outcome: {}. {} request(s). Nothing changed.",
+                        plan.say,
+                        plan.requests.len()
+                    ),
+                    w,
+                    out,
+                ),
+                Err(why) => self.refused(&todo, &why, w, out),
+            };
+        }
         let targets = if step.name == "close" { carry::pages(&step, &self.ids, w) } else { vec![] };
         if targets.len() > steps::THINGS_MAX || steps::opened(&step, &self.ids, w) > steps::THINGS_MAX {
             return self.refused(&todo, "Too many pages for one step.", w, out);
         }
-        let ask = steps::asks(&step, &self.ids, w, &self.said);
+        let hides_tabs = step.name == "window" && step.text("what") == Some("hide_sidebar")
+            || step.name == "change_setting"
+                && step.text("setting").is_some_and(|v| v.trim_matches(['[', ']']) == "sidebarPinnedOpen")
+                && step.text("value").and_then(|v| w.facts.setting("sidebarPinnedOpen")?.read(v))
+                    == Some(Value::Bool(false));
+        let ask = if hides_tabs && now.ai.is_some() {
+            Some(steps::Question{title:"Hide the sidebar and its tabs?".into(), text:"The tabs will only appear when you reveal the sidebar. To keep tabs visible, cancel and ask for a tabs-only layout.".into(),yes:"Hide Sidebar".into()})
+        } else {
+            steps::asks(&step, &self.ids, w, &self.said)
+        };
         // A request saved earlier isn't fresh consent to whatever a model proposes on this page.
         let ask = if self.saved && !step.looks() && ask.is_none() {
             match carry::plan(&step, &Names { ids: &self.ids, new: None }, w, &now.wish, &self.talk.id) {
@@ -2267,8 +2345,8 @@ impl Machine {
         let Some(now) = self.now.as_ref() else { return };
         let Some(p) = now.ai else { return };
         let draws = now.pick.limits.full_theme;
-        let first = now.steps == 1 && now.rounds == 0 && now.queue.is_empty() && !now.repaired;
-        let alone = (first || draws && self.talk.turns.last().is_some_and(|t| t.did.is_empty()))
+        let first = !now.page_task && now.queue.is_empty() && !now.repaired && (now.steps == 1 || now.inspection_only);
+        let alone = first
             && now.drawing.is_none()
             && self.talk.turns.iter().rev().nth(1).is_some_and(|t| t.who == "person" && t.about.is_empty());
         if !alone
@@ -2318,6 +2396,9 @@ impl Machine {
                 self.told(&todo, text, w, out);
             }
             "help" => {
+                let query = step.text("words").unwrap_or("");
+                now.searched |= !query.trim().is_empty();
+                let examples = tools::discover(&app, w.facts, now.pick.limits.full_theme, query);
                 let settings = w.settings();
                 let rows: Vec<String> = w
                     .facts
@@ -2330,7 +2411,9 @@ impl Machine {
                     .into_iter()
                     .map(|f| one_line(&opening, &f.line(&settings)))
                     .collect();
-                let text = if rows.is_empty() {
+                let text = if !examples.is_empty() {
+                    format!("{}\n{}", rows.join("\n"), examples)
+                } else if rows.is_empty() {
                     format!("{app} has nothing on that: say you don't know.")
                 } else {
                     rows.join("\n")
@@ -2353,6 +2436,21 @@ impl Machine {
                 if !problem && now.drawing.is_none() && models::is_question(&now.wish) {
                     let why = "No card for a question. Answer it in words: the reason, and the closest thing you can do with your steps. If there is a step for it, offer to do that.";
                     self.told(&todo, why.into(), w, out);
+                    return;
+                }
+                let requested = now.wish.to_lowercase();
+                if !problem
+                    && !now.searched
+                    && !["feature request", "suggest a feature", "request a feature"]
+                        .iter()
+                        .any(|s| requested.contains(s))
+                {
+                    self.told(
+                        &todo,
+                        "Search how for a supported action first. If none fits, explain why in words.".into(),
+                        w,
+                        out,
+                    );
                     return;
                 }
                 let private = draft::private(&w.library.state());
@@ -2413,6 +2511,7 @@ impl Machine {
                 let title = page.custom_title.as_deref().unwrap_or(&page.title).to_owned();
                 let request =
                     Request { kind: "page.read".into(), payload: json!({ "windowId": w.window, "tabId": &*page.id }) };
+                now.page_task = true;
                 self.said.read = true;
                 self.talk.read = true;
                 self.save(w);
@@ -2698,6 +2797,9 @@ impl Machine {
             None => format!("{say}.{made}"),
         };
         let line = if let Some(o) = self.open.as_ref() { one_line(&o.opening, &line) } else { line };
+        if let Some(now) = self.now.as_mut() {
+            now.outcome.clone_from(&line);
+        }
         self.done_line(todo, &line, w, out);
     }
 
@@ -2799,6 +2901,7 @@ impl Machine {
             return self.give_up(why, w, out);
         }
         let Some(now) = self.now.as_mut() else { return };
+        now.outcome = cut(why, 240);
         now.in_a_row += 1;
         let same = !now.refused.insert(Value::Object(todo.raw.clone()).to_string());
         now.again |= todo.tool.is_none();
@@ -2811,7 +2914,7 @@ impl Machine {
             } else {
                 "I couldn’t do that."
             };
-            self.give_up(words, w, out);
+            self.give_up(&format!("{words} {}", cut(why, 220)), w, out);
         }
     }
 
@@ -2832,9 +2935,7 @@ impl Machine {
     fn tool(&mut self, call: Value, o: &Object, w: &World, out: &mut Outs) {
         if json::boolean(o.get("list")) == Some(true) {
             let ok = self.pass_ok(o);
-            let mut list = if ok { tools::list(&self.here.app, w.facts) } else { vec![] };
-            let skip = prompt::unavailable_step(self.can_draw());
-            list.retain(|s| s["name"] != skip);
+            let list = if ok { tools::entry_points(w.facts, self.can_draw()) } else { vec![] };
             out.push(json!({ "tool": call, "list": list }));
             return;
         }
@@ -2842,8 +2943,7 @@ impl Machine {
             out.push(json!({ "tool": call, "text": "Not done. Nobody asked for anything now." }));
             return;
         }
-        let mut raw = json::object(o.get("args")).cloned().unwrap_or_default();
-        raw.insert("do".into(), json::string(o.get("name")).unwrap_or("").into());
+        let raw = json!({"tool":o.get("name"),"args":o.get("args")}).as_object().unwrap().clone();
         if let Some(now) = self.now.as_mut() {
             now.life = w.now;
             now.queue.push_back(Todo { raw, tool: Some(call) });

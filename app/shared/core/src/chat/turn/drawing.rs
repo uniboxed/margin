@@ -97,6 +97,7 @@ impl Machine {
         let Some(drawing) = now.drawing.as_mut() else {
             return self.no_drawing(&todo, w, out);
         };
+        now.searched = true;
         let removes = |step: &Checked| step.args.get("remove").and_then(Value::as_array).is_some_and(|a| !a.is_empty());
         let mut writing = step.text("css").is_some() || step.text("html").is_some();
         if writing && step.text("part") != drawing.part.as_deref() {

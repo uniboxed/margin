@@ -94,7 +94,9 @@ export function chapters(lines: Fact[], actions: string[], browsers: PageBrowser
   if (has('privateBrowser')) topic('private', 'privateBrowser', 'Private windows', 'incognito private browsing', 'Use the private window command by hand. Private pages stay out of Ask and Margin history.');
   else topic('private', 'keepHistory', 'Private windows here', 'incognito private browsing', 'Open a private window in the browser itself. Ask cannot see private pages.');
 
-  missing('top-tabs', /^(?:topTabs|tabsAtTop|tabBarPosition)$/i, 'Tabs across the top', 'horizontal row top bar', 'Tabs run down the sidebar. Hide it to give the page more room. Offer a feature request.');
+  if ([...known].some(k => /^(topTabs|tabsAtTop|tabBarPosition)$/i.test(k.replace(/^cmd:/, '').replaceAll('-', ''))))
+    throw Error('Review top-tabs: a native setting may now do it');
+  topic('top-tabs', 'tab.activate', 'Tabs across the top', 'horizontal row top bar', 'Ask can try a theme drawing to place tabs across the top. Keep the tab list visible. For left or right, use the sidebar side setting.');
   missing('sync', /^(?:syncSpaces|syncLibrary|cloudSync|sync\.start)$/i, 'Sync between computers', 'spaces cloud other mac device synchronize', 'Margin has no automatic sync for your spaces. Offer a feature request.');
   missing('phone', /^(?:ios|mobile|iphone|android)$/i, 'Phone app', 'iphone ipad ios android mobile', 'There is no mobile version.');
   missing('schedule', /scheduleTabs|openAtTime|remindTab|tab\.remind/i, 'Scheduled pages and reminders', 'remind tomorrow morning automatically timer daily', 'Pin a page or put the pages in a folder to open together later. Offer a feature request.');

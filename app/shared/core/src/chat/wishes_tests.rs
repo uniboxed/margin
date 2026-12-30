@@ -104,11 +104,19 @@ fn play(facts: &Facts, row: &Value, first: &Value) {
     if s.questions() > questions {
         if let Some(raw) = step.as_object() {
             steps::check(raw, &s.m.ids, &s.home.world()).unwrap_or_else(|why| panic!("{ask}: {why}"));
+            if kind == "offer" {
+                s.answer(&format!("{{open}}\n{}\n```", json!({"do":"help","words":ask})));
+            }
             s.answer(&format!("{{open}}\n{step}\n```"));
         } else {
             s.answer(row["reply"].as_str().unwrap());
             assert!(s.done.is_empty(), "words alone: {ask}");
         }
+    }
+    if kind == "draw_theme" {
+        assert!(s.other.iter().any(|o| o["page"]["type"] == "ask.draw" && o["page"]["piece"]["part"] == step["part"]));
+        assert_eq!(snapshot(&s.home), before);
+        return;
     }
     if kind == "undo" {
         assert_eq!(snapshot(&s.home), before, "{ask}");
