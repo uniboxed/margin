@@ -16,6 +16,10 @@ pub(super) struct Drawing {
     pub(super) follows: bool,
     /// The person's words the window checks a removal against, as kept with it.
     pub(super) wish: String,
+    /// A big change that fits, while the AI looks over how it came out. It's worn whatever comes of that.
+    pub(super) kept: Option<Checked>,
+    /// It looked once.
+    pub(super) looked: bool,
 }
 
 pub(super) struct Trial {
@@ -35,8 +39,9 @@ impl Machine {
              Unless they name a theme to copy, omit from so all fields work. Use foot for scenery along the bottom. If it also needs a drawing, include a draw_theme request in the same answer. For an edit use change_theme if the fields suffice. \
              For anything else, including a new shape, button or layout, ask draw_theme for the current template first, then give draw_theme the replacement. \
              Parts include window, sidebar, top, address, favorites, title, rows, tabs, tab, player, bottom, spaces. \
-             Use \"window sidebar top rows\" to open several parts together. Never write code outside a step. Do only what the person asks. \
-             You have the whole template: move, rearrange, resize, restyle or rebuild any of it, the page's place too. Give a big wish a complete, finished design, not one small touch. \
+             Use \"window sidebar top rows\" to open several parts together, and open only those you need: a smaller part is done sooner. Never write code outside a step. Do only what the person asks. \
+             You have the whole template: move, rearrange, resize, restyle or rebuild any of it, the page's place too. Give a big wish a complete, finished design, not one small touch: its colors, shapes, spacing and the page's frame. \
+             Colors, font and corners for the whole window are change_theme fields: give that step beside draw_theme when both are needed. \
              To take something away, give its action or part in remove, or hide what has no action with display:none. If you can't tell which thing they mean, ask with a few choices named by what is in the template. People name what they see: the address shows the open page's name, such as Themes or Settings. \
              {}\
              A template shows what Margin has. It can't count, fetch or run anything, so for a timer, the weather or the like use offer and say in one sentence that Margin can't do that yet.{}\nThe person says\n{wish}",
@@ -122,6 +127,12 @@ impl Machine {
         let writing = step.text("css").is_some()
             || step.text("html").is_some()
             || step.args.get("remove").and_then(Value::as_array).is_some_and(|a| !a.is_empty());
+        if json::string(answer.get("fault")).is_some() && drawing.kept.is_some() {
+            // (Its second look made it worse: the first one fits.)
+            self.reply(&todo, "Not worn. The one before is kept.", w, out);
+            self.wear_kept(w, out);
+            return;
+        }
         if let Some(why) = json::string(answer.get("fault")) {
             drawing.failures += 1;
             if why.contains("unknown action") {
@@ -155,46 +166,80 @@ impl Machine {
             drawing.part = step.text("part").map(str::to_owned);
             self.told(&todo, text.to_owned(), w, out);
         } else if writing && answer.get("fits") == Some(&Value::Bool(true)) {
-            // Save exactly the checked answer, not a value a process or the page could substitute in the reply.
-            let mut piece = step.args.clone();
-            let name = piece.remove("name").unwrap_or_default();
-            if piece.get("remove").and_then(Value::as_array).is_some_and(|a| !a.is_empty()) {
-                piece.insert("wish".into(), drawing.wish.clone().into());
+            let seen = json::string(answer.get("seen")).filter(|s| s.len() <= 32 * 1024);
+            if let Some(seen) = seen.filter(|_| !drawing.looked && now.rounds + 3 < now.pick.limits.rounds) {
+                (drawing.looked, drawing.kept) = (true, Some(step));
+                let text = format!(
+                    "It fits and will be worn. This is how it came out, measured in the sample window:\n{seen}\n\
+                     Compare it with what they asked: is anything squeezed, cut, on top of something else, shown that shouldn't be, hidden that should show, in a color that vanishes on what is behind it (icons too), or missing? \
+                     If so, give draw_theme once more for the same part with the whole corrected change, not only the difference. If it is right, answer with one short sentence about what is new and no step."
+                );
+                self.told(&todo, text, w, out);
+                self.doing_words(Some("Looking it over…"));
+                return self.proceed(w, out);
             }
-            let checked = Checked {
-                name: "change_theme",
-                args: Object::from_iter([("drawing".into(), Value::Object(piece).to_string().into())]),
-            };
-            let chat = format!("{}:{}", self.talk.id, now.n);
-            let names = Names { ids: &self.ids, new: None };
-            let Ok(mut plan) = carry::plan(&checked, &names, w, &now.wish, &chat) else {
-                return self.no_drawing(&todo, w, out);
-            };
-            plan.requests[0].payload["theme"] = drawing.theme.clone().into();
-            plan.requests[0].payload["name"] = name.clone();
-            plan.back[0].payload["theme"] = drawing.theme.clone().into();
-            plan.say = name.as_str().unwrap_or_default().to_owned();
-            drawing.failures = 0;
-            drawing.part = None;
-            self.designing = None;
-            let n = now.n;
-            return self.carry_out(
-                n,
-                plan.requests.clone(),
-                What::Step { step: Box::new(checked), plan: Box::new(plan), tool: todo.tool },
-                out,
-            );
+            drawing.kept = None;
+            self.wear(todo, step, w, out);
+            return;
         } else {
             return self.no_drawing(&todo, w, out);
         }
         self.proceed(w, out);
     }
 
+    /// The change that fits, when its second look brought nothing better. False without one.
+    pub(super) fn wear_kept(&mut self, w: &World, out: &mut Outs) -> bool {
+        let Some(step) = self.now.as_mut().and_then(|n| n.drawing.as_mut()).and_then(|d| d.kept.take()) else {
+            return false;
+        };
+        if let Some(now) = self.now.as_mut() {
+            (now.queue, now.again) = (Default::default(), false);
+            now.wrong.clear();
+            now.results.clear();
+        }
+        self.wear(Todo { raw: Object::new(), tool: None }, step, w, out);
+        true
+    }
+
+    /// Save exactly the checked answer, not a value a process or the page could substitute in the reply.
+    fn wear(&mut self, todo: Todo, step: Checked, w: &World, out: &mut Outs) {
+        let Some(now) = self.now.as_mut() else { return };
+        let Some(drawing) = now.drawing.as_mut() else { return };
+        let mut piece = step.args.clone();
+        let name = piece.remove("name").unwrap_or_default();
+        if piece.get("remove").and_then(Value::as_array).is_some_and(|a| !a.is_empty()) {
+            piece.insert("wish".into(), drawing.wish.clone().into());
+        }
+        let checked = Checked {
+            name: "change_theme",
+            args: Object::from_iter([("drawing".into(), Value::Object(piece).to_string().into())]),
+        };
+        let chat = format!("{}:{}", self.talk.id, now.n);
+        let names = Names { ids: &self.ids, new: None };
+        let Ok(mut plan) = carry::plan(&checked, &names, w, &now.wish, &chat) else {
+            return self.no_drawing(&todo, w, out);
+        };
+        plan.requests[0].payload["theme"] = drawing.theme.clone().into();
+        plan.requests[0].payload["name"] = name.clone();
+        plan.back[0].payload["theme"] = drawing.theme.clone().into();
+        plan.say = name.as_str().unwrap_or_default().to_owned();
+        (drawing.failures, drawing.part) = (0, None);
+        // (What they say next may go on from here: "a bit wider".)
+        (self.designing, self.designed) = (None, Some(self.talk.id.clone()));
+        let n = now.n;
+        self.carry_out(
+            n,
+            plan.requests.clone(),
+            What::Step { step: Box::new(checked), plan: Box::new(plan), tool: todo.tool },
+            out,
+        );
+    }
+
     /// A step that isn't in order: told why, within the same few tries as a drawing that doesn't fit.
     pub(super) fn wrong_drawing(&mut self, todo: &Todo, why: &str, w: &World, out: &mut Outs) {
         let Some(drawing) = self.now.as_mut().and_then(|n| n.drawing.as_mut()) else { return };
         drawing.failures += 1;
-        if drawing.failures >= TRIES {
+        if drawing.failures >= TRIES || drawing.kept.is_some() {
             return self.no_drawing(todo, w, out);
         }
         self.told(todo, format!("Not worn. Fix and try again: {}", cut(why, 800)), w, out);
@@ -203,6 +248,9 @@ impl Machine {
 
     pub(super) fn no_drawing(&mut self, todo: &Todo, w: &World, out: &mut Outs) {
         self.reply(todo, "The drawing was not used.", w, out);
+        if self.wear_kept(w, out) {
+            return;
+        }
         self.give_up(LEFT, w, out);
     }
 }

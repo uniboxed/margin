@@ -121,6 +121,107 @@ pub fn drawing_requested(wish: &str) -> bool {
     matches!(job(wish), Job::Drawing)
 }
 
+/// Whether words right after a worn design go on from it. "Open my mail" doesn't, "a bit wider" does. A guess made too often
+/// costs one more question: what isn't about looks is asked again as any other (turn.rs `step`).
+pub fn goes_on(wish: &str) -> bool {
+    let lower = wish.to_lowercase();
+    let words: Vec<&str> = lower.split(|c: char| !c.is_alphanumeric()).collect();
+    let has = |all: &[&str]| all.iter().any(|s| words.contains(s));
+    if ["how do ", "how can i ", "how to ", "what ", "where ", "who ", "when ", "why ", "explain "]
+        .iter()
+        .any(|start| lower.trim_start().starts_with(start))
+        || has(&["open", "close", "search", "find", "summarize", "translate", "undo", "email", "timer", "remind"])
+    {
+        return false;
+    }
+    drawing_requested(wish)
+        || has(&[
+            "wider",
+            "narrower",
+            "bigger",
+            "smaller",
+            "larger",
+            "taller",
+            "shorter",
+            "thinner",
+            "thicker",
+            "darker",
+            "lighter",
+            "brighter",
+            "softer",
+            "bolder",
+            "rounder",
+            "rounded",
+            "round",
+            "square",
+            "sharper",
+            "closer",
+            "further",
+            "tighter",
+            "looser",
+            "color",
+            "colors",
+            "colour",
+            "colours",
+            "gap",
+            "space",
+            "spacing",
+            "padding",
+            "border",
+            "borders",
+            "corner",
+            "corners",
+            "shadow",
+            "shadows",
+            "font",
+            "text",
+            "icon",
+            "icons",
+            "gradient",
+            "glass",
+            "blur",
+            "transparent",
+            "hover",
+            "sidebar",
+            "toolbar",
+            "tabs",
+            "circles",
+            "page",
+            "background",
+            "look",
+            "looks",
+            "style",
+            "ugly",
+            "wrong",
+            "broken",
+            "overlap",
+            "overlapping",
+            "cut",
+            "weird",
+            "align",
+            "aligned",
+            "center",
+            "centered",
+            "instead",
+            "too",
+            "more",
+            "less",
+            "move",
+            "hide",
+            "remove",
+            "red",
+            "blue",
+            "green",
+            "black",
+            "white",
+            "pink",
+            "purple",
+            "orange",
+            "yellow",
+            "gray",
+        ])
+}
+
 enum Job {
     Usual,
     Drawing,
@@ -219,6 +320,10 @@ fn job(wish: &str) -> Job {
         "statusbar",
         "widget",
         "widgets",
+        "corners",
+        "gap",
+        "spacing",
+        "shadow",
     ]) || lower.contains("visib")
         || lower.contains("status bar")
         || lower.contains("bottom bar")

@@ -6,7 +6,7 @@ import { GUARDED_PARTS, GUARDED_SLOTS, sanitizeCss, sanitizeTemplate, type Clean
 export type Tree = { children: CleanNode[] };
 export type Piece = { part: string, html?: string, css?: string, remove?: string[] };
 export const LIMIT = { html: 48 * 1024, css: 24 * 1024, saved: 64 * 1024, pieces: 24, rules: 240, nodes: 1500, ms: 1200 };
-export const MARK = 'data-margin-drawn', FRAME = 'data-margin-frame';
+export const MARK = 'data-margin-drawn', FRAME = 'data-margin-frame', EDGE = 'edge';
 const KEEP = 'data-keep';
 const attr = (e: CleanElement, k: string) => e.attrs.find(([a]) => a === k)?.[1];
 const has = (e: CleanElement, c: string) => attr(e, 'class')?.split(/\s+/).includes(c);
@@ -78,7 +78,7 @@ function outline(tree: Tree, part: string) {
   return { html: write(target), named, target, held, classes };
 }
 
-export function guide(tree: Tree, css: string, part: string, wish: string) {
+export function guide(tree: Tree, css: string, part: string, wish: string, drawn = '') {
   const { html, named, classes, held } = outline(tree, part);
   // The placeholders omit the SVGs, including the classes that give a toolbar icon its size and stroke.
   const icons = [...held].flatMap(([key, e]) => e.name === 'svg' && attr(e, 'class') ? [`${key}="${attr(e, 'class')}"`] : []);
@@ -91,11 +91,13 @@ export function guide(tree: Tree, css: string, part: string, wish: string) {
   const actions = Object.entries(ACTIONS).filter(([k]) => !BEHAVIOR_ONLY.has(k) && typeof ACTIONS[k as keyof typeof ACTIONS] === 'string').map(([k, v]) => v === 'none' ? k : `${k}(${v})`);
   return [
     `Parts: ${[...named.keys()].join(' ')}. Classes here: ${[...classes].join(' ')}. Variables: ${[...vars].join(' ')}.`,
-    'Return draw_theme with the same part and a short name for the change. html replaces the shown element: arrange it as freely as they ask, with your own elements, classes and inline SVG. Keep data-keep spans whole and move them for layout. The page may move and change its size, down to half the window. css is a stylesheet for the template: classes, > + ~, :hover, :active, :focus-within, :first-child, :last-child, :nth-child(), :not(.x), [attributes], ::before and ::after with content:"", --variables of your own, gradients, shadows, transform, backdrop-filter and transition up to 1s (not of sizes). Use light-dark() for colors, for both to be readable. No scripts, addresses, @-rules, style attributes or keyframes.',
+    'Return draw_theme with the same part and a short name for the change. Often css and remove are enough: send html only when elements must move, go or be added, as the whole shown element. Arrange it as freely as they ask, with your own elements, classes and inline SVG. Keep data-keep spans whole and move them for layout. The page may move and change its size, down to half the window. The theme\'s styles still hold for its classes, some only inside their old parent: when you move something or rename its parent, set display, size and place again. css is a stylesheet for the template: classes, > + ~, :hover, :active, :focus-within, :first-child, :last-child, :nth-child(), :not(.x), [attributes], ::before and ::after with content:"", --variables of your own, gradients, shadows, transform, backdrop-filter and transition up to 1s (not of sizes). Use light-dark() for colors, for both to be readable. No scripts, addresses, @-rules, style attributes or keyframes.',
+    ...(/--card-left\b/.test(css) ? ['The page and the sidebar are placed by lengths on the window\'s own element: --card-left, --card-top, --card-far (its right) and --card-inset (its bottom) are the page\'s distances from the window\'s edges, --card-radius its corners, --width the sidebar\'s (take from the person\'s own: calc(var(--m-sidebar-width) - 40px)). Setting those moves the page with css alone; no html is needed for it, nor for turning the sidebar into a bar along an edge.'] : []),
     'What holds the page or Settings takes background, color, border, radius, padding, gap, font and grid or flex rules only. Keep the actions with their arguments, the inputs and the lists; their names and looks are yours, and a list may be shown twice. A new button needs aria-label and m-action, m-arg for its argument, and a visible icon or words. A menu uses m-action="menu.open" and its name in m-arg.',
     'To take something away, give its action or its part in remove: that alone is enough, and it is gone with all in it. What has no action, such as a clock, is left out of html or hidden with display:none.',
     ...(icons.length ? [`SVG classes by placeholder: ${icons.join(' ')}. Use the classes shared by neighboring icons.`] : []),
     `Actions: ${actions.join(' ')}. Menus: ${MENUS.join(' ')}. Allowed to remove: ${removable(tree, wish).join(' ') || 'none'}.`,
+    ...(drawn ? [`How it is drawn now, in a sample window of 1280 × 900, light (x,y width×height):\n${drawn}`] : []),
     html,
   ].join('\n');
 }
@@ -146,10 +148,30 @@ function cut(tree: Tree, remove: string[]) {
   return { children: tree.children.filter((c) => c.type === 'text' || !goes.has(c)).map(without) };
 }
 
+// What makes a part unusable or unseen on its way up: said to be the same for everything guarded, wherever it moves to.
+const GATE = /^(?:m-attr:)?(?:hidden|inert|disabled|aria-hidden|aria-disabled|tabindex)$/;
+const scoped = (parents: CleanElement[]) => parents.filter((p) => ['m-for', 'm-if', 'm-else', 'template'].includes(p.name)).map(opening);
+const gated = (list: CleanElement[]) => list.flatMap((p) => p.attrs.filter(([k]) => GATE.test(k)));
+/** The page and each guarded part, with what decides whether they're there. */
+function guarded(tree: Tree) {
+  const found: { key: string, classes: string[] }[] = [];
+  walk(tree, (e, parents) => {
+    if (!fixed(e) || parents.some(fixed)) return;
+    found.push({ key: JSON.stringify([scoped(parents), gated(parents), e]), classes: parents.flatMap((p) => attr(p, 'class')?.split(/\s+/) ?? []) });
+  });
+  return found.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+}
+/** They may stand elsewhere in the window, in new elements, but not in a class of the theme's that never held them (one may hide what's in it). */
+function sameGuarded(before: Tree, after: Tree, names: ReadonlySet<string>) {
+  const a = guarded(before), b = guarded(after);
+  if (a.length !== b.length || a.some((g, i) => g.key !== b[i].key)) throw Error('Keep the page, Settings and the other data-keep parts, each once and in the same m-if.');
+  const held = new Set(a.flatMap((g) => g.classes));
+  const other = b.flatMap((g) => g.classes).find((c) => c && !/\{\{/.test(c) && !held.has(c) && names.has('.' + c));
+  if (other) throw Error(`.${other} is another part of this theme and can't hold the page or Settings. Use a new class.`);
+}
 const words = (e: CleanElement): string => e.children.map((c) => c.type === 'text' ? c.value : words(c)).join('').trim();
 function contract(tree: Tree) {
   const controls = new Map<string, { kind: 'control' | 'list' | 'other', action: string, labels: number, count: number }>();
-  const locks: string[] = [];
   const keep = (kind: 'control' | 'list' | 'other', fields: unknown[], action = '', label = '') => {
     const key = JSON.stringify(fields);
     const entry = controls.get(key);
@@ -157,11 +179,10 @@ function contract(tree: Tree) {
     else controls.set(key, { kind, action, labels: label.trim() ? 1 : 0, count: 1 });
   };
   walk(tree, (e, parents) => {
-    if (parents.some(fixed)) return;
-    if (fixed(e)) { locks.push(parents.map(opening).join('') + JSON.stringify(e)); return; }
-    const scope = parents.filter((p) => ['m-for', 'm-if', 'm-else', 'template'].includes(p.name)).map(opening);
+    if (fixed(e) || parents.some(fixed)) return;
+    const scope = scoped(parents);
     // A hidden ancestor or a different binding can lose a control in a state the sample doesn't exercise.
-    const gates = [...parents, e].flatMap((p) => p.attrs.filter(([k]) => /^(?:m-attr:)?(?:hidden|disabled|aria-hidden|aria-disabled|tabindex)$/.test(k)));
+    const gates = gated([...parents, e]);
     if (gates.length && (attr(e, 'm-action') || attr(e, 'm-input'))) keep('other', ['availability', scope, gates, attr(e, 'm-action'), attr(e, 'm-input')]);
     const action = attr(e, 'm-action'), input = attr(e, 'm-input');
     if (action || input || e.name === 'button') {
@@ -174,10 +195,12 @@ function contract(tree: Tree) {
       if (['m-scroll', 'm-fit', 'm-swipe', 'm-drop', 'm-drag', 'm-peek'].includes(k) || k.startsWith('m-style:')) keep('other', [scope, k, v]);
     }
   });
-  return { controls, locks };
+  return controls;
 }
 
-function replace(tree: Tree, piece: Piece) {
+// A size a theme works out itself (a grid's columns, a row's place) may go with the shape it was for.
+const FREE = /^(?:m-fit|m-style:.*)$/;
+function replace(tree: Tree, piece: Piece, names: ReadonlySet<string>) {
   const remove = piece.remove ?? [];
   if (!piece.html) return cut(tree, remove);
   const { target, held } = outline(tree, piece.part);
@@ -213,16 +236,17 @@ function replace(tree: Tree, piece: Piece) {
   const substitute = (n: CleanNode): CleanNode => n === target ? replacement : n.type === 'text' ? n : { ...n, children: n.children.map(substitute) };
   const next = cut({ children: tree.children.map(substitute) }, remove);
   const a = contract(cut(tree, remove)), b = contract(next);
-  if (JSON.stringify(a.locks) !== JSON.stringify(b.locks)) throw Error('Leave the page, Settings and protected parts in place.');
-  for (const [key, old] of a.controls) {
-    const fresh = b.controls.get(key);
+  sameGuarded(tree, next, names);
+  for (const [key, old] of a) {
+    const fresh = b.get(key);
+    if (old.kind === 'other' && FREE.test(JSON.parse(key)[1])) { if (fresh) fresh.count -= old.count; continue; }
     if ((fresh?.count ?? 0) < old.count) throw Error('Missing action, input, list or label: ' + key.slice(0, 120) + '. Keep it, or give its action or part in remove if it may go.');
     if (fresh!.labels < old.labels) throw Error('Needs its aria-label: ' + (old.action || key.slice(0, 80)) + '.');
     fresh!.count -= old.count;
   }
   const own = new Set<string>();
   walk(tree, (e) => { for (const [k, v] of e.attrs) if (k.startsWith('m-style:')) own.add(k + '=' + v); });
-  for (const [key, { kind, action, labels, count }] of b.controls) {
+  for (const [key, { kind, action, labels, count }] of b) {
     if (count < 1 || kind === 'list') continue; // (a list shown twice)
     if (kind === 'other') { // (the size or color a list shown twice gives its rows: the same one as before, no other)
       const [, name, value] = JSON.parse(key);
@@ -238,15 +262,21 @@ function replace(tree: Tree, piece: Piece) {
 // keyframes or expensive selector gets into the extra layer. What holds the page or a guarded part (FRAME) takes only what can't hide it.
 const property = /^(?:color|background(?:-(?:color|image|size|position|repeat|clip|origin))?|border(?:-[a-z-]+)?|box-shadow|text-shadow|outline(?:-[a-z-]+)?|font(?:-family|-size|-style|-weight|-variant-numeric)?|text-(?:align|decoration|transform|overflow|indent|wrap)|line-height|fill|stroke(?:-(?:width|linecap|linejoin|dasharray))?|opacity|transform(?:-origin)?|translate|rotate|scale|transition|backdrop-filter|cursor|z-index|content|display|visibility|position|inset|top|right|bottom|left|aspect-ratio|vertical-align|align-(?:items|self|content)|justify-(?:content|items|self)|place-(?:items|content|self)|flex(?:-direction|-wrap|-grow|-shrink|-basis|-flow)?|order|gap|(?:column|row)-gap|grid(?:-(?:template(?:-columns|-rows|-areas)?|column|row|area|auto-(?:flow|columns|rows)))?|(?:min-|max-)?(?:width|height)|box-sizing|(?:margin|padding)(?:-\w+){0,2}|overflow(?:-x|-y)?|white-space|object-fit|--(?!m-|own-)[a-z][\w-]{0,40})$/;
 const framed = /^(?:color|background(?:-(?:color|image|size|position|repeat))?|border(?:-[a-z-]+)?|box-shadow|font(?:-family|-size|-style|-weight)?|line-height|padding(?:-\w+){0,2}|gap|(?:column|row)-gap|align-items|justify-content|flex-(?:direction|wrap)|flex|order|grid(?:-(?:template(?:-columns|-rows|-areas)?|column|row|area|auto-(?:flow|columns|rows)))?|margin(?:-\w+){0,2}|(?:min-|max-)?(?:width|height))$/;
-const NTH = String.raw`:(?:hover|active|focus-visible|focus-within|disabled|enabled|empty|first-child|last-child|only-child|nth-(?:last-)?child\([\dn+ -]{1,12}\)|not\((?:\.[\w-]+|\[[\w-]+(?:=["']?[\w -]*["']?)?\]|:(?:hover|first-child|last-child|empty))\))`;
+const NTH = String.raw`:(?:hover|active|focus-visible|focus-within|disabled|enabled|empty|first-child|last-child|only-child|nth-(?:last-)?child\([\dn+ -]{1,12}\)|not\((?:\.[\w-]+(?:\.[\w-]+)*|\[[\w-]+(?:=["']?[\w -]*["']?)?\]|:(?:hover|first-child|last-child|empty))\))`;
 const COMPOUND = String.raw`(?=[\w.*:\[])(?:[a-zA-Z][\w-]*|\*)?(?:\.[\w-]+|\[[\w-]+(?:[~^$*]?=["']?[\w -]*["']?)?\]|${NTH})*`;
 const SELECTOR = new RegExp(`^${COMPOUND}(?:\\s*[ >+~]\\s*${COMPOUND}){0,6}(::before|::after)?$`);
 const TRANSITION = /^(?:none|(?:opacity|transform|translate|rotate|scale|color|background-color|background|border-color|box-shadow|fill|stroke)(?: \.?\d[\d.]*m?s| ease(?:-in|-out|-in-out)?| linear| cubic-bezier\([\d., -]+\)){1,4})$/;
 
+// The theme's own measures of the window's frame: where the page starts, its gap and its corners.
+const PLACE = /^--(?!.*(?:height|size|font|row))[\w-]*(?:width|inset|gap|radius|round|corner|pad|left|right|top|bottom|far)$/;
+// Where the page starts while the sidebar is there. Put away, the theme's own places hold, or its room would stay empty.
+const SPOT = /^--(?:width|card-(?:left|top|far|inset))$/;
+const LENGTH = /^(?!.*(?:#|rgb|hsl|lab|lch|color|light-dark|gradient))[\w\s.,()%+*/-]*\d[\w\s.,()%+*/-]*$/i;
+
 function unsafe(k: string, v: string) {
   if (!property.test(k) || !v || /[^\w#%., ()+\-*/"']|\/\*/.test(v)) return true;
   if (/\b(?:url|image|image-set|cross-fade|element|attr|env|paint|src|expression)\s*\(/i.test(v)) return true;
-  if (/["']/.test(v) && !/^(?:content|font|font-family|grid-template-areas|grid-template)$/.test(k)) return true;
+  if (/["']/.test(v) && !/^(?:--.*|content|font|font-family|grid-template-areas|grid-template)$/.test(k)) return true;
   if (/\d{5}|\de[+-]?\d/i.test(v.replace(/#[\da-f]+/gi, ''))) return true;
   switch (k) {
     case 'content': return !/^(?:none|""|'')$/.test(v);
@@ -261,48 +291,57 @@ function unsafe(k: string, v: string) {
   return false;
 }
 
-export function ownCss(source: string) {
+/** Every name a theme's own styles speak of: .classes and --variables. */
+export const namesIn = (css: string): ReadonlySet<string> => new Set(css.match(/\.[a-zA-Z][\w-]*|--[a-zA-Z][\w-]*/g));
+
+/** What isn't safe is left out, and said in `left`: the rest of a design is still theirs. `names` are the theme's own. */
+export function ownCss(source: string, names: ReadonlySet<string> = new Set(), left: string[] = []) {
   if (!source.trim()) return '';
   if (bytes(source) > LIMIT.css) throw Error(`CSS exceeds ${LIMIT.css} bytes.`);
   const sheet = sanitizeCss(source.replace(/\s*!\s*important\b/gi, '')); // (each rule here has it already)
-  const issue = sheet.removed[0];
-  if (issue) throw Error(`${issue.name}: ${issue.reason}`);
+  for (const r of sheet.removed) left.push(`${r.name}: ${r.reason}`);
   if (sheet.errors.length) throw Error(sheet.errors[0]);
   if (sheet.stats.rules > LIMIT.rules || /[@\\!<]/.test(sheet.css)) throw Error('Use plain rules, without @-rules, requests or escapes.');
   let out = '', moving = '', end = 0;
   for (const m of sheet.css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     if (m.index !== end) throw Error('Nested CSS is not allowed.');
     end += m[0].length;
-    const selectors = m[1].split(/,(?![^(\[]*[)\]])/).map((s) => s.trim()).map((s) => {
+    const selectors = m[1].split(/,(?![^(\[]*[)\]])/).map((s) => s.trim()).flatMap((s) => {
       const fits = s.length <= 200 && SELECTOR.exec(s);
-      if (!fits) throw Error(`Use a simpler selector instead of ${s.slice(0, 80)}.`);
+      if (!fits) { left.push(`${s.slice(0, 80)}: use a simpler selector`); return []; }
       const drawn = fits[1] ?? '';
       // (The pointer over a hosted window is said by an attribute, not by :hover.)
       const at = s.slice(0, s.length - drawn.length).replace(/(?<!not\():hover/g, ':is(:hover,[m-hover])');
-      return { on: (mark: string) => `${at}[${mark}]${drawn}`, drawn: !!drawn };
+      return [{ on: (mark: string) => `${at}[${mark}]${drawn}`, drawn: !!drawn }];
     });
-    const free: string[] = [], frame: string[] = [], moves: string[] = [];
+    if (!selectors.length) continue;
+    const free: string[] = [], frame: string[] = [], edge: string[] = [], spot: string[] = [], moves: string[] = [];
     for (const rule of m[2].split(';').filter((d) => d.trim())) {
       const colon = rule.indexOf(':'), k = rule.slice(0, colon).trim(), v = rule.slice(colon + 1).trim();
-      if (unsafe(k, v)) throw Error(`Unsafe or slow style: ${rule.trim().slice(0, 160)}.`);
+      if (unsafe(k, v)) { left.push(`${rule.trim().slice(0, 100)}: unsafe or slow`); continue; }
       const line = `${k}:${v}!important`;
       if (k === 'transition') { moves.push(line); continue; }
       free.push(line);
-      if (framed.test(k)) frame.push(line);
+      // (A new variable for the whole window, too. One of the theme's own colors there would reach
+      // Settings and the menus, so it starts at the parts inside instead (EDGE), and at the page, which paints what is round it.)
+      if (framed.test(k) || (k.startsWith('--') && (!names.has(k) || (PLACE.test(k) && LENGTH.test(v))))) (SPOT.test(k) && !/data-sidebar/.test(m[1]) ? spot : frame).push(line);
+      else if (k.startsWith('--')) edge.push(line);
     }
     const list = (mark: string) => selectors.map((s) => s.on(mark)).join(',');
     if (free.length) out += `${list(MARK)}{${free.join(';')}}`;
     const drawn = selectors.filter((s) => s.drawn); // (never in the pointer's way)
-    if (drawn.length) out += `${drawn.map((s) => s.on(MARK)).join(',')}{pointer-events:none!important}`;
+    if (free.length && drawn.length) out += `${drawn.map((s) => s.on(MARK)).join(',')}{pointer-events:none!important}`;
     const whole = selectors.filter((s) => !s.drawn);
     if (frame.length && whole.length) out += `${whole.map((s) => s.on(FRAME)).join(',')}{${frame.join(';')}}`;
+    if (spot.length && whole.length) out += `${whole.map((s) => s.on(FRAME) + ':not([data-sidebar="hidden"],[data-sidebar="peek"])').join(',')}{${spot.join(';')}}`;
+    if (edge.length && whole.length) out += `${whole.map((s) => `${s.on(FRAME)} :is([${MARK}="${EDGE}"],m-page)`).join(',')}{${edge.join(';')}}`;
     if (moves.length) moving += `${list(MARK)}{${moves.join(';')}}`;
   }
-  if (!(out || moving) || end !== sheet.css.length) throw Error('Return complete CSS rules.');
+  if (!(out || moving) || end !== sheet.css.length) throw Error(left.length ? `Nothing left of the css: ${left.slice(0, 4).join('; ')}.` : 'Return complete CSS rules.');
   return `@layer margin-drawing{${out}${moving && `@media(prefers-reduced-motion:no-preference){${moving}}`}}`;
 }
 
-export function change(tree: Tree, piece: Piece, wish: string) {
+export function change(tree: Tree, piece: Piece, wish: string, names: ReadonlySet<string> = new Set()) {
   if (!piece || typeof piece.part !== 'string' || piece.part.length > 120 || !(piece.css || piece.html || piece.remove?.length)
     || (piece.html != null && (typeof piece.html !== 'string' || bytes(piece.html) > LIMIT.html))
     || (piece.css != null && typeof piece.css !== 'string')) throw Error('Missing or oversized theme change.');
@@ -310,17 +349,21 @@ export function change(tree: Tree, piece: Piece, wish: string) {
   if (piece.remove && !Array.isArray(piece.remove)) throw Error('Give remove as a list.');
   const stays = piece.remove?.find((a) => typeof a !== 'string' || !allowed.includes(a));
   if (stays !== undefined) throw Error(`${String(stays).slice(0, 60)} must stay: ${allowed.length ? 'nobody could do without it, or they want it kept' : 'they asked for nothing to go'}.`);
-  return { tree: replace(tree, piece), css: ownCss(piece.css ?? '') };
+  const left: string[] = [];
+  return { tree: replace(tree, piece, names), css: ownCss(piece.css ?? '', names, left), left: [...new Set(left)] };
 }
 
 /** Only actual template elements take rules. No page, guarded slot nor anything drawn by the runtime (including the Ask
  *  panel and Undo) carries a mark; what holds one of those has the other mark, for the few rules that can't hide it. */
 export function marked(tree: Tree): Tree {
-  const mark = (n: CleanNode): CleanNode => {
+  const holds = (n: CleanNode): boolean => n.type === 'el' && (fixed(n) || n.children.some(holds));
+  const mark = (edge: boolean) => (n: CleanNode): CleanNode => {
     if (n.type === 'text' || fixed(n)) return n;
-    const children = n.children.map(mark);
-    const protects = children.some((e) => e.type === 'el' && attr(e, MARK) === undefined);
-    return { ...n, children, attrs: [...n.attrs, [protects ? FRAME : MARK, '']] };
+    if (has(n, 'tab-scroller')) return n; // (the list's scrollbar: only a part of it shows, as the list moves)
+    const frame = holds(n);
+    // (An m-if draws nothing itself: what's in it is the edge.)
+    const children = n.children.map(mark(frame || (edge && /^m-(?:if|else|for)$/.test(n.name))));
+    return { ...n, children, attrs: [...n.attrs, frame ? [FRAME, ''] : [MARK, edge ? EDGE : '']] };
   };
-  return { children: tree.children.map(mark) };
+  return { children: tree.children.map(mark(true)) };
 }

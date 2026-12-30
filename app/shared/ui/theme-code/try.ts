@@ -8,7 +8,7 @@ import { cssIn, type Scheme } from '../scheme-css.ts';
 import { sampleState } from '../theme-store/sample.ts';
 import { buildViewModel } from '../view-model.ts';
 import { look, needs, overlaps, type Words } from './measure.ts';
-import { LIMIT, MARK } from './piece.ts';
+import { FRAME, LIMIT, MARK } from './piece.ts';
 
 export type Control = { name: string, action: string, visible: boolean, hit: boolean, size: number, outside: boolean, mismatch?: string, hiddenIcon?: boolean };
 export type Reading = { controls: Control[], faults: string[], page: number[] };
@@ -46,9 +46,16 @@ export function weak(w: Pick<Words, 'off' | 'size' | 'bold'>, ratio: number) {
   return ratio < needs(w) ? `contrast ${ratio.toFixed(2)} (needs ${(needs(w) + 0.02).toFixed(1)})` : '';
 }
 
+/** The color a theme's page paints round itself, over whatever is under the window: one very wide shadow. */
+function surround(doc: Document, page: Element) {
+  const shadow = doc.defaultView!.getComputedStyle(page).boxShadow;
+  return /([a-z]+\([^()]*\)) 0px 0px 0px \d{3,}px/.exec(shadow)?.[1];
+}
+
 // The audit can take two pictures. Margin never captures the screen: composite the computed colors of the
 // run and its ancestors, letting the same words over an unchanged theme keep their original ground.
-function colors(doc: Document, dark: boolean) {
+function colors(doc: Document, dark: boolean, page: Element | null) {
+  const round = page && surround(doc, page);
   const ctx = doc.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
   const colors = new Map<string, { rgb: Rgb, alpha: number }>();
   const read = (css: string) => {
@@ -67,7 +74,7 @@ function colors(doc: Document, dark: boolean) {
     if (!el) return read(dark ? '#222' : '#fff').rgb;
     const old = ground.get(el);
     if (old) return old;
-    const c = read(doc.defaultView!.getComputedStyle(el).backgroundColor);
+    const c = read(round && el.contains(page) ? round : doc.defaultView!.getComputedStyle(el).backgroundColor);
     const value = over(c.rgb, c.alpha, behind(el.parentElement));
     ground.set(el, value);
     return value;
@@ -95,7 +102,7 @@ function buttonSize(e: Element, r: DOMRect) {
 
 function read(doc: Document, view: View, mode: Scheme, context: ActionContext): Reading {
   const win = doc.defaultView!, controls: Control[] = [], faults: string[] = [];
-  const ratio = colors(doc, mode === 'dark');
+  const ratio = colors(doc, mode === 'dark', view.pageEl);
   const positioned = [...doc.querySelectorAll('svg')].filter((e) => {
     const style = win.getComputedStyle(e);
     return style.position === 'absolute' && e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
@@ -136,14 +143,15 @@ function read(doc: Document, view: View, mode: Scheme, context: ActionContext): 
       outside: r.left < -1 || r.right > win.innerWidth + 1 || r.top < -1 || r.bottom > win.innerHeight + 1 });
   }
   const page = view.pageEl?.getBoundingClientRect();
-  if (!page?.width || !page.height) throw Error('No room for the page.');
+  if (!page?.width || !page.height) throw Error('The page has no room: ' + (page ? `it came out ${Math.round(page.width)} × ${Math.round(page.height)}. It is placed absolutely in the nearest positioned element, so leave it in the window\'s own element and set --card-left, --card-top, --card-far and --card-inset there.` : 'it is not drawn.'));
+  if (!view.pageEl!.checkVisibility({ opacityProperty: true, visibilityProperty: true })) throw Error('The page is hidden.');
   for (const e of doc.querySelectorAll('[' + MARK + ']')) {
     if (e.closest('svg') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
     const r = e.getBoundingClientRect();
     const what = e.localName + (e.classList.length ? '.' + e.classList[0] : '');
     if ([...e.childNodes].some((n) => n.nodeType === 3 && /[\p{L}\p{N}]/u.test(n.textContent ?? ''))) {
       const size = parseFloat(win.getComputedStyle(e).fontSize);
-      if (size < 9 || !r.width || !r.height) faults.push(what + ' has text too small to read (' + size + ' px).');
+      if (size < 9 || !r.width || !r.height) faults.push(what + (size < 9 ? ` has text too small to read (${size} px).` : ' has no room for its text.'));
     }
     if (r.width && r.height && (r.left < -1 || r.right > win.innerWidth + 1 || r.top < -1 || r.bottom > win.innerHeight + 1)
       && !e.closest('[m-scroll]')) faults.push(what + ' is outside the window.');
@@ -153,9 +161,60 @@ function read(doc: Document, view: View, mode: Scheme, context: ActionContext): 
   return { controls, faults, page: [page.x, page.y, page.width, page.height] };
 }
 
+const SHOWN = { lines: 150, chars: 11000 };
+/** What the sample window looks like, in words: each element of the theme's with its place, size and colors. The AI that
+ *  designs it sees no picture, so this is how it knows what it changes and how its own change came out. */
+function described(doc: Document, view: View) {
+  const win = doc.defaultView!, out: string[] = [];
+  let chars = 0;
+  const n = (v: number) => Math.round(v);
+  const say = (depth: number, line: string) => {
+    if (out.length >= SHOWN.lines || chars > SHOWN.chars) return;
+    const text = ' '.repeat(depth) + line;
+    out.push(text);
+    chars += text.length;
+  };
+  const size = (r: DOMRect) => `${n(r.x)},${n(r.y)} ${n(r.width)}×${n(r.height)}`;
+  const clear = /^(?:transparent|rgba\(0, 0, 0, 0\))$/;
+  const visit = (e: Element, depth: number) => {
+    const name = e.localName + [...e.classList].slice(0, 3).map((c) => '.' + c).join('');
+    if (e === view.pageEl) {
+      const round = surround(doc, e);
+      return say(depth, `THE PAGE ${size(e.getBoundingClientRect())}${round ? `, painting all round it ${round} (over the window's own background; the theme's variable for it is --ground)` : ''}`);
+    }
+    if (!e.hasAttribute(MARK) && !e.hasAttribute(FRAME)) return;
+    const st = win.getComputedStyle(e), r = e.getBoundingClientRect();
+    if (st.display === 'none' || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return say(depth, `${name} (not shown)`);
+    if (e.localName === 'svg') return say(depth, `${name} ${size(r)} ${st.color}`);
+    const text = [...e.childNodes].filter((c) => c.nodeType === 3).map((c) => c.textContent!.trim()).join(' ').trim();
+    const facts = [
+      /flex|grid/.test(st.display) && st.display + (st.flexDirection === 'column' ? ' column' : ''),
+      st.position === 'absolute' && 'absolute',
+      parseFloat(st.gap) > 0 && `gap ${st.gap}`, /[1-9]/.test(st.padding) && `padding ${st.padding}`,
+      !clear.test(st.backgroundColor) && `on ${st.backgroundColor}`, st.backgroundImage !== 'none' && 'gradient',
+      /[1-9]/.test(st.borderRadius) && `radius ${st.borderRadius}`, parseFloat(st.borderTopWidth) > 0 && `border ${st.borderTopWidth} ${st.borderTopColor}`, st.boxShadow !== 'none' && 'shadow',
+      text && `${st.fontSize} ${st.fontWeight} ${st.color} “${text.slice(0, 24)}”`,
+    ].filter(Boolean);
+    say(depth, `${name} ${size(r)}${facts.length ? ' ' + facts.join(', ') : ''}`);
+    let last = '', alike = 0;
+    const skipped = () => { if (alike > 2) say(depth + 1, `… ${alike - 2} more like it`); };
+    for (const c of e.children) { // (Two of a list say how the others are.)
+      const key = c.localName + [...c.classList].filter((x) => x !== 'active').join('.');
+      if (key !== last) { skipped(); [last, alike] = [key, 0]; }
+      if (++alike <= 2) visit(c, depth + 1);
+    }
+    skipped();
+  };
+  const root = view.rootElement();
+  if (root) visit(root, 0);
+  return out.join('\n');
+}
+
 export type Drawing = { template: DocumentFragment, css: string };
 export type Paper = { doc: Document, id: string, settings: Record<string, string | number | boolean>, vars: string };
-export function tryDrawing(paper: Paper, base: Drawing, next: Drawing, remove: string[], easy = false) {
+type Sidebar = 'open' | 'hidden';
+/** The hidden window the samples are drawn in, for as long as `use` runs. */
+function onPaper<T>(paper: Paper, use: (draw: <R>(drawing: Drawing, mode: Scheme, look: (doc: Document, view: View, context: ActionContext) => R, sidebar?: Sidebar) => R, frame: HTMLIFrameElement) => T): T {
   const { doc, id, settings, vars } = paper;
   const frame = doc.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
@@ -165,33 +224,41 @@ export function tryDrawing(paper: Paper, base: Drawing, next: Drawing, remove: s
   try {
     const inner = frame.contentDocument!, win = inner.defaultView!;
     const state = sampleState(id), context = contextFromState(state);
-    const model = (sidebar: 'open' | 'hidden') => buildViewModel({
+    const model = (sidebar: Sidebar) => buildViewModel({
       state, settings,
       ui: { windowId: 1, sidebar, mode: 'windowed', focused: true, appWindow: true, windowButtons: true, sidebarDocked: true },
       platform: { app: true, features: { ask: true, spaceThemes: true, nestedTabs: true, sleepTabs: 'close' } },
     });
     const sheet = (text: string) => { const s = new win.CSSStyleSheet(); s.replaceSync(text); return s; };
-    const draw = (drawing: Drawing, mode: Scheme, sidebar: 'open' | 'hidden' = 'open') => {
+    return use((drawing, mode, look, sidebar = 'open') => {
       const stop = 'html,body{width:100%;height:100%;margin:0;overflow:hidden}*,*::before,*::after{animation:none!important;transition:none!important;color-scheme:' + mode + '!important}';
       const view = new View(inner, drawing.template, { sheets: [sheet(cssIn(drawing.css, mode)), sheet(vars), sheet(stop)] });
       try {
         view.update(model(sidebar));
         if (!view.rootElement()) throw Error('Missing window.');
-        return read(inner, view, mode, context);
+        return look(inner, view, context);
       } finally { view.destroy(); }
-    };
+    }, frame);
+  } finally { frame.remove(); }
+}
+
+export const describe = (paper: Paper, drawing: Drawing) => onPaper(paper, (draw) => draw(drawing, 'light', described));
+
+export function tryDrawing(paper: Paper, base: Drawing, next: Drawing, remove: string[], easy = false) {
+  onPaper(paper, (draw, frame) => {
+    const reading = (drawing: Drawing, mode: Scheme, sidebar: Sidebar = 'open') => draw(drawing, mode, (doc, view, context) => read(doc, view, mode, context), sidebar);
     for (const mode of ['light', 'dark'] as const) {
-      const before = draw(base, mode), start = performance.now();
-      const after = draw(next, mode);
+      const before = reading(base, mode), start = performance.now();
+      const after = reading(next, mode);
       const wrong = faults(before, after, remove, performance.now() - start, easy);
       if (wrong.length) throw Error(`${mode}: ${wrong.join(' ')}`);
     }
     // (With the sidebar put away, and in a small window, there's still a page.)
     for (const [what, width, sidebar] of [['With the sidebar hidden', 1280, 'hidden'], ['In a small window', 860, 'open']] as const) {
       frame.style.width = width + 'px';
-      const wrong = faults({ controls: [], faults: [], page: [] }, { ...draw(next, 'light', sidebar), controls: [], faults: [] }, remove, 0, easy, [width, 900]);
+      const wrong = faults({ controls: [], faults: [], page: [] }, { ...reading(next, 'light', sidebar), controls: [], faults: [] }, remove, 0, easy, [width, 900]);
       if (wrong.length) throw Error(`${what}: ${wrong.join(' ')}`);
     }
     if (!next.template.querySelector(`[${MARK}]`)) throw Error('No editable part.');
-  } finally { frame.remove(); }
+  });
 }

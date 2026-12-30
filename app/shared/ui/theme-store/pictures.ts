@@ -17,7 +17,7 @@ export const BUILTIN_PICTURES: Readonly<Record<string, PictureFacts>> = Object.f
   metro: { hash: 'c50f45213a3fac9f', light: { paper: '#ffffff', ink: '#000000' }, dark: { paper: '#000000', ink: '#ffffff' } },
   aqua: { hash: '722511ce32c85029', light: { paper: '#fefefe', ink: '#111214' }, dark: { paper: '#1e1f22', ink: '#f1f1f3' } },
   aero: { hash: '24316e7f39e9596c', light: { paper: '#ffffff', ink: '#12202e' }, dark: { paper: '#15202b', ink: '#e9f2fa' } },
-  luna: { hash: 'ded04fa3f5e52b40', light: { paper: '#d9e2f8', ink: '#1c3f94' }, dark: { paper: '#222a45', ink: '#c9d8ff' } },
+  luna: { hash: '128fbc8bb3da02cc', light: { paper: '#d9e2f8', ink: '#1c3f94' }, dark: { paper: '#222a45', ink: '#c9d8ff' } },
   gray: { hash: '2680d5890220d995', light: { paper: '#ffffff', ink: '#000000' }, dark: { paper: '#1b1b1d', ink: '#f0f0f2' } },
   omarchy: { hash: '5e0dc65208d93202', light: { paper: '#fffcf0', ink: '#100f0f' }, dark: { paper: '#1a1b26', ink: '#a9b1d6' } },
   ubuntu: { hash: 'ea3caff173b6e19b', light: { paper: '#ebebeb', ink: '#3d3d3d' }, dark: { paper: '#2c2c2c', ink: '#f7f7f7' } },

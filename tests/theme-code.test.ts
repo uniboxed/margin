@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sanitizeTemplate } from '../app/shared/ui/sanitize.ts';
-import { allowedRemovals, change, guide, LIMIT, FRAME, marked, MARK, ownCss, type Piece } from '../app/shared/ui/theme-code/piece.ts';
+import { allowedRemovals, change, guide, LIMIT, FRAME, marked, MARK, namesIn, ownCss, type Piece } from '../app/shared/ui/theme-code/piece.ts';
 import { faults, weak, type Reading, type Paper } from '../app/shared/ui/theme-code/try.ts';
 import { checkDrawing, turnOffFailed } from '../app/shared/ui/theme-code/ask.ts';
 import { dress, savedDrawings } from '../app/shared/ui/theme-code/wear.ts';
@@ -18,7 +18,7 @@ test('no answer can write script, ask for a resource, reach a protected part or 
       '<button onclick="stop()">Stop</button>', '<span style="animation:all 4s">X</span>', '<m-page></m-page>', '<m-settings></m-settings>',
       '<button m-action="invent.new" aria-label="Unknown"></button>', '<button m-action="tab.new"></button>',
       '<button m-action="space.delete" m-arg="s" aria-label="Delete"></button>', '<span data-keep="m-page-0"></span>'].map(add),
-    ...['@import "https://outside.example/"; .tab{color:red}', '.tab{background:url(https://outside.example/x)}',
+    ...['@import "https://outside.example/";', '.tab{background:url(https://outside.example/x)}',
       '.tab{background:image-set("https://outside.example/x" 1x)}', '.tab{filter:drop-shadow(0 0 2px black)}',
       '.tab{transition:width 5s}', '.tab{animation:fly 5s}', '.tab{letter-spacing:2px}', '.tab{--m-ink:red}', '.tab{--own-paper:red}', '.tab{--mine:url(https://outside.example/x)}', '.tab::after{content:"a}b"}', '.tab{content:attr(title)}',
       '.tab{transition:all .2s}', '.tab{transition:opacity 9s}', '.tab{z-index:9999}', '.tab{backdrop-filter:url(#x)}', '.tab{background:\\75rl(x)}', '@media (width>1px){.tab{color:red}}', '.tab{&:hover{color:red}}',
@@ -68,6 +68,31 @@ test('a design may use the whole of CSS that is safe, and what holds the page on
   const frame = (css: string) => /\[data-margin-frame\]\{([^}]*)\}/.exec(ownCss(css))?.[1];
   assert.equal(frame('.margin-sidebar{background:red;display:none;opacity:0;transform:scale(0);padding:4px;visibility:hidden}'), 'background:red!important;padding:4px!important');
   assert.equal(frame('.margin-sidebar::after{background:red}'), undefined);
+});
+
+test('what is unsafe in a stylesheet is left out and said, and the rest is worn', () => {
+  const left: string[] = [];
+  const css = ownCss('@import "https://outside.example/"; .tab{color:red;letter-spacing:2px;background:url(https://outside.example/x)} .tab:has(.a), .row{gap:4px}', new Set(), left);
+  assert.match(css, /color:red/);
+  assert.match(css, /\.row\[data-margin-drawn\]\{gap:4px/);
+  assert.doesNotMatch(css, /outside|letter-spacing|:has/);
+  assert.ok(left.some((l) => l.includes('letter-spacing')) && left.length >= 3, left.join('\n'));
+  // A new variable reaches the whole window, one of the theme's own only what is drawn by the theme alone.
+  const own = ownCss('.margin-sidebar{--mine:"SF Mono",monospace;--ink:red;--width:240px;--row-height:2px}', namesIn('.margin-sidebar{color:var(--ink);width:var(--width);--row-height:30px}'), left);
+  assert.match(own, /\[data-margin-frame\]\{--mine:"SF Mono",\s*monospace!important\}/);
+  assert.match(own, /\[data-margin-frame\]:not\(\[data-sidebar="hidden"\],\[data-sidebar="peek"\]\)\{--width:240px!important\}/);
+  assert.match(own, /\[data-margin-frame\] :is\(\[data-margin-drawn="edge"\],m-page\)\{--ink:red!important;--row-height:2px!important\}/);
+  assert.match(JSON.stringify(marked(tree)), /"class","margin-sidebar"\],\["data-margin-drawn","edge"\]/);
+});
+
+test('the page may stand in a new element, but not in one of the theme that could hide it, nor in another condition', () => {
+  const names = namesIn('.tip{opacity:0}.margin-sidebar{color:red}');
+  const text = guide(tree, '', 'window sidebar top', 'Move the page'), html = text.slice(text.indexOf('\n<') + 1);
+  const page = /<span data-keep="m-page[^"]*"><\/span>/.exec(html)![0];
+  const held = (before: string, after: string) => change(tree, { part: 'window sidebar top', html: html.replace(page, before + page + after) }, '', names);
+  assert.match(JSON.stringify(held('<main class="card">', '</main>').tree), /"card"/);
+  for (const [a, b] of [['<main class="tip">', '</main>'], ['<main hidden>', '</main>'], ['<main aria-hidden="true">', '</main>'], ['<m-if test="tab">', '</m-if>'], ['', page]])
+    assert.throws(() => held(a, b), Error, a);
 });
 
 test('a whole part goes by its name, and a list may be shown twice, but never the tabs, spaces or Settings', () => {
@@ -137,6 +162,10 @@ test('an old change failing the new checks is left unworn and kept, the rest sti
   assert.doesNotMatch(dressed.css, /height/);
   assert.deepEqual(saved, [bad, good]);
   assert.deepEqual(dressed.draw({ ...JSON.parse(bad), wish: '' }), { fault: 'covered' });
+  const told = dress({} as Paper, tree, () => base.template, base, [], () => {}, () => 'div 0,0 10×10');
+  assert.match((told.draw({ part: 'top', wish: '' }) as { guide: string }).guide, /How it is drawn now.*\ndiv 0,0 10×10\n</);
+  assert.equal('seen' in told.draw({ part: 'top', css: '.top{color:blue}', wish: '' }), false);
+  assert.match((told.draw({ part: 'top', html: top, css: '.top{color:blue;letter-spacing:1px}', wish: '' }) as { seen: string }).seen, /^Left out of the css: .*letter-spacing.*\ndiv/);
 });
 
 test('the window returns a verdict, never replacement code, and turns off just the failing row of the worn copy', async () => {

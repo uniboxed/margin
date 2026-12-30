@@ -19,7 +19,7 @@ export async function checkDrawing(host: Window, current: () => WornTheme | null
   }
   const verdict = loaded?.draw && wornId(loaded) === theme ? loaded.draw({ ...piece, wish, tries })
     : { fault: 'This window is no longer wearing that theme.' };
-  await host.ask?.('ask.drawing', { id, ...('value' in verdict ? { fits: true } : verdict) });
+  await host.ask?.('ask.drawing', { id, ...('value' in verdict ? { fits: true, ...(verdict.seen && { seen: verdict.seen }) } : verdict) });
 }
 
 /** Keep the change, including its name and the drawing itself, but turn off exactly the pieces that failed.

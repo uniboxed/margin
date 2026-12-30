@@ -1847,6 +1847,61 @@ fn what_may_go_is_named_without_writing_the_part_again() {
     assert_eq!(s.done[0].1["name"], "No favorites");
 }
 
+/// A big change that fits, and how it came out.
+fn seen(s: &mut Stage) {
+    let id = trial(s, false);
+    s.page(json!({"page":"ask.drawing","id":id,"guide":"one tab"}));
+    let id = trial(s, true);
+    s.page(json!({"page":"ask.drawing","id":id,"fits":true,"seen":"span.chip 0,0 8×48"}));
+    assert!(s.asked().contains("span.chip 0,0 8×48"));
+    assert!(s.done.is_empty(), "it looks first");
+}
+
+#[test]
+fn a_big_design_is_looked_over_once_and_worn_whatever_comes_of_that() {
+    // Content with it, a better one, and a worse one: one change each time.
+    let mut s = design();
+    seen(&mut s);
+    s.answer("Round tabs in warm paper.");
+    assert_eq!(s.done.len(), 1, "{:?}", s.done);
+
+    let mut s = design();
+    seen(&mut s);
+    let id = trial(&mut s, true);
+    s.page(json!({"page":"ask.drawing","id":id,"fits":true,"seen":"span.chip 0,0 48×48"}));
+    assert_eq!(s.done.len(), 1, "no second look");
+
+    let mut s = design();
+    seen(&mut s);
+    let id = trial(&mut s, true);
+    s.page(json!({"page":"ask.drawing","id":id,"fault":"dark: tab covered"}));
+    assert_eq!(s.done.len(), 1, "the one before is worn");
+    assert_ne!(s.turns.values().next_back().unwrap(), drawing::LEFT);
+}
+
+#[test]
+fn a_wish_after_a_worn_design_goes_on_from_it_only_when_it_is_about_looks() {
+    let worn = || {
+        let mut s = design();
+        let id = trial(&mut s, false);
+        s.page(json!({"page":"ask.drawing","id":id,"guide":"one tab"}));
+        let id = trial(&mut s, true);
+        s.page(json!({"page":"ask.drawing","id":id,"fits":true}));
+        assert_eq!(s.done.len(), 1);
+        s
+    };
+    let mut s = worn();
+    s.send("a bit wider please");
+    assert!(s.asked().contains("Theme design only") && s.asked().contains("- Redesign my theme with round tabs"));
+    // It only said something: asked as any question.
+    s.answer("Your week is quiet.");
+    assert!(!s.asked().contains("Theme design only"));
+    assert!(s.m.now.is_some());
+    let mut s = worn();
+    s.send("open my notes");
+    assert!(!s.asked().contains("Theme design only"));
+}
+
 #[test]
 fn four_corrections_then_the_theme_is_left_alone() {
     let mut s = design();

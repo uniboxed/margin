@@ -104,4 +104,27 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       await stage.close();
     } finally { await browser.close(); }
   });
+
+  test(`${name}: a design colors all round the page and gives it more room, only while the sidebar is there`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const css = '.arcadia{--ground:light-dark(rgb(255 243 224),rgb(20 30 20));--card-inset:40px;letter-spacing:1px}';
+      const before = await Stage.open(browser, 'arcadia', 'light');
+      await before.mount();
+      const answer = await before.page.evaluate((piece) => (window as any).__rt.theme.draw(piece), { part: 'window', css, wish: 'A warm window' });
+      await before.close();
+      assert.ok(answer.value, answer.fault);
+      assert.match(answer.seen, /^Left out of the css: letter-spacing/);
+      assert.match(answer.seen, /THE PAGE \d+,\d+ \d+×\d+, painting all round it rgb\(255, 243, 224\)/);
+      const stage = await Stage.open(browser, 'arcadia', 'light', saved({ part: 'window', css }));
+      await stage.mount();
+      const page = await stage.page.evaluate(() => {
+        const e = document.querySelector('m-page')!, r = e.getBoundingClientRect();
+        return { below: Math.round(innerHeight - r.bottom), round: getComputedStyle(e).boxShadow };
+      });
+      assert.equal(page.below, 40);
+      assert.match(page.round, /rgb\(255, 243, 224\)/);
+      await stage.close();
+    } finally { await browser.close(); }
+  });
 }

@@ -257,6 +257,10 @@ pub struct Machine {
     /// The talk whose last answer was a design that changed nothing yet (it asked which part, or gave up): what's said
     /// next belongs to it, unless the model says otherwise.
     designing: Option<String>,
+    /// The talk whose last design is worn: what follows may go on from it, if its words are about how things look.
+    designed: Option<String>,
+    /// This question goes on from a worn design. Only while it's asked.
+    restyles: bool,
     open: Option<Open>,
     /// Each program's working files, until the platform says the program is gone.
     runs: HashMap<u64, (PathBuf, &'static str)>,
@@ -314,6 +318,8 @@ impl Machine {
             retry: false,
             drawing_again: false,
             designing: None,
+            designed: None,
+            restyles: false,
             stands: PROVIDERS.iter().map(|p| (p.id, Standing::default())).collect(),
             open: None,
             runs: HashMap::new(),
@@ -1198,7 +1204,7 @@ impl Machine {
     fn pick(&self, p: &Provider) -> Pick {
         let c = &self.choice.now;
         let wish = self.talk.turns.last().filter(|t| t.who == "person").map_or("", |t| t.text.as_str());
-        let tier = if self.drawing_again { crate::brief::ai::Tier::Large } else { models::tier(wish) };
+        let tier = if self.drawing_again || self.restyles { crate::brief::ai::Tier::Large } else { models::tier(wish) };
         models::pick_at(
             p,
             &self.stands[p.id].models,
@@ -1865,7 +1871,9 @@ impl Machine {
     fn question(&mut self, p: &'static Provider, w: &World, out: &mut Outs) {
         // A drawing starts with the person's words alone. Even a reused process could have seen
         // text from a page, so only an unused one is safe to keep.
-        let follows = self.designing.take().is_some_and(|id| id == self.talk.id);
+        let last = self.talk.turns.last().map_or("", |t| t.text.as_str());
+        self.restyles = self.designed.take().is_some_and(|id| id == self.talk.id) && models::goes_on(last);
+        let follows = self.designing.take().is_some_and(|id| id == self.talk.id) || self.restyles;
         let drawing = self.pick(p).limits.full_theme
             && self.talk.turns.last().is_some_and(|t| {
                 t.about.is_empty() && (self.drawing_again || follows || models::drawing_requested(&t.text))
@@ -2067,6 +2075,16 @@ impl Machine {
         if nothing && now.reader.stranger() && now.wrong.is_empty() {
             now.wrong.push("The block didn't begin as it has to.".into());
         }
+        if now.drawing.as_ref().is_some_and(|d| d.kept.is_some()) && !now.again {
+            self.wear_kept(w, out);
+            return;
+        }
+        if nothing
+            && self.restyles
+            && let Some(p) = now.ai
+        {
+            return self.as_any_question(p, w, out);
+        }
         if let Some(d) = &now.drawing
             && (nothing || !now.wrong.is_empty() || (!now.again && (d.failures > 0 || d.part.is_some())))
         {
@@ -2187,11 +2205,7 @@ impl Machine {
                 if todo.tool.is_some() {
                     self.reply(&todo, "This goes on in a new session.", w, out);
                 }
-                self.end(out);
-                self.now = None;
-                self.talk.turns.pop();
-                self.designing = None;
-                return self.question(p, w, out);
+                return self.as_any_question(p, w, out);
             }
             return self.refused(&todo, "Only theme steps are available for this design.", w, out);
         }
@@ -2225,6 +2239,15 @@ impl Machine {
             return;
         }
         self.perform(todo, step, w, out);
+    }
+
+    /// What seemed to go on from a design was about something else: the same words, with the library this time.
+    fn as_any_question(&mut self, p: &'static Provider, w: &World, out: &mut Outs) {
+        self.end(out);
+        self.now = None;
+        self.talk.turns.pop();
+        (self.designing, self.designed) = (None, None);
+        self.question(p, w, out);
     }
 
     /// The same wish again as a design, in a fresh session. Nothing the first answer wrote or read goes to it.
@@ -3224,7 +3247,9 @@ impl Machine {
     fn timer(&mut self, name: &str, w: &World, out: &mut Outs) {
         match name {
             "drawing" => {
-                if self.now.as_ref().and_then(|n| n.drawing.as_ref()).is_some_and(|d| d.waiting.is_some()) {
+                if self.now.as_ref().and_then(|n| n.drawing.as_ref()).is_some_and(|d| d.waiting.is_some())
+                    && !self.wear_kept(w, out)
+                {
                     self.give_up(drawing::LEFT, w, out);
                 }
             }
