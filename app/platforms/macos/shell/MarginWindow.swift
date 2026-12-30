@@ -189,8 +189,9 @@ final class MarginPanel: NSPanel {
 
     override var canBecomeKey: Bool { allowKey }
     override var canBecomeMain: Bool { false }
-    var lostKey: (() -> Void)?
+    var lostKey: (() -> Void)?, gotKey: (() -> Void)?
     override func resignKey() { super.resignKey(); lostKey?() }
+    override func becomeKey() { super.becomeKey(); gotKey?() }
 
     var onADisplay: Bool { NSScreen.screens.contains { $0.frame.intersects(frame) } }
 

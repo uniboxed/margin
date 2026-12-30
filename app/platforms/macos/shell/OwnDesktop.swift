@@ -32,7 +32,6 @@ final class OwnDesktop {
     var near: () -> Void = {} // shown, Mission Control still on its way out: the Dock goes meanwhile, seen by nobody
     var came: () -> Void = {} // there: what Margin holds goes on it too
     var lost: () -> Void = {} // it's gone, by the person or with the last window: what Margin holds is on no Desktop in particular any more
-    var turned: () -> Void = {} // another of Margin's is the one in use (`at`)
     var changed: () -> Void = {} // there's one more, or one less
     var taken: (Int) -> Void = { _ in } // one of several taken away by the person: its window goes to the one in use
     var windows: () -> [Int: [Int]] = { [:] } // Margin's own windows, by the number of their Desktop
@@ -94,11 +93,11 @@ final class OwnDesktop {
         guard let calls, all.count > 1, !gathered, !quitting else { return }
         for (n, its) in windows() { if let space = all[n] { calls.put(its, on: space) } }
     }
+    func places(_ windows: [Int]) { if let calls, all.count > 1, !gathered, !quitting, id != 0 { calls.put(windows, on: id) } }
     // The window in use is on that one (two displays, each with one of Margin's shown, or it's on its way there).
     func uses(_ n: Int) {
         guard n != at, all[n] != nil else { return }
         at = n
-        turned()
     }
 
     // ---- kept for the next start, should this run end without them gone ----
@@ -258,7 +257,7 @@ final class OwnDesktop {
             heading = 0
             if let own = all[n], !quitting {
                 calls?.put(own, after: after, on: screen)
-                first ? came() : turned()
+                if first { came() }
             }
             if !all.isEmpty, !quitting { keeps() } // (hidden and shown again, its windows came up on the Desktop shown then, and what it holds on this one)
             arrived()
@@ -367,14 +366,14 @@ final class OwnDesktop {
             func ends() {
                 // (Not to be taken away just now: with the next one that is.)
                 if all[n] != nil { left.insert(own); all[n] = nil }
-                if at == n { at = next; turned() }
+                if at == n { at = next }
                 keeps()
                 uncover()
                 then()
             }
             guard let its, its.display.desktops.count > 1 else { covered(); return ends() }
             go(.remove(own, home: back), on: its.on, within: Self.atMost, covered: covered, reached: { [self] gone in
-                if gone != nil { isOver(own) }
+                if gone != nil { isOver(own); if at == n { at = next } }
             }, over: { [self] in
                 let left = Self.atMost - (DesktopCalls.now - t0)
                 guard seen, !quitting, back != 0, work == nil, left > 1, calls.display(its.on)?.current != back else { return ends() }
@@ -462,10 +461,8 @@ final class OwnDesktop {
                     return
                 }
                 Diagnostics.note("own Desktop: one of several taken away: its window on Margin's other one")
-                let was = at
                 at = other
                 taken(n)
-                if was != at { turned() }
                 keeps()
             }
         }

@@ -134,6 +134,11 @@ func marginWindowTests() {
               !keeps(empty: false) && !keeps(coming: true) && !keeps(front: false) && !keeps(desktop: false))
         check("nothing shown: a field of Margin's has them its own way, another window of Margin's keeps them", !keeps(field: true) && !keeps(other: true) && !keeps(modal: true))
     }
+    do {
+        let forgets = MarginWindows.forgetsKeys
+        check("a window of Margin's gone away from: AppKit made to forget it had the keys, or Margin in front again went back to its Desktop", forgets(false, true, false))
+        check("...not while Margin is the active app (its keys would move), nor the one in use, nor off the display", !forgets(true, true, false) && !forgets(false, false, false) && !forgets(false, true, true))
+    }
 
     // ---- Margin's UI in a non-activating panel (2026-11-17): key only when allowed, never main; the editing keys ----
     do {

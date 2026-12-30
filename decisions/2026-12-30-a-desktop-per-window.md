@@ -26,6 +26,22 @@ one in use"). Changes `2026-12-25-several-margin-windows.md`: two windows lie on
   a line in it says why when there's no room.
 - **Desktops and not macOS's own full screen**, for a new window as for the first: other apps' windows can't be put in a full screen.
 
+What the real screen showed, tried with several windows in Safari, Finder and Calculator the same day, and what came of it:
+
+- **The keys as Margin comes in front.** AppKit gives them back to the window that had them last, asks nothing and orders it in front,
+  so macOS went to that one's Desktop: to the empty window left before. Margin has AppKit forget it as another window is turned to,
+  by a tiny window of its own made key and ordered out while Margin isn't the active app: nobody's keys move.
+- **A window not in use does nothing by itself.** Margin made active, ⌘H undone or its time to be shown come: none of it orders one in on
+  another Desktop, since macOS goes along.
+- **Its drawing stays** while it has a Desktop: taken out after 30 s out of sight, as a covered window's is, Mission Control showed it
+  with a bare sidebar.
+- **⌘N again at once.** macOS has Finder in front for a third of a second as a Desktop comes: Margin's keys stay held meanwhile, and the
+  next window waits until the one before is in front.
+- **Closing one of several.** The small windows that stop macOS's own ⌘` go to the next Desktop before they're ordered; on the one just
+  taken away, macOS put them on the person's and went there.
+- **One deleted in Mission Control.** Everything Margin holds comes to the Desktop in use, an app behind the shown one too: Calculator was
+  left on the person's.
+
 Turned down: one Desktop for all with the page area empty or a picture in the windows not in use (the page is what one swipes to see),
 and a browser process of its own for each window (the person's logins are in the one).
 

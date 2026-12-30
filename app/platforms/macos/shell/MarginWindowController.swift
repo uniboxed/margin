@@ -363,7 +363,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // front of the person's own Desktop, 2026-12-25. The panel, always its own Desktop's, tells.)
     var isSeen: Bool {
         guard options.onDesktop, !options.harness, let own = owner?.own, own.all[desk] != nil, own.there, panel.isVisible else { return sees(window) }
-        return own.isShown(desk) ? sees(window) || sees(panel) : sees(window) && sees(panel)
+        // (With another of Margin's Desktops shown it's none of that one's, wherever macOS has it: brought back all together from ⌘H it was
+        // ordered in there, on its way to its own by then, and macOS went along, 2026-12-30.)
+        return own.isShown(desk) ? sees(window) || sees(panel) : owner?.several != true && sees(window) && sees(panel)
     }
     private func sees(_ w: NSWindow) -> Bool {
         guard options.onDesktop, !options.harness, let its = owner?.isShown(w.windowNumber) else { return w.isOnActiveSpace }
@@ -439,6 +441,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         panel.base = window
         window.pressed = { [weak self] in self?.stand() }
         panel.lostKey = { [weak self] in self?.panelLostKeys() }
+        panel.gotKey = { [weak self] in if let self { owner?.keyed = id } }
         panel.pressEnded = { [weak self] at, number in self?.pressEnded(at: at, number: number) }
         webView.takesEditKeys = { [weak self] in self.map { $0.hasKeys && $0.pageWantsKeyboard && !$0.appActive() } ?? false }
         // (A click makes the panel key only when the keys shouldn't stay with the app shown: the core's one rule.)
@@ -530,9 +533,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         DispatchQueue.main.asyncAfter(deadline: .now() + options.showWithin) { [weak self] in self?.showByItself() }
     }
     // Shown because its page is drawn or its time has come, not because the person asked for it: not back from ⌘H, nor in front
-    // of the app they've gone to since it was first seen.
+    // of the app, or the other window of Margin's, they've gone to since it was first seen.
     private func showByItself() {
-        guard owner?.hidden != true else { return }
+        guard owner?.hidden != true, !(isShown && owner?.isAside(self) == true) else { return }
         if isShown, options.onDesktop, let desktop = owner?.desktop, !desktop.marginFront(), !desktop.heldFront() { return }
         show()
     }
@@ -694,6 +697,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         setAlpha(1)
         StartTrace.done("its window shown, its page drawn at its full-screen size")
         Diagnostics.note("Margin's window \(id) shown, in full screen")
+        // (A new window's command bar open by now: what's typed goes into it from here on, not from its time to be shown on.)
+        if options.onDesktop, owner?.front === self { shownKeys() }
         if showAfterReveal {
             showAfterReveal = false
             showByItself()
@@ -1523,6 +1528,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         for w in stops where w.frame != place { w.setFrame(place, display: true) }
         let base = list.firstIndex(of: window.windowNumber)
         if base.map({ $0 >= front.count && Array(list[($0 - front.count)..<$0]) == front.map(\.windowNumber) }) != true {
+            owner?.placesStops()
             for w in front { w.order(.above, relativeTo: window.windowNumber) }
         }
         if let base, let at = list.firstIndex(of: back.windowNumber), base < at { return }
@@ -1791,7 +1797,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
     private var active = Activations()
     func turnBegins() {
-        guard options.onDesktop, !isClosed, !NSApp.isActive, !options.harness else { return }
+        guard options.onDesktop, !isClosed, !NSApp.isActive, !options.harness, owner?.isAside(self) != true else { return }
         let asked = owner?.askedLately == true
         let turns = active.isTurn(seen: isSeen, command: CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand), asked: asked, at: ProcessInfo.processInfo.systemUptime)
         guard asked || hosted != nil && pageState == .shown else { return }
@@ -3278,6 +3284,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         panel.allowKey = true
         if panel.firstResponder !== webView { panel.makeFirstResponder(webView) }
         guard options.harness || (isShown && panel.isVisible) else { return }
+        // (On another Desktop than the one in use: made key there, macOS went to it. It asks once it's the one in use, `used`.)
+        guard owner?.isAside(self) != true else { return }
         guard !hasKeys || !panel.isKeyWindow else { return }
         hasKeys = true
         keysOver = frontApps()
@@ -3288,7 +3296,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // (The last resort, said: the panel still not key a moment later, so typing would go to the app under it.
         // Margin made the front app through Accessibility, which deactivates that app: never expected.)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
-            guard let self, !self.isClosed, self.isShown, self.panel.isVisible, self.pageWantsKeyboard, !self.panel.isKeyWindow else { return }
+            guard let self, !self.isClosed, self.isShown, self.panel.isVisible, self.pageWantsKeyboard, !self.panel.isKeyWindow, self.owner?.isAside(self) != true, self.owner?.own?.arriving != true else { return }
             self.lastResorts += 1
             let made = AXUIElementSetAttributeValue(axApp(getpid()), kAXFrontmostAttribute as CFString, kCFBooleanTrue) == .success
             Diagnostics.warn("Margin's window \(self.id): its panel didn't become key for a field of Margin's (\(self.fullScreenState)): Margin made frontmost through Accessibility as a last resort (\(made ? "asked" : "refused"))")
@@ -3674,6 +3682,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // Margin became active (MarginWindows), or the current Space changed: macOS may take it now.
     func appBecameActive() {
         tryFullScreen("Margin active")
+        // (Taken for picked, that one brought its page back in front, and macOS its Desktop, as another window's had just opened.)
+        guard owner?.isAside(self) != true else { return }
         guard options.onDesktop, turn == nil else { return stopsOpen(true) }
         cameBack()
         stopsOpen(true, after: 0.5) // (AppKit picks its key window a few ms after this.)
@@ -3723,7 +3733,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
                 guard let self, self.backLook == look, !self.isClosed else { return }
                 // (Another item on its way in: the keys go to that one, and the later looks see to it. Given to the one
                 // before, it came back in front and the switch took 0.8 s.)
-                guard self.owner?.switching() != true else { return }
+                guard self.owner?.switching() != true, self.owner?.isAside(self) != true else { return }
                 guard self.returnsKeys else { return }
                 self.backLook += 1 // (once per change)
                 self.returnHandBacks += 1
@@ -3829,6 +3839,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         return self.window.occlusionState.contains(.visible) || self.panel.occlusionState.contains(.visible)
     }
 
+    lazy var hasDesktop: () -> Bool = { [weak self] in self.map { $0.window.isVisible && $0.owner?.own?.all[$0.desk] != nil } ?? false }
+
     // Its window's visibility changed (or its page was drawn): back in at once if it's visible, out a while later if not.
     // (The rule: the core's, core/page/hidden.rs; the timer and the web view's move: this window's.)
     func visibilityChanged(_ why: String) {
@@ -3847,6 +3859,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         let due = SessionRules.call(["rule": "pageHidden", "due": true, "closed": isClosed, "out": pageOut, "ready": isReady, "visible": visible(),
                                      "hasKeys": hasKeys, "wantsKeyboard": pageWantsKeyboard, "resizing": pageResizing])
         guard due["takeOut"] as? Bool == true, owner?.over(self) == nil else { return } // (under another Margin window it stays: turned to, it has to be there in that frame)
+        // (On a Desktop of its own it stays too: Mission Control's picture of that one would have a bare sidebar.)
+        guard !hasDesktop() else { return }
         cover.endNow()
         webView.removeFromSuperview()
         pageOut = true
@@ -4975,9 +4989,12 @@ final class MarginWindows {
     private func ownWindows() -> [Int: [Int]] {
         var all: [Int: [Int]] = [:]
         for c in controllers { all[c.desk, default: []] += c.ownWindows.filter(\.isVisible).map(\.windowNumber) }
-        if let own { all[own.at, default: []] += stops.filter(\.isVisible).map(\.windowNumber) }
+        if let own { all[own.at, default: []] += stops.map(\.windowNumber) }
         return all
     }
+    // Before they're ordered: on the Desktop in use. (As the one they were on was taken away macOS put them on the person's, and went
+    // there for them: a window closed ended there, 2026-12-30.)
+    fileprivate func placesStops() { own?.places(stops.map(\.windowNumber)) }
     private func floats() {
         guard let desktop else { return }
         for c in controllers { c.floats(shown: several ? own?.isShown(c.desk) == true : desktop.here, small: desktop.small()) }
@@ -5172,7 +5189,7 @@ final class MarginWindows {
             }
         }
         resigningObserver = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: nil) { [weak self] _ in
-            MainActor.assumeIsolated { for c in self?.controllers ?? [] { c.appResignedActive() } }
+            MainActor.assumeIsolated { for c in self?.controllers ?? [] { c.appResignedActive() }; self?.forgetsKeys() }
         }
         activatingObserver = NotificationCenter.default.addObserver(forName: NSApplication.willBecomeActiveNotification, object: nil, queue: nil) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -5221,7 +5238,7 @@ final class MarginWindows {
                 for wait in [0, 0.08, 0.25] {
                     DispatchQueue.main.asyncAfter(deadline: .now() + wait) { MainActor.assumeIsolated {
                         guard let self, let desktop = self.desktop, !self.hidden, !desktop.away, desktop.here else { return }
-                        for c in self.controllers where c.window.isVisible {
+                        for c in self.controllers where c.window.isVisible && c.isSeen {
                             if c.hosted == nil, self.over(c) == nil, desktop.marginFront() { c.window.order(.above, relativeTo: 0) }
                             c.settle()
                         }
@@ -5319,6 +5336,28 @@ final class MarginWindows {
         guard let own, several, own.isShown(own.at), front?.desk != own.at, let c = lastUsed(controllers.filter { $0.desk == own.at && !$0.closeHeld }) else { return }
         uses(c)
         floats()
+    }
+    // Not on the Desktop in use, or being left for another: Margin made the active app is none of its business.
+    func isAside(_ c: MarginWindowController) -> Bool { several && own?.at != c.desk }
+    // The window whose panel had AppKit's keys last. AppKit gives them back to it as Margin is made the active app again, asking
+    // nothing, and orders it in front, so macOS went to that one's Desktop: to the empty window left before, not to the one in use
+    // (2026-12-30). AppKit forgets it by another that is made key and goes, while Margin isn't the active app: nobody's keys move.
+    // (That one on every Desktop: on the one left, macOS went there for it. Not as one is on its way: once it's there.)
+    fileprivate(set) var keyed: Int?
+    private lazy var forgetter: TurnStop = {
+        let w = TurnStop {}
+        w.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        w.setFrame(NSRect(x: -20000, y: -20000, width: 1, height: 1), display: false)
+        return w
+    }()
+    nonisolated static func forgetsKeys(active: Bool, aside: Bool, harness: Bool) -> Bool { !active && aside && !harness }
+    private func forgetsKeys() {
+        guard own?.arriving != true, let id = keyed, let c = controllers.first(where: { $0.id == id }), Self.forgetsKeys(active: NSApp.isActive, aside: isAside(c), harness: options.harness) else { return }
+        keyed = nil
+        forgetter.orderFront(nil)
+        forgetter.makeKey()
+        forgetter.orderOut(nil)
+        Diagnostics.note("Margin's window \(id): not the one in use any more: AppKit has no window to give the keys back to")
     }
     private func lastUsed(_ all: [MarginWindowController]) -> MarginWindowController? { all.max { usedAt[$0.id] ?? 0 < usedAt[$1.id] ?? 0 } }
     // A window on another of Margin's Desktops than the one shown: the person goes there, as macOS goes to any app's window, and
@@ -5587,8 +5626,15 @@ final class MarginWindows {
         if lastCloses({ $0.opens(palette: palette, private: isPrivate) }) { return nil }
         // (One's on its way: after it.)
         if let own, own.arriving { own.whenThere { [weak self] in self?.openNew(from: source, private: isPrivate, palette: palette) }; return nil }
+        // (…and once that one is in front with the keys: at once, macOS went back to it with the next one there, and put that one's
+        // Desktop at the end of the row.)
+        if case let left = arrivedAt + 0.35 - ProcessInfo.processInfo.systemUptime, left > 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + left) { [weak self] in self?.openNew(from: source, private: isPrivate, palette: palette) }
+            return nil
+        }
         return opens(from: from?.id, palette: palette, private: isPrivate)
     }
+    private var arrivedAt = -1.0 // the last new window's Desktop there
     // The normal window used last; none: only private ones are open, or none at all.
     var lastNormal: MarginWindowController? {
         lastUsed(controllers.filter { !$0.isPrivate && !$0.closeHeld })
@@ -5694,6 +5740,9 @@ final class MarginWindows {
             if let new, own?.all[new] == nil {
                 Diagnostics.note("own Desktop: none came for Margin's window \(c.id): on the one in use")
                 c.desk = self.own?.at ?? on
+            } else if new != nil, !c.closeHeld, controllers.contains(where: { $0 === c }) {
+                uses(c) // (before Margin is active: the one left was the one in use still, and went back to its page)
+                arrivedAt = ProcessInfo.processInfo.systemUptime
             }
             if !hidden { NSApp.activate() } // (hidden meanwhile: not back by itself)
             if let own { opensUnder(own) }
@@ -5852,6 +5901,7 @@ final class MarginWindows {
         turn(to: c)
     }
     private func turn(to c: MarginWindowController) {
+        defer { forgetsKeys() }
         c.coverBar() // (before the other's goes: never the menu bar between the two)
         c.used(true) // (first: its base right under its app, its panel over the other's; that one is out of sight by then)
         for o in controllers where o !== c { o.used(false) }

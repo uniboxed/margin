@@ -598,7 +598,9 @@ extension Shell {
         let here = options.harness ? !windows.isEmpty : windows.contains { $0.window.isVisible && $0.onCurrentSpace() }
         // (A shortcut recorded in Margin's Settings, its page with the keys: every one but ⌘Q reaches it.)
         let records = windows.contains(where: \.recordingKeys)
-        let active = !records && ShortcutSet.hostedActive(frontPid: apps.frontPid, ownPid: own, hostedPids: hostedPids, marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here)
+        // (A Desktop on its way for a new window: macOS has Finder in front there for a third of a second, and a second ⌘N opened a window of its.)
+        let opens = !windows.isEmpty && marginWindows?.own?.arriving == true
+        let active = !records && ShortcutSet.hostedActive(frontPid: opens ? own : apps.frontPid, ownPid: own, hostedPids: hostedPids, marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here || opens)
         if active { rebindHostedKeys() }
         // (Which app took the front is said by its bundle id: 2026-11-17's log let go and held the keys again and again
         // and couldn't say which app came between.)

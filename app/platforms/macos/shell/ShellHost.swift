@@ -158,6 +158,8 @@ extension Shell {
         }
         engine.ownDesktops = { [weak windows] in windows?.own?.all ?? [:] }
         engine.inUseThere = { [weak windows] n in if let c = windows?.controllers.first(where: { $0.window.windowNumber == n }), windows?.front !== c { windows?.uses(c) } }
+        engine.deskInUse = { [weak windows] in windows?.own?.at ?? 0 }
+        engine.turnedThere = { [weak windows] in windows?.front?.returnKeys(looks: [0.03, 0.15, 0.5]) }
         windows.spaceShown = { [weak engine] in engine?.spaceShown() }
         windows.clearsDesktop = { [weak engine] n, next in engine?.clears(n, to: next) }
         windows.own?.came = { [weak engine] in engine?.stayHere() }

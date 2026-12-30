@@ -70,6 +70,20 @@ func desksEngineTests() {
             r.world.elsewhere = []
             r.pass(1)
         }
+        // The person's on the first one by now, the session's turn to it still to come: the page left isn't brought back in front.
+        do {
+            r.engine.deskInUse = { 0 }
+            r.world.front = FakeHostWorld.own
+            let left = r.during { r.engine.comeBack(); r.engine.raiseShown(); r.pass(0.6) }
+            check("desks: gone from, its app isn't brought in front again before the turn", left.calls.isEmpty && r.world.front == FakeHostWorld.own, "\(left) \(r.world.front)")
+            var turned = 0
+            r.engine.turnedThere = { turned += 1 }
+            hostRun { await r.engine.turn(to: 0, marginWindow: r.world.marginBases[0]!) }
+            check("desks: ...turned to, what's there can have the keys", turned == 1, "\(turned)")
+            r.engine.deskInUse = nil
+            r.engine.turnedThere = nil
+            r.goes(to: 1)
+        }
         // Another app opened there puts away that window's own one, never the other's.
         let third = r.during { r.open("Calendar") }
         r.shows("desks: another app opened in the second", "Calendar")
@@ -192,6 +206,22 @@ func desksEngineTests() {
         check("desks: ...the same browser's page on another where it was", r.lies("page", on: 1), "\(r.desk(of: "page"))")
         r.goes(to: 1)
         r.shows("desks: ...and shown there", "page")
+    }
+    // The one in use, with an app behind the one in view: macOS puts both on the person's Desktop.
+    do {
+        let r = HostRig()
+        r.open("Notes")
+        r.open("TextEdit")
+        r.newMargin(1)
+        r.open("Calendar")
+        r.goes(to: 0)
+        r.world.marginGoes(0, window: true)
+        let theirs = r.world.spaces(window: r.window("Notes")) == [FakeHostWorld.desktop]
+        r.goes(to: 1)
+        hostRun { await r.engine.leave(desk: 0) }
+        r.pass(1)
+        r.shows("desks: the one in use taken away: the other as it was", "Calendar")
+        check("desks: ...nothing left on the person's: the app in view there and the one behind it are on Margin's", theirs && r.lies("TextEdit", on: 1) && r.lies("Notes", on: 1), "\(theirs) \(r.desk(of: "TextEdit")) \(r.desk(of: "Notes"))")
     }
 
     // All of Margin hidden, and back; and quit.

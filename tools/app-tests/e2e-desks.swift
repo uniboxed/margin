@@ -47,7 +47,7 @@ func desksScenario() async {
     return "window \(c.id): \(session.shown[c.id] ?? "nothing") \(c.pageState) hosted \(c.hosted ?? 0), \(host.map { "\($0.id) window \($0.window) on \(world.spaces(window: $0.window) ?? []) at \(world.bounds(window: $0.window) ?? .null)" } ?? "no host"); elsewhere \(session.elsewhere); \(session.done.suffix(5))"
   }
 
-  let c = h.open()
+  let c = h.open { $0.pageOutAfter = 0.2 }
   c.visible = { true }
   guard await until(15, { c.isReady }) else { return check("Margin's window's page drawn", false) }
   guard await pick(notes, in: c) else { return check("an app shown in the first window", false, said(c)) }
@@ -61,6 +61,15 @@ func desksScenario() async {
   check("… as large as the first", d.window.frame.size == c.window.frame.size, "\(d.window.frame) \(c.window.frame)")
   let edited = await pick(edit, in: d)
   check("an app picked in it: shown there, the first window's untouched", edited && shows(d, edit) && shows(c, notes), "\(said(d))\n   \(said(c))")
+
+  // (Out of sight a window's page leaves it after a while; on its own Desktop it stays: Mission Control shows it.)
+  c.hasDesktop = { true }
+  c.visible = { false }
+  c.visibilityChanged("the test: out of sight")
+  try? await Task.sleep(nanoseconds: 500_000_000)
+  check("the first one out of sight for long: its drawing kept, as Mission Control shows its Desktop", !c.pageOut && c.pageOuts == 0 && c.webView.window === c.panel)
+  c.visible = { true }
+  c.visibilityChanged("the test: in sight")
 
   // ---- from one to the other ----
   var mark = world.calls.count, covers = c.pushes

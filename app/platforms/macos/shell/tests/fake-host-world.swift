@@ -663,9 +663,10 @@ final class FakeHostWorld: HostSystem, HostObservation {
         guard let space = marginDesks.removeValue(forKey: n) else { return }
         spaceTypes[space] = nil
         if !window, let base = marginBases.removeValue(forKey: n) { wins[base] = nil }
-        for (k, w) in wins where w.spaces == [space] { wins[k]?.spaces = [space - 1] }
+        let before = spaceTypes[space - 1] == nil ? Self.desktop : space - 1 // (its first one's is the person's)
+        for (k, w) in wins where w.spaces == [space] { wins[k]?.spaces = [before] }
         for (p, at) in assigned where at == space { assigned[p] = nil }
-        if current == space { current = space - 1 }
+        if current == space { current = before }
     }
     private(set) var assigned: [pid_t: UInt64] = [:]
     private var nextSpace: UInt64 = 1000

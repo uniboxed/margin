@@ -204,6 +204,11 @@ final class HostEngine {
     private var forgotten: [Int] = [] // windows that were Margin's, their pages in others by now, till they're closed (`forget`)
     var ownDesktops: (() -> [Int: UInt64])? // Margin's own Desktops, by number
     var inUseThere: ((Int) -> Void)? // that window of Margin's is in use now, by what it shows, on another display
+    var deskInUse: (() -> Int)? // the number of the one whose window is in use
+    var turnedThere: (() -> Void)? // turned: what's shown there can have the keys
+    // The person is on another one by now, the turn to it still to come: brought in front, a page of the one left had macOS go
+    // back there (⌘N, 2026-12-30).
+    private var isLeft: Bool { deskInUse.map { $0() != desk } == true }
     private var apart: Set<HostID> { stages.values.reduce(into: []) { $0.formUnion($1.visible.keys) } }
     var pidsApart: Set<pid_t> { stages.isEmpty ? [] : Set(apart.compactMap { hosts[$0]?.pid }) }
     private func stage(of id: HostID) -> Int? { stages.first { $0.value.visible[id] != nil }?.key }
@@ -286,6 +291,7 @@ final class HostEngine {
             asleep.subtract(its.map(\.pid))
             onSpace(here: !desktopAway)
             count("turned to another of Margin's Desktops")
+            if !its.isEmpty { turnedThere?() }
             note("to Margin's window \(w) on another Desktop (\(n)): \(shown.map { "\($0) shown there" } ?? "nothing shown there"): \(ms(t0)) ms")
         }
         let since = changedAt
@@ -322,13 +328,15 @@ final class HostEngine {
     func leave(desk n: Int) async {
         guard n != desk else { return await parkShown(why: "its Margin window left") }
         await serial {
-            guard let it = stages.removeValue(forKey: n) else { return }
-            let its = it.visible.keys.sorted { $0.raw < $1.raw }.compactMap { hosts[$0] }
-            note("no longer in view on another Desktop (\(n)): \(its.map(\.id))")
-            for h in its { h.phase = .parked; emit(.parked(h.id)) }
-            // (Taken away by the person: its windows are where macOS put them.)
-            if let all = ownDesktops?(), !all.isEmpty, all[n] == nil { for h in its { comesHere(h) } }
-            if hides { tidyStages() }
+            let it = stages.removeValue(forKey: n)
+            if let it {
+                let its = it.visible.keys.sorted { $0.raw < $1.raw }.compactMap { hosts[$0] }
+                note("no longer in view on another Desktop (\(n)): \(its.map(\.id))")
+                for h in its { h.phase = .parked; emit(.parked(h.id)) }
+            }
+            // (Taken away by the person: its windows are where macOS put them, those behind what was in view too, the person's Desktop maybe.)
+            if let all = ownDesktops?(), !all.isEmpty, all[n] == nil { for h in hosts.values where stage(of: h.id) == nil { comesHere(h) } }
+            if it != nil, hides { tidyStages() }
         }
         restack?()
     }
@@ -2658,7 +2666,7 @@ final class HostEngine {
     // Margin the active app again after another: the windows shown over what was in front, the focused one last.
     // (`front`: an app of a split in front again by itself, its window with it: the others.)
     func raiseShown(besides front: Int? = nil, anyway: Bool = false) {
-        guard !quitting, !hidden, lent?.opens != true, !switching || anyway else { return } // (a switch under way raises its own)
+        guard !quitting, !hidden, !isLeft, lent?.opens != true, !switching || anyway else { return } // (a switch under way raises its own)
         if front == nil, backToTurned() { return }
         let its = visible.keys.compactMap { hosts[$0] }.filter { !filmed($0) }, pairs = pairs(its), over = ownOver()
         // (Some of them under others, one of these the front app: raised one by one they'd go under that one's.)
@@ -2687,7 +2695,7 @@ final class HostEngine {
     // order they have: raised one by one, the popup was gone behind its page for two frames (2026-12-23).
     func comeBack() { comeBack(looked: false) }
     private func comeBack(looked: Bool) {
-        guard !quitting, !hidden, !switching, let id = shown, let h = hosts[id], !backToTurned() else { return }
+        guard !quitting, !hidden, !isLeft, !switching, let id = shown, let h = hosts[id], !backToTurned() else { return }
         // (In a full screen of its own: Margin's Desktop. Raised, it went back to its film, 2026-12-26.)
         if visible.keys.contains(where: { hosts[$0].map(filmed) == true }) {
             raiseShown()
