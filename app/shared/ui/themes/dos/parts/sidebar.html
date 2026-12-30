@@ -41,7 +41,7 @@
         <m-else>
           <m-if test="space.hasPrivates">
             <m-for each="space.privates" as="w"><m-if test="w.active"><span>{{w.title}}</span></m-if></m-for>
-            <m-else>No tabs</m-else>
+            <m-else><m-if test="window.isPrivate">Tabs: {{space.tabCount}}<m-else>No tabs</m-else></m-if></m-else>
           </m-if>
         </m-else>
       </m-if>

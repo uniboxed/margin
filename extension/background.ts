@@ -15,7 +15,7 @@ import { capabilities } from './shared/capabilities.ts';
 import { api, decided, freshSession, isOwner, isStale, load, markSynced, recheck, recheckSoon, StaleError } from './background/store.ts';
 import { ensureCurrent, forgetCurrent, handingOff, injectIntoOpenTabs, keepHandedOff, pageChanged, setActivationHook, shownAt, tabClosed, tabLeft, tabShown } from './background/tabs.ts';
 import { switchLog, switchLogTo } from './background/switch-log.ts';
-import { handlers, hostedTabs, mediaHub, newTabHandOff, quickWindows, silentPages, tabHistories } from './background/handlers.ts';
+import { handlers, hostedTabs, mediaHub, newTabHandOff, privatePages, quickWindows, silentPages, tabHistories } from './background/handlers.ts';
 // This engine's own modules (Safari's set-up messages and new-tab note, Chromium's full screen), or null.
 import { engine } from '#engine';
 import { storeActiveTheme } from './background/theme-package.ts';
@@ -100,6 +100,10 @@ api.permissions?.onAdded?.addListener(owned(() => void engine.onboarding?.report
 api.permissions?.onRemoved?.addListener(owned(() => void engine.onboarding?.reportAccess()));
 
 // ---- tab events -----------------------------------------------------------
+// Private tabs and windows aren't in any of these, nor their pages' messages: `api` leaves them out (background/private-gate.ts).
+// Margin's own private pages hear theirs from the browser itself (background/private-pages.ts).
+privatePages.listen();
+
 // Nothing of a tab is written: the copy tracks none (its pages' features, the windows Margin.app hosts and the pages'
 // repair hear them).
 
@@ -306,6 +310,7 @@ api.tabs.onAttached.addListener((tabId, info) => { pageLoads.tabMoved(tabId, inf
 // ...and where an item's tab is now, for its next show there (background/hosted.ts `placed`).
 api.tabs.onAttached.addListener((tabId, info) => hostedTabs.tabAttached(tabId, info?.newWindowId));
 appLink.onPageState((state) => {
+  privatePages.link(state); // (told again; or, the link gone for a minute, closed)
   // The notices decided while the link was down, said now (background/notices.ts).
   if (state === 'linked') void linkedAgain().catch(() => {});
   if (state === 'linked') mediaHub.tellAll(); // (what plays, told again: Margin.app may have started since)

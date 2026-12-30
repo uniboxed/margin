@@ -10,6 +10,7 @@
   font: 473 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; user-select: none;
 }
 .ubuntu .palette > * { pointer-events: auto; }
+.ubuntu .palette .its-name { flex: none; margin: -8px 0 -6px; font-weight: 600; }
 
 /* The field: a pill with the ring of what has the keys. */
 .ubuntu .palette .search { flex: none; box-sizing: border-box; width: min(460px, 100%); height: 42px; padding: 0 6px 0 14px; display: flex; align-items: center; gap: 10px; border-radius: 21px; background: var(--u-sys-field); box-shadow: inset 0 0 0 2px var(--u-orange); }
@@ -88,3 +89,5 @@
 @media (max-width: 620px) { .ubuntu .palette:has(.query:placeholder-shown):not(:has(.site-pill)) .results { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-height: 420px) { .arcadia.ubuntu .palette-layer .palette { padding-top: 10px; gap: 10px; } }
 @media (prefers-contrast: more) { .ubuntu .palette .result[aria-selected="true"] { box-shadow: inset 0 0 0 2px #ffffff; } .ubuntu .palette :is(.badge, .keys, .detail, .query::placeholder) { color: #e0e0e0; } }
+/* (A private window has nothing to offer before a word is typed: where the icons would be stands its one line.) */
+.arcadia.ubuntu[m-private-window] .palette:has(.query:placeholder-shown):not(:has(.result)) .results { display: block; min-height: 80px; background: none; box-shadow: none; }

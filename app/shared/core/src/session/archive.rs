@@ -204,7 +204,7 @@ impl Core {
         }
         if count > 0
             && self.library.item("imports", "archiveNoticed").is_none()
-            && let Some(window) = self.ports.window(None)
+            && let Some(window) = self.normal_window(None)
         {
             self.perform("archive.noticed", object(json!({})));
             let note = json!({ "type": "hostNote", "kind": "unused-tabs", "count": count });

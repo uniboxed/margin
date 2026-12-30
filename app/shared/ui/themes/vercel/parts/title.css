@@ -16,3 +16,5 @@
 /* Out over the page: a row of its own under the buttons. */
 .arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title { max-width: none; height: 34px; padding: 4px 4px 0; }
 .arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title .title { flex: 1; }
+/* (A private window's one space has no picture.) */
+.vercel[m-private-window] .margin-sidebar .space-title .emoji { display: none; }

@@ -7,7 +7,7 @@
         <div class="g-cap" aria-hidden="true"><span class="g-name">Run</span><button class="g-x" tabindex="-1" aria-label="Close" m-action="palette.close"><svg viewBox="-1 -1 10 9" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h2v1h1v1h2V1h1V0h2v1H7v1H6v1H5v1h1v1h1v1h1v1H6V6H5V5H3v1H2v1H0V6h1V5h1V4h1V3H2V2H1V1H0z"></path></svg></button></div>
         <div class="run-top">
           <svg class="run-art" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true"><path fill="#808080" d="M12 5h20v22H12z"></path><path fill="#c0c0c0" stroke="#000000" d="M10.500 3.500h20v22h-20z"></path><path fill="#ffffff" d="M11 4h19v1H12v19h-1z"></path><path fill="#000080" d="M13 6h15v4H13z"></path><path fill="#c0c0c0" d="M25 7h2v2h-2z"></path><path fill="#ffffff" d="M13 11h15v12H13z"></path><path fill="#008080" d="M15 13h8v1h-8zM15 16h11v1H15zM15 19h6v1h-6z"></path><path fill="#000000" d="M2 8h7v1H2zM0 13h9v1H0zM3 18h6v1H3zM1 23h8v1H1z"></path></svg>
-          <p class="run-text">Type the name of a page, a tab, an app or a command, and Margin will open it for you.</p>
+          <p class="run-text"><m-if test="window.isPrivate">Type the address of a page, what to search for or a command, and Margin will open it for you.<m-else>Type the name of a page, a tab, an app or a command, and Margin will open it for you.</m-else></m-if></p>
         </div>
         <div class="search">
           <span class="run-label" aria-hidden="true"><u>O</u>pen:</span>

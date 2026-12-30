@@ -45,3 +45,5 @@
 /* (Without a box until it's out: the row would be measured as too full.) */
 .blocks .margin-sidebar .chip[m-hover-hint] .chip-tip { display: flex; visibility: inherit; animation: blocks-shown 1ms linear 470ms backwards; }
 .blocks[m-list-more] .margin-sidebar .bar { box-shadow: none; }
+/* (A private window has no spaces to go to, no Library and nothing to make: no row of cells.) */
+.blocks[m-private-window] .margin-sidebar .bar { display: none; }

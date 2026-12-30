@@ -195,7 +195,9 @@ impl Core {
                     items.insert(item.clone());
                 }
             }
-            for (item, o) in &s.open {
+            // (A private window hears of no page's but its own.)
+            let of_library = hosting.is_none_or(|w| !self.is_private_window(w));
+            for (item, o) in s.open.iter().filter(|_| of_library) {
                 let Some(p) = &o.profile else { continue };
                 // (Its tab isn't known until its first show, for one opened behind: its own window's then.)
                 let loads = match s.safari_tabs.get(item) {

@@ -5,7 +5,6 @@
 //! page draws a click at once with the core's answer, never its own guess of it (app/shared/ui/picks.ts).
 
 use std::collections::HashSet;
-use std::fmt::Write as _;
 use std::rc::Rc;
 
 use super::actions::loose_items;
@@ -115,12 +114,17 @@ pub fn text(s: &LibState, compare: &dyn LocaleCompare) -> String {
             entry(&mut out, &mut first, &k.id, &with.id);
         }
     }
-    let _ = write!(
-        out,
-        "}}}},\"splitLimits\":{{\"paneLeast\":{{\"width\":{},\"height\":{}}},\"maxPanes\":{}}}",
-        PANE_LEAST.width, PANE_LEAST.height, MAX_SPLIT_PANES
-    );
+    out.push_str("}},");
+    out.push_str(&split_limits_text());
     out
+}
+
+/// The key `splitLimits`, for a state of its own too (session/private_window.rs).
+pub(crate) fn split_limits_text() -> String {
+    format!(
+        "\"splitLimits\":{{\"paneLeast\":{{\"width\":{},\"height\":{}}},\"maxPanes\":{}}}",
+        PANE_LEAST.width, PANE_LEAST.height, MAX_SPLIT_PANES
+    )
 }
 
 fn entry(out: &mut String, first: &mut bool, key: &str, value: &str) {

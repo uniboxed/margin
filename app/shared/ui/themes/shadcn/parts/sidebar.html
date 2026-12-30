@@ -5,7 +5,8 @@
       <div class="launcher-slot shadcn-empty" m-resize-box="inset">
         <div class="shadcn-empty-box">
           <span class="shadcn-empty-media"><!-- icon: window --><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg></span>
-          <strong>No tab open</strong>
+          <!-- (A private window's New Tab page, with its pages at the side.) -->
+          <strong><m-if test="space.tabCount">No tab in front<m-else>No tab open</m-else></m-if></strong>
           <button class="shadcn-empty-new" m-action="tab.new"><!-- icon: plus --><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg>New Tab</button>
         </div>
       </div>

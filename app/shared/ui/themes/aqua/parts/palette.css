@@ -83,3 +83,8 @@
 .arcadia.aqua[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
 @media (max-width: 620px) { .aqua .channels { grid-template-columns: repeat(5, minmax(0, 1fr)); } .aqua :is(.fh-kind, .palette .badge) { flex-basis: 84px; } }
 @media (max-height: 430px) { .aqua .channels { display: none; } }
+/* (No apps are found in a private window.) */
+.aqua[m-private-window] .channels { grid-template-columns: repeat(4, 84px); }
+.aqua[m-private-window] .c-app { display: none; }
+.aqua[m-private-window] .c-command { grid-column: 4; }
+@media (max-width: 620px) { .aqua[m-private-window] .channels { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

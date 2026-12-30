@@ -22,6 +22,7 @@ import { siteFor } from '../../../../extension/shared/site-search.ts';
 import { ACTIONS_SCOPE, isLocalAddress, type SearchSuggestions } from '../../../../extension/shared/search.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
 import { focusToReturn } from '../focus-back.ts';
+import { isPrivateWindow } from '../private-window.ts';
 
 export function installPalette(rt: Rt) {
   const { view, container } = rt;
@@ -59,7 +60,7 @@ export function installPalette(rt: Rt) {
     else if (release == null) return; // (nothing typed just now: as it comes)
     if (release != null) rt.cancel(release);
     release = null;
-    const asked = rows.some((r) => r.isSearch) && rt.state?.settings?.searchSuggestions !== false && !!rt.host.suggest
+    const asked = rows.some((r) => r.isSearch) && rt.state?.settings?.searchSuggestions !== false && !!rt.host.suggest && !isPrivateWindow(rt.state)
       && (rt.state as { search?: SearchSuggestions | null } | null)?.search?.query !== query.trim();
     const left = typedAt + (asked ? LATE_MS : PAUSE_MS) - performance.now();
     if (left <= 0) return settle();
@@ -95,7 +96,8 @@ export function installPalette(rt: Rt) {
   }
 
   function suggest(text: string) {
-    if (isLocalAddress(text)) return;
+    // (A private window's: nothing typed there is looked up anywhere.)
+    if (isLocalAddress(text) || isPrivateWindow(rt.state)) return;
     rt.host.suggest?.(text);
     rt.host.searchHistory?.(text);
   }
@@ -115,7 +117,7 @@ export function installPalette(rt: Rt) {
     if (!p.open) return false;
     const typed = p.query ?? '';
     if (p.site === ACTIONS_SCOPE) { if (!typed) leaveSite(); return true; }
-    const site = p.site ? null : siteFor(typed);
+    const site = p.site || isPrivateWindow(rt.state) ? null : siteFor(typed);
     if (site) rt.setUi({ palette: { ...p, site: site.id, before: typed, query: '', selected: 0, noComplete: true } });
     else if (!p.site && !typed.trim()) rt.setUi({ palette: { ...p, site: ACTIONS_SCOPE, before: typed, query: '', selected: 0, noComplete: true } });
     return true;

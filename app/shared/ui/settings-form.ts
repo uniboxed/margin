@@ -9,7 +9,8 @@
 // less keep-ready and the warm-up (gone in Margin 2 Phase 2 step 8) and the switch
 // log (development diagnostics). Pure: runs in Node.
 import { PAGES, ROWS, rowById, type Page } from './settings/table.ts';
-import { browserRows } from './browsers/list.ts';
+import { browserRows, privateLook } from './browsers/list.ts';
+import { PRIVATE_LOOK } from './private-window.ts';
 import { conditions, valueOf } from './settings/facts.ts';
 import { SWIPE_FEEDBACK, swipeFeedbackSetting } from './swipe-feedback.ts';
 import { SIDES, ownChoice, sidebarSide, themeSides } from './sidebar-side.ts';
@@ -469,6 +470,7 @@ function windowFields(s: any, f: any, ui: SettingsContext, keys: SettingsField[]
         const combo = currentShortcuts(s, f.shortcuts).privateWindow;
         const help = id === 'privateBrowser' ? (combo ? shortcuts.format(combo) + '. ' : '') + (row.help || r.note) : row.help;
         add(field({ ...row, label: name, help }), at);
+        if (id === PRIVATE_CHOICE) for (const extra of browser.filter(x => x.id.startsWith(PRIVATE_LOOK))) add(extra, at);
         if (id === BROWSER_CHOICE) for (const extra of browser.filter(x => x.id === 'cancelBrowser' || x.id === 'movedPins' || x.id.startsWith('moveSaved:'))) add(extra, at);
       }
       continue;
@@ -546,7 +548,7 @@ function windowFields(s: any, f: any, ui: SettingsContext, keys: SettingsField[]
   }
   if (ready) {
     const after = result.findLastIndex(x => x.page === 'browsing' && !x.group);
-    result.splice(after + 1, 0, ...browser.filter(x => x !== access && x.id !== 'cancelBrowser' && x.id !== 'movedPins' && !x.id.startsWith('moveSaved:') && x.id !== BROWSER_CHOICE && x.id !== PRIVATE_CHOICE)
+    result.splice(after + 1, 0, ...browser.filter(x => x !== access && x.id !== 'cancelBrowser' && x.id !== 'movedPins' && !x.id.startsWith('moveSaved:') && x.id !== BROWSER_CHOICE && x.id !== PRIVATE_CHOICE && !x.id.startsWith(PRIVATE_LOOK))
       .map(x => field({ ...x, page: 'browsing', group: 'Your browsers', status: status[x.id]?.text ?? '', error: !!status[x.id]?.error })));
   }
   for (const row of keys) {
@@ -646,6 +648,7 @@ function browserFields(s: any, status: SettingsStatus, shown: string | null, pri
       options: [{ id: SAME_BROWSER, label: 'Same as web pages', selected: !kept }, ...offered.map((b) => ({ id: b.id, label: missing(b).length ? `${nameOf(b)} (needs one step)` : nameOf(b), selected: b.id === kept?.id }))],
       status: status[PRIVATE_CHOICE]?.text ?? '', error: !!status[PRIVATE_CHOICE]?.error,
     }));
+    out.push(...privateLook(s, kept ?? chosen));
   }
   const ready = (b: BrowserFacts) => field({ id: `${BROWSER_NEED}${b.id}:ready`, kind: 'info', label: `${nameOf(b)} is ready.${b === chosen && b.running === false ? ' It opens with your first page.' : ''}`, isReady: true });
   const stepsOf = (b: BrowserFacts) => {
@@ -741,7 +744,7 @@ const SETTINGS_GROUPS: Readonly<Record<SettingsCategory, readonly Placed[]>> = O
     { id: 'memoryGroup', label: 'Memory', fields: ['saveMemory', 'neverSleepSites', 'wakeAll'] },
   ],
   browsing: [
-    { id: 'browsers', label: '', fields: [`${BROWSER_FIX}margin:access`, BROWSER_CHOICE, PRIVATE_CHOICE, 'importBrowser', new RegExp(`^(${BROWSER_GROUP}|${BROWSER_NEED}|${BROWSER_FIX}|${BROWSER_STEPS})`)] },
+    { id: 'browsers', label: '', fields: [`${BROWSER_FIX}margin:access`, BROWSER_CHOICE, PRIVATE_CHOICE, new RegExp(`^${PRIVATE_LOOK}`), 'importBrowser', new RegExp(`^(${BROWSER_GROUP}|${BROWSER_NEED}|${BROWSER_FIX}|${BROWSER_STEPS})`)] },
     { id: 'linksGroup', label: 'Links', fields: ['defaultBrowser', 'quickWindows', 'autoPeekPins', 'newTabHint'] },
     { id: AIR_TRAFFIC_GROUP, label: 'Link Rules', fields: [AIR_TRAFFIC_NONE, new RegExp(`^(${AIR_TRAFFIC_TOGGLE}|${AIR_TRAFFIC_REMOVE}|${AIR_TRAFFIC_UNDO}$)`)] },
     { id: 'searchGroup', label: 'Search', fields: ['engine', 'searchWith', 'searchSuggestions', 'forgetPalette'] },

@@ -148,7 +148,7 @@ interface MarginBrowserApi {
     get(windowId: number, options?: { populate?: boolean }): Promise<BrowserWindow>;
     getAll(options?: { populate?: boolean, windowTypes?: string[] }): Promise<BrowserWindow[]>;
     getLastFocused(options?: { populate?: boolean }): Promise<BrowserWindow>;
-    create(properties: { url?: string | string[], focused?: boolean, state?: string, type?: string, left?: number, top?: number, width?: number, height?: number, tabId?: number }): Promise<BrowserWindow>;
+    create(properties: { url?: string | string[], focused?: boolean, state?: string, type?: string, left?: number, top?: number, width?: number, height?: number, tabId?: number, incognito?: boolean }): Promise<BrowserWindow>;
     update(windowId: number, properties: { focused?: boolean, state?: string, left?: number, top?: number, width?: number, height?: number }): Promise<BrowserWindow>;
     remove(windowId: number): Promise<void>;
     WINDOW_ID_NONE?: number;
@@ -175,6 +175,11 @@ interface MarginBrowserApi {
     contains(permissions: { origins?: string[], permissions?: string[] }): Promise<boolean>;
     onAdded?: BrowserEvent<(permissions: { origins?: string[], permissions?: string[] }) => void>;
     onRemoved?: BrowserEvent<(permissions: { origins?: string[], permissions?: string[] }) => void>;
+  };
+  /** Private windows: whether the person lets this extension into them; whether a page's own script runs in one. */
+  extension?: {
+    isAllowedIncognitoAccess?(): Promise<boolean>;
+    inIncognitoContext?: boolean;
   };
   alarms?: {
     get(name: string): Promise<{ name: string, scheduledTime: number, periodInMinutes?: number } | undefined>;

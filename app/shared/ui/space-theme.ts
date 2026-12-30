@@ -7,6 +7,7 @@ import { PACKAGE_THEMES, PACKAGE_THEME_NAMES } from './themes/packages.ts';
 import { userThemeList } from './settings-form.ts';
 import { schemeOf } from './theme-options.ts';
 import { madeThemes, wearing } from './theme-names.ts';
+import { isPrivateWindow } from './private-window.ts';
 
 export type ThemeChoice = { id: string, name: string };
 
@@ -43,6 +44,7 @@ export function colorIsPaint(space: { color?: unknown, painted?: unknown, backgr
 
 /** The light or dark space `id`'s theme was given (ui/theme-options.ts; Margin.app's web view is drawn in it too); null: none. */
 export function spaceScheme(state: { spaces?: any[], settings?: any } | null | undefined, id: string | null | undefined, features: any): 'light' | 'dark' | null {
+  if (isPrivateWindow(state)) return 'dark'; // (private-window.ts: whatever the system or the theme's own choice says)
   const space = id && features?.themeScheme === true && state?.settings?.themes ? state.spaces?.find((s) => s?.id === id) : null;
   return space ? schemeOf(state!.settings, wearing(spaceThemeId(space, state!.settings, features), features)) : null;
 }

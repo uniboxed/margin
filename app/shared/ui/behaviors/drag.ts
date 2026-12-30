@@ -27,6 +27,7 @@
 import type { Rt } from '../runtime.ts';
 import { dropAction, dropTarget, type Target } from './drop-rules.ts';
 import { favoriteRefusal, pinRefusal } from '../room.ts';
+import { isPrivateWindow } from '../private-window.ts';
 
 export const DRAG_START_PX = 4;
 const GLIDE_MS = 300;
@@ -97,7 +98,7 @@ export function installDrag(rt: Rt) {
   }, true);
   rt.listen(container, 'pointerdown', (e: PointerEvent) => {
     if (e.button !== 0 || e.ctrlKey || e.defaultPrevented || !e.isPrimary || dragging || pending) return;
-    if (rt.behaviors.rename?.active() || rt.behaviors.press?.away()) return;
+    if (rt.behaviors.rename?.active() || rt.behaviors.press?.away() || isPrivateWindow(rt.state)) return; // (a private page goes nowhere)
     const target = (e.target as Element);
     if (!view.owns(target) || target.closest?.('input, [contenteditable]')) return;
     const hit = view.behaviorAt(target, 'm-drag');

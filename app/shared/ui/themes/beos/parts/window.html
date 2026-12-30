@@ -42,7 +42,7 @@
           <div class="b-pane-top">
             <span class="b-tab">
               <m-if test="tab"><button class="b-box" data-help="Close tab" aria-label="Close tab" m-action="tab.close" m-arg="{{tab.id}}"><span class="bx c"><i></i><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4.5 4.5l5 5m0-5l-5 5"/></svg></span></button></m-if>
-              <m-if test="tab.title"><b>{{tab.title}}</b><m-else><b>New Tab</b></m-else></m-if>
+              <m-if test="tab.title"><b>{{tab.title}}</b><m-else><b><m-if test="window.isPrivate">{{space.name}}<m-else>New Tab</m-else></m-if></b></m-else></m-if>
               <!-- Bigger: the page over the whole desktop, the sidebar away; and back. -->
               <button class="b-box zoom" data-help="Hide or show the sidebar" aria-label="Page over the whole window" m-action="sidebar.toggle"><span class="bx z"><i></i><i></i><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4.5 2v5M2 4.5h5"/></svg></span></button>
             </span>

@@ -95,6 +95,8 @@ protocol MarginWindowSource: AnyObject {
     var iconsRev: Int { get }
     func spaceTheme(window: Int) -> String?
     func spaceAppearance(window: Int) -> SpaceAppearance?
+    // Whether a private window's page may ask `name` (the core's list: session/private_window.rs).
+    func mayPrivately(window: Int, _ name: String) -> Bool
     @discardableResult func perform(_ type: String, _ payload: JSONObject) -> JSONObject?
     var onChange: (() -> Void)? { get set }
 }
@@ -102,11 +104,13 @@ protocol MarginWindowSource: AnyObject {
 extension MarginWindowSource {
     func stateText(window: Int?, icons: Bool) -> String { stateText(window: window) }
     var iconsRev: Int { 0 }
+    func mayPrivately(window: Int, _ name: String) -> Bool { false } // (one that knows of none: nothing)
 }
 
 final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate, WKNavigationDelegate {
     struct Options {
         var onDesktop = false // an ordinary window on a Desktop, over the whole display (never full screen)
+        var isPrivate = false // a private window (⇧⌘N): Margin's look over private pages only, dark, nothing of it kept
         var singleSpace = false
         var harness = false
         var frame: CGRect? // top left; nil: centred on the main display (a test's: off every display)
@@ -142,6 +146,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     weak var owner: MarginWindows?
     private let pages: OverlayPages
     private let options: Options
+    var isPrivate: Bool { options.isPrivate }
     private let catcher = CatchView(frame: .zero)
     let paneFill = PaneFill(frame: .zero) // (the tests read it)
     let appCorners = AppColorCorners(frame: .zero) // the page's corners a shown app's window is too round for (the tests read it)
@@ -455,7 +460,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // so macOS shows its Space; AppKit's as the fallback.
     func bringToFront() {
         let why = "an app it hosts opened by the person"
-        guard !options.harness, !isClosed else { return }
+        guard !isClosed else { return }
+        // (Another of Margin's in use on its Desktop, a normal one as a page opens in the private one: this one in its place.)
+        if options.onDesktop, let owner, owner.front !== self { owner.uses(self) }
+        guard !options.harness else { return }
         if owner?.takeFront(window.windowNumber) == true {
             activations.append(why)
             if activations.count > 50 { activations.removeFirst(activations.count - 50) }
@@ -603,6 +611,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         panel.initialFirstResponder = webView
         panel.makeFirstResponder(webView)
         window.locksFullScreen = options.alwaysFullScreen
+        if options.isPrivate {
+            (window.appearance, panel.appearance) = (Self.privateDark, Self.privateDark)
+            named(nil)
+        }
         window.hideButtons()
         if enteringFirst { setAlpha(0) }
         window.delegate = self
@@ -2284,7 +2296,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private var systemAppearanceSent: Bool?
     func saySystemAppearance() {
         guard asked else { return }
-        let dark = NSApplication.shared.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let dark = isPrivate || NSApplication.shared.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         guard dark != systemAppearanceSent else { return }
         // (The system's window colour is the appearance's: drawn again.)
         if !windowAppGrounds.isEmpty {
@@ -4061,7 +4073,26 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private(set) var closeHeld = false
     // On the Space shown as its close began (its Space can be gone by the time it closes): `MarginWindows.closed`.
     private(set) var closedWhereLooked = false
+    // A private one: its pages before it, each by its own window's close. One that asks something stays, in front for its answer,
+    // and this window with it (the person closes it again after).
+    private(set) var pagesClosing = false
+    private var pagesClosed = false
+    private func closesPages() -> Bool {
+        guard isPrivate, !pagesClosed, let closes = owner?.onClosesPages else { return false }
+        if pagesClosing { return true } // (pressed again meanwhile)
+        pagesClosing = closes(self) { [weak self] gone in
+            guard let self, !isClosed else { return }
+            pagesClosing = false
+            guard gone else { return Diagnostics.note("Margin's window \(id): stays: a page of it is still there") }
+            pagesClosed = true
+            if windowShouldClose(window) { window.close() }
+            pagesClosed = false
+        }
+        if pagesClosing { Diagnostics.note("Margin's window \(id): closing, its private pages first") }
+        return pagesClosing
+    }
     func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if closesPages() { return false }
         if !closeHeld { closedWhereLooked = isSeen; owner?.leavesBare(self) }
         // (The last one on the Desktop: all Margin holds goes first, never seen there without it.)
         let last = owner?.holdsAway(self) == true
@@ -4103,6 +4134,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         case .source(let type): ask(type, [:])
         case .settings: ask("openLauncher", ["settings": true]) // (as the command bar's Settings opens them)
         case .newWindow: _ = owner?.openNew(from: self)
+        case .newPrivateWindow: _ = owner?.openNew(from: self, private: true)
         case .closeWindow: closeByPerson()
         case .about: owner?.showAbout()
         case .minimize: minimize()
@@ -4192,6 +4224,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if json.hasPrefix(#"{"type":"quickBar""#), let bars = owner?.quickBars { return bars.push(json) }
         // (A download link pressed in its page: Downloads', which has it offered here the first time.)
         if json.hasPrefix(#"{"type":"downloadAsked""#) {
+            if isPrivate { return } // (never said of one there)
             if owner?.downloads.asked() == true { push(#"{"type":"hostNote","kind":"downloads"}"#, kept: true) }
             return
         }
@@ -4227,12 +4260,18 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // `light-dark()`, its system appearance on or off: space-appearance-tests.swift); nil, the window's (the system's).
     // Only Margin's own page: the hosted windows, Safari's pages among them, keep theirs. Set before the state that
     // shows the space is pushed (both go to the page in order), so its background and its theme change together.
+    // (A private window's: dark always, whatever its space or the system says.)
     func followAppearance() {
+        if isPrivate {
+            if webView.appearance?.name != .darkAqua { webView.appearance = Self.privateDark }
+            return
+        }
         guard let owner, appearanceHeld == nil else { return }
         let name: NSAppearance.Name? = owner.source.spaceAppearance(window: id).map { $0 == .dark ? .darkAqua : .aqua }
         guard webView.appearance?.name != name else { return }
         webView.appearance = name.flatMap { NSAppearance(named: $0) }
     }
+    private static let privateDark = NSAppearance(named: .darkAqua)
     // Kept as it is while a space's own theme comes in over the one before, which is still in sight (ui/next-space.ts): it
     // went from dark to light, or back, all at once first. Followed as the page lets go, or `appearanceHeldFor` later.
     private var appearanceHeld: DispatchWorkItem?
@@ -4249,13 +4288,14 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // The source's state changed: drawn again; its theme too, if that changed (another theme chosen, or this window
     // showing a space with another theme), and its light or dark first.
     // By its space and what it shows, in the Window menu and to VoiceOver: several were all "Margin". (Never the panel's own
-    // title: Mission Control draws that under the window.)
+    // title: Mission Control draws that under the window.) A private one: that alone, never what it shows.
     private func named(_ title: String?) {
-        let title = title ?? "Margin"
+        let title = isPrivate ? Self.privateTitle : title ?? "Margin"
         guard window.title != title else { return }
         window.title = title
         panel.setAccessibilityTitle(title)
     }
+    static let privateTitle = "Private Window"
 
     // One change is several calls (the library's, the session's, the settings'), each the whole state again: it waits, and is
     // sent once, as the core's call that made it ends or with the turn (MarginWindows `sourceChanged`, `sendStates`), and
@@ -4311,10 +4351,20 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // as when a file is imported a second time.
     func themeAwaited() { themeSent = nil }
 
+    // A private window's page: what the core's list has and nothing else, asked before anything here answers it, and always as
+    // that window (`private-window-tests.swift` reads every name answered in this file and in HostedSession.swift).
+    static let notPrivately: JSONObject = ["ok": false, "code": "refused", "error": "Not in a private window."]
+    private func privately(_ type: String, _ payload: inout JSONObject) -> Bool {
+        guard isPrivate else { return true }
+        payload["windowId"] = id
+        return owner?.source.mayPrivately(window: id, type) == true
+    }
+
     @discardableResult func ask(_ type: String, _ payload: JSONObject) -> JSONObject? {
+        var payload = payload
+        guard privately(type, &payload) else { return Self.notPrivately }
         // (Its Settings record a shortcut, or are done: Margin's own keys let go meanwhile, so the page hears them.)
         if type == "keys.recording" { recordsKeys(payload["on"] as? Bool == true); return nil }
-        var payload = payload
         if payload["windowId"] == nil { payload["windowId"] = id }
         asks.append(type)
         defer { owner?.sendStates() } // (what it changed is there before its answer is)
@@ -4380,7 +4430,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // native tool takes the keyboard itself. Cancel only pending hand-backs
     // from before this request, including one scheduled on Space return.
     func pageWillSendTool(_ payload: JSONObject) {
-        guard let hosted, pageState == .shown, let action = payload["action"] as? String else { return }
+        guard !isPrivate, let hosted, pageState == .shown, let action = payload["action"] as? String else { return }
         // (Share's menu is Margin's own: the keys stay for it.)
         if action != "share" { guard let tool = SafariTool(action, id: payload["id"] as? String), tool != .extensions else { return } }
         pressGeneration &+= 1
@@ -4589,6 +4639,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
 
     func pageSend(type: String, payload: JSONObject) async throws -> JSONObject {
+        var payload = payload
+        guard privately(type, &payload) else { return Self.notPrivately }
         if type == "theme.shareCSS" {
             let css = (payload["id"] as? String).flatMap { owner?.shareCSS($0) }
             return ["ok": true, "result": css ?? ""]
@@ -4898,7 +4950,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         case .ask(let name, let arg):
             ask(name, arg)
         case .log(let warn, let text):
-            let line = "Margin's window \(id): \(text)"
+            // (A private one's words could have an address in them.)
+            let line = "Margin's window \(id): \(isPrivate ? "its page said something" : text)"
             if warn { Diagnostics.warn(line) } else { Diagnostics.note(line) }
         case .drawn:
             // (Kept by the core: a switch's freeze reads it, HostEngine `layoutDrawn`.)
@@ -5043,6 +5096,8 @@ final class MarginWindows {
     var onPanes: ((MarginWindowController) -> Void)? // a split's panes laid out again by its page (docs/PEEK-SPLIT.md §4)
     // A window closing while it hosts: what it shows parked, then the closure called (it closes then).
     var onClosing: ((MarginWindowController, @escaping () -> Void) -> Void)?
+    // A private window closing: its pages closed first (`true`: all gone, else one stays). False: it has none.
+    var onClosesPages: ((MarginWindowController, @escaping (Bool) -> Void) -> Bool)?
     var onRecordsKeys: (() -> Void)? // a window's Settings began to record a shortcut, or stopped (`recordingKeys`)
     var askOn: (() -> Bool)? // Ask's switch: its panel opens over anything, and over nothing too
     var onClosed: ((Int, Bool) -> Void)? // a window closed (its id; true: as Margin quits, closeAll): gone from `controllers`
@@ -5627,29 +5682,50 @@ final class MarginWindows {
     // instead, with a toast in the window it was asked in. The shell's: what's under way.
     var newWindowHeld: () -> (busy: Bool, resuming: Bool) = { (false, false) }
     var switching: () -> Bool = { false } // what's shown is about to change (the host engine's)
-    nonisolated static func newWindowToast(busy: Bool, resuming: Bool) -> String? {
-        busy || resuming ? "Still opening an app. Try New Window again in a moment." : nil
+    nonisolated static func newWindowToast(busy: Bool, resuming: Bool, private isPrivate: Bool = false) -> String? {
+        busy || resuming ? "Still opening an app. Try New \(isPrivate ? "Private " : "")Window again in a moment." : nil
     }
 
+    // `private`: a private window (⇧⌘N), in the look of the one it came from. (A normal one asked for in a private window is on
+    // the space of the normal one used last.)
     @discardableResult
-    func openNew(from source: MarginWindowController? = nil) -> MarginWindowController? {
-        let from = source ?? front ?? lastKey
+    func openNew(from source: MarginWindowController? = nil, private isPrivate: Bool = false, palette: Bool = true) -> MarginWindowController? {
+        var from = source ?? front ?? lastKey
+        if !isPrivate, from?.isPrivate == true { from = lastNormal }
         let held = newWindowHeld()
-        if let toast = Self.newWindowToast(busy: held.busy, resuming: held.resuming) {
+        if let toast = Self.newWindowToast(busy: held.busy, resuming: held.resuming, private: isPrivate) {
             Diagnostics.note("New Window held: \(held.busy ? "an app being opened or placed" : "the first window showing its last item again")\(from.map { ", its toast in Margin's window \($0.id)" } ?? "")")
             if let from, let json = try? JSONSerialization.data(withJSONObject: ["type": "toast", "text": toast]),
                let text = String(data: json, encoding: .utf8) { from.push(text) }
             return nil
         }
-        if lastCloses({ $0.opens(palette: true) }) { return nil }
+        if lastCloses({ $0.opens(palette: palette, private: isPrivate) }) { return nil }
         // (Over the ones there: a window of its own to see. None there: over the display at once.)
         let over = desktop != nil && !hidden && controllers.contains { $0.isShown && !$0.isNew && !$0.closeHeld && $0.isSeen }
-        return opens(from: from?.id, palette: true, new: over)
+        return opens(from: from?.id, palette: palette, new: over, private: isPrivate)
+    }
+    // The normal window used last; none: only private ones are open, or none at all.
+    var lastNormal: MarginWindowController? {
+        controllers.filter { !$0.isPrivate && !$0.closeHeld }.max { usedAt[$0.id] ?? 0 < usedAt[$1.id] ?? 0 }
+    }
+    // What a private window has none of (Settings, Import …), asked for with one in front: in the normal one used last, brought
+    // in front, or a new one.
+    func settingsInNormal() { inNormal(.settings) }
+    private func inNormal(_ action: MarginMenuAction) {
+        guard let c = lastNormal else { return opensFor { $0.runOnceDrawn(action) } }
+        brings(c)
+        c.runOnceDrawn(action)
+    }
+    // In front, as the person's own pick of it.
+    func brings(_ c: MarginWindowController) {
+        uses(c)
+        c.show()
     }
 
     @discardableResult
-    func open(_ windowOptions: MarginWindowController.Options? = nil, from: Int? = nil, palette: Bool = false, new: Bool = false) -> MarginWindowController {
+    func open(_ windowOptions: MarginWindowController.Options? = nil, from: Int? = nil, palette: Bool = false, new: Bool = false, private isPrivate: Bool = false) -> MarginWindowController {
         var o = windowOptions ?? MarginWindowController.Options()
+        o.isPrivate = o.isPrivate || isPrivate
         o.harness = o.harness || options.harness
         o.singleSpace = options.singleSpace && !o.harness
         o.onDesktop = options.onDesktop
@@ -5672,21 +5748,27 @@ final class MarginWindows {
         }
         controllers.append(controller)
         if !options.harness { pointer.start() }
-        Diagnostics.note("Margin's window \(controller.id) opened (\(controllers.count) open)\(from.map { ", from window \($0)" } ?? "")")
+        Diagnostics.note("Margin's window \(controller.id) opened\(controller.isPrivate ? ", private" : "") (\(controllers.count) open)\(from.map { ", from window \($0)" } ?? "")")
         onOpen?(controller)
         controller.load()
         return controller
     }
 
-    // Margin opened again (its Dock icon, opened by hand): the window in front shown, or a new one.
-    func reopen() {
+    // Margin opened again (its Dock icon, opened by hand): the window in front shown, or a new one. `normal`: for what goes into
+    // no private window (a link from another app, a quick window's page): the normal one used last, or a new one.
+    func reopen(normal: Bool = false) {
         guard !quitting else { return }
         // (The person's own doing, whoever was in front before: `picked`.)
         (unlessOne, before) = (nil, nil)
         // (Allowed since its window opened, or it didn't come then: a Desktop of its own after all.)
-        if entersAfterAll() { return }
-        if let front, !front.closeHeld { return front.show() }
-        if let other = controllers.last(where: { !$0.closeHeld }) { return other.show() }
+        if entersAfterAll() {
+            if normal, lastNormal == nil, !controllers.allSatisfy(\.closeHeld) { opens() }
+            return
+        }
+        if let front, !front.closeHeld, !(normal && front.isPrivate) { return front.show() }
+        if normal {
+            if let c = lastNormal { return brings(c) }
+        } else if let other = controllers.last(where: { !$0.closeHeld }) { return other.show() }
         if !lastCloses({ $0.opens() }) { opens() }
     }
     func entersAfterAll(setUp: Bool = false) -> Bool {
@@ -5709,10 +5791,10 @@ final class MarginWindows {
     }
     // (The first one: its own Desktop before it.)
     @discardableResult
-    private func opens(from: Int? = nil, palette: Bool = false, new: Bool = false) -> MarginWindowController {
+    private func opens(from: Int? = nil, palette: Bool = false, new: Bool = false, private isPrivate: Bool = false) -> MarginWindowController {
         let own = controllers.isEmpty ? own : nil
         own?.enter()
-        let c = open(from: from, palette: palette, new: new)
+        let c = open(from: from, palette: palette, new: new, private: isPrivate)
         // (The active app once its Desktop is there: before that, over another app's full screen, macOS slid to the person's
         // Desktop at the same moment, and none was made, 2026-12-23.)
         own?.whenThere { [weak self] in
@@ -5782,7 +5864,8 @@ final class MarginWindows {
     func perform(_ action: MarginMenuAction) {
         if action == .about { return showAbout() }
         if holdsMenu() { return Diagnostics.note("Margin's menu: \(action.rawValue) not now, the start screen is up") }
-        if action == .newWindow { openNew(); return }
+        if action == .newWindow || action == .newPrivateWindow { openNew(private: action == .newPrivateWindow); return }
+        if menuWindow?.isPrivate == true, MarginMenuAction.leavesPrivate.contains(action) { return inNormal(action) }
         // (No window: one first, and it's done there. The rest has nothing to act on.)
         if controllers.allSatisfy(\.closeHeld), MarginMenuAction.opensWindow.contains(action) { return opensFor { $0.runOnceDrawn(action) } }
         // (The one on the Space shown: never a window the person isn't looking at, the last key one in another Space.)

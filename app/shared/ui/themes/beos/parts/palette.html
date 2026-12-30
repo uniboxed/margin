@@ -61,7 +61,7 @@
               </m-for>
               <m-if test="palette.noMatches"><div class="result empty">No matches</div></m-if>
             </div>
-            <div class="b-foot" aria-hidden="true"><span class="b-tell">⌥ Return opens it in a split, ⌘ Return in a tab behind this one</span></div>
+            <div class="b-foot" aria-hidden="true"><span class="b-tell"><m-if test="window.isPrivate">Return opens it in this window<m-else>⌥ Return opens it in a split, ⌘ Return in a tab behind this one</m-else></m-if></span></div>
           </div>
           <!-- (It runs the chosen row, so it stands after the rows: the first with that name is what a screen reader is told.) -->
           <button class="b-btn def b-open" type="button" tabindex="-1" m-action="palette.run" m-arg="{{palette.selected}}">Open</button>

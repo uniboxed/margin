@@ -34,6 +34,8 @@
 :where(.dos) .nav-room { display: none; flex: none; width: 81px; }
 :where(.dos) .line-bottom > .short { flex: 0 0 9px; display: none; }
 .arcadia:where(.dos):is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) :is(.nav-room, .line-bottom > .short) { display: block; }
+/* (A private window has no + at the end: the line goes on to the corner.) */
+.arcadia.dos[m-private-window] .line-bottom > .short { flex-basis: 36px; }
 :where(.dos) .line-bottom > .ln { background: linear-gradient(var(--d-line), var(--d-line)) 0 9px / 100% 1px no-repeat, linear-gradient(var(--d-line), var(--d-line)) 0 7px / 100% 1px no-repeat; }
 .arcadia.dos .margin-sidebar .bar-button.add[aria-expanded="true"]:not(:active) { background: var(--d-cur); color: var(--d-cur-ink); }
 :where(.dos) .add[aria-expanded="true"] > b { color: inherit; }

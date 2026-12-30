@@ -10,7 +10,7 @@
         <m-drag-region class="pt-rib"></m-drag-region>
       </div>
       <div class="pl-body pt-body" data-swipe-box>
-        <div class="swipes pl-count pt-strip" aria-hidden="true"><span>{{space.pinnedFlat.length}} pinned, {{space.tabCount}} open</span></div>
+        <div class="swipes pl-count pt-strip" aria-hidden="true"><span><m-if test="window.isPrivate">{{space.tabCount}} open<m-else>{{space.pinnedFlat.length}} pinned, {{space.tabCount}} open</m-else></m-if></span></div>
         <!-- part: favorites -->
         <!-- part: create-space -->
         <div class="space-pane">
@@ -30,7 +30,7 @@
         <m-if test="tab.id"><button class="pt-box pl-doc-close" data-help="Close this tab" aria-label="Close this tab" m-action="tab.close" m-arg="{{tab.id}}"></button></m-if>
         <m-drag-region class="pl-doc-drag"></m-drag-region>
         <span class="pt-rib"></span>
-        <span class="pt-name" aria-hidden="true"><m-if test="tab.icon"><img alt="" m-icon="{{tab.icon}}"></m-if><span><m-if test="tab.title">{{tab.title}}<m-else>New Tab</m-else></m-if></span></span>
+        <span class="pt-name" aria-hidden="true"><m-if test="tab.icon"><img alt="" m-icon="{{tab.icon}}"></m-if><span><m-if test="tab.title">{{tab.title}}<m-else><m-if test="window.isPrivate">{{space.name}}<m-else>New Tab</m-else></m-if></m-else></m-if></span></span>
         <span class="pt-rib"></span>
         <button class="pt-box pt-zoom pl-doc-zoom" data-help="The page alone" aria-label="The page alone" m-action="sidebar.toggle"></button>
       </div>

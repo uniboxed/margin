@@ -1178,6 +1178,28 @@ pub unsafe extern "C" fn margin_session_pinned(s: *const MarginSession, item: *c
     }
 }
 
+/// Whether `window` is a private Margin window (false for a null session). Nothing allocated.
+///
+/// # Safety
+/// As [`margin_session_link_wanted`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_session_private_window(s: *const MarginSession, window: i64) -> bool {
+    session(s).is_some_and(|s| s.is_private_window(window))
+}
+
+/// Whether `window`'s page may ask `name` (`len` bytes of UTF-8): its private window's list; true for every normal
+/// window, false for a null session or a name that isn't text. No JSON.
+///
+/// # Safety
+/// As [`margin_session_link_wanted`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_session_may(s: *const MarginSession, window: i64, name: *const u8, len: usize) -> bool {
+    match (session(s), text(name, len)) {
+        (Some(s), Some(n)) => s.may(window, n),
+        _ => false,
+    }
+}
+
 /// Whether the launch's preparation may still wake its profile (the Safari waker's look for it; false for a null
 /// session). Nothing allocated.
 ///

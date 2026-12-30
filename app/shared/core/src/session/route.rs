@@ -111,6 +111,10 @@ impl Core {
     /// card's page as it changes, Esc and ⌘↩ in it: the session's own, never passed to a page as they come); the UI's
     /// (push.rs's table) for the Margin window it belongs in. Any other: left.
     pub(crate) fn copy_message(&self, browser: &str, profile: &str, window: Option<i64>, msg: &Object) {
+        // (A private page's: its own window's alone, never what any other push here does: private_window.rs.)
+        if self.private_message(browser, profile, msg) {
+            return;
+        }
         // (Chrome's and Edge's too: a new tab a hosted item's page opened, tab_opened.rs.)
         if json::string(msg.get("type")) == Some("hostTabOpened") {
             return self.tab_opened(browser, profile, msg);
@@ -344,8 +348,10 @@ impl Core {
             }
             None => Vec::new(),
         };
-        let front = self.ports.window(None);
-        let hosting = self.read(|s| s.hosting_window);
+        // (No private window among them: nothing here is about a page of one's.)
+        let normal = |w: &i64| !self.is_private_window(*w);
+        let front = self.normal_window(None);
+        let hosting = self.read(|s| s.hosting_window).filter(normal);
         let pick = showing
             .iter()
             .find(|w| Some(**w) == hosting)

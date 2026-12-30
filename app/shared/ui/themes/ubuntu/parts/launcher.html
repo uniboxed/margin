@@ -66,7 +66,7 @@
     </main>
     <m-else>
     <m-if test="launcher.themes"><m-else>
-      <main class="no-tabs"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.500 2.500h13v11h-13zM1.500 5.500h13"></path></svg><b>No Tabs Open</b></main>
+      <main class="no-tabs"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.500 2.500h13v11h-13zM1.500 5.500h13"></path></svg><b><m-if test="space.tabCount">No Tab in Front<m-else>No Tabs Open</m-else></m-if></b></main>
     </m-else></m-if>
     </m-else>
     </m-if>

@@ -16,6 +16,7 @@ import { pickTransition } from '../space-transitions.ts';
 import { spaceThemesOn } from '../space-theme.ts';
 import { themeActs } from '../theme-store/acts.ts';
 import type { Rt } from '../runtime.ts';
+import { PRIVATE_LOOK } from '../private-window.ts';
 import { macKeysFor, type SettingsField, saveField, saveThemeField, runField, undoOf, browserFixOf, browserStepsOf, sitesSaid, shortcutWrong, moveShortcut, wokeText, forgotText, clearHistoryPrompt, BROWSER_CHOICE, SHORTCUT_FIELDS } from '../settings-form.ts';
 import { smartState, briefRequest, forgetKeyPrompt, isBriefField, BRIEF_CHOOSE, BRIEF_FORGET, BRIEF_TEST, BRIEF_TAB, sourceButton } from '../brief-settings.ts';
 import * as shortcuts from '../../../../extension/shared/shortcuts.ts';
@@ -529,6 +530,8 @@ export function installSettings(rt: SettingsHost, focusFirst = true) {
         if (row && browserState(row) !== 'ready') return show('browser:' + browser);
         return rt.host.perform?.('browser.fix', { browser, action: 'settings' }) === true;
       }
+      // (The app opens the browser's own switch.)
+      if (f && id.startsWith(PRIVATE_LOOK)) { void rt.host.send('private.allow', { browser: id.slice(PRIVATE_LOOK.length) }); return true; }
       if (f && id.startsWith('moveSaved:')) return rt.host.perform?.('browser.fix', { browser: id.slice(10), action: 'move' }) === true;
       if (f && id === 'cancelBrowser') return rt.host.perform?.('browser.fix', { browser: 'margin', action: 'cancel' }) === true;
       if (f && id.startsWith('replaceBrowser:')) return rt.host.perform?.('browser.fix', { browser: id.slice(15), action: 'replace' }) === true;

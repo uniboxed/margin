@@ -48,7 +48,7 @@ const PLAYERS: Record<string, number[]> = {
   ubuntu: [44, 78, 1],
   raycast: [48, 48],
   'teenage-engineering': [44, 79, 1],
-  vercel: [38, 80],
+  vercel: [52, 80, 1],
 };
 
 for (const [name, engine] of ENGINES) {

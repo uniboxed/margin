@@ -81,7 +81,7 @@
 /* New Tab: the button of the whole sidebar. While the new tab is in front it stays down. */
 .duolingo .margin-sidebar .new-tab-row { position: relative; flex: none; display: flex; align-items: center; justify-content: center; gap: clamp(4px, (var(--width) - 160px) * .125 + 4px, 9px); box-sizing: border-box; height: calc(var(--k-row) + 1px); margin: 0 0 calc(var(--lip) + 5px); padding: 0 clamp(4px, (var(--width) - 160px) * .25 + 4px, 14px); border-radius: var(--k-r); background: var(--btn); box-shadow: 0 var(--lip) 0 var(--btn-lip); color: var(--on-btn); font: 800 var(--k-size)/20px var(--k-font); outline: none; }
 .duolingo .margin-sidebar .new-tab-row:hover { background: color-mix(in srgb, var(--btn) 88%, #ffffff); }
-.duolingo .margin-sidebar .new-tab-row:is(:active, .m-pressed, .active) { transform: translateY(var(--lip)); box-shadow: none; }
+.duolingo .margin-sidebar .new-tab-row:is(:active, .m-pressed, .active) { transform: translateY(var(--lip)); box-shadow: none; color: var(--on-btn); }
 .duolingo .margin-sidebar .new-tab-row > .title { flex: 0 1 auto; letter-spacing: .8px; text-transform: uppercase; }
 .duolingo .margin-sidebar .new-tab-row .plus { flex: none; display: grid; place-items: center; width: 20px; height: 20px; color: inherit; }
 .arcadia.duolingo .margin-sidebar .new-tab-row .plus svg.k-i { width: 20px; height: 20px; opacity: 1; }

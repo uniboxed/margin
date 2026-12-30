@@ -82,3 +82,6 @@
 
 .luna .margin-sidebar .bar.asking .tray .bar-button { width: 25px; }
 .luna .margin-sidebar .bar.asking .spaces[m-crowded] .chip { min-width: 16px; flex-basis: 16px; }
+/* (In a private window: the green button, and the time at the end.) */
+.luna[m-private-window] .tray { grid-column: 3; }
+.arcadia.luna[m-private-window]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .tray { display: none; }

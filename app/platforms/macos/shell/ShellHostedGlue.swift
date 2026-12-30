@@ -204,6 +204,12 @@ extension Shell {
         host.browserLinked = { [weak session] in session?.links.browserProfiles($0).isEmpty == false }
         host.requestPrivate = { [weak session] in await session?.requestPrivate($0, $1) }
         host.strayWindow = { [weak session] in await session?.strayWindow($0, $1) }
+        host.listsWindow = { [weak session] in await session?.listsWindow($0, $1) }
+        host.leftPrivate = { [weak session] in await session?.leftPrivate($0, $1, shown: $2) ?? .no }
+        session.onPrivateAccess = { [weak self] browser, allowed in
+            self?.privateAccess[browser] = allowed
+            self?.hostedSettings?.readBrowserSetup()
+        }
         session.onPrivateOutside = { [weak self] in await self?.privateOutside($0) ?? .unread }
         host.itemToolbar = { [weak session] in await session?.itemToolbar($0, item: $1, on: $2, bounds: $3, background: $4) }
         host.holdPage = { [weak session] in await session?.holdPage($0, $1, on: $2) ?? false }
@@ -374,10 +380,12 @@ extension Shell {
         }
         source.onHand = { [weak self] name in self?.asking?.changed(name) }
         source.onSuggest = { [weak self] fetch in self?.fetchSuggestions(fetch) }
-        source.onNewWindow = { [weak self] from in
+        source.onNewWindow = { [weak self] from, isPrivate, opens in
             guard let windows = self?.marginWindows else { return }
-            windows.openNew(from: from.flatMap { id in windows.controllers.first { $0.id == id } })
+            windows.openNew(from: from.flatMap { id in windows.controllers.first { $0.id == id } }, private: isPrivate, palette: !opens)
         }
+        source.onSettingsWindow = { [weak self] in self?.marginWindows?.settingsInNormal() }
+        source.onPrivateAllow = { [weak self] browser in self?.privateSwitch(browser) }
         source.onBrowserFix = { [weak self] browser, action in self?.browserFix(browser, action) }
         source.onCardFix = { [weak self] why in
             if CardFixes.permission(why) != nil { self?.browserFix("margin", "access") }
@@ -425,7 +433,10 @@ extension Shell {
         windows.askOn = { [weak self] in self?.smartEnabled("smartAsk") == true }
         windows.showAsk(smartEnabled("smartAsk"))
         windows.onRecordsKeys = { [weak self] in self?.updateHostedKeys() }
+        // (A private one: its pages first, by their own close.)
+        windows.onClosesPages = { [weak session] controller, done in session?.closesPages(controller, then: done) ?? false }
         windows.onClosed = { [weak self, weak session] id, quitting in
+            (windows.source as? LibraryWindowSource)?.privateClosed(id)
             self?.asking?.closed(id)
             self?.cardFixes?.card(id, nil, nil) // (its card went with it)
             session?.windowClosed(id, quitting: quitting)
@@ -481,7 +492,10 @@ extension Shell {
             self?.tellMenuKeys()
         }
         windows.onFieldClosed = { [weak session] controller in session?.fieldClosed(controller) }
-        windows.onOpen = { [weak session] controller in session?.resumeLast(controller) }
+        windows.onOpen = { [weak session, weak windows] controller in
+            if controller.isPrivate { (windows?.source as? LibraryWindowSource)?.privateOpened(controller.id, from: controller.openedFrom) }
+            session?.resumeLast(controller)
+        }
         windows.hostedCorners = { [weak self] window in PublicOnly.on ? [16, 16, 16, 16] : self?.skyLight?.cornerRadii(of: window) }
         // (Colours once picked by hand for windowed apps, before they were the apps' own, live (2026-12-22): nothing reads them.)
         for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("MarginWindowColors.") { UserDefaults.standard.removeObject(forKey: key) }
@@ -509,6 +523,7 @@ extension Shell {
 
     // "Work – Mail": its space and what it shows (never logged).
     func windowTitle(_ window: Int) -> String? {
+        if hosted?.isPrivate(window) == true { return MarginWindowController.privateTitle }
         let space = library.space(ofWindow: window).flatMap { library.spaceName($0) }
         let item = hosted?.shown[window].flatMap { library.chatItem($0) }
         // (A private window's: its name alone, never a page's.)
@@ -533,6 +548,15 @@ extension Shell {
     // What the menus go by, for that window (nil: none open, the spaces alone).
     func menuFacts(_ window: Int?) -> MarginMenuFacts {
         var facts = MarginMenuFacts()
+        // (A private one: its own pages, and nothing of the library.)
+        if let window, let its = marginWindows?.controllers.first(where: { $0.id == window }), its.isPrivate {
+            let pages = hosted?.privateRows(window) ?? [], front = pages.last
+            facts.isPrivate = true
+            facts.closes = !pages.isEmpty || [.minimized, .outside, .failed, .elsewhere].contains(its.pageState)
+            facts.item = front != nil
+            facts.web = front?["bare"] as? Bool == true
+            return facts
+        }
         if let window, let hosted {
             facts.split = hosted.layout[window]?.split != nil
             // (As the core's `closeTab` goes: session/ui.rs.)
@@ -653,7 +677,7 @@ extension Shell {
         let windows = marginWindows?.controllers ?? []
         let shown = host?.shown.flatMap { host?.hosts[$0] }
         let front = shown?.pid == apps.frontPid ? shown : host?.hosts.values.first { $0.pid == apps.frontPid }
-        let browser = front.map { ShortcutSet.hostIsBrowser(target: $0.target, safariWindow: $0.safariWindow, bundles: Browsers.bundles) } ?? false
+        let browser = front.map { $0.paged || ShortcutSet.hostIsBrowser(target: $0.target, safariWindow: $0.safariWindow, bundles: Browsers.bundles) } ?? false
         // (The window Margin's keys go to: the core's, app_keys.rs `key_window`.)
         let target = hosted?.keysWindow().flatMap { id in windows.first { $0.id == id } }
         let counts = target?.rowCounts
@@ -666,11 +690,12 @@ extension Shell {
 
     // A browser's private window has the keys: its tabs and its address are its browser's own there (the core's
     // `private_keeps`), as they aren't in a page of that same browser's. By which window is shown, not only by whose it is:
-    // told anew as that changes with the same app in front.
+    // told anew as that changes with the same app in front. (One its copy made for a page has neither: Margin's keys, as over
+    // any page.)
     var privateFront: Bool {
         // (Never with a new window of Margin's in use, small over the one that shows it.)
         guard marginWindows?.front?.isNew != true, let host, let id = host.shown, let h = host.hosts[id] else { return false }
-        return h.isPrivate && h.pid == apps.frontPid
+        return h.isPrivate && !h.paged && h.pid == apps.frontPid
     }
     private func privateInFront() {
         guard privateFront != privateKeys else { return }
@@ -698,7 +723,10 @@ extension Shell {
         // (Which window, what its page is told, and when not at all, is the core's: core/session/app_keys.rs.)
         guard let r = hosted?.runKey(command.rawValue, isRepeat: isRepeat) else { return }
         if r["refused"] != nil { return }
-        if r["newWindow"] as? Bool == true { windows.openNew(from: int(r["window"]).flatMap { id in windows.controllers.first { $0.id == id } }); return }
+        if r["newWindow"] as? Bool == true {
+            windows.openNew(from: int(r["window"]).flatMap { id in windows.controllers.first { $0.id == id } }, private: r["private"] as? Bool == true, palette: r["opens"] as? Bool != true)
+            return
+        }
         guard let id = int(r["window"]), let w = windows.controllers.first(where: { $0.id == id }), let push = r["push"] as? String else { return }
         if command == .palette { Diagnostics.note("the palette's key: sent to Margin's window \(w.id)") }
         w.push(push)

@@ -362,6 +362,9 @@ bool margin_session_open_wanted(const MarginSession *session, int64_t window, co
 // Whether an item is a pin's or a favourite's tab (the card's auto-preview, told with each hostShow): typed, no JSON
 // (Swift's applyLayout asks it for each web pane).
 bool margin_session_pinned(const MarginSession *session, const uint8_t *item, size_t len);
+// A private Margin window, and whether a window's page may ask `name` (true for every normal one): typed, no JSON.
+bool margin_session_private_window(const MarginSession *session, int64_t window);
+bool margin_session_may(const MarginSession *session, int64_t window, const uint8_t *name, size_t len);
 // A page's click for a preview (the copy's `peekOpen`), typed: its id and address (null: none), its time (0: none).
 uint8_t *margin_session_peek_open(const MarginSession *session, MarginBytes profile, int64_t window, bool has_window,
                                   MarginBytes id, MarginBytes url, double not_after, MarginSessionStatus *status,

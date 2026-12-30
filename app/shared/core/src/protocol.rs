@@ -312,6 +312,8 @@ pub struct Hello {
     /// What the copy says of a time its link was off (its socket guard, background/link.ts), for the log: at most
     /// 200 characters.
     pub sockets_off: Option<String>,
+    /// Whether the person lets this copy into the browser's private windows (None: a copy that doesn't say).
+    pub private_access: Option<bool>,
 }
 
 impl Hello {
@@ -351,6 +353,9 @@ impl Hello {
         o.insert("since".into(), self.since.and_then(number).unwrap_or(Value::Null));
         o.insert("pid".into(), self.pid.map_or(Value::Null, Value::from));
         o.insert("socketsOff".into(), text(&self.sockets_off));
+        if let Some(access) = self.private_access {
+            o.insert("privateAccess".into(), access.into());
+        }
         o
     }
 }
@@ -475,6 +480,7 @@ impl LinkMessage {
                     since: json::num(m.get("since")),
                     pid: json::int(m.get("pid")),
                     sockets_off: json::string(m.get("socketsOff")).map(|s| s.chars().take(200).collect()),
+                    private_access: json::flag(m.get("privateAccess")),
                 }))
             }
             "snapshot" => {
@@ -1244,6 +1250,21 @@ mod tests {
     }
 
     #[test]
+    fn private_access_is_said_or_not_known() {
+        let access = |v: Value| match decode(v) {
+            Some(LinkMessage::Hello(h)) => (h.private_access, h.object().get("privateAccess").cloned()),
+            _ => panic!("a hello"),
+        };
+        let hello = json!({"k":"hello","v":2,"epoch":"e","profile":"p","browser":"safari"});
+        assert_eq!(access(hello.clone()), (None, None), "an older copy's");
+        for said in [true, false] {
+            let mut h = hello.clone();
+            h["privateAccess"] = said.into();
+            assert_eq!(access(h), (Some(said), Some(json!(said))));
+        }
+    }
+
+    #[test]
     fn owner_reads_as_swift_read_it() {
         let owner = |v: Value| match decode(
             json!({"k":"hello","v":2,"epoch":"e","profile":"p","browser":"safari","owner":v}),
@@ -1259,6 +1280,7 @@ mod tests {
     fn messages_as_their_wire_form_again() {
         for v in [
             json!({"k":"hello","v":2,"epoch":"e1","profile":"P","browser":"chrome","pid":4,"owner":1,"since":5}),
+            json!({"k":"hello","v":2,"epoch":"e1","profile":"P","browser":"chrome","privateAccess":false}),
             json!({"k":"snapshot","epoch":"e","seq":1,"state":{"a":[1]},"windows":[{"windowId":3}]}),
             json!({"k":"delta","epoch":"e","seq":2,"changes":{"pins":{"newValue":[]},"folders":{},"x":{"newValue":null}},"favicons":{"set":{"u":{"icon":"i"}},"del":["v"]}}),
             json!({"k":"delta","epoch":"e","seq":2,"changes":{}}),

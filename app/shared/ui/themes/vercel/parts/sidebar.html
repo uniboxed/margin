@@ -6,8 +6,15 @@
       <div class="launcher-slot v-empty" m-resize-box="inset">
         <div class="v-grid" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
         <div class="v-empty-box">
-          <strong>No tabs open</strong>
-          <span>Open one, and it’s listed at the side.</span>
+          <!-- (A private window's New Tab page, with its pages at the side.) -->
+          <m-if test="space.tabCount">
+            <strong>No tab in front</strong>
+            <span>Pick one at the side, or open another.</span>
+          <m-else>
+            <strong>No tabs open</strong>
+            <span>Open one, and it’s listed at the side.</span>
+          </m-else>
+          </m-if>
           <button class="v-button v-main" m-action="tab.new">New Tab</button>
         </div>
       </div>

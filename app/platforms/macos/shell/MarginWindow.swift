@@ -308,10 +308,14 @@ enum MarginMenuAction: String, CaseIterable {
 
     // What makes sense with no window: one is opened, and it's done there.
     static let opensWindow: Set<MarginMenuAction> = [.settings, .setUp, .importBrowser, .shortcuts, .newTab, .newPrivateWindow, .quickTab, .reopenTab]
+    // What a private window does itself, and what's done in a normal one from there: it has none of it.
+    static let inPrivate: Set<MarginMenuAction> = [.newTab, .newWindow, .newPrivateWindow, .closeTab, .closeWindow, .minimize, .toggleSidebar, .fullPage, .about, .nextTab, .previousTab, .editAddress, .copyAddress, .back, .forward, .reload]
+    static let leavesPrivate: Set<MarginMenuAction> = [.settings, .setUp, .importBrowser, .shortcuts, .quickTab]
 }
 
 // What the menus go by as they open: what the window in front shows, and the spaces.
 struct MarginMenuFacts {
+    var isPrivate = false // a private window's: no pins, no splits, no spaces, nothing closed to open again
     var item = false, web = false, pinned = false // a tab is shown; a web page's; it's a pin
     var closes = false // there's something Close Tab closes: the tab shown, one on its way or with a card in its place, a preview
     var split = false // the tab shown is a split
@@ -320,6 +324,7 @@ struct MarginMenuFacts {
 
     // Whether an item has anything to act on; gray without.
     func can(_ action: MarginMenuAction) -> Bool {
+        if isPrivate, !MarginMenuAction.inPrivate.contains(action), !MarginMenuAction.leavesPrivate.contains(action) { return false }
         switch action {
         case .back, .forward, .reload, .copyAddress: return web
         case .pinTab, .addSplit: return item
@@ -337,6 +342,7 @@ enum MarginWindowEffect: Equatable {
     case source(String) // asked of the window's source (MarginWindowSource.perform), for the window
     case settings // Margin's Settings, in the window
     case newWindow
+    case newPrivateWindow // a private window of Margin's own (⇧⌘N)
     case closeWindow // the window closed as its close button closes it (MarginWindowController `closeByPerson`)
     case about
     case minimize // put away as its minimize button does (MarginWindowController `minimize`)
@@ -352,7 +358,7 @@ extension MarginMenuAction {
         case .fullPage: return Self.command("full-page")
         case .closeTab: return .source("closeTab")
         case .newWindow: return .newWindow
-        case .newPrivateWindow: return Self.command(AppCommand.newPrivateWindow.rawValue)
+        case .newPrivateWindow: return .newPrivateWindow
         case .closeWindow: return .closeWindow
         case .about: return .about
         case .minimize: return .minimize

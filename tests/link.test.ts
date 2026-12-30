@@ -18,6 +18,7 @@ type FakeApp = Awaited<ReturnType<typeof startFakeApp>>;
 
 globalThis.chrome = fakeBrowser({ runtime: { getURL: (p) => `safari-web-extension://test/${p}`, getManifest: () => ({ version: '2.0.0' }) } });
 const { createLink, keyBindings, themePieces, SESSION_KEY, LINK_META, STATE_KEYS, APP_REQUESTS, WINDOW_CALLS, windowCallRefusal } = await import('../extension/background/link.ts');
+const { createPrivateGate } = await import('../extension/background/private-gate.ts');
 const { APP_LINK_KEY, appDraws, appHoldsKeys, drawsWindow, pageKeysAside } = await import('../extension/shared/app-link.ts');
 
 function area(initial: Record<string, any> = {}) { // stored JSON
@@ -82,11 +83,11 @@ const FAST = { ping: 50, dead: 400, check: 50, linkWait: 500, openWait: 500, kep
 
 type FakeApi = ReturnType<typeof browser>;
 type Link = ReturnType<typeof createLink>;
-function makeLink(api: FakeApi, { route = async (m: Said, sender: unknown) => ({ ok: true, result: { type: m.type, sender } }), owner = () => true, timing = FAST, now = undefined, Socket = globalThis.WebSocket }: { route?: Parameters<Link['start']>[0]['route'], owner?: () => boolean, timing?: Parameters<typeof createLink>[0]['timing'], now?: () => number, Socket?: unknown } = {}) {
+function makeLink(api: FakeApi, { route = async (m: Said, sender: unknown) => ({ ok: true, result: { type: m.type, sender } }), owner = () => true, timing = FAST, now = undefined, Socket = globalThis.WebSocket, gate = undefined }: { route?: Parameters<Link['start']>[0]['route'], owner?: () => boolean, timing?: Parameters<typeof createLink>[0]['timing'], now?: () => number, Socket?: unknown, gate?: Parameters<typeof createLink>[0]['gate'] } = {}) {
   const changed: string[] = [];
   const link = createLink({
     api: fakeBrowser(api), isOwner: owner, copy: () => ({ origin: 'safari-web-extension://test/', since: 1 }), instanceId: 'i1',
-    WebSocket: Socket, ...(now ? { now } : {}), enabled: () => true, canSocket: () => true,
+    WebSocket: Socket, ...(now ? { now } : {}), ...(gate ? { gate } : {}), enabled: () => true, canSocket: () => true,
     theme: async () => THEME, commandKeys: () => ({ nextTab: 'Ctrl+Meta+ArrowDown' }), log: () => {}, timing,
   });
   link.onPageState((s) => changed.push(s));
@@ -124,6 +125,7 @@ test('link: helpers — the keys from Settings, the theme in checked pieces, wha
   assert.ok(pageKeysAside(owns, 8), 'where the app holds them itself: aside');
   assert.ok(STATE_KEYS.includes('openTabs') && !STATE_KEYS.includes('uiTheme'));
   for (const type of ['goBack', 'goForward', 'reload', 'stop', 'importSet', 'pageSettings']) assert.ok(APP_REQUESTS.has(type), type);
+  for (const type of ['hostPrivateWindow', 'privatePage', 'privateAct', 'privatePages', 'privateAccess']) assert.ok(APP_REQUESTS.has(type), type);
   for (const type of ['hello', 'reloadForUpdate', 'getZoom', 'injectPage', 'fetchStyle']) assert.ok(!APP_REQUESTS.has(type), type);
   // The copy's own spaces' requests: the library's (margin-core), never the copy's (the TS copy's retirement, step f).
   for (const type of ['activateTab', 'openHere', 'search', 'newTab', 'closeTab', 'pinTab', 'createSpace', 'setSpace', 'navigate', 'restoreArchive', 'clearToday', 'wakeSleeping']) assert.ok(!APP_REQUESTS.has(type), type);
@@ -645,6 +647,58 @@ test('link: drawn — whether the app draws over each window, kept for pages; dr
   } finally {
     link.stop();
     await app.close();
+  }
+});
+
+test('link: private windows (background/private-gate.ts) — its hello says whether they\'re let in; none listed, drawn or pushed about; Margin\'s own private pages by their one way', async () => {
+  const app = await startFakeApp();
+  const api = browser({ app, local: STATE });
+  api.windowList = [{ ...api.windowList[0]!, incognito: false }, { id: 9, left: 1, top: 2, width: 3, height: 4, state: 'normal', focused: false, incognito: true }];
+  api.tabs.query = async () => [{ id: 13, windowId: 7, active: true, incognito: false }, { id: 19, windowId: 9, active: true, incognito: true }];
+  const gate = createPrivateGate({ ...api, extension: { isAllowedIncognitoAccess: async () => { await elapse(30, 'the browser\'s answer, a while in coming'); return true; } } } as unknown as MarginBrowserApi);
+  // (The browser itself given to the link here, private windows and all: each of these holds by itself.)
+  const { link } = makeLink(api, { gate, timing: { ...FAST, dead: 10_000 } });
+  try {
+    await link.start({ route: async () => ({ ok: true }) });
+    const hello = (await app.next('hello'))!, snap = (await app.next('snapshot'))!;
+    assert.equal(hello.privateAccess, true, 'asked of the browser before it said hello');
+    assert.deepEqual(snap.windows.map((w: Said) => w.windowId), [7]);
+    app.send({ k: 'drawn', epoch: hello.epoch, windowId: 9, on: true, at: 1 });
+    app.send({ k: 'drawn', epoch: hello.epoch, windowId: 7, on: true, at: 1 });
+    assert.ok(await untilOr(() => link.drawn(7) === true, { timeout: 2000 }));
+    assert.deepEqual([link.drawn(9), link.drawsWindow(9), link.drawsWindow(7)], [false, false, true]);
+    assert.ok(await untilOr(() => api.storage.local.data[APP_LINK_KEY]?.drawn?.[7] === true, { timeout: 2000 }));
+    assert.deepEqual(api.storage.local.data[APP_LINK_KEY].drawn, { 7: true }, 'not even its number is kept');
+    const pushes = () => app.received.filter((m) => m.k === 'push' && /^t-/.test(m.msg.type)).map((m) => [m.windowId, m.msg.type]);
+    assert.deepEqual([link.push(9, { type: 't-window' }), link.push(null, { type: 't-its-window', windowId: 9 }), link.push(null, { type: 't-its-tab', tabId: 19 })], [false, false, false]);
+    assert.ok(link.push(7, { type: 't-normal', tabId: 13 }));
+    assert.ok(link.pushPrivate(9, { type: 't-own', id: 'private-1' }));
+    assert.ok(await untilOr(() => pushes().length >= 2, { timeout: 2000 }));
+    assert.deepEqual(pushes(), [[7, 't-normal'], [9, 't-own']]);
+  } finally {
+    link.stop();
+    await app.close();
+  }
+  // As the extension is installed: not let in, and said so.
+  const app2 = await startFakeApp();
+  const { link: l2 } = makeLink(browser({ app: app2, local: STATE }));
+  try {
+    await l2.start({ route: async () => ({ ok: true }) });
+    assert.equal((await app2.next('hello'))!.privateAccess, false);
+  } finally {
+    l2.stop();
+    await app2.close();
+  }
+  // Not known, the browser's answer lost: not said, and the app asks for it (never "not let in", which its pages would go by).
+  const app3 = await startFakeApp();
+  const lost = createPrivateGate({ ...browser({ app: app3, local: STATE }), extension: { isAllowedIncognitoAccess: async () => { throw new Error('lost'); } } } as unknown as MarginBrowserApi);
+  const { link: l3 } = makeLink(browser({ app: app3, local: STATE }), { gate: lost });
+  try {
+    await l3.start({ route: async () => ({ ok: true }) });
+    assert.ok(!('privateAccess' in (await app3.next('hello'))!));
+  } finally {
+    l3.stop();
+    await app3.close();
   }
 });
 

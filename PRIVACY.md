@@ -79,13 +79,27 @@ Brief updates. Installing or updating a provider’s program can download softwa
   Your browser’s own history is separate. In Settings, “Keep history” turns recording off (nothing more is
   kept and none is shown; it offers to clear what was kept); "Clear history…" removes the last hour, today or all of
   it; a page's ✕ in the command bar removes it.
-- **Private windows** (Margin.app on a Mac): one opened from Margin is your browser's own private window, shown inside
-  Margin. Margin keeps nothing of it: no address, title or icon, not in your spaces, history or archive, and nothing of it
-  comes back after Margin quits. While it's open Margin knows only which browser it's in, its space and the window's
-  number, in memory; its logs say the browser, that number and how long it took. Ask can’t read it. The
-  browser handles private browsing. Files you download and bookmarks you add stay.
-  Margin’s command bar doesn’t learn from a private pick. With suggestions on, it sends what you type to the search
-  engine before you press ⇧⌘Return. To type in private, press ⇧⌘N first and use the browser’s address field.
+- **Private windows** (Margin.app on a Mac): a private window opened from Margin shows private pages of your browser.
+  Your browser handles private browsing. You decide in its settings whether Margin's extension may be in private windows,
+  and it isn't until you allow it there.
+  - **If you allow it**, Margin sees the private pages it opened itself, so its sidebar and toolbar can show them: each
+    page's address, title and icon, whether it's loading or playing sound, and whether Back and Forward lead anywhere.
+    The extension passes this to Margin.app on this Mac and no further. It's kept in memory until the page closes. It's never
+    written down, never in Margin's logs and never sent to anyone. Margin doesn't read what's on the page. Until the
+    browser quits, the extension remembers the numbers of the windows it opened, to close them if Margin is gone.
+  - **Private windows you open yourself** in your browser stay unread. The browser tells the extension about them too once
+    you allow it, and the extension drops that at once. Margin.app only learns how many are open. A page you move out of
+    Margin into a window of your own counts as yours from then on: Margin forgets it.
+  - **If you don't allow it**, your browser's own private window is shown inside Margin, and Margin knows only which
+    browser it's in and the window's number.
+  - **Either way** nothing of a private page is in your spaces, history or archive, and nothing comes back after Margin
+    quits. Margin's logs say the browser, the window's number and how long it took. Ask can’t read it. Files you download
+    and bookmarks you add stay. If you let the Library list your downloads folder, it lists those files too. Margin
+    doesn't write down which ones came from a private page: it keeps their names from Ask until it quits, and after that
+    Ask can be told them as it can any other file's in that folder.
+  - **Typing.** The command bar of a private window asks no search engine while you type, and it doesn’t learn from what
+    you pick. In a normal window with suggestions on, what you type goes to the search engine before you press
+    ⇧⌘Return. To type in private, press ⇧⌘N first.
 - **Firefox's recently closed windows:** Margin takes its own windows out of that list as they close, so they don't push yours out.
   It looks through the list for them, on your device, and keeps nothing of it.
 - **Media and Downloads** use the same history entries and clearing controls. A visit can record audio or video

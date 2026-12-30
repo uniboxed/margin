@@ -64,6 +64,8 @@
 /* (Out over the page the signs stand alone, and the list has the words' room.) */
 .airbnb:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .air-word { display: none; }
 @media (max-height: 460px) { .airbnb { --nav: 46px; } .airbnb .margin-sidebar .air-word { display: none; } }
+/* (A private window's bar has the one sign: its word always has room.) */
+.arcadia.airbnb[m-private-window] .margin-sidebar .air-nav .air-word { display: block; }
 @media (prefers-reduced-motion: no-preference) {
   .airbnb .margin-sidebar .chip-face { transition: transform 260ms var(--a-spring); }
   .airbnb .margin-sidebar .chip::after { transition: transform 260ms var(--a-move), opacity 120ms linear; }

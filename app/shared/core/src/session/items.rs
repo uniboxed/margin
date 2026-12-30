@@ -89,6 +89,10 @@ impl Core {
 
     /// `library.space(ofWindow:)`.
     pub(crate) fn space_of_window(&self, window: i64) -> Option<String> {
+        // (A private one has none: what's there under its number is an earlier run's window.)
+        if self.is_private_window(window) {
+            return None;
+        }
         let w = self.library.item("windows", &window.to_string())?;
         w.as_object()?.get("spaceId")?.as_str().map(str::to_string)
     }

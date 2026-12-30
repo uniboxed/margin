@@ -8,6 +8,11 @@
 // - Closing it presses its own close button: a page in it can ask first, and its row stays until it's gone.
 // - A window of a browser Margin runs that nobody asked for, that stands for half a second and that none of its copies
 //   lists (`takesIn`): a row of its own too, or it would lie under Margin's page where nobody finds it.
+// - Where Margin's extension may be in private windows, its copy makes one for each page, with a title bar and nothing else
+//   (`PrivateAsk.bare`): that's a page of a private window of Margin's own (⇧⌘N), its title bar under Margin's toolbar and
+//   Margin's keys over it, as a web page's (`Host.paged`). Known by the place it was made at. One that's left with nobody to
+//   show it (Margin ended without its quit, an answer that came late) is closed: only one its copy names as made by it, or one
+//   at the place Margin itself asked for. Any other private window is the person's own, and left alone.
 // - Nothing of it is written down. The log says its browser, its number and how long it took.
 //
 // What only a real screen can say (each browser's menu, its address field, a second start of Firefox) is behind one
@@ -86,8 +91,16 @@ nonisolated final class PrivateDoorAX: BrowserToolbarAX, PrivateDoor, @unchecked
 /// What the core says of a private window it's asked for (margin-core session/private.rs `private_window`).
 nonisolated enum PrivateAsk: Equatable, Sendable {
     case made // its copy says it made it
+    case bare(CGRect?, unknown: Bool) // its copy made a page's, there. `unknown`: perhaps, too late to be used: found and closed
     case menu(String?) // by its browser's own menu, at that address
     case not(HostStep)
+}
+
+/// What a browser's copies of Margin say of a window with no address field that no row shows (HostedSession `leftPrivate`).
+nonisolated enum LeftPrivate: Equatable, Sendable {
+    case own // one made it, for a private page of Margin's
+    case more // none lists it, and they have more private windows than Margin shows: it may be one, whoever's
+    case no // one lists it, or they have no more than those, or they didn't say
 }
 
 extension HostEngine {
@@ -96,9 +109,19 @@ extension HostEngine {
     // browser browses in. (`browses` nil: not known, so it counts.)
     nonisolated static func found(_ new: [(number: Int, bounds: CGRect, browses: Bool?)], near at: CGRect?) -> PrivateFound {
         let its = new.filter { $0.browses != false }
-        let there = its.filter { w in at.map { abs(w.bounds.minX - $0.minX) <= 4 && abs(w.bounds.minY - $0.minY) <= 4 && abs(w.bounds.width - $0.width) <= 4 && abs(w.bounds.height - $0.height) <= 4 } ?? false }
+        let there = its.filter { w in at.map { stands(w.bounds, $0) } ?? false }
         if there.count == 1 { return .one(there[0].number) }
         return its.isEmpty ? .none : its.count == 1 ? .one(its[0].number) : .several
+    }
+
+    // The one its copy made for a page: where that says it is, and nowhere else. (Whether it has an address field tells two there apart.)
+    nonisolated static func foundBare(_ new: [(number: Int, bounds: CGRect, browses: Bool?)], at: CGRect?) -> PrivateFound {
+        let there = new.filter { w in at.map { stands(w.bounds, $0) } ?? false }
+        let its = there.count > 1 ? there.filter { $0.browses == false } : there
+        return there.isEmpty ? .none : its.count == 1 ? .one(its[0].number) : .several
+    }
+    nonisolated static func stands(_ a: CGRect, _ at: CGRect) -> Bool {
+        abs(a.minX - at.minX) <= 4 && abs(a.minY - at.minY) <= 4 && abs(a.width - at.width) <= 4 && abs(a.height - at.height) <= 4
     }
 
     // Why its browser's menu has no private window to give. (Safari's is greyed by Screen Time, another's by who manages the Mac.)
@@ -144,7 +167,46 @@ extension HostEngine {
                 while sys.isHidden(pid: pid) == true, sys.now() - t < options.unhideWait { await sys.sleep(0.01) }
             }
             let t1 = sys.now()
-            var number: Int?, address: String?
+            var number: Int?, address: String?, bare = false
+            // The one it was asked for, told from the windows there were. One that came somewhere else: maybe a normal one (another
+            // app's link), and what's private would be typed into it. A copy lists that one, and never a private one; none to
+            // say so: a moment for another to come.
+            @MainActor func comes(besides there: Set<Int>, near: CGRect?) async -> Int? {
+                let t2 = sys.now()
+                var last = PrivateFound.none, normal: Set<Int> = [], alone = (number: 0, since: t2), says = true
+                while sys.now() - t2 < options.windowWait, sys.processRuns(pid: pid), !quitting {
+                    let its = await new(pid, besides: there.union(normal)), known = normal.count
+                    last = bare ? Self.foundBare(its, at: near) : Self.found(its, near: near)
+                    var sure = says
+                    if case .one(let n) = last, bare || its.contains(where: { w in w.number == n && near.map { Self.stands(w.bounds, $0) } == true }) { return n }
+                    for w in its where !bare && says && w.browses != false {
+                        let t3 = sys.now()
+                        switch await listsWindow?(name, w.bounds) ?? nil {
+                        case true?:
+                            note("\(id): window \(w.number) came too, one of its browser's normal ones: left")
+                            normal.insert(w.number)
+                        case false?: break
+                        case nil: (sure, says) = (false, sys.now() - t3 < 1) // (an answer lost: not asked for again)
+                        }
+                    }
+                    if normal.count > known { continue }
+                    if case .one(let n) = last {
+                        if alone.number != n { alone = (n, sys.now()) }
+                        // (Still the only one, and where they looked for it.)
+                        if sure || sys.now() - alone.since >= options.privateSettle, sys.bounds(window: n) == its.first(where: { $0.number == n })?.bounds,
+                           Self.found(await new(pid, besides: there.union(normal)), near: near) == last { return n }
+                    }
+                    await sys.sleep(options.every)
+                    // (Two that could be it, and nothing that tells them apart any more.)
+                    if last == .several, sys.now() - t2 > options.privateSettle { break }
+                }
+                if last == .several { count("two private windows at once") }
+                // (It may still come, with nobody to show it: `leftAlone`.)
+                if bare, let near { lateAt[pid] = near }
+                return nil
+            }
+            let page = rect ?? placement.page, at = page.width > 0 ? page.integral : nil // where it's to be
+            func tooLate() -> Outcome { noWindow(pid, .window, "\(b.name)'s copy didn't say in time that its page has a window") }
             if kept {
                 // Policy can turn even a private start into a normal window. Start empty and check before handing it an address.
                 while number == nil, sys.now() - t1 < options.windowWait, sys.processRuns(pid: pid), !quitting {
@@ -152,30 +214,51 @@ extension HostEngine {
                     if number == nil { await sys.sleep(options.every) }
                 }
                 if let n = number {
-                    guard let key = b.privateKey, case .menu(let to)? = await requestPrivate?(id, nil) else {
+                    let there = Set((sys.serverWindows(pid: pid) ?? []).map(\.number)).union([n])
+                    switch b.privateKey == nil ? nil : await requestPrivate?(id, at) {
+                    case .menu(let to):
+                        let menu = await privateDoor.menu(pid, key: b.privateKey ?? "", press: false)
+                        guard menu == .ready else {
+                            _ = await ax.close(pid: pid, window: n)
+                            return .failed(menu == .off ? whyOff(b) : .window, "private browsing unavailable at startup")
+                        }
+                        address = to
+                    case .bare(let near, let unknown):
+                        // (Its copy linked meanwhile, and made the page a window of its own: the empty one goes.)
+                        bare = true
+                        if unknown { await closesLate(pid, near, besides: there, ax) }
+                        number = unknown ? nil : await comes(besides: there, near: near)
+                        Task { await goes(n, pid, ax) }
+                        if unknown { return tooLate() }
+                    case nil, .made, .not:
                         _ = await ax.close(pid: pid, window: n)
                         return .failed(given.step, given.why)
                     }
-                    let menu = await privateDoor.menu(pid, key: key, press: false)
-                    guard menu == .ready else {
-                        _ = await ax.close(pid: pid, window: n)
-                        return .failed(menu == .off ? whyOff(b) : .window, "private browsing unavailable at startup")
-                    }
-                    address = to
                 }
             } else {
                 while startWindows[pid]?.isEmpty == true, sys.now() - t1 < options.windowWait { await sys.sleep(options.every) }
-                guard let prior = sys.serverWindows(pid: pid) else { return noWindow(pid, .window, "couldn't read the browser's windows") }
-                let there = Set(prior.map(\.number)).union((await ax.windows(pid: pid) ?? []).map(\.number))
-                let page = rect ?? placement.page, at = page.width > 0 ? page.integral : nil
+                @MainActor func now() async -> Set<Int>? {
+                    guard let list = sys.serverWindows(pid: pid) else { return nil }
+                    return Set(list.map(\.number)).union((await ax.windows(pid: pid) ?? []).map(\.number))
+                }
+                guard var there = await now() else { return noWindow(pid, .window, "couldn't read the browser's windows") }
                 var near: CGRect?
                 switch await requestPrivate?(id, at) {
                 case nil: return .failed(given.step, given.why)
                 case .not(let step): return .failed(step, "\(b.name) opens no private window")
                 case .made: near = at
+                case .bare(let its, let unknown):
+                    (near, bare) = (its ?? at, true)
+                    if unknown {
+                        await closesLate(pid, near, besides: there, ax)
+                        return tooLate()
+                    }
                 case .menu(let to):
                     guard let key = b.privateKey else { return .failed(.window, "\(b.name) has no private windows") }
                     let again = b.privateStarts && to != nil // (its address given as it's started once more: `startsAgain`)
+                    // (Safari opens one as it starts, whatever it's told: there before the private one, or it's taken for that.)
+                    while b.tabbed, let run = safari, sys.now() < run.firstBy, await now()?.isEmpty != false, sys.processRuns(pid: pid), !quitting { await sys.sleep(options.every) }
+                    if let more = await now() { there.formUnion(more) } // (its copy may have been waited for: what came meanwhile is none of it)
                     switch await privateDoor.menu(pid, key: key, press: !again) {
                     case .off: return .failed(whyOff(b), "\(b.name)'s menu has no private window to open")
                     case .unread: return noWindow(pid, .window, "\(b.name)'s menu wasn't read")
@@ -183,15 +266,7 @@ extension HostEngine {
                     }
                     if again, let to { if await !privateDoor.startsAgain(pid, at: to) { return noWindow(pid, .window, "\(b.name) wasn't asked") } } else { address = to }
                 }
-                let t2 = sys.now()
-                var last = PrivateFound.none
-                while number == nil, sys.now() - t2 < options.windowWait, sys.processRuns(pid: pid), !quitting {
-                    last = Self.found(await new(pid, besides: there), near: near)
-                    if case .one(let n) = last { number = n } else { await sys.sleep(options.every) }
-                    // (Two that could be it, and nothing that tells them apart any more.)
-                    if last == .several, sys.now() - t2 > options.privateSettle { break }
-                }
-                if number == nil, last == .several { count("two private windows at once") }
+                number = await comes(besides: there, near: near)
             }
             guard let number else { return quitting ? .failed(given.step, given.why) : noWindow(pid, .window, "no new private window of \(b.name)'s was known") }
             if let address, await !privateDoor.enters(address, pid, window: number) {
@@ -199,6 +274,7 @@ extension HostEngine {
                 return .failed(.privateAddress, "the private window didn't accept an address")
             }
             let foundIn = ms(t1), h = await holds(number, of: app, as: target, ax, rect: rect)
+            if bare { (h.paged, h.top) = (true, await pageTop(ax, pid, number, safaris: b.tabbed)) }
             if first { hasWindow?(pid); watch(pid) }
             stays?()
             // (Ordered in by the browser itself: under Margin's base again, and under what's shown.)
@@ -206,13 +282,56 @@ extension HostEngine {
             if !visible.isEmpty { raiseShown(anyway: true) }
             let placed = await place(h)
             if stages || !b.tabbed { await offStages(pid) }
+            if bare { readsTop(h) }
             count("opened")
             emit(.opened(id, ms: ms(t0)))
-            note("\(id): open: \(b.name) \(onIn) ms, its window \(number) \(foundIn) ms after the ask, in place \(ms(t0)) ms\(placed ? "" : ", its own size")")
+            note("\(id): open: \(b.name) \(onIn) ms, its window \(number)\(bare ? ", its page's alone," : "") \(foundIn) ms after the ask, in place \(ms(t0)) ms\(placed ? "" : ", its own size")")
             return .ready(h)
         }
         if stagedHere, case .failed = result { await offStages(pid) }
         return result
+    }
+    // What's above the page in one made for a page: its title bar. (In Safari by where its page is, once that's there.)
+    private func pageTop(_ ax: HostAX, _ pid: pid_t, _ window: Int, safaris: Bool) async -> CGFloat {
+        if safaris, let top = await ax.safariHead(pid: pid, window: window)?.page, (10...80).contains(top) { return top }
+        return await titleBar(ax, pid, window)
+    }
+    // (Read as the window came, its page wasn't in it yet: again a little later.)
+    private func readsTop(_ h: Host) {
+        guard h.ofSafari else { return }
+        Task {
+            for wait in [0.3, 1.2] {
+                await sys.sleep(wait)
+                guard hosts[h.id] === h, !quitting, !following else { return }
+                let top = await pageTop(h.ax, h.pid, h.window, safaris: true)
+                guard hosts[h.id] === h, abs(top - h.top) > 0.5 else { continue }
+                h.top = top
+                _ = await serial { await place(h) }
+                boundsChanged?(h.window)
+            }
+        }
+    }
+    // One its copy perhaps made, too late to be used: closed as it comes, seen by nobody.
+    private func closesLate(_ pid: pid_t, _ at: CGRect?, besides there: Set<Int>, _ ax: HostAX) async {
+        let t0 = sys.now()
+        while sys.now() - t0 < min(options.windowWait, 3), sys.processRuns(pid: pid), !quitting {
+            if case .one(let n) = Self.foundBare(await new(pid, besides: there), at: at) {
+                count("a private page's window come too late")
+                note("window \(n) of pid \(pid): a private page's, come too late: closed")
+                if await ax.close(pid: pid, window: n) == .success { return }
+                break
+            }
+            await sys.sleep(options.every)
+        }
+        if let at { lateAt[pid] = at } // (`leftAlone`)
+    }
+    // The empty window its browser started with, no more use for it: closed, asked again while it isn't (as `dropsStart`).
+    private func goes(_ window: Int, _ pid: pid_t, _ ax: HostAX) async {
+        let t0 = sys.now()
+        while sys.processRuns(pid: pid), !quitting, sys.bounds(window: window) != nil, sys.now() - t0 < 3 {
+            _ = await ax.close(pid: pid, window: window)
+            await sys.sleep(0.3)
+        }
     }
     private func new(_ pid: pid_t, besides there: Set<Int>) async -> [(number: Int, bounds: CGRect, browses: Bool?)] {
         let its = (sys.serverWindows(pid: pid) ?? []).filter { w in
@@ -230,8 +349,10 @@ extension HostEngine {
         return h
     }
 
-    // What's in Margin's page area now is a private window.
-    var privateShown: Bool { shown.flatMap { hosts[$0] }?.isPrivate == true }
+    // One is open, in view or not.
+    var privateOpen: Bool { hosts.values.contains(where: \.isPrivate) || opening.contains { $0.key.raw.hasPrefix("private:") } }
+    // ...or was a moment ago: what it left is heard of a little later (Downloads.swift).
+    var privateLately: Bool { privateOpen || sys.now() - privateAt < 3 }
 
     // ---- closing ----
 
@@ -281,7 +402,7 @@ extension HostEngine {
             guard seen.tries < 3, sys.now() >= seen.next else { continue }
             unasked[w.number] = (seen.since, seen.tries + 1, .infinity)
             Task {
-                await takesIn(w, browser)
+                await takesIn(w, browser, since: seen.since)
                 guard let current = unasked[w.number], current.since == seen.since, current.tries < 3,
                       !hosts.values.contains(where: { $0.window == w.number }) else { return }
                 unasked[w.number]?.next = sys.now() + 3
@@ -300,13 +421,46 @@ extension HostEngine {
         let its = Set(hosts.values.filter { $0.pid == w.pid }.map(\.window))
         return sys.associatedWindows(w.number).map { its.isDisjoint(with: $0) } ?? true ? b : nil
     }
-    private func takesIn(_ w: ServerWindow, _ b: Browser) async {
-        guard await privateDoor.browses(w.pid, window: w.number) == true, let at = sys.bounds(window: w.number), let app = launched[w.pid], unaskedBrowser(w) != nil,
+    private func takesIn(_ w: ServerWindow, _ b: Browser, since: Double) async {
+        switch await privateDoor.browses(w.pid, window: w.number) {
+        case true: await rowFor(w, b)
+        case false: await leftAlone(w, b, since: since)
+        default: return
+        }
+    }
+    // One with no address field that a copy made for a private page of Margin's, and that no row shows. Its page was asked for by
+    // a Margin that ended without its quit, or it came after its pick was given up: closed by its own button. Else its row is on
+    // its way, and has the time for it; what's still there then has one of its own, with its title bar, and so has one that asks
+    // something before it closes: none lies where nobody sees it.
+    // (Its copy may not know it by now, its answer lost: at the very place it was asked for, it's that one. Every other private
+    // window, a sign-in one of the person's own or its browser's settings, is no business of Margin's.)
+    private func leftAlone(_ w: ServerWindow, _ b: Browser, since: Double) async {
+        let shown = hosts.values.filter { $0.pid == w.pid && $0.isPrivate }.count
+        guard let leftPrivate, let at = sys.bounds(window: w.number) else { return }
+        let its = await leftPrivate(b.id, at, shown), late = lateAt[w.pid].map { Self.stands(at, $0) } == true
+        guard its == .own || late && its == .more, !quitting, unaskedBrowser(w) != nil,
+              !hosts.values.contains(where: { $0.window == w.number }) else { return }
+        if late || leftWindows.contains(w.number) {
+            if late { lateAt[w.pid] = nil }
+            count("a private page's window left over")
+            note("window \(w.number) of pid \(w.pid): a private page's, nobody's now: closed")
+            _ = await axOf(w.pid).close(pid: w.pid, window: w.number)
+            let t0 = sys.now()
+            while sys.bounds(window: w.number) != nil, sys.orderedIn(window: w.number) != false {
+                guard sys.now() - t0 < 1 else { return await rowFor(w, b) }
+                await sys.sleep(0.05)
+            }
+        } else if sys.now() - since >= options.leftAfter { await rowFor(w, b) }
+    }
+    private func axOf(_ pid: pid_t) -> HostAX {
+        safari.flatMap { $0.app.pid == pid ? $0.ax : nil } ?? hosts.values.first { $0.pid == pid }?.ax ?? sys.accessibility()
+    }
+    private func rowFor(_ w: ServerWindow, _ b: Browser) async {
+        guard let at = sys.bounds(window: w.number), let app = launched[w.pid], unaskedBrowser(w) != nil,
               let target = await strayWindow?(b.id, at), !quitting, hosts[target.id] == nil, sys.bounds(window: w.number) != nil,
               !hosts.values.contains(where: { $0.window == w.number }) else { return }
-        let ax = safari.flatMap { $0.app.pid == w.pid ? $0.ax : nil } ?? hosts.values.first { $0.pid == w.pid }?.ax ?? sys.accessibility()
         let first = !b.tabbed && !hosts.values.contains { $0.pid == w.pid }
-        await holds(w.number, of: app, as: target, ax, rect: nil).unasked = true
+        await holds(w.number, of: app, as: target, axOf(w.pid), rect: nil).unasked = true
         if first { hasWindow?(w.pid); watch(w.pid) }
         safari?.others.remove(w.number)
         safari?.popups[w.number] = nil

@@ -17,7 +17,7 @@
 #         full screen, resize; e2e-glue.swift, the hosted parts joined: the library's first run, an app and a web
 #         item picked, the host engine on the unit checks' stand-in window manager (fake-host-world.swift) laying each
 #         window over the page area Margin's page drew, the copy's newWindow and hostShow, the sidebar dragged, the quit,
-#         an item shown again at launch; e2e-split.swift, two apps side by side; e2e-resilience.swift, a Safari copy
+#         an item shown again at launch, a private window of Margin's own; e2e-split.swift, two apps side by side; e2e-resilience.swift, a Safari copy
 #         that stalls; e2e-themes.swift and e2e-store.swift, a person's themes and the theme store
 # Built with swiftc as the app target builds it (Swift 5, main actor by default), no XCTest. Exits 1 if a check
 # failed. Nothing shows on screen and nothing reaches Safari. ./run.sh [unit|e2e|all] (default all).

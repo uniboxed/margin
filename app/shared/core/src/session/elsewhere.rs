@@ -27,6 +27,11 @@ impl Core {
         self.read(|s| s.elsewhere.get(&w).cloned())
     }
 
+    /// The Margin windows that have `item` on their card, shown in another one.
+    pub(crate) fn elsewhere_windows(&self, item: &str) -> Vec<i64> {
+        self.read(|s| s.elsewhere.iter().filter(|(_, i)| i.as_str() == item).map(|(w, _)| *w).collect())
+    }
+
     fn set_elsewhere_item(&self, w: i64, item: Option<&str>) {
         self.edit(Field::Elsewhere, |s| match item {
             Some(i) => s.elsewhere.insert(w, i.to_string()),
@@ -105,7 +110,8 @@ impl Core {
     /// alone).
     pub(crate) async fn page_picture(&self, item: &str) -> Option<String> {
         let wait = self.options.borrow().picture_wait;
-        if wait <= 0.0 {
+        // (Never one of a private page.)
+        if wait <= 0.0 || self.private(item).is_some() {
             return None;
         }
         let open = self.open_item(item)?;
@@ -135,6 +141,11 @@ impl Core {
     pub(crate) fn focused(&self, window: i64) {
         let Some(item) = self.elsewhere_in(window) else { return self.nothing_here(window) };
         if self.hosting() == Some(window) {
+            return;
+        }
+        // (A private one brought in front for a page just asked for in it, its getting there said late: that page, not the one
+        // it showed last.)
+        if self.is_private_window(window) && self.requested_in(window).is_some_and(|r| r != item) {
             return;
         }
         let Some(w) = self.ports.window(Some(window)) else { return };

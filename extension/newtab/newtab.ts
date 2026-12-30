@@ -49,8 +49,9 @@ if (fresh) void send('newTabPage');
 
 const self = await Promise.resolve(api.tabs.getCurrent()).catch(() => null);
 const appLink = (await Promise.resolve(api.storage.local.get(APP_LINK_KEY)).catch(() => null))?.[APP_LINK_KEY];
-// Margin.app takes it: it draws over this window (the background hands the new tab to its palette).
-const taken = drawsWindow(appLink, self?.windowId ?? null);
+// Margin.app takes it: it draws over this window (the background hands the new tab to its palette). Never a private window's:
+// the app isn't told of those (background/private-gate.ts), so nothing kept says it doesn't draw there.
+const taken = self?.incognito !== true && drawsWindow(appLink, self?.windowId ?? null);
 if (fresh && !taken && self?.id != null) {
   const ownNewTab = capabilities.ownNewTab();
   const handed = ownNewTab != null && await Promise.resolve(api.tabs.update(self.id, { url: ownNewTab })).then(() => true, (err) => {

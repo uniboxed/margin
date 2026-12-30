@@ -81,3 +81,5 @@
   .arcadia.aqua .margin-sidebar .bar.asking .bar-button.dock-item { width: 20px; min-width: 20px; }
   .aqua .bar.asking .dock-line { display: none; }
 }
+/* A private window has nothing for the Dock: only a narrow strip of the desktop is left under the window. */
+.arcadia.aqua[m-private-window] { --k-foot: 8px; }

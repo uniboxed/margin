@@ -20,6 +20,7 @@ extension Shell {
     }
 
     func askIsPrivate(_ id: Int) -> Bool {
+        if hosted?.isPrivate(id) == true || marginWindows?.controllers.first(where: { $0.id == id })?.isPrivate == true { return true }
         guard let hosted, let item = hosted.shown[id], let row = hosted.open[item] else { return false }
         return host?.hosts[row.host]?.isPrivate == true
     }

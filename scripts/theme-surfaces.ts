@@ -15,6 +15,7 @@ import { themePackage } from './build.ts';
 import { iconPng } from '../tests/theme/page-card.ts';
 import { harnessScript, themeDir, themeForPage } from '../tests/theme/package.ts';
 import { MAC_KEYS } from '../tests/theme/settings-page.ts';
+import { privatePage, privateWhole, privateWindowState } from '../tests/ui/fixtures.ts';
 import type { Harness } from '../tests/theme/harness.ts';
 
 declare const T: Harness;
@@ -43,7 +44,10 @@ const APPS = [
 ];
 const ART = `data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2b2350"/><circle cx="42" cy="22" r="11" fill="#f2b36b"/><path d="M0 46q16-12 32 0t32 0v18H0z" fill="#7d5bd0"/><path d="M0 54q16-10 32 0t32 0v10H0z" fill="#4a3796"/></svg>')}`;
 
-type Library = { full?: boolean, spaces?: number, empty?: boolean, page?: string, split?: number, axis?: 'horizontal' | 'vertical', ratios?: number[], tree?: unknown, appInFront?: boolean, archive?: boolean | number, background?: unknown, color?: string, painted?: boolean, sound?: boolean, varied?: boolean, plain?: boolean, names?: string[], quiet?: boolean, privates?: boolean };
+type Library = { full?: boolean, spaces?: number, empty?: boolean, page?: string, split?: number, axis?: 'horizontal' | 'vertical', ratios?: number[], tree?: unknown, appInFront?: boolean, archive?: boolean | number, background?: unknown, color?: string, painted?: boolean, sound?: boolean, varied?: boolean, plain?: boolean, names?: string[], quiet?: boolean, privates?: boolean,
+  /** A private window: so many of its pages (the first in front), the browser's whole window as its one row, or a page asked
+   *  for just now, its window not there yet, in front of two. */
+  privateWindow?: number | 'whole' | 'opening', front?: boolean };
 
 const NAMES = ['Home', 'Studio', 'Lisbon', 'Reading', 'Kitchen', 'Garden', 'Taxes', 'Band', 'Thesis', 'Moving house', 'Films', 'Running', 'Family', 'Side project', 'Wishlist'];
 const EMOJI = ['◆', '●', '▲', '📚', '🍋', '🌿', '🧾', '🎸', '🎓', '📦', '🎬', '', '🏡', '🛠️', '✨'];
@@ -61,6 +65,7 @@ const COLORS = ['', '#e0865a', '#3fa58a', '#c0577d', '#d8a531', '#5b9a4b', '#5c7
 /** The library as Margin stores it: the store's sample, and (`full`) every state a row can be in. */
 export function library(theme: string, settings: Record<string, unknown>, o: Library = {}): any {
   const s = sampleState(theme, settings, { page: o.page }) as any;
+  if (o.privateWindow != null) return privately(theme, s, o);
   s.apps = APPS;
   if (o.spaces) {
     s.spaces = Array.from({ length: o.spaces }, (_, i) => s.spaces[i] ?? { id: `s${i}`, name: NAMES[i], emoji: EMOJI[i], color: COLORS[i], theme });
@@ -151,12 +156,37 @@ export function library(theme: string, settings: Record<string, unknown>, o: Lib
   return s;
 }
 
+// A private window's pages, the oldest first as the core has them: one in front, one with sound, one with no icon still loading.
+function privately(theme: string, s: any, o: Library) {
+  const icon = (host: string) => s.favicons[`https://${host}`]?.data;
+  const pages: [string, string, Record<string, unknown>][] = [
+    ['https://unlisted.example/', 'unlisted.example', { loading: true }],
+    ['https://tidal-radio.example/late', 'Late-night focus set, two hours', { audible: true, icon: icon('tidal-radio.example') }],
+    ['https://wayfarer.example/alentejo', 'Slow roads through the Alentejo, a week with a borrowed car', { icon: icon('wayfarer.example') }],
+    ['https://lantern.example/film', 'The quiet return of the film camera', { icon: icon('lantern.example'), back: true }],
+    ['https://breadnotes.example/dal', 'Weeknight dal', { icon: icon('breadnotes.example') }],
+  ];
+  const n = o.privateWindow, some = n === 'opening' ? pages.slice(1, 3) : typeof n === 'number' ? (n > 3 ? pages : pages.slice(1, 1 + n)) : [];
+  const at = some.findIndex(([url]) => url.includes('lantern'));
+  const rows = n === 'whole' ? [privateWhole(9, { active: true })]
+    : some.map(([url, title, more], i) => privatePage(i + 1, url, title, { ...more, active: n !== 'opening' && o.front !== false && i === (at < 0 ? 0 : at) }));
+  if (n === 'opening') rows.push(privateWhole(3, { active: true, name: 'lantern.example', url: 'https://lantern.example/film', opening: true, loading: true }));
+  return {
+    ...privateWindowState({ windowId: 1, rows, access: n === 'whole' ? false : true, commands: PRIVATE_COMMANDS, theme, settings: s.settings }),
+    splitLimits: s.splitLimits, openTabsBy: s.openTabsBy,
+  };
+}
+
 // The core's commands for the window (margin-core library/commands.rs), a few with their keys, as the page gets them.
 const COMMANDS = {
   item: 't-100', row: 100,
   list: JSON.parse(readFileSync(new URL('../tests/fixtures/commands.json', import.meta.url), 'utf8')).list
     .filter((c: { title: { space?: unknown }[] }) => !c.title.some((t) => t.space)),
 };
+const PRIVATE_COMMANDS = [
+  { id: 'new-tab', command: 'new-tab', title: [{ text: 'New Tab' }], words: ['new tab', 'tab'], icon: 'tab', key: 'new-tab', on: true, run: [['tab.new', null]], order: 0 },
+  ...COMMANDS.list.filter((c: { id: string }) => ['private-window', 'new-window', 'close-tab', 'reload', 'go-back', 'go-forward', 'copy-url', 'toggle-sidebar', 'full-page'].includes(c.id)),
+];
 const HISTORY = [
   { url: 'https://wayfarer.example/lisbon/viewpoints', title: 'Lisbon’s viewpoints, on foot', key: 'hist:00000000000000a1', visits: 6, last: NOW - HOUR, searchPage: false },
   { url: 'https://skylark.example/lisbon', title: 'Flights to Lisbon in May', key: 'hist:00000000000000a2', visits: 3, last: NOW - 26 * HOUR, searchPage: false },
@@ -597,6 +627,22 @@ on('menus', 'folder-card', 'A closed folder’s card', { library: full }, { arou
   await s.page.mouse.move(...(await s.at('folder', 'type')).map((v) => v + 2) as [number, number]);
   await s.page.waitForFunction(() => !!document.querySelector('m-folder-card:not([m-closing]) *'));
 });
+
+// ---- a private window ----
+
+// A private window of Margin's own (⇧⌘N): its pages as rows, dark in every theme (ui/private-window.ts).
+const PRIVATE: Library = { privateWindow: 3 };
+const outOver = async (s: Stage) => { await s.host({ sidebarDocked: false }); await s.ui({ sidebar: 'peek' }); await s.dress(); };
+on('private-window', 'private-window', 'A private window, three pages open', { library: PRIVATE, settings: { pageToolbar: true } }, 'window');
+on('private-window', 'private-window-over', 'Its sidebar out over the page', { library: PRIVATE, settings: { sidebarPinnedOpen: false } }, 'window', outOver);
+on('private-window', 'private-window-newtab', 'Its New Tab page', { library: { privateWindow: 3, front: false }, over: 'own' }, 'window');
+on('private-window', 'private-window-opens', 'A private window as it opens', { library: { privateWindow: 0 }, over: 'own', size: [860, 620] }, 'window', async (s) => { await palette()(s); });
+on('private-window', 'private-window-typed', 'Its command bar, words typed', { library: PRIVATE }, BAR, async (s) => { await palette('film')(s); });
+on('private-window', 'private-window-commands', 'Its few commands', { library: PRIVATE }, BAR, async (s) => { await palette()(s); await s.page.keyboard.press('Tab'); });
+on('private-window', 'private-window-rows', 'Its rows, one under the pointer', { library: { privateWindow: 5 } }, SIDE, (s) => s.hover('tab', 3));
+on('private-window', 'private-window-menu', 'A row’s menu there', { library: PRIVATE }, MENU, (s) => s.menu('tab', 1));
+on('private-window', 'private-window-opening', 'A page on its way, a row at once', { library: { privateWindow: 'opening' } }, 'window');
+on('private-window', 'private-window-whole', 'The browser’s own whole private window as its one row', { library: { privateWindow: 'whole' } }, 'window');
 
 // ---- the page's toolbar, its panels, a split ----
 

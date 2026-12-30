@@ -555,11 +555,14 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       return { there: now > 0 };
     },
     /** The browser's own page about an item's site (what it may do there), or its extensions' page (`hostBrowserPage`): in a
-     * window of its own over the item's, until something else is in front (`windowFocused`). The site is its tab's own. */
-    async browserPage({ itemId, page, url: settings }: { itemId?: unknown, page?: unknown, url?: unknown }, wins: HostedWindowsApi): Promise<{ windowId: number } | null> {
+     * window of its own over the item's, until something else is in front (`windowFocused`). The site is its tab's own.
+     * `extensionId`: this extension's. */
+    async browserPage({ itemId, page, url: settings }: { itemId?: unknown, page?: unknown, url?: unknown }, wins: HostedWindowsApi, extensionId?: string): Promise<{ windowId: number } | null> {
       if (page === 'settings') {
-        // No page needs to be open. Only the built-in settings page may come from the app.
-        if (typeof settings !== 'string' || !/^(?:chrome|edge|brave):\/\/settings\/$/.test(settings)) throw new Error('not a settings page');
+        // No page needs to be open. Only the built-in settings page may come from the app, or this extension's own page among
+        // the browser's extensions (its switch for private windows is there: ShellBrowsers.swift `privateSwitch`).
+        const its = typeof settings === 'string' ? /^(?:chrome|edge|brave):\/\/(?:settings\/|extensions\/\?id=([a-p]{32}))$/.exec(settings) : null;
+        if (typeof settings !== 'string' || !its || its[1] && its[1] !== extensionId) throw new Error('not a settings page');
         pageGoes(wins);
         const win = wins.create({ type: 'popup', url: settings, focused: true, width: BROWSER_PAGE.width, height: BROWSER_PAGE.height }).catch(() => null);
         const known = pageOpens = win.then((w) => {

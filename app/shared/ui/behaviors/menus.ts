@@ -17,6 +17,7 @@
 // of the Library, of its filter and of Ask, open. An item that asks first (Clear Archive) says "Really delete?" on its first press.
 import { prepareControlRules } from '../control-rules.ts';
 import { HOVER_ATTR, hoverSelector, MENU_ROW_ATTR } from '../hover-marks.ts';
+import { isPrivateWindow } from '../private-window.ts';
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
 import { drawMenuIcons } from './menu-glyphs.ts';
@@ -82,6 +83,7 @@ export function installMenus(rt: Rt) {
     if (next.length && !rt.host.windowHover && !rt.theme.rewritten) {
       rt.theme.rewritten = (sheet) => prepareControlRules(sheet.cssRules, false);
       rt.theme.rewritten(rt.theme.sheet);
+      if (isPrivateWindow(rt.state)) rt.theme.rewritten(rt.theme.inScheme('dark')); // (what it's drawn in)
     }
     for (const el of rows) {
       if (next.includes(el)) continue;

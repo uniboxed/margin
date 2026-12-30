@@ -67,11 +67,13 @@ pub enum PrivateWay {
     MenuOrStart,
 }
 
-/// A browser's private windows on the Mac: its own word for one, its menu item's key (always with ⇧⌘: Brave's ⌥⌘N is
-/// a window with Tor), and how Margin opens one.
+/// A browser's private windows on the Mac: its own word for one, its switch that lets an extension into them (as its page
+/// for the extension says it), its menu item's key (always with ⇧⌘: Brave's ⌥⌘N is a window with Tor), and how Margin
+/// opens a whole one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Private {
     pub word: &'static str,
+    pub allow: &'static str,
     pub key: &'static str,
     pub way: PrivateWay,
 }
@@ -137,7 +139,7 @@ pub const ALL: &[Browser] = &[
             extensions: None,
             settings: None,
             developer_mode: None,
-            private: Private { word: "Private", key: "N", way: PrivateWay::Menu },
+            private: Private { word: "Private", allow: "Allow in Private Browsing", key: "N", way: PrivateWay::Menu },
         }),
         windows: None,
     },
@@ -156,7 +158,7 @@ pub const ALL: &[Browser] = &[
             extensions: Some("chrome://extensions"),
             settings: Some("chrome://settings/"),
             developer_mode: Some("top right"),
-            private: Private { word: "Incognito", key: "N", way: PrivateWay::Extension },
+            private: Private { word: "Incognito", allow: "Allow in Incognito", key: "N", way: PrivateWay::Extension },
         }),
         windows: Some(Windows { exe: "chrome.exe", data: &["Google", "Chrome", "User Data"] }),
     },
@@ -175,7 +177,7 @@ pub const ALL: &[Browser] = &[
             extensions: Some("edge://extensions"),
             settings: Some("edge://settings/"),
             developer_mode: Some("bottom left"),
-            private: Private { word: "InPrivate", key: "N", way: PrivateWay::Extension },
+            private: Private { word: "InPrivate", allow: "Allow in InPrivate", key: "N", way: PrivateWay::Extension },
         }),
         windows: Some(Windows { exe: "msedge.exe", data: &["Microsoft", "Edge", "User Data"] }),
     },
@@ -199,7 +201,7 @@ pub const ALL: &[Browser] = &[
             extensions: Some("brave://extensions"),
             settings: Some("brave://settings/"),
             developer_mode: Some("top right"),
-            private: Private { word: "Private", key: "N", way: PrivateWay::Extension },
+            private: Private { word: "Private", allow: "Allow in Private", key: "N", way: PrivateWay::Extension },
         }),
         windows: Some(Windows { exe: "brave.exe", data: &["BraveSoftware", "Brave-Browser", "User Data"] }),
     },
@@ -218,7 +220,12 @@ pub const ALL: &[Browser] = &[
             extensions: Some("about:addons"),
             settings: None,
             developer_mode: None,
-            private: Private { word: "Private", key: "P", way: PrivateWay::MenuOrStart },
+            private: Private {
+                word: "Private",
+                allow: "Run in Private Windows",
+                key: "P",
+                way: PrivateWay::MenuOrStart,
+            },
         }),
         windows: None,
     },
@@ -345,6 +352,12 @@ mod tests {
             "its ⇧⌘N opens the last closed window"
         );
         assert_eq!(of("opera"), None);
+        let allow = |id: &str| private(id).map(|p| p.allow);
+        assert_eq!(allow("safari"), Some("Allow in Private Browsing"));
+        assert_eq!(allow("chrome"), Some("Allow in Incognito"));
+        assert_eq!(allow("edge"), Some("Allow in InPrivate"));
+        assert_eq!(allow("brave"), Some("Allow in Private"));
+        assert_eq!(allow("firefox"), Some("Run in Private Windows"));
         for b in ALL.iter().filter(|b| b.engine == Engine::Chromium) {
             assert_ne!(b.mac.map(|m| m.private.way), Some(PrivateWay::MenuOrStart), "{}", b.id);
         }

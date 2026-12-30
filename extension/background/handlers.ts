@@ -9,13 +9,14 @@ import { askPage, type PageJob, type PageResult } from './ask-page.ts';
 import { chatExcerpt } from './chat-excerpt.ts';
 import { capabilities } from '../shared/capabilities.ts';
 import * as V from '../shared/view.ts';
-import { api, isOwner, mutate, thisCopy } from './store.ts';
+import { api, gate, isOwner, mutate, thisCopy } from './store.ts';
 import { importSetFrom } from '../shared/data-set.ts';
 import { MOUSE_WHEEL } from '../shared/stored.ts';
 
+// (Every tab, private ones too, looked at only for whether anything is open: a reload would forget Margin's private pages.)
 const upgrade = upgradeWhenIdle({
-  query: () => api.tabs.query({}),
-  listen: fn => { api.tabs.onRemoved.addListener(fn); api.tabs.onCreated.addListener(fn); api.tabs.onUpdated.addListener(fn); },
+  query: async () => (privatePages.any() ? [{}] : gate.raw.tabs.query({})),
+  listen: fn => { const { tabs } = gate.raw; tabs.onRemoved.addListener(fn); tabs.onCreated.addListener(fn); tabs.onUpdated.addListener(fn); },
   reload: () => api.runtime.reload?.(),
 });
 
@@ -35,6 +36,7 @@ import { createTabHistories } from './tab-history.ts';
 import { createSilentPages } from './silent-pages.ts';
 import type { HistorySeen } from '../shared/tab-history.ts';
 import { openPrivateWindow } from './private.ts';
+import { createPrivatePages } from './private-pages.ts';
 import { createQuickWindows, type Kept } from './quick.ts';
 import { appLog } from './switch-log.ts';
 // Where the quick windows are kept through this copy's background starting again (background/quick.ts).
@@ -216,6 +218,13 @@ export const quickWindows = createQuickWindows({
     save: (list) => api.storage.session.set({ [QUICK_KEY]: list }),
   },
   tellPage: (tabId, quickId) => { void api.tabs.sendMessage(tabId, { type: 'quickWindow', quickId })?.catch?.(() => {}); },
+});
+// The private pages Margin opened itself (background/private-pages.ts): the one part that sees private tabs.
+export const privatePages = createPrivatePages({
+  gate,
+  push: (windowId, msg) => appLink.pushPrivate(windowId, msg),
+  linked: () => appLink.linked(),
+  address: (url) => engine.hostedNavigation?.({ url }).url ?? url,
 });
 // A page's preview clicks waiting for Margin.app's word (background/peek.ts).
 const peekAnswers = createPeekAnswers();
@@ -491,7 +500,10 @@ export const handlers = {
   // copy's background starts again (issue #124), so the app matches its windows by the pages in them.
   async hostWindows(_message: Record<string, unknown>, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
-    return hostedTabs.windows(api.windows as unknown as HostedWindowsApi);
+    // (Of the private ones only how many there are: the app then knows a window it can't place may be one. And where the ones
+    // this copy made for Margin's own pages are: those alone it may close.)
+    const [known, count, own] = await Promise.all([hostedTabs.windows(api.windows as unknown as HostedWindowsApi), gate.count(), privatePages.places()]);
+    return { ...known, private: count, privatePages: own };
   },
   // …and what each of them holds, its tabs tagged again (its tags lost with the background: hosted.ts retag).
   async hostTags(message: { windows?: unknown }, sender: BrowserMessageSender) {
@@ -563,7 +575,7 @@ export const handlers = {
   },
   async hostBrowserPage(message: { itemId?: string, page?: string, url?: string }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
-    return hostedTabs.browserPage(message, api.windows as unknown as HostedWindowsApi);
+    return hostedTabs.browserPage(message, api.windows as unknown as HostedWindowsApi, api.runtime.id);
   },
   async hostMayClose(message: { itemId?: string, neverSleepSites?: unknown }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
@@ -603,7 +615,25 @@ export const handlers = {
   // A private window (⇧⌘N, private.ts): the browser makes it and nothing of it is known here.
   async hostPrivateWindow(message: Record<string, unknown>, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
-    return openPrivateWindow(message, (p) => api.windows.create(p as Parameters<typeof api.windows.create>[0]));
+    return openPrivateWindow(message, (p) => gate.raw.windows.create({ ...p, incognito: true } as Parameters<typeof api.windows.create>[0]));
+  },
+  // Margin's own private pages (⇧⌘N, private-pages.ts): one opened in a popup of its own, acted on, the ones that stay; and
+  // whether the person lets this copy into private windows. The app's only; a page's own word never gets here.
+  async privatePage(message: Record<string, unknown>, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    return privatePages.open(message);
+  },
+  async privateAct(message: Record<string, unknown>, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    return privatePages.act(message);
+  },
+  async privatePages(message: Record<string, unknown>, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    return privatePages.keep(message);
+  },
+  async privateAccess(_message: Record<string, unknown>, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    return { allowed: await gate.askAccess() };
   },
   // ⌘↩ in a quick window's page (content/peek.ts startQuickKeys): Open in Margin, told to Margin.app as `quickKey`,
   // only from that quick window's own tab.

@@ -86,6 +86,51 @@ extension Tests {
     _ = spin(until: { false }, for: 0.4)
     check("downloads: one that isn't Margin's isn't told", told.isEmpty, "\(told)")
     aside.stop()
+    // A private page open: nothing told, not even of one that came before it; the names of what came meanwhile kept from Ask.
+    do {
+      told = []
+      let secret = Downloads(options: options)
+      var open = false
+      secret.privateOpen = { open }
+      secret.tell = downloads.tell
+      secret.start()
+      func names() -> [String] { secret.askRows.compactMap { $0["name"] }.sorted() }
+      _ = ask([:], secret)
+      _ = spin(until: { false }, for: 0.2)
+      let mine = root.appendingPathComponent("Mine.zip.crdownload"), hers = root.appendingPathComponent("Hers.pdf.crdownload"), slow = root.appendingPathComponent("Slow.iso.crdownload")
+      fm.createFile(atPath: mine.path, contents: Data(count: 10))
+      check("downloads: private: one that came before is told", spin(until: { told.contains("running Mine.zip") }), "\(told)")
+      open = true
+      _ = spin(until: { false }, for: 0.1)
+      told = []
+      fm.createFile(atPath: hers.path, contents: Data(count: 10))
+      fm.createFile(atPath: slow.path, contents: Data(count: 10))
+      _ = secret.asked() // (a link pressed in a normal page a moment ago: silent all the same)
+      _ = spin(until: { false }, for: 0.2)
+      try? fm.moveItem(at: hers, to: root.appendingPathComponent("Hers.pdf"))
+      try? fm.moveItem(at: mine, to: root.appendingPathComponent("Mine.zip"))
+      _ = spin(until: { false }, for: 0.3)
+      check("downloads: private: nothing told while a private page is open", told.isEmpty, "\(told)")
+      open = false
+      check("downloads: private: ...the end of the one from before said once it's closed, never the private one's", spin(until: { told.contains("done Mine.zip") }) && !told.contains { $0.contains("Hers") || $0.contains("Slow") }, "\(told)")
+      try? fm.moveItem(at: slow, to: root.appendingPathComponent("Slow.iso"))
+      _ = spin(until: { false }, for: 0.3)
+      let listed = rows(ask([:], secret)).compactMap { $0["title"] as? String }
+      check("downloads: private: ...the files are the person's, in the Library's list", ["Hers.pdf", "Slow.iso"].allSatisfy(listed.contains), "\(listed)")
+      check("downloads: private: ...and their names never what Ask is told, one that ended after it closed too", names().contains("Old.pdf") && !names().contains { $0.contains("Hers") || $0.contains("Slow") } && !told.contains { $0.contains("Slow") }, "\(names()) \(told)")
+      check("downloads: private: ...nor written down", !"\(defaults.dictionaryRepresentation())".contains("Hers"))
+      // (So a Margin started again knows them as any other file of that folder: PRIVACY.md says it.)
+      let again = Downloads(options: options)
+      again.start()
+      _ = ask([:], again)
+      _ = spin(until: { false }, for: 0.2)
+      check("downloads: private: ...a Margin started again doesn't know them from the others", again.askRows.contains { $0["name"] == "Hers.pdf" })
+      again.stop()
+      fm.createFile(atPath: root.appendingPathComponent("After.zip.crdownload").path, contents: Data(count: 10))
+      check("downloads: private: one that comes after is told again", spin(until: { told.contains("running After.zip") }), "\(told)")
+      secret.stop()
+      try? fm.removeItem(at: root.appendingPathComponent("After.zip.crdownload"))
+    }
     // Its folder renamed while one comes, another made in its place: that one gone, and the new folder watched.
     told = []
     downloads.inFront = { true }

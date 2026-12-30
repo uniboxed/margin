@@ -202,7 +202,17 @@ impl Core {
     /// The Library's delegate (inside its `perform`): a show request's item in front in its window at once (its preview
     /// card hidden with its opener), then handled in the session's queue.
     pub(crate) fn library_request(&self, body: &Object) {
-        let Some(r) = Request::read(body) else { return self.refused("library", "a request with no type") };
+        let Some(mut r) = Request::read(body) else { return self.refused("library", "a request with no type") };
+        // (Nothing of the library is shown in a private Margin window: in the normal one used last, or not at all.)
+        if self.ports.window(r.window()).is_some_and(|w| self.is_private_window(w)) {
+            match self.normal_window(None) {
+                Some(w) => _ = r.body.insert("windowId".into(), json!(w)),
+                None if r.shows() => {
+                    return self.note(format!("{}: no Margin window but private ones: not shown", r.kind));
+                }
+                None => {}
+            }
+        }
         // (A window opening: its space set quietly, nothing shown in it: window_space.rs.)
         if self.quiet_request(&r.kind, r.window()) {
             return;
@@ -626,6 +636,10 @@ impl Core {
         let Some(w) = self.ports.window(window) else {
             return self.note(format!("{item}: no Margin window to show it in"));
         };
+        // (A private Margin window shows its own pages alone.)
+        if self.is_private_window(w) && self.private(item).is_none() {
+            return self.note(format!("{item}: not shown in Margin's window {w}, a private one"));
+        }
         // (The preview card there hides with its opener: this show lays the item out alone.)
         self.card_leaving(w, Some(item));
         // (Shown or not, it's no longer one asked for: a failure has its card, failed.rs.)
@@ -828,7 +842,7 @@ impl Core {
             self.ports.set_margin_page(w, None);
         }
         self.set_shown(w, Some(item));
-        if !margin && self.start(|s| s.startup == super::start::Startup::Done) {
+        if !margin && !self.is_private_window(w) && self.start(|s| s.startup == super::start::Startup::Done) {
             self.ask_default_browser(Some(w));
         }
         self.set_layout_of(w, None); // (one item shown: the engine laid it out alone)
@@ -1474,7 +1488,7 @@ impl Core {
     /// Whether the page in `window` (None: the front one) is still the empty one `bundle`'s row left as its window went:
     /// nothing shown there since, Margin's own page neither, no other item asked for, and the space the one with that row.
     pub(crate) fn page_left_by(&self, bundle: &str, window: Option<i64>) -> bool {
-        let Some(w) = self.ports.window(window) else { return false };
+        let Some(w) = self.ports.window(window).filter(|w| !self.is_private_window(*w)) else { return false };
         let app = format!("app://{bundle}");
         let row = self
             .items_of_space(self.space_of_window(w).as_deref())
@@ -1493,7 +1507,7 @@ impl Core {
     /// An installed app picked (`app.open`) in a Margin window (None: the front one): an item of the window's space
     /// (the one it has for that app, else a new one), then shown. A browser Margin opens pages in: a new page there.
     pub(crate) async fn open_app(&self, bundle: &str, window: Option<i64>) {
-        let Some(w) = self.ports.window(window) else { return self.note(format!("{bundle}: no Margin window")) };
+        let Some(w) = self.normal_window(window) else { return self.note(format!("{bundle}: no Margin window")) };
         if bundle.to_lowercase() == OWN_APP {
             // Margin picked inside Margin: never hosted in itself. A surprise instead, as a new web item.
             self.perform("newTab", object(json!({ "windowId": w, "url": OWN_APP_SURPRISE, "title": "Margin" })));

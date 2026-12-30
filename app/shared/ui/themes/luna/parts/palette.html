@@ -79,6 +79,10 @@
     <m-if test="palette.newTab">
       <div class="start-more">
         <nav class="start-places" aria-label="Places">
+          <m-if test="window.isPrivate">
+            <button class="start-place" m-action="private.new"><!-- icon: private --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"></svg><span class="start-word">New Private Window</span></button>
+            <button class="start-place" m-action="window.new"><!-- icon: window --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"></svg><span class="start-word">New Window</span></button>
+          <m-else>
           <m-for each="spaces" as="s">
             <button class="start-place start-space" m-class:active="{{s.active}}" m-attr:aria-pressed="{{s.active}}" m-action="space.switch" m-arg="{{s.id}}"><span class="start-tile" aria-hidden="true" m-style:--chip-color="{{s.color}}"><m-if test="s.emoji"><span>{{s.emoji}}</span><m-else><span>{{s.abbr}}</span></m-else></m-if></span><span class="start-word">{{s.name}}</span></button>
           </m-for>
@@ -86,6 +90,7 @@
           <button class="start-place" m-action="library.open"><!-- icon: library --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"></svg><span class="start-word">Library</span></button>
           <button class="start-place" m-action="settings.open"><!-- icon: settings --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"></svg><span class="start-word">Settings</span></button>
           <button class="start-place" m-action="themes.open"><!-- icon: appearance --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"></svg><span class="start-word">Themes</span></button>
+          </m-else></m-if>
         </nav>
         <div class="start-foot">
           <button class="start-off new" m-action="newSpace.open"><span class="start-key" aria-hidden="true"><!-- icon: space-new --><svg class="line-icon" viewBox="0 0 24 24"></svg></span><span class="start-word">New Space</span></button>

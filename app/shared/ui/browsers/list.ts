@@ -2,6 +2,7 @@
 import { accessStep, browserList, browserState, browserWords, stepsFor, type BrowserFacts } from './needs.ts';
 import { placesFor } from './places.ts';
 import { field, type SettingsField } from '../settings-form.ts';
+import { LOOK_NEEDS, PRIVATE_LOOK, settingsOf } from '../private-window.ts';
 
 const short = (b: BrowserFacts) => b.short || b.name;
 const button = (id: string, title: string, label: string, help = '', joined = true) =>
@@ -9,6 +10,13 @@ const button = (id: string, title: string, label: string, help = '', joined = tr
 const info = (id: string, label: string, isReady = false) => field({ id, kind: 'info', label, isReady, joined: true });
 const fix = (b: BrowserFacts, what: string) => 'browserFix:' + b.id + ':' + what;
 const ready = (b: BrowserFacts) => browserState(b) === 'ready';
+
+/** Under the browser private windows open in, while it doesn't let Margin into them: what that costs, and its own switch.
+ *  Not known yet: said only where a private window has asked and been put off (`privateLookAsked`), so there's a way back. */
+export function privateLook(s: any, b: BrowserFacts | undefined): SettingsField[] {
+  if (!b || !ready(b) || !(b.privateAccess === false || b.privateAccess == null && s.privateLookAsked === true)) return [];
+  return [button(PRIVATE_LOOK + b.id, LOOK_NEEDS, settingsOf(short(b)))];
+}
 
 export function browserRows(s: any, spaces: any[], expanded: string | null, profileHelp = false, moveFrom?: string) {
   const setup = s.browserSetup;
@@ -38,6 +46,7 @@ export function browserRows(s: any, spaces: any[], expanded: string | null, prof
     help: kept && !ready(kept) ? short(kept) + ' needs a step first.' : '',
     options: [{ id: 'same', label: 'Same as web pages', selected: !kept }, ...all.filter(b => ready(b) || b === kept)
       .map(b => ({ id: b.id, label: short(b), selected: b === kept }))] }));
+  rows.push(...privateLook(s, kept ?? chosen));
   const users = (b: BrowserFacts) => spaces.filter(sp => (sp.browser || chosen.id) === b.id).map(sp => sp.name);
   const rank = (b: BrowserFacts) => b === chosen ? 0 : users(b).length ? 1 : 2;
   const absent = all.filter(b => !b.installed && rank(b) === 2);

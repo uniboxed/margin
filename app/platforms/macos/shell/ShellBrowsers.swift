@@ -73,6 +73,7 @@ extension Shell {
             row["names"] = profiles.profiles.map { ["id": $0, "name": profiles.name($0)] }
             row["stage"] = browserStages[id]
             row["begun"] = browserSetupBegun.contains(id)
+            row["privateAccess"] = privateAccess[id] // (not known: left out)
             row["rule"] = "browserState"
             row.merge(SessionRules.call(row)) { _, value in value }
             row["rule"] = nil
@@ -337,6 +338,32 @@ extension Shell {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.hostedSettings?.readBrowserSetup() }
         }
     }
+    // The switch that lets Margin into a browser's private windows, for a private window's line about it: on the browser's own
+    // page for Margin's extension, the person's to turn on. In a window over Margin's by its copy where one is linked, as its
+    // settings are, else as its Extensions page opens from Settings.
+    func privateSwitch(_ browser: String) {
+        guard let b = Browsers.named(browser) else { return }
+        Diagnostics.note("private windows: \(b.name)'s switch for Margin asked for")
+        guard !options.harness, !PrivateCalls.inTests else { return }
+        if b.tabbed { cardFixes?.fix("off"); return }
+        let bundle = browser == GeckoSetup.id ? GeckoSetup.bundle : b.bundle
+        guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle), let address = Self.privateSwitchPage(b), let page = URL(string: address) else { return }
+        let link = b.developerMode == nil ? nil : links.values.map(\.connection).first { $0.isUp && $0.hello.browser == browser }
+        Task {
+            if let link {
+                let answer = try? await link.request(type: "hostBrowserPage", payload: ["page": "settings", "url": address], windowId: nil) { request in
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak pending = link] in _ = pending?.cancel(request) }
+                }
+                if (answer?["result"] as? JSONObject)?["windowId"] != nil { return }
+            }
+            _ = try? await NSWorkspace.shared.open([page], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+        }
+    }
+    // Chrome's, Edge's and Brave's page for that extension alone has the switch on it; Firefox's list has none of its own.
+    nonisolated static func privateSwitchPage(_ b: Browser) -> String? {
+        b.extensions.map { b.developerMode == nil ? $0 : "\($0)/?id=\(ChromiumSetup.extensionId)" }
+    }
+
     // A private window in a browser that's open outside Margin, the person's own: there, by its own menu, and it in front.
     func privateOutside(_ browser: String) async -> PrivateMenu {
         guard let b = Browsers.named(browser), let key = b.privateKey else { return .unread }

@@ -144,6 +144,10 @@ impl Core {
     pub(crate) fn ui_request(&self, kind: &str, mut payload: Object) -> Value {
         payload.remove("hint");
         let window = swift_int(payload.get("windowId"));
+        // (A private Margin window's page: its own list, answered whole there: private_window.rs.)
+        if let Some(w) = window.filter(|w| self.is_private_window(*w)) {
+            return self.private_ui(w, kind, &payload);
+        }
         // (An open item's row: the UI's number for it, the item's id here.)
         for key in ["tabId", "nextTo"] {
             if let Some(item) = swift_int(payload.get(key)).and_then(|n| self.item_of_tab(n)) {
@@ -501,7 +505,7 @@ impl Core {
     }
 
     /// The palette's engine as the page takes it (`{ id, name }`; null: none known).
-    fn engine_json(&self) -> Value {
+    pub(super) fn engine_json(&self) -> Value {
         self.engine_in_use().map_or(Value::Null, |e| json!({ "id": e.id, "name": e.name }))
     }
 
@@ -541,13 +545,16 @@ impl Core {
     pub(crate) fn live_plan(&self, of: Option<i64>, kept: &mut dyn FnMut(&str) -> bool) -> Option<(i64, Vec<LiveRow>)> {
         let carded: Option<i64> = {
             let (outside, minimized, failed) = (self.outside.borrow(), self.minimized.borrow(), self.failed.borrow());
-            outside.keys().chain(minimized.keys()).chain(failed.keys()).min().copied()
+            let all = outside.keys().chain(minimized.keys()).chain(failed.keys());
+            all.filter(|w| !self.is_private_window(**w)).min().copied()
         };
+        // (Never a private one's: its pages are no rows of the library's.)
+        let normal = |w: &i64| !self.is_private_window(*w);
         let (window, mut listed) = self.read(|s| {
             let window = of
-                .or(s.hosting_window)
-                .or_else(|| s.shown.keys().next().copied())
-                .or_else(|| s.requested.keys().next().copied())
+                .or(s.hosting_window.filter(normal))
+                .or_else(|| s.shown.keys().copied().find(normal))
+                .or_else(|| s.requested.keys().copied().find(normal))
                 .or(carded)
                 .unwrap_or(1);
             let mut listed: BTreeSet<String> = s.open.keys().cloned().collect();
@@ -564,7 +571,7 @@ impl Core {
             self.layout_of(window).map(|l| l.items().map(str::to_string).collect()).unwrap_or_default();
         let mut rows = Vec::new();
         for item in listed {
-            if !kept(&item) {
+            if super::private::is_private(&item) || !kept(&item) {
                 continue;
             }
             let number = self.number(&item);

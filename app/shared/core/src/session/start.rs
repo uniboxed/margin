@@ -613,11 +613,10 @@ impl Core {
         // 2. a Margin window in full screen, its page area measured.
         let wait = self.options.borrow().prepare_window_wait;
         let up = || {
-            self.ports
-                .window(None)
+            self.normal_window(None)
                 .is_some_and(|w| self.ports.window_full_screen(w) && self.ports.has_idle_placement(w))
         };
-        let w = if self.wait(wait, up).await { self.ports.window(None) } else { None };
+        let w = if self.wait(wait, up).await { self.normal_window(None) } else { None };
         let Some(w) = w else {
             let wait = whole(self.options.borrow().prepare_window_wait);
             return skip(format!("no Margin window in full screen with its page area within {wait} s"));
@@ -682,8 +681,8 @@ impl Core {
             self.preparation_over();
         };
         let wait = self.options.borrow().prepare_window_wait;
-        let up = || self.ports.window(None).is_some_and(|w| self.ports.window_full_screen(w));
-        let Some(w) = (if self.wait(wait, up).await { self.ports.window(None) } else { None }) else {
+        let up = || self.normal_window(None).is_some_and(|w| self.ports.window_full_screen(w));
+        let Some(w) = (if self.wait(wait, up).await { self.normal_window(None) } else { None }) else {
             return skip(format!("no Margin window in full screen within {} s", whole(wait)));
         };
         let last = if self.options.borrow().resumes_last { self.last_item_of(w) } else { None };

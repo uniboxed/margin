@@ -421,6 +421,13 @@ func marginWindowTests() {
         let none = gray(MarginMenuFacts()), app = gray(MarginMenuFacts(item: true, closes: true)), split = gray(MarginMenuFacts(item: true, web: true, closes: true, split: true, closed: { true }))
         check("hosted: nothing shown: what acts on a tab, a page or a split is gray", none == panes.union(page).union(tab).union([.closeTab, .reopenTab]), "\(none)")
         check("hosted: an app shown: a page's items and a split's are gray; in a split of pages none is", app == panes.union(page).union([.reopenTab]) && split.isEmpty, "\(app) \(split)")
+        // A private window (⇧⌘N): what its pages take, what opens a window, and what a normal one is brought in front for.
+        let page2 = gray(MarginMenuFacts(isPrivate: true, item: true, web: true, closes: true, split: true, closed: { true })), bare = gray(MarginMenuFacts(isPrivate: true))
+        check("hosted: a private window: no pins, splits, closed tabs, themes nor Ask; its own tabs, windows and pages",
+              page2 == panes.union([.pinTab, .addSplit, .reopenTab, .ask, .editTheme, .themeChanges, .nextSpace, .previousSpace]), "\(page2)")
+        check("hosted: ...nothing open in it: its page's items gray too", bare == page2.union(page).union([.closeTab]), "\(bare.subtracting(page2))")
+        check("hosted: ...what it has none of happens in a normal one", MarginMenuAction.leavesPrivate == [.settings, .setUp, .importBrowser, .shortcuts, .quickTab]
+              && MarginMenuAction.inPrivate.isDisjoint(with: MarginMenuAction.leavesPrivate) && Set(MarginMenuAction.allCases) == page2.union(MarginMenuAction.inPrivate).union(MarginMenuAction.leavesPrivate))
     }
     check("hosted: New Tab opens the palette (the same word as ⌘T)", MarginMenuAction.newTab.effect == .page(#"{"type":"command","name":"palette"}"#))
     check("hosted: Toggle Sidebar is the UI's", MarginMenuAction.toggleSidebar.effect == .page(#"{"type":"command","name":"toggle-sidebar"}"#))
@@ -479,6 +486,9 @@ func marginWindowTests() {
         b.close()
     }
     check("hosted: New Window makes a window", MarginMenuAction.newWindow.effect == .newWindow)
+    check("hosted: New Private Window makes one of Margin's own, with none open too, never a word to the page", MarginMenuAction.newPrivateWindow.effect == .newPrivateWindow && MarginMenuAction.opensWindow.contains(.newPrivateWindow))
+    check("hosted: ...held as New Window is, its toast by its own name", MarginWindows.newWindowToast(busy: true, resuming: false, private: true) == "Still opening an app. Try New Private Window again in a moment."
+          && MarginWindows.newWindowToast(busy: false, resuming: false, private: true) == nil)
     check("hosted: New Window held with a toast while an app is opened or placed, or the first window shows its last item again; else made",
           MarginWindows.newWindowToast(busy: true, resuming: false) != nil && MarginWindows.newWindowToast(busy: false, resuming: true) != nil
           && MarginWindows.newWindowToast(busy: false, resuming: false) == nil)

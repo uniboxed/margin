@@ -33,6 +33,9 @@ export function startCore() {
   // Load timing, in ms since navigation start (see logTiming below).
   const timing: { injected: number, storage?: number, rendered?: number } = { injected: Math.round(performance.now()) };
   if (location.href.startsWith(api.runtime.getURL(''))) return false;
+  // A page in a private window: nothing of Margin's runs in it, and nothing of it is told. (Where the browser doesn't say so
+  // here, the background's hello does: `apart`, below.)
+  if (api.extension?.inIncognitoContext === true) return false;
 
   const Margin = (globalThis.Margin ??= {});
   // Already running in this page: WebKit runs the content scripts again in
@@ -58,7 +61,8 @@ export function startCore() {
   // this window. Known from storage (appLink, in the page's first read), then
   // from the background (hello, its `appDrawn` messages, appLink's change events).
   let appLink: any; // undefined until the first read
-  const appUi = () => appDraws(appLink);
+  let apart = false; // a private window's page (hello's `private`): Margin isn't there, whatever its link says later
+  const appUi = () => !apart && appDraws(appLink);
   // This page's tab and window, as its background (hello) and the state say.
   let tabId: number | null = null;
   let helloWindowId: number | null = null;
@@ -68,7 +72,7 @@ export function startCore() {
   // the page is as it is without Margin (DECISIONS.md "Nothing outside Margin's windows"): no keys taken, no gesture
   // guarded or made, no ⌘T; only what it tells the background (its loads, icon, media, scroll) goes on.
   function marginHere() {
-    return !dormant && appLink !== undefined && drawsWindow(appLink, windowId ?? helloWindowId);
+    return !dormant && !apart && appLink !== undefined && drawsWindow(appLink, windowId ?? helloWindowId);
   }
 
   // If the background was unloaded and the first message doesn't wake it in
@@ -95,7 +99,7 @@ export function startCore() {
     // id away, and sendMessage throws "Extension context invalidated"): a
     // new copy has the page now, this one stays quiet. So does one a newer
     // copy replaced.
-    if (!api.runtime?.id || dormant) return;
+    if (!api.runtime?.id || dormant || apart) return;
     // A request naming a tab also says the tab's address and place, so the
     // background finds it even if its id is from before (background/tabs.ts
     // resolveTab), and trusts the id only if they're its own. Not for this
@@ -414,6 +418,13 @@ export function startCore() {
     if (unanswered) updateHistory(); // (lost with it)
     unanswered = 0;
     helloAnswered = true;
+    if ((ctx as { private?: boolean }).private === true) {
+      apart = true;
+      updateBoost();
+      updateTint?.();
+      trackpad.update();
+      return;
+    }
     tabId = ctx.tabId;
     Margin.content.instanceId = ctx.instanceId; // see background.ts injectIntoOpenTabs
     // Which copy's tab ids this page may trust: the stored ones are checked

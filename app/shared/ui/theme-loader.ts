@@ -321,7 +321,7 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
     if (!theme) return true; // (being read: its sheets are made of this)
     theme.sheet.replaceSync(css);
     for (const [name, sheet] of panels) { sheet.replaceSync(panelCss(blocks, name)); theme.rewritten?.(sheet); }
-    for (const scheme of ['light', 'dark'] as const) made[scheme]?.replaceSync(cssIn(css, scheme));
+    for (const scheme of ['light', 'dark'] as const) if (made[scheme]) { made[scheme].replaceSync(cssIn(css, scheme)); theme.rewritten?.(made[scheme]); }
     theme.rewritten?.(theme.sheet);
     return true;
   };

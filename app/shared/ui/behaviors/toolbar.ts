@@ -24,6 +24,7 @@ import { arranged, ownBar } from '../own-layout.ts';
 import { DEFAULT_BROWSER } from '../platform.ts';
 import { localAddressOf, localTitleOf } from '../view-model.ts';
 import { appOfItem } from '../../../../extension/shared/apps.ts';
+import { isPrivateWindow } from '../private-window.ts';
 
 type Destination = {
   theme: LoadedTheme, space: SpaceChip, appearance: 'light' | 'dark' | null, palette: Record<string, string> | null,
@@ -136,6 +137,9 @@ export function installToolbar(rt: Rt) {
   // The browser a page is in: its toolbar's own controls (Safari: its pages are tabs), or those the others' pages have (docs/PROTOCOL.md
   // `hostToolbar`, `hostBrowserPage`): its settings for a site, its extensions and its developer tools open from here.
   const browserNamed = (id: string) => host.platform.browsers?.find((b) => b.id === id);
+  // A private window's bar: Back, Forward, Reload, the address and its link. A page Margin keeps nothing of has no site
+  // controls, pictures, extensions or colour of its own there.
+  const privately = isPrivateWindow(rt.state);
   let bar: HTMLElement | null = null, panel: HTMLElement | null = null, anchor: HTMLElement | null = null;
   let slot: HTMLElement | null = null;
   let tintTab: { id: number, url: string, loading: boolean } | null = null;
@@ -155,7 +159,7 @@ export function installToolbar(rt: Rt) {
   // the theme's white.
   // (An open page says its browser when it isn't its space's: one of another space's kept since.)
   const browserOf = (id: number) => (rt.state?.tabs?.[id] as { browser?: string } | undefined)?.browser || rt.state?.spaces?.[lastSpace]?.browser || DEFAULT_BROWSER;
-  const empty = (id: number, url: string) => dark() && browserNamed(browserOf(id))?.engine === 'webkit'
+  const empty = (id: number, url: string) => !privately && dark() && browserNamed(browserOf(id))?.engine === 'webkit'
     && !host.toolbarTints?.said(id, url) ? warningColor(true) : null;
   let lastSpace = -1;
   const endsOf = (id: number, url: string, loading?: boolean) => warnings.has(id)
@@ -184,11 +188,30 @@ export function installToolbar(rt: Rt) {
     if (root && !root.hasAttribute('m-page-toolbar') && (sideNav?.root !== root || [...sideNav.back, ...sideNav.forward].some((el) => !el.isConnected))) {
       sideNav = { root, back: view.actionElements('nav.back', root), forward: view.actionElements('nav.forward', root) };
     }
+    // (A private window with none of its pages in front, or one that can't be steered, has nothing of Margin's to go back in.)
+    const none = privately && !(historyTab && steered(historyTab.id));
     for (const name of ['back', 'forward'] as const) {
-      const off = !!at && !at[name];
+      const off = none || (!!at && !at[name]);
       for (const el of [bar, panel]) if (el) offWhen(el.querySelectorAll(`[data-tool=${name}]`), off);
       if (sideNav) offWhen(sideNav[name], off);
     }
+    if (privately && bar) offWhen(bar.querySelectorAll('[data-tool=reload]'), none);
+  }
+  // A private window's page that Margin can steer: there, and still known (private-window.ts). Its other buttons that need one, or
+  // need any page, are off as Back and Forward are while there's none: Reload, the page's menu, its link, and Close Tab with
+  // nothing open to close. (A row's own act on that row.)
+  const steered = (id: number) => !(rt.state?.tabs?.[id] as { unsteered?: boolean } | undefined)?.unsteered;
+  function paintPrivate(vm: ViewModel) {
+    const root = view.rootElement(), tab = vm.tab;
+    if (!root) return;
+    const reload = !tab || !steered(tab.id);
+    const off = {
+      'nav.reload': reload, 'nav.reloadOrStop': reload, 'nav.stop': reload, 'menu.open': !tab, 'tab.copyUrl': !tab?.url,
+      'tab.close': !tab && !vm.space.privates.some((p) => p.active),
+    };
+    const its = (el: Element) => { const { name, arg } = view.actionOf(el)!; return name === 'menu.open' || !arg || arg === tab?.id; };
+    for (const [name, is] of Object.entries(off)) offWhen(view.actionElements(name, root).filter(its), is);
+    paintHistory();
   }
   const offHistory = host.pageHistory?.onChange((id) => {
     if (id === historyTab?.id) paintHistory();
@@ -354,6 +377,7 @@ export function installToolbar(rt: Rt) {
     if (vm.window.pageOutside) return false;
     const settings = rt.state?.settings;
     if (settings?.pageToolbar) return true;
+    if (privately) return false;
     if ((vm.split?.panes.length ?? 0) > 1) return false; // (as `dev` there)
     if (!Array.isArray(settings?.developerSites) || !settings.developerSites.length || !vm.tab || !webPage(vm)) return false;
     try { return settings.developerSites.includes(new URL(vm.tab.url).hostname); } catch { return false; }
@@ -379,7 +403,7 @@ export function installToolbar(rt: Rt) {
       for (const { tabId: id, url } of vm.split?.panes ?? []) {
         if (typeof id === 'number' && id !== tab?.id && /^https?:/i.test(url)) pages.push({ id, url, loading: loads(id), silent: silent(id, url) });
       }
-      warnings.show(wantsBar(vm) ? pages : []);
+      warnings.show(wantsBar(vm) && !privately ? pages : []);
     }
     historyTab = web ? { id: tab.id, url: tab.url, loading } : null;
     const paneId = vm.split && vm.split.panes.length > 1 ? vm.split.panes.find((p) => p.active)?.tabId ?? null : null;
@@ -401,6 +425,7 @@ export function installToolbar(rt: Rt) {
       settings?.pageToolbar, paneMode, paneId, addsSplit, settings?.developerSites, settings?.toolbarPins, settings?.autoPip] : persistent
       ? ['local', compact, vm.window.side, vm.window.pinnedOpen, host.systemDark, vm.localAddress, localTitle, paneMode, paneId, addsSplit] : [];
     if (next) key.push(next.theme, shown.id, shown.color, next.appearance, next.palette?.['--m-bg'], next.palette?.['--m-fg'], settings?.instantHighlights);
+    if (privately) paintPrivate(vm);
     if (!slot?.inert && key.length === previous.length && key.every((v, i) => same(v, previous[i])) && (!bar || bar.isConnected)) {
       if (tintTab && tintTab.loading !== loading) { tintTab.loading = loading; paintTint(); paintStop(bar, tintTab.id, loading); }
       return;
@@ -437,7 +462,7 @@ export function installToolbar(rt: Rt) {
         bar.setAttribute('m-developer', '');
         if (compact) bar.style.setProperty('--m-space-ink', toolbarInk((next?.space ?? vm.space).color, strongInk()));
       } else {
-        if (typeof host.systemDark === 'boolean') bar.setAttribute('m-system', host.systemDark ? 'dark' : 'light');
+        if (typeof host.systemDark === 'boolean') bar.setAttribute('m-system', dark() ? 'dark' : 'light');
         // (Over an app: light or dark as the app under it is, the system's, not the Space's.)
         bar.toggleAttribute('m-app', !!vm.localAddress?.startsWith('app://'));
         paintTint();
@@ -489,7 +514,7 @@ export function installToolbar(rt: Rt) {
     url.username = url.password = '';
     const { id: tabId, url: currentUrl } = tab;
     const site = url.hostname;
-    const sites = Array.isArray(settings?.developerSites) ? settings.developerSites : [];
+    const sites = !privately && Array.isArray(settings?.developerSites) ? settings.developerSites : [];
     // (Its own bar is taller, and its page shorter for it: not in a split, where each pane the pointer came into would have
     // moved every window. The tools are in site controls there.)
     const developer = sites.includes(site), dev = developer && paneId == null;
@@ -830,6 +855,7 @@ export function installToolbar(rt: Rt) {
       rt.panelChanged();
     };
 
+    if (privately && !above) return;
     const siteButton = opensPanel(button('Site controls', 'controls', (b) => tools(b)));
     if (!above) {
       const address = root.querySelector('.address, .m-toolbar-address');
@@ -870,7 +896,7 @@ export function installToolbar(rt: Rt) {
       : `${browser}:${(space?.browser || DEFAULT_BROWSER) === browser ? space?.profile || '' : ''}`;
   }
   function pinsOf(profile: string) {
-    const saved = rt.state?.settings?.toolbarPins, pins: Pin[] = [], others: string[] = [];
+    const saved = privately ? null : rt.state?.settings?.toolbarPins, pins: Pin[] = [], others: string[] = [];
     for (const entry of Array.isArray(saved) ? saved : []) {
       try {
         const p = JSON.parse(entry);
@@ -952,7 +978,15 @@ export function installToolbar(rt: Rt) {
     address.dir = 'ltr';
     address.className = 'm-tool-url';
     const nav = compact && dev ? [] : (['back', 'forward', 'reload'] as const).map((n) => put(n, n[0].toUpperCase() + n.slice(1), n));
-    const link = put('copy', 'Copy URL', 'copy'), site = opensPanel(put('controls', 'Site controls', 'controls'));
+    const link = put('copy', 'Copy URL', 'copy');
+    const stop = compact && !dev ? k.glyph('stop') : null;
+    if (stop) {
+      stop.classList.add('m-tool-stop');
+      nav[2].append(stop);
+      endShown(address);
+    }
+    if (privately) return compact ? [nav, [link, address], ends] : [nav, [address], [link]];
+    const site = opensPanel(put('controls', 'Site controls', 'controls'));
     const pinned = pins.slice(0, PINS_SHOWN).map((p) => {
       const b = put('ext:' + p.id, p.name, null);
       b.append(extMark(p));
@@ -962,10 +996,6 @@ export function installToolbar(rt: Rt) {
       // (More pinned than there's room for: all of them, a press away. The other bars have that button always.)
       const more = pins.length - PINS_SHOWN;
       if (more > 0) pinned.push(opensPanel(put('extensions', `${more} more ${more === 1 ? 'extension' : 'extensions'}`, 'extensions')));
-      endShown(address);
-      const stop = k.glyph('stop');
-      stop.classList.add('m-tool-stop');
-      nav[2].append(stop);
       return [nav, [link, address], [...pinned, site, ...ends]];
     }
     const actions: HTMLElement[] = [link];
@@ -1029,7 +1059,7 @@ export function installToolbar(rt: Rt) {
   let lookRoot: Element | null = null, lookWatch: MutationObserver | null = null;
   let darkQuery: MediaQueryList | null = null;
   const lookChanged = () => { if (cards.size) restyleCards(); };
-  const dark = () => (typeof host.systemDark === 'boolean' ? host.systemDark : !!rt.win.matchMedia?.('(prefers-color-scheme: dark)').matches);
+  const dark = () => privately || (typeof host.systemDark === 'boolean' ? host.systemDark : !!rt.win.matchMedia?.('(prefers-color-scheme: dark)').matches);
   const attrs = (el: Element, skip: (n: string) => boolean) =>
     el.getAttributeNames().filter((n) => !skip(n)).sort().map((n) => n + '=' + (n === 'style' ? (el.getAttribute(n) ?? '').replace(/--m-library-[\w-]+:[^;]*;?/g, '') : el.getAttribute(n)));
   function lookKey(el: HTMLElement, root: Element) {

@@ -81,6 +81,10 @@
         <span class="start-picture" aria-hidden="true" m-style:--chip-color="{{space.chipColor}}"><span>{{space.emoji}}</span></span>
         <nav class="start-places" aria-label="Places">
           <button class="start-place" m-action="space.edit" m-arg="{{space.id}}"><span>{{space.name}}</span></button>
+          <m-if test="window.isPrivate">
+            <span class="start-line" aria-hidden="true"></span>
+            <button class="start-place" m-action="private.new"><span>New Private Window</span></button>
+          <m-else>
           <button class="start-place" m-action="library.open"><span>Library</span></button>
           <button class="start-place" m-action="activity.downloads"><span>Downloads</span></button>
           <button class="start-place" m-action="activity.media"><span>Media</span></button>
@@ -90,6 +94,7 @@
           <span class="start-line" aria-hidden="true"></span>
           <button class="start-place" m-action="themes.open"><span>Themes</span></button>
           <button class="start-place" m-action="settings.open"><span>Settings</span></button>
+          </m-else></m-if>
         </nav>
         <button class="start-close" m-action="window.new">New Window</button>
       </div>

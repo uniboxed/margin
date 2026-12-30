@@ -5,7 +5,8 @@ import { looksBare, ways } from './new-tabs.ts';
 const win = globalThis as any;
 const api = win.browser ?? win.chrome;
 const say = (message: Record<string, unknown>) => Promise.resolve(api.runtime.sendMessage(message)).catch(() => null);
-if (!win.marginNewTabs) {
+// (A private window's page is left as the browser has it.)
+if (!win.marginNewTabs && !api.extension?.inIncognitoContext) {
   let page = false;
   const its = win.marginNewTabs = startNewTabs(win, {
     hosted: async () => {

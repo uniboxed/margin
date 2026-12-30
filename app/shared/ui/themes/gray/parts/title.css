@@ -19,3 +19,5 @@
 .gray .title-more:focus-visible { outline: 1px dotted var(--words); outline-offset: -4px; }
 .gray .margin-sidebar .space-title > .m-renaming[contenteditable] ~ .title-more { visibility: hidden; }
 .arcadia.gray[m-starting] .space-title > .title { width: 76px; height: 8px; background: var(--k-press); }
+/* (A private window's tree has one branch: no line goes on from it.) */
+.arcadia.gray[m-private-window] .margin-sidebar .space-title { padding-left: 8px; background: none; }

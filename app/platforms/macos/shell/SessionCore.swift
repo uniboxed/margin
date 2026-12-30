@@ -253,6 +253,9 @@ final class SessionCore {
     func linkWanted(_ profile: String) -> Bool { KeysCore.bytes(profile) { margin_session_link_wanted(core, $0, $1) } }
     func relinkExpected(_ profile: String) -> Bool { KeysCore.bytes(profile) { margin_session_relink_expected(core, $0, $1) } }
     func pinned(_ item: String) -> Bool { KeysCore.bytes(item) { margin_session_pinned(core, $0, $1) } }
+    // A private Margin window, and whether a window's page may ask `name` (asked before anything answers it): typed.
+    func privateWindow(_ window: Int) -> Bool { margin_session_private_window(core, Int64(window)) }
+    func may(window: Int, _ name: String) -> Bool { KeysCore.bytes(name) { margin_session_may(core, Int64(window), $0, $1) } }
     // The Margin window whose sidebar's edge is dragged and whether the one shown follows it: typed.
     var drag: (window: Int?, following: Bool) {
         var w: Int64 = -1, f = false

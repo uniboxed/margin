@@ -2,6 +2,8 @@
    in front. The window behind it goes white (black in the dark). */
 .vercel .palette-layer { --layer-left: 0px; position: absolute; z-index: 55; inset: 0 0 0 var(--layer-left); }
 .vercel .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: light-dark(rgb(250 250 250 / 72%), rgb(0 0 0 / 72%)); }
+/* (A private window opens with the menu up: its name, and what it keeps, stay readable behind it.) */
+.vercel[m-private-window] .palette-layer .backdrop { background: rgb(0 0 0 / 48%); }
 .vercel[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
 .vercel .palette {
   --rows: 9; --at: max(16px, min(15vh, 120px)); position: absolute; top: var(--at); left: calc(50% - var(--layer-left) / 2); display: flex; flex-direction: column; box-sizing: border-box; width: min(640px, calc(100% + var(--layer-left) - 32px)); max-height: min(441px, calc(100% - var(--at) - 16px));

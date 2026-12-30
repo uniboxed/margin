@@ -106,6 +106,7 @@ final class Shell: ExtensionLinkDelegate {
     var checkingBrowsers = [String: UUID]()
     var browserIcons = [String: String]()
     var safariExtensionOn: Bool? // Margin's extension in Safari, as macOS last said it (nil: not known)
+    var privateAccess: [String: Bool] = [:] // whether Margin is let into each browser's private windows, as its copies said it to the core
     var browserQuits: NSObjectProtocol? // (ShellBrowsers.swift `watchBrowsersQuit`)
     // (A harness's: its page folder's, when it gives one (dist/app has every built-in's package); none otherwise.)
     lazy var builtinThemes = BuiltinThemes(root: options.harness ? options.root : OverlayPages.appRoot)
@@ -407,7 +408,7 @@ final class Shell: ExtensionLinkDelegate {
         apps.start()
         if connection.hello.browser == "safari" { safariCopyLinked() }
         // (Every browser's: the core imports a copy's stored set once, at its first link-up since: copy_set.rs.)
-        hosted?.linkChanged(profile: connection.hello.profile, browser: connection.hello.browser)
+        hosted?.linkChanged(profile: connection.hello.profile, browser: connection.hello.browser, privateAccess: connection.hello.privateAccess)
         if Browsers.named(connection.hello.browser)?.connector == true { hostedSettings?.readBrowserSetup() } // (Settings › Browser's "linked")
         profilesSoon()
         soon()
@@ -461,8 +462,9 @@ final class Shell: ExtensionLinkDelegate {
     func linkDown(_ connection: LinkConnection, _ why: String) {
         guard links[connection.key]?.connection === connection else { return }
         links[connection.key] = nil
-        if connection.hello.browser == "safari" { hosted?.linkChanged(profile: connection.hello.profile) }
-        else { hostedSettings?.readBrowserSetup() }
+        // (Every browser's: what a copy said of its private pages is known no more.)
+        hosted?.linkChanged(profile: connection.hello.profile)
+        if connection.hello.browser != "safari" { hostedSettings?.readBrowserSetup() }
         profilesSoon()
         soon()
     }

@@ -78,6 +78,7 @@ import { REPORT_REASONS, keyDefaultsOf, CLEAR_HISTORY_PROMPT, HISTORY_RANGES, cl
 import { briefArg, briefState } from './brief-settings.ts';
 import { ASK, answerOf, askPush, type Answer, type AskPush } from './ask/messages.ts';
 import { THEME } from './theme-edit/messages.ts';
+import { asPrivateWindow, isPrivateWindow, privateFeatures, privateHistory, privateRequest, PRIVATE_PERFORMS, REFUSED } from './private-window.ts';
 import type { FeedbackDevice } from './picker/feedback.ts';
 import { createToolbarTints } from './toolbar-tint.ts';
 import { createPageHistory } from './page-history.ts';
@@ -497,7 +498,7 @@ const nextFrame = (cb: () => void) => { if (typeof requestAnimationFrame === 'fu
  * */
 /** A split's cut pane (docs/PEEK-SPLIT.md §4b): its window, and its hidden sides its arrows slide into its pane. */
 
-export function createAppHost({ hello, post, onMessage = () => {}, onNotice = () => {}, onAsk = () => {}, warn = (...args) => console.warn('[margin]', ...args), note = (...args) => console.info('[margin]', ...args), frame = nextFrame }: {
+export function createAppHost({ hello, post: posted, onMessage = () => {}, onNotice = () => {}, onAsk = () => {}, warn = (...args) => console.warn('[margin]', ...args), note = (...args) => console.info('[margin]', ...args), frame = nextFrame }: {
   hello: any,
   post: (op: string, body?: Record<string, any>) => Promise<any>,
   /** The page's next animation frame (requestAnimationFrame; a test's own clock). */
@@ -514,6 +515,18 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   let raw: Record<string, any> | null = hello?.state && typeof hello.state === 'object' ? hello.state : null;
   let state: any = null;
   let windows = Array.isArray(hello?.windows) ? hello.windows : [];
+  // A private window (private-window.ts): said once, it stays one. What it may not ask for never leaves the page, and what
+  // it asks is put as the app takes it from one.
+  let privateWindow = isPrivateWindow(raw);
+  const post = (op: string, body?: Record<string, any>): Promise<any> => {
+    if (!privateWindow) return posted(op, body);
+    if (op === 'send') {
+      const asks = privateRequest(String(body?.type ?? ''), body?.payload, { windowId, rows: raw?.private });
+      return asks ? posted(op, asks) : Promise.resolve(REFUSED);
+    }
+    if (op === 'perform' && !PRIVATE_PERFORMS.has(body?.name) || op === 'tabSelection') return Promise.resolve(null);
+    return posted(op, body);
+  };
   let mode = hello?.mode === 'windowed' ? 'windowed' : 'fullscreen';
   // Drawn in Margin's own window (its hello's `host`), not over a browser's: never changes for a page.
   const appWindow = hello?.host === 'app-window';
@@ -753,12 +766,19 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // This window's own open row in front, as last told.
   let inFront: number | null = null;
   const rebuild = () => {
+    privateWindow ||= isPrivateWindow(raw);
     // The browser owns a private window, including its loader and its card. Hide Ask as long
     // as that row is in front, then restore only what the app originally offered.
     const privateFront = Array.isArray(raw?.private) && raw.private.some((row: any) => row?.active === true);
     (platform.features as any).ask = can('ask') && !privateFront;
     const next = raw ? fromStorage(raw) : null;
     let built = next?.spaces?.length ? next : null;
+    if (privateWindow) {
+      privateFeatures(platform.features as any);
+      for (const page of privateHistory(raw)) pageHistory.receive(page);
+      state = asPrivateWindow(built, windowId);
+      return;
+    }
     if (built && apps) built = { ...built, apps };
     if (built && search) built = { ...built, search } as typeof built;
     if (built && history) built = { ...built, history } as typeof built;
@@ -825,7 +845,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // The window's tab in front, if it's Margin's new-tab page (its launcher is drawn here then).
   const frontPage = () => {
     const own = ownWindow();
-    const id = own?.activeTabId ?? Object.values((state?.tabs ?? {}) as Record<string, { id: number, windowId: number, active?: boolean } | null>).find((t) => t?.windowId === windowId && t?.active)?.id;
+    const id = (privateWindow ? null : own?.activeTabId) ?? Object.values((state?.tabs ?? {}) as Record<string, { id: number, windowId: number, active?: boolean } | null>).find((t) => t?.windowId === windowId && t?.active)?.id;
     const tab = id != null ? state?.tabs?.[id] : null;
     return tab && isLauncherPage(tab.url) ? { id: tab.id, url: String(tab.url) } : null;
   };
@@ -940,7 +960,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
      * answer when the app knows them, else pushed (`suggestions`) once the engine answered.
      */
     suggest(query: string) {
-      if (destroyed || !appWindow) return;
+      if (destroyed || !appWindow || privateWindow) return;
       const request = ++searchRequest;
       typed = String(query ?? '').slice(0, 400);
       void post('send', { type: 'search.suggest', payload: { query: typed, windowId } }).then((text) => {
@@ -967,7 +987,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
      * answer marked `fresh` (drawn below what's shown: shared/search.ts `held`). A new text clears `fresh` at once.
      */
     searchHistory(query: string) {
-      if (destroyed || !appWindow) return;
+      if (destroyed || !appWindow || privateWindow) return;
       const asked = String(query ?? '').slice(0, 100);
       const request = ++historyRequest;
       const setHistory = (next: HistoryAnswer | null) => {
@@ -1099,7 +1119,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     // The window's tab in front, Margin's new-tab page or not.
     get frontTabId() {
       const own = ownWindow();
-      const id = own?.activeTabId ?? Object.values((state?.tabs ?? {}) as Record<string, { id: number, windowId: number, active?: boolean } | null>).find((t) => t?.windowId === windowId && t?.active)?.id;
+      const id = (privateWindow ? null : own?.activeTabId) ?? Object.values((state?.tabs ?? {}) as Record<string, { id: number, windowId: number, active?: boolean } | null>).find((t) => t?.windowId === windowId && t?.active)?.id;
       return Number.isInteger(id) ? id : null;
     },
     get loading() { return [...loading]; },
@@ -1479,6 +1499,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           rebuild();
           return emit();
         case 'suggestions': {
+          if (privateWindow) return;
           const next = suggestionsOf(msg);
           if (!next || next.query.toLowerCase() !== typed.trim().toLowerCase()) return;
           // A network push can update search words only. Keep the local hit.

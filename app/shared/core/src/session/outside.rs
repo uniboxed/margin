@@ -222,15 +222,17 @@ impl Core {
         else {
             return self.note(format!("{host}: its app opened by the person: no item of it open, nothing shown"));
         };
-        let hosting = self.hosting();
-        let mut windows = self.ports.window_ids();
+        // (A private Margin window's page in its own window, any other in a normal one.)
+        let normal = |w: &i64| !self.is_private_window(*w);
+        let hosting = self.hosting().filter(normal);
+        let mut windows: Vec<i64> = self.ports.window_ids().into_iter().filter(normal).collect();
         windows.sort_by_key(|w| Some(*w) != hosting);
-        let Some(w) = windows
-            .iter()
-            .copied()
-            .find(|w| space.is_some() && self.space_of_window(*w) == space)
+        let own = self.private(&item).and_then(|p| p.window);
+        let Some(w) = own
+            .filter(|w| self.ports.window(Some(*w)).is_some())
+            .or_else(|| windows.iter().copied().find(|w| space.is_some() && self.space_of_window(*w) == space))
             .or(hosting)
-            .or_else(|| self.ports.window(None))
+            .or_else(|| self.normal_window(None))
         else {
             return self.note(format!("{item}: its app opened by the person: no Margin window to show it in"));
         };

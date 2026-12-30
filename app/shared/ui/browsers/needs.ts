@@ -10,6 +10,8 @@ export type BrowserFacts = {
   fromFile?: boolean,
   /** Margin in it may run on every website (Safari's, as its copy said it last). */
   sites?: boolean,
+  /** Whether its Margin is let into its private windows (its copy's `privateAccess`): none, not known. */
+  privateAccess?: boolean,
 };
 const STATES = ['ready', 'new', 'steps', 'closing', 'asking', 'unconnected', 'elsewhere', 'silent', 'outside', 'gone'] as const;
 export type BrowserState = typeof STATES[number];
@@ -82,7 +84,7 @@ export function browserList(setup: unknown): BrowserFacts[] {
     if (Array.isArray(b.names)) facts.names = b.names.slice(0, 100).filter((p: any) => typeof p?.id === 'string' && p.id && p.id.length <= 256 && typeof p.name === 'string')
       .map((p: any) => ({ id: p.id, name: p.name.slice(0, 40) }));
     if (typeof b.short === 'string') facts.short = b.short;
-    for (const k of ['running', 'outside', 'linked', 'fromFile', 'sites', 'tabbed'] as const) if (typeof b[k] === 'boolean') facts[k] = b[k];
+    for (const k of ['running', 'outside', 'linked', 'fromFile', 'sites', 'privateAccess', 'tabbed'] as const) if (typeof b[k] === 'boolean') facts[k] = b[k];
     const ext = one(b.extension, ['on', 'off', 'missing', 'unknown'] as const);
     if (ext) facts.extension = ext;
     if (Number.isInteger(b.profiles) && b.profiles >= 0) facts.profiles = b.profiles;

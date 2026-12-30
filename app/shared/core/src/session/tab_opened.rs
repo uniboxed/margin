@@ -62,9 +62,12 @@ impl Core {
             return self.note("a new tab whose opener has no space: left as the browser's".into());
         };
         // (The Margin window its opener is shown in; else the hosting one, else the one in front.)
+        let normal = |w: &i64| !self.is_private_window(*w);
         let w = self
-            .read(|s| s.shown.iter().find(|(_, i)| **i == opener).map(|(w, _)| *w).or(s.hosting_window))
-            .or_else(|| self.ports.window(None));
+            .read(|s| s.shown.iter().find(|(_, i)| **i == opener).map(|(w, _)| *w).or(s.hosting_window.filter(normal)))
+            .or_else(|| self.normal_window(None));
+        // (The person in a private window: it comes quietly, never in the place of what they look at.)
+        let active = active && !self.ports.window(None).is_some_and(|f| self.is_private_window(f));
         let mut payload = object(json!({ "spaceId": space, "target": target, "url": url }));
         if made_here {
             let title = json::string(msg.get("title")).filter(|t| !t.is_empty()).unwrap_or("Document");

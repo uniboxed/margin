@@ -1255,7 +1255,7 @@ m-menu[m-stacked] .tab-menu.child { visibility: visible; }
 .tab-menu .menu-item.danger { color: light-dark(#ac1731, #ff9da5); }
 .tab-menu .menu-item.inert { opacity: .55; }
 .tab-menu .menu-item.confirming { background: color-mix(in srgb, currentColor 11%, transparent); font-weight: 600; }
-.tab-menu .menu-keys { flex: none; color: var(--key); font-size: 13px; font-weight: 500; letter-spacing: .04em; }
+.tab-menu .menu-keys { flex: none; margin-left: 14px; color: var(--key); font-size: 13px; font-weight: 500; letter-spacing: .04em; }
 m-menu .menu-item[aria-expanded=true]:not([m-hover-away]),
 m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert),
 m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--selection); }

@@ -80,6 +80,8 @@ enum LinkMessage {
         let pid: Int? // the browser's process, if the copy knows it (Chrome's relay helper does)
         // What the copy says of a time its link was off (its socket guard, background/link.ts), for the log.
         var socketsOff: String? = nil
+        // Whether the person lets the copy into its browser's private windows; nil: it doesn't say.
+        var privateAccess: Bool? = nil
 
         // The link's key: one link per browser profile.
         var key: String { "\(browser):\(profile)" }
@@ -91,6 +93,7 @@ enum LinkMessage {
                       instanceId: h["instanceId"] as? String, origin: h["origin"] as? String, since: num(h["since"]), pid: int(h["pid"]),
                       socketsOff: h["socketsOff"] as? String)
             build = int(h["build"])
+            privateAccess = h["privateAccess"] as? Bool
         }
 
         init(epoch: String, profile: String, browser: String, ext: String?, owner: Bool, instanceId: String?, origin: String?, since: Double?, pid: Int?, socketsOff: String? = nil) {

@@ -536,6 +536,7 @@ mod tests {
             since: None,
             pid,
             sockets_off: None,
+            private_access: None,
         };
         let said = unheard_pid("edge:p", &h("edge", Some(42)), |_| false).expect("said");
         assert!(said.contains("browser process 42") && said.starts_with("edge:p: "), "{said}");

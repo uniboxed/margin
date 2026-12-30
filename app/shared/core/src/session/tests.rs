@@ -1042,6 +1042,8 @@ mod layouts_tests;
 mod links_tests;
 #[path = "private_tests.rs"]
 mod private_tests;
+#[path = "private_window_tests.rs"]
+mod private_window_tests;
 #[path = "quiet_loader_tests.rs"]
 mod quiet_loader_tests;
 #[path = "relearn_tests.rs"]

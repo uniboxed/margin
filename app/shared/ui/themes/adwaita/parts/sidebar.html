@@ -5,8 +5,15 @@
       <div class="launcher-slot adw-empty" m-resize-box="inset">
         <div class="adw-status">
           <!-- icon: tabs --><svg class="adw-status-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12"></path></svg>
-          <strong>No Open Tabs</strong>
-          <span>Tabs you open in {{space.name}} appear here</span>
+          <!-- (A private window's New Tab page, with its pages at the side.) -->
+          <m-if test="space.tabCount">
+            <strong>No Tab in Front</strong>
+            <span>Pick one in the sidebar, or open another</span>
+          <m-else>
+            <strong>No Open Tabs</strong>
+            <span>Tabs you open in {{space.name}} appear here</span>
+          </m-else>
+          </m-if>
           <button class="adw-pill" m-action="tab.new">New Tab</button>
         </div>
       </div>

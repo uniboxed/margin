@@ -97,3 +97,6 @@
 @keyframes one-ui-tip { from { visibility: hidden; } to { visibility: visible; } }
 @keyframes one-ui-chip { from { transform: scaleX(.72); } }
 @keyframes one-ui-seek { from { transform: translateX(-40%) scaleX(.4); } to { transform: translateX(100%) scaleX(.4); } }
+/* (In a private window the time is all there is on the taskbar: at its end still.) */
+.one-ui[m-private-window] .u-clock { margin-inline-start: auto; }
+.arcadia.one-ui[m-private-window][data-side="right"] .u-clock { margin-inline: 0 auto; }

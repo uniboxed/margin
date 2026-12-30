@@ -79,13 +79,17 @@ impl Core {
     }
 
     /// A key of Margin's pressed (`repeat`: a held key's repeat): `{ refused }` (the start screen up: nothing of
-    /// Margin's usable yet, its page ignores its keys too; or no such key), `{ newWindow, window }` (the window it's from), or the window and what its
+    /// Margin's usable yet, its page ignores its keys too; or no such key), `{ newWindow, private?, window }` (the window it's from), or the window and what its
     /// page is told (`{ window, push }`; no window: nothing). The tab keys' picks in that window are a cycle's.
     pub(crate) fn run_key(&self, name: &str, repeat: bool) -> Value {
         let Some(command) = AppCommand::parse(name) else { return json!({ "refused": "no such key" }) };
         if self.start_shown() {
             self.note(format!("{name}: not now, the start screen is up"));
             return json!({ "refused": "the start screen is up" });
+        }
+        // (⇧⌘N: a private window of Margin's own, over the one the keys go to: private_window.rs.)
+        if command == AppCommand::NewPrivateWindow && self.options.borrow().private_windows {
+            return json!({ "newWindow": true, "private": true, "window": self.key_window() });
         }
         // (⌘N: from the window the keys go to, whose space the new one opens on: window_space.rs.)
         let Some(push) = page_command(command, repeat) else {
@@ -129,10 +133,11 @@ impl Core {
                 };
                 json!({ "done": done })
             }
-            // (A private window's tabs and its window are its browser's own: its keys aren't held there (shortcuts.rs), and
-            // one that comes all the same does nothing here, never Margin's Close Tab.)
+            // (A browser's whole private window: its tabs and it are its browser's own. Its keys aren't held there
+            // (shortcuts.rs), and one that comes all the same does nothing here, never Margin's Close Tab. One of a page alone
+            // is as any page's.)
             (AppKey::CloseTab | AppKey::CloseWindow | AppKey::CloseOthers, KeyWindow::Hosted(id))
-                if super::private::is_private_host(id) =>
+                if super::private::is_private_host(id) && !self.private_is_bare(id) =>
             {
                 json!({ "done": "in a private window: its browser's own" })
             }

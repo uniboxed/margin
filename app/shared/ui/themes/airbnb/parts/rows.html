@@ -105,9 +105,9 @@
           </m-for>
         </div>
         <!-- Nothing here yet: a thing, a line and the way to the first tab. -->
-        <m-if test="space.hasRows"><m-else><m-if test="space.hasPinned"><m-else>
+        <m-if test="space.hasRows"><m-else><m-if test="space.hasPinned"><m-else><m-if test="space.hasPrivates"><m-else>
           <div class="air-empty"><span class="air-thing air-large" data-thing="suitcase" aria-hidden="true"><b></b></span><strong>Nothing open yet</strong><p>Search or type an address, and your tabs line up here.</p><button class="air-empty-go" m-action="tab.new">New Tab</button></div>
-        </m-else></m-if></m-else></m-if>
+        </m-else></m-if></m-else></m-if></m-else></m-if>
       </section>
       <button class="scroll-jump down" aria-label="Scroll to current tab" data-help="Scroll to current tab" hidden>
         <!-- icon: down --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12m-5-5 5 5 5-5"></path></svg>

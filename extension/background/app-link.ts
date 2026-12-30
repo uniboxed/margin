@@ -3,12 +3,13 @@
 // package, Safari's command keys. One per background; background.ts starts it
 // once the copy knows it owns the state.
 import { createLink } from './link.ts';
-import { api, isOwner, thisCopy } from './store.ts';
+import { api, gate, isOwner, thisCopy } from './store.ts';
 import { activeThemeId, STORED_THEME, themePackage } from './theme-package.ts';
 import { commandKeys } from '../shared/shortcuts.ts';
 
 export const appLink = createLink({
   api,
+  gate,
   isOwner,
   copy: thisCopy,
   instanceId: globalThis.crypto?.randomUUID?.() ?? null,

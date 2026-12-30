@@ -340,6 +340,12 @@ m-page-restore>:empty,m-page-restore>[m-restore-action]:empty{display:none}
 m-page-restore>[m-restore-action]:hover{background:color-mix(in srgb,CanvasText 8%,Canvas)}
 m-page-restore>[m-restore-action]:active{background:color-mix(in srgb,CanvasText 14%,Canvas)}
 m-page-restore>[m-restore-action]:focus-visible{outline:none;box-shadow:0 0 0 2px color-mix(in srgb,CanvasText 45%,transparent)}
+[m-words]{pointer-events:none}
+m-private-note{position:fixed;box-sizing:border-box;display:flex;align-items:flex-end;justify-content:center;padding:0 24px 28px;pointer-events:none}
+m-private-note[m-in-bar]{z-index:2147483000;align-items:center;padding:12px 16px}
+m-private-note>p{box-sizing:border-box;max-width:44em;margin:0;padding:6px 12px;border-radius:min(var(--own-r,8px),12px);background:var(--own-paper,transparent);color:var(--own-ink,CanvasText);color-scheme:dark;font:var(--k-size,13px)/1.4 var(--own-font,-apple-system,BlinkMacSystemFont,system-ui,sans-serif);text-align:center}
+m-private-note[m-in-bar]>p{padding:0;background:none}
+m-private-note span{display:inline-block}
 m-page-picture{position:fixed;z-index:2147483000;box-sizing:border-box;display:block;overflow:hidden;background:Canvas;color:CanvasText;pointer-events:none;font-size:13px;line-height:1.3}
 m-page-picture>img{display:block;width:100%;height:100%;object-fit:cover;object-position:top left;opacity:.45;filter:saturate(.6)}
 m-page-picture>[m-picture-label]{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);max-width:min(80%,420px);box-sizing:border-box;padding:7px 14px;border-radius:999px;background:Canvas;color:CanvasText;box-shadow:0 1px 6px color-mix(in srgb,CanvasText 18%,transparent);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -543,23 +549,33 @@ type BindingPlan =
 type ForPlan = Extract<BindingPlan, { kind: 'for' }>;
 type IfPlan = Extract<BindingPlan, { kind: 'if' }>;
 type SlotPlan = Extract<BindingPlan, { kind: 'slot' }>;
-export type Plan = { frag: DocumentFragment, bindings: BindingPlan[], heads: Set<string>, single: boolean };
+export type Plan = { frag: DocumentFragment, bindings: BindingPlan[], heads: Set<string>, single: boolean,
+  /** Whether something in it was left out (`ViewOptions.may`), and whether it says or does anything still. */
+  lost: boolean, left: boolean };
 // What compiling carries: `guard` inside Margin's own words (GUARDED).
 type CompileCtx = { controlHints?: boolean, doc: Document, behaviors: { name: string, value: string }[], guard: boolean, warn: (message: string) => void,
   /** The names of rows being compiled, each its row's button for a screen reader, with what says the row is the one open. */
-  names?: Map<Element, string | null> };
+  names?: Map<Element, string | null>,
+  /** What this window does (`ViewOptions.may`). */
+  may?: ViewOptions['may'] };
 
 // What a row opens. A theme draws a row as a link with no address, which a screen reader takes for loose text: here it's
 // made a button by its name, and the one open said, in every theme. A row with buttons of its own (×, the speaker) is an
 // item holding them, its name the button that opens it (a button's own parts aren't read out).
 const ROW_ACTIONS = new Set(['tab.activate', 'pin.open', 'favorite.open', 'split.focus', 'archive.restore']);
 
+// The behaviors that change what Margin keeps: none in a window that keeps nothing (`ViewOptions.may`).
+const EDITS = new Set(['m-rename', 'm-drop']);
+
+/** What's in an element, counted while it's compiled for a window that does only some of it (Plan's own two). */
+type Held = { lost: boolean, left: boolean };
+
 function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>): Plan {
   const frag = ctx.doc.createDocumentFragment();
   const bindings: Plan['bindings'] = [];
   const heads = new Set<string>();
   const usePath = (path: Path) => { heads.add(path[0]); };
-  const visit = (parent: Node, list: ChildNode[], at: number[]) => {
+  const visit = (parent: Node, list: ChildNode[], at: number[], held: Held) => {
     const kept = significant(list);
     for (const node of kept) {
       const path = [...at, parent.childNodes.length];
@@ -574,6 +590,7 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
           parent.appendChild(ctx.doc.createTextNode(''));
           for (const p of parts) if (typeof p !== 'string') usePath(p);
           bindings.push({ kind: 'text', path, parts });
+          held.left = true;
         } else parent.appendChild(ctx.doc.createTextNode(data));
         continue;
       }
@@ -587,6 +604,7 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
         const key = el.getAttribute('key') || 'id';
         usePath(each);
         const body = compileBlock([...el.childNodes], ctx, new Set([...locals, as]));
+        if (gone(held, body)) continue;
         for (const h of body.heads) if (h !== as) heads.add(h);
         // A row is pure when it reads nothing but its own item (and what's
         // inside it): then the same item object means nothing to do.
@@ -602,8 +620,11 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
         usePath(test);
         const children = [...el.childNodes];
         const elseAt = children.findIndex((c) => c.nodeType === 1 && (c as Element).localName === 'm-else');
+        // (No space is made in such a window either.)
+        if (ctx.may && elseAt < 0 && !neg && test[0] === 'newSpace') { held.lost = true; continue; }
         const yes = compileBlock(elseAt < 0 ? children : children.slice(0, elseAt), ctx, locals);
         const no = elseAt < 0 ? null : compileBlock([...children[elseAt].childNodes], ctx, locals);
+        if (gone(held, yes, no)) continue;
         for (const h of yes.heads) heads.add(h);
         if (no) for (const h of no.heads) heads.add(h);
         parent.appendChild(ctx.doc.createComment(''));
@@ -611,6 +632,11 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
         continue;
       }
       if (name === 'template') continue; // a part: compiled once (View), shown in its slot
+      // (A button for what this window doesn't do isn't there; one that says the space's name says it, and is no button.)
+      const asks = ctx.may ? el.getAttribute('m-action') : null;
+      const words = asks !== null && !ctx.may!(asks, el.getAttribute('m-arg'));
+      if (words && !el.textContent?.includes('{{space.name}}')) { held.lost = true; continue; }
+      const before = [bindings.length, ctx.behaviors.length], its: Held = { lost: false, left: words || asks !== null || el.namespaceURI !== SVG_NS && /^m-(?!drag-region$|piece$)/.test(name) };
       const copy = el.namespaceURI === SVG_NS ? ctx.doc.createElementNS(SVG_NS, el.localName) : ctx.doc.createElement(name);
       const own: Own[] = [];
       // (A name takes the direction it's written in, so one too long is cut at its end; it stands where the others do.)
@@ -658,7 +684,9 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
           continue;
         }
         if (a.startsWith('m-style:')) { const p = splitPath(value.replace(HOLE, '$1')); usePath(p); own.push({ kind: 'style', name: a.slice(8), p }); continue; }
+        if (a === 'm-icon' || a === 'm-input' || a === 'm-clock') its.left = true;
         if (a === 'm-icon') { const p = splitPath(value.replace(HOLE, '$1')); usePath(p); own.push({ kind: 'icon', p }); continue; }
+        if (words && (a === 'm-action' || a === 'aria-haspopup' || a === 'aria-label' || a === 'title')) continue;
         if (a === 'm-action') {
           const arg = el.getAttribute('m-arg');
           const p = arg != null && HOLE.test(arg) ? splitPath(arg.replace(HOLE, '$1')) : null;
@@ -677,6 +705,7 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
           if (value === 'setting-color') copy.setAttribute('type', 'color');
           continue;
         }
+        if (ctx.may && EDITS.has(a)) continue; // (nothing is named or dropped there)
         if (a.startsWith('m-')) {
           // A behavior: kept as written (a theme's CSS can select it), and
           // known to the view with the element's scope.
@@ -690,6 +719,7 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
         copy.setAttribute(a, value);
       }
       if (role) copy.setAttribute('role', role);
+      if (words) { copy.setAttribute('m-words', ''); copy.setAttribute('tabindex', '-1'); }
       if (name === 'm-page') own.push({ kind: 'page' });
       if (own.length) bindings.push({ kind: 'element', path, own });
       parent.appendChild(copy);
@@ -702,17 +732,35 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
         const fallback = inside.length ? compileBlock(inside, GUARDED_SLOT.has(name) ? { ...ctx, guard: true } : ctx, locals) : null;
         if (fallback) for (const h of fallback.heads) heads.add(h);
         bindings.push({ kind: 'slot', path, slot: name, part: slot.part, test: slot.test, fallback });
-      } else if (name !== 'm-page') visit(copy, [...el.childNodes], path);
+      } else if (name !== 'm-page') visit(copy, [...el.childNodes], path, its);
+      // (With all it was there for left out, it goes too: a row at the foot, a heading, the line between two lists.)
+      if (its.lost && !its.left) {
+        copy.remove();
+        bindings.length = before[0];
+        ctx.behaviors.length = before[1];
+        held.lost = true;
+        continue;
+      }
+      held.lost ||= its.lost;
+      held.left ||= its.left;
     }
   };
-  visit(frag, nodes, []);
+  const all: Held = { lost: false, left: false };
+  visit(frag, nodes, [], all);
   // A row's first node must stay put while content comes and goes before a
   // list's or a condition's anchor: start such a block with an empty marker.
   if (!frag.firstChild || (frag.firstChild.nodeType === 8)) {
     frag.insertBefore(ctx.doc.createComment(''), frag.firstChild);
     for (const b of bindings) b.path[0]++;
   }
-  return { frag, bindings, heads, single: frag.childNodes.length === 1 };
+  return { frag, bindings, heads, single: frag.childNodes.length === 1, ...all };
+}
+/** Counts a list's or a condition's blocks in what they're in; true: they had only what's left out, so they aren't there. */
+function gone(held: Held, ...blocks: (Plan | null)[]): boolean {
+  const lost = blocks.some((b) => b?.lost), left = blocks.some((b) => b?.left);
+  held.lost ||= lost;
+  held.left ||= left;
+  return lost && !left;
 }
 
 // Whitespace between elements, as authors indent: dropped when it holds a
@@ -1396,6 +1444,9 @@ export type ViewOptions = {
   onWindowRows?: () => void,
   /** Show title text through the desktop window's shared hint owner. */
   controlHints?: boolean,
+  /** A window that does only some of it (a private one, private-window.ts `privateMay`): whether it does this. A button for
+   *  what it doesn't is left out of the theme as it's compiled, and nothing in it is renamed or dropped into. */
+  may?: (action: string, arg: string | null) => boolean,
   /** Draw the page in isolation while the previous sidebar is still sliding. */
   launcherOnly?: { root: Element, slot: Element },
   onAction?: (name: string, arg: any, info: { element: Element, event: Event }) => void,
@@ -1403,6 +1454,8 @@ export type ViewOptions = {
   onLayout?: (layout: Layout) => void,
   onWarn?: (message: string) => void,
   sheets?: CSSStyleSheet[],
+  /** Drawn in this light or dark whatever the page's own is (`sheets` made for it: ui/scheme-css.ts); none: the page's. */
+  scheme?: Scheme,
   trustedOnly?: boolean,
   rowPool?: number,
 };
@@ -1474,7 +1527,7 @@ export class View {
 
   private adoptSheets() {
     const { container, options } = this;
-    const sheets = [baseSheet(this.doc), ...(options.sheets ?? [])];
+    const sheets = [options.scheme ? baseSheetIn(this.doc, options.scheme) : baseSheet(this.doc), ...(options.sheets ?? [])];
     container.adoptedStyleSheets = [...container.adoptedStyleSheets.filter((s) => !sheets.includes(s)), ...sheets];
     this.sheets = sheets;
   }
@@ -1499,7 +1552,7 @@ export class View {
   }
 
   private compile(template: DocumentFragment) {
-    const ctx: CompileCtx = { controlHints: this.options.controlHints, doc: this.doc, behaviors: this.behaviors, guard: false, warn: (m) => this.warn?.(m) };
+    const ctx: CompileCtx = { controlHints: this.options.controlHints, doc: this.doc, behaviors: this.behaviors, guard: false, warn: (m) => this.warn?.(m), may: this.options.may };
     // The theme's parts, compiled once, before the template that shows them.
     const findParts = (nodes: NodeListOf<ChildNode>) => {
       for (const n of nodes) {

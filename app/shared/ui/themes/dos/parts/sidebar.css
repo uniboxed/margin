@@ -92,6 +92,7 @@
 :where(.dos) .fk:is(:hover, :focus-visible) .fk-word { background: var(--d-cur); color: var(--d-cur-ink); }
 :where(.dos) .fk:active .fk-word { background: var(--d-dos-ink); color: var(--d-dos); }
 :where(.dos) .fk:disabled .fk-word { background: var(--d-key-bg); color: #555555; }
+:where(.dos) .fk[m-nowhere] { opacity: 1; }
 @media (max-width: 1259px) { :where(.dos) .fk { width: round(down, 12.5%, 9px); } :where(.dos) .fk:nth-child(4), :where(.dos) .fk:nth-child(6) { display: none; } }
 @media (max-width: 1007px) { :where(.dos) .fk { width: round(down, 16.66%, 9px); } :where(.dos) .fk:nth-child(8), :where(.dos) .fk:nth-child(9) { display: none; } }
 @media (max-width: 755px) { :where(.dos) .fk { width: round(down, 25%, 9px); } :where(.dos) .fk:nth-child(5), :where(.dos) .fk:nth-child(7) { display: none; } }

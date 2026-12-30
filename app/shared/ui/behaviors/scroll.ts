@@ -13,6 +13,7 @@ import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
 import { litRows, type LitRow } from './tab-keys.ts';
+import { isPrivateWindow } from '../private-window.ts';
 
 const SAVE_MS = 150;
 
@@ -100,7 +101,10 @@ export function installScroll(rt: Rt) {
     el.scrollTop = px;
     if (el.scrollTop === before) settingScroll = false; // didn't move: no scroll event comes
   }
+  // (A private window's list is where it's left: the app keeps nothing of it.)
+  const keeps = () => !isPrivateWindow(rt.state);
   function restore() {
+    if (!keeps()) return;
     const mine = gen;
     void Promise.resolve(rt.host.send('sidebarScroll', where())).then((px) => {
       if (rt.destroyed || !Number.isFinite(px) || mine !== gen) return;
@@ -111,7 +115,7 @@ export function installScroll(rt: Rt) {
     if (saveTimer == null) return;
     clearTimeout(saveTimer);
     saveTimer = null;
-    void rt.host.send('setSidebarScroll', { top, ...where() });
+    if (keeps()) void rt.host.send('setSidebarScroll', { top, ...where() });
   }
 
   // The list's own scroller, a theme's (`m-scroller="tabs"`, Arcadia's Arc's thin knob, docs in themes/README.md): its
@@ -286,7 +290,7 @@ export function installScroll(rt: Rt) {
       top = 0;
       clearTimeout(saveTimer);
       saveTimer = null;
-      void rt.host.send('setSidebarScroll', { top: 0, ...where() });
+      if (keeps()) void rt.host.send('setSidebarScroll', { top: 0, ...where() });
     },
     /** What's in one of the list's rows brought into sight (a name about to be typed), its row whole, at once. In sight
      *  already it stays where it is, though its row may reach past the list's end: nothing moves as a name's edited. */

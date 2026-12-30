@@ -379,7 +379,7 @@ impl Core {
         let near = self.read(|s| s.hosting_window.or(s.preparing_window));
         // (Its 60 Characters counted as Unicode scalars, as step 1's caps.)
         let space: String = name.unwrap_or_default().chars().take(60).collect();
-        if let Some(w) = self.ports.window(near).or_else(|| self.ports.window(None)) {
+        if let Some(w) = self.normal_window(near).or_else(|| self.normal_window(None)) {
             let note = json!({ "type": "hostNote", "kind": "safari-profile", "space": space });
             self.ports.push(w, &note.to_string());
         }

@@ -4,6 +4,8 @@
     <div class="palette-layer">
       <button class="backdrop" tabindex="-1" aria-label="Close the command bar" m-action="palette.close"></button>
       <div class="palette" m-class:dark-ink="{{palette.darkInk}}" role="dialog" aria-label="Margin command palette" m-style:--site="{{palette.site.color}}" m-style:--site-ink="{{palette.site.ink}}">
+        <!-- (A private window opens with the overview up, over its sidebar and the name there.) -->
+        <m-if test="window.isPrivate"><b class="its-name">{{space.name}}</b></m-if>
         <div class="search">
           <m-if test="palette.fieldIcon">
             <img class="field-icon" alt="" m-icon="{{palette.fieldIcon}}">

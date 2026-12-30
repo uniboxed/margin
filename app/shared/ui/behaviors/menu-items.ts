@@ -18,6 +18,7 @@ import { spaceThemesOn } from '../space-theme.ts';
 import { appKeysFor, formatAppKey } from '../../../../extension/shared/app-keys.ts';
 import { smartState } from '../brief-settings.ts';
 import { DEFAULT_BROWSER } from '../platform.ts';
+import { isPrivateWindow } from '../private-window.ts';
 
 // What a menu says of a folder or a space, by its name, with the icon the person gave it.
 const placed = (words: string, emoji: string | null | undefined, name: string) => {
@@ -290,6 +291,16 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       if (!kept && !live) return [];
       const url = (live?.url ?? kept?.url ?? '');
       const isWeb = /^https?:\/\//i.test(url);
+      if (isPrivateWindow(state)) {
+        // (A page Margin keeps nothing of: nothing to pin, name, file or put to sleep.)
+        if (isWeb) item('Copy URL', 'tab.copyUrl', tabId);
+        if (live?.audible || live?.muted) item(live.muted ? 'Unmute Tab' : 'Mute Tab', 'tab.mute', tabId);
+        separator();
+        item('New Private Window', 'private.new', undefined, { icon: 'private', keys: privateKeys() });
+        separator();
+        item('Close Tab', 'tab.close', tabId);
+        break;
+      }
       if (live) ask(space?.today.find((t) => t.id === tabId), tabId as number, url);
       item('Pin Tab', 'tab.pin', tabId);
       addFavorite(url, 'favorite.add', tabId);
@@ -471,7 +482,8 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       return [];
   }
   while (list.at(-1)?.separator) list.pop();
-  return target.look === 'compact' ? grouped(list, target) : list;
+  // (A private window's are few: said straight.)
+  return target.look === 'compact' && !isPrivateWindow(state) ? grouped(list, target) : list;
 }
 
 // Keep the original command ids and arguments. The same projection is used

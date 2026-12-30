@@ -37,3 +37,5 @@
   .metro :is(m-site-tools button, .margin-sidebar .address-tool):enabled:active svg { transform: scale(.9); }
   .metro .margin-sidebar .address-tool[m-copied] svg.k-copied { animation: metro-over 160ms var(--metro-out); }
 }
+/* (A private window has no bar under it: the box has its own room at the foot.) */
+.arcadia.metro[m-private-window] .margin-sidebar .address-bar { height: 50px; }

@@ -60,7 +60,7 @@
         <!-- Today's group: its count; under the pointer Clear, which archives its tabs, and a new one. -->
         <div class="today-split ln-group">
           <svg class="ln-group-mark ln-day" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.75"/><path d="M8 4.9V8l2.1 1.4"/></svg>
-          <span class="ln-group-name" aria-hidden="true">Today</span>
+          <span class="ln-group-name" aria-hidden="true"><m-if test="window.isPrivate">Tabs<m-else>Today</m-else></m-if></span>
           <span class="ln-count" aria-hidden="true" m-attr:data-n="{{space.tabCount}}">{{space.tabCount}}</span>
           <m-if test="space.canClear"><button class="clear" data-help="Archive today’s tabs" aria-label="Clear today’s tabs" m-action="today.clear">Clear</button></m-if>
           <button class="ln-add" data-help="New Tab" aria-label="New Tab in Today" m-action="tab.new"><!-- icon: plus --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"></svg></button>

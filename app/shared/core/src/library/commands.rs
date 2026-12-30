@@ -230,6 +230,9 @@ pub const CATALOGUE: &[Spec] = &[
     ),
 ];
 
+/// A private Margin window's own row (session/private_window.rs), beside those of the catalogue it has: in no other window.
+const NEW_TAB: Spec = spec("new-tab", "New Tab", &["Open New Tab", "New Page"], "tabs", Some("palette"));
+
 /// A catalogue entry by its id.
 pub fn spec_of(id: &str) -> Option<&'static Spec> {
     CATALOGUE.iter().find(|s| s.id == id)
@@ -783,6 +786,58 @@ pub fn text_for(s: &LibState, window: Option<i64>, rows: &[(&LiveRow, &Item)], p
         "list": list,
     });
     format!("\"commands\":{body}")
+}
+
+/// A private Margin window's page in front (session/private_window.rs): one Margin draws and steers, by its number (its
+/// page's row for it), one still on its way there, or its browser's own whole window, by its id.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PrivateFront<'a> {
+    Page(u64),
+    Opening(u64),
+    Whole(&'a str),
+}
+
+/// A private Margin window's commands: the few that have a place there. Nothing of the library is read for them.
+pub fn private_text(front: Option<PrivateFront<'_>>, platform: Platform) -> String {
+    let page = match front {
+        Some(PrivateFront::Page(n) | PrivateFront::Opening(n)) => Some(n),
+        _ => None,
+    };
+    let steers = matches!(front, Some(PrivateFront::Page(_)));
+    let of_page = |id: &str, action: &'static str| plain(id, steers, vec![(action, Value::Null)]);
+    let close = match front {
+        Some(PrivateFront::Page(n) | PrivateFront::Opening(n)) => vec![("tab.close", Value::from(n))],
+        Some(PrivateFront::Whole(id)) => vec![("private.close", Value::from(id))],
+        None => Vec::new(),
+    };
+    let list = [
+        make(Make {
+            spec: &NEW_TAB,
+            of: None,
+            title: None,
+            key: NEW_TAB.key.map(str::to_owned),
+            on: true,
+            run: vec![("tab.new", Value::Null)],
+        }),
+        plain("private-window", platform.private_windows, vec![("private.new", Value::Null)]),
+        plain("new-window", platform.new_windows, vec![("window.new", Value::Null)]),
+        plain("close-tab", !close.is_empty(), close),
+        of_page("reload", "nav.reload"),
+        of_page("go-back", "nav.back"),
+        of_page("go-forward", "nav.forward"),
+        plain("copy-url", page.is_some(), page.iter().map(|n| ("tab.copyUrl", Value::from(*n))).collect()),
+        plain("toggle-sidebar", true, vec![("sidebar.toggle", Value::Null)]),
+        make(Make {
+            spec: entry("full-page"),
+            of: None,
+            title: (!platform.page_alone).then_some("Full Screen"),
+            key: None,
+            on: true,
+            run: vec![("window.fullscreen", Value::Null)],
+        }),
+    ];
+    let list: Vec<Value> = list.iter().map(command_json).collect();
+    format!("\"commands\":{}", json!({ "item": null, "row": page, "list": list }))
 }
 
 #[cfg(test)]

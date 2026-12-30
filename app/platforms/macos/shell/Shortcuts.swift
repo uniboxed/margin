@@ -70,7 +70,7 @@ enum AppCommand: String, CaseIterable {
     case nextTab = "next-tab", prevTab = "prev-tab", nextSpace = "next-space", prevSpace = "prev-space", palette
     case toggleSidebar = "toggle-sidebar"
     case newWindow = "new-window" // a Margin window of its own (docs/BROWSER-WINDOWS.md §5)
-    case newPrivateWindow = "new-private-window" // a browser's private window, as an item (HostPrivate.swift)
+    case newPrivateWindow = "new-private-window" // a private window of Margin's own (MarginWindows `openNew`)
     case copyUrl = "copy-url"
     case focusAddress = "focus-address"
     case togglePin = "toggle-pin"

@@ -307,6 +307,7 @@ protocol HostedWindow: AnyObject {
     var id: Int { get }
     var openedFrom: Int? { get } // opened by ⌘N from that window (its id), nil: not
     var isNew: Bool { get } // opened over another one, nothing picked in it yet
+    var isPrivate: Bool { get } // a private window (⇧⌘N): private pages only, in memory only
     var number: Int { get } // the window server's
     var isFullScreen: Bool { get }
     var hostedPlacement: HostPlacement? { get } // the page area and the display's area while hosting; nil until measured
@@ -414,6 +415,7 @@ extension HostedWindow {
 extension HostedWindow {
     var openedFrom: Int? { nil }
     var isNew: Bool { false }
+    var isPrivate: Bool { false }
     var pageFrame: (page: OpaquePointer?, content: CGRect, display: CGRect?)? { nil }
     func layoutMark() -> Int? { nil }
     func drawnThrough(_ mark: Int) -> Bool { true }
@@ -565,6 +567,7 @@ final class HostedSession {
         var itemWindowType = "popup" // (no tabs and no address field: over the page area as a page of Safari's, HostBrowser.swift)
         var browserLinkWait = 30.0
         var keptCopyWait = 4.0 // the copy pages open in, not linked while another of that browser's is: waited for this long
+        var privateCloseWait = 2.5 // a private window closes: each page of it waited for this long, one still there asks something
         var privateWindows = true // a browser's own private window shown as an item of Margin's (HostPrivate.swift)
         var readyAhead = false // Safari's windows made before their pages are asked for (HostSafari.swift `makeAhead`)
     }
@@ -609,6 +612,7 @@ final class HostedSession {
     var onFailedCard: ((Int, String?, String?) -> Void)?
     // A private window to be opened in that browser, open outside Margin: by its own menu, there (ShellBrowsers.swift).
     var onPrivateOutside: ((String) async -> PrivateMenu)?
+    var onPrivateAccess: ((String, Bool) -> Void)?
     // Whether Safari is the active app (one of its windows shown, the keys in it).
     var safariActive: () -> Bool = { false }
 
@@ -972,6 +976,10 @@ final class HostedSession {
                     let said = bundle.map { self.engine.launchedPid(bundleId: $0) == nil } == true ? await self.browserFiles(browser)?.extensionState : nil
                     self.drive(self.core.answer(id, said.map { ["why": $0] } ?? [:]))
                 }
+            // (Whether Margin is let into a browser's private windows, as its copies say it now: Settings has a line about it.)
+            case "privateAccess":
+                if let browser = args["browser"] as? String, let allowed = args["allowed"] as? Bool { onPrivateAccess?(browser, allowed) }
+                drive(core.answer(id, [:]))
             case "privateOutside":
                 let browser = args["browser"] as? String ?? ""
                 startNow {
@@ -1536,7 +1544,40 @@ final class HostedSession {
         // (⌘N's: the space of the window it came from, the core's window_space.rs.)
         var input: JSONObject = ["type": "windowOpened", "window": w.id]
         if let from = w.openedFrom { input["from"] = from }
+        if w.isPrivate { input["private"] = true }
         drive(core.input(input))
+    }
+
+    // ---- a private window (margin-core session/private_window.rs) ----
+
+    func isPrivate(_ window: Int) -> Bool { core.privateWindow(window) }
+    // Whether its page may ask `name`. (One the core doesn't know as private: nothing.)
+    func mayPrivately(_ window: Int, _ name: String) -> Bool { core.privateWindow(window) && core.may(window: window, name) }
+    // Its pages, as its own page lists them, the one in front last.
+    func privateRows(_ window: Int) -> [JSONObject] {
+        guard isPrivate(window), let state = (try? JSONSerialization.jsonObject(with: Data(stateText(window: window).utf8))) as? JSONObject else { return [] }
+        let rows = state["private"] as? [JSONObject] ?? []
+        return rows.filter { $0["active"] as? Bool != true } + rows.filter { $0["active"] as? Bool == true }
+    }
+    func privatePages(_ window: Int) -> [String] { privateRows(window).compactMap { $0["id"] as? String } }
+    // It closes: each of its pages first, by its own window's close (`private.close`). One that asks something stays: in front
+    // for its answer, `then(false)`. False: it has none open.
+    func closesPages(_ w: HostedWindow, then: @escaping (Bool) -> Void) -> Bool {
+        let window = w.id, pages = privatePages(window)
+        guard !pages.isEmpty else { return false }
+        Task {
+            for page in pages { _ = uiRequest("private.close", ["id": page, "windowId": window]) }
+            // (One after another: each that goes gives the next its time.)
+            var left = pages.count
+            while left > 0, await wait(options.privateCloseWait, { self.privatePages(window).count < left }) { left = privatePages(window).count }
+            if let asks = privatePages(window).last {
+                Diagnostics.note("host: \(asks): still there as its window closes: shown")
+                _ = uiRequest("private.show", ["id": asks, "windowId": window])
+                return then(false)
+            }
+            then(true)
+        }
+        return true
     }
 
     // The Margin window whose last item is being shown at launch (it keeps hosting meanwhile): the core's.
@@ -1599,9 +1640,11 @@ final class HostedSession {
     // A browser copy's link came up or went down (the shell's linkUp/linkDown): the core's waits for a link look again.
     /// A copy's link up or down (Safari's: the session's waits read again). `browser` at a link-up only: the core asks
     /// that copy once for its stored set to import, when it's never been imported (margin-core session/copy_set.rs).
-    func linkChanged(profile: String, browser: String? = nil) {
+    /// `privateAccess`: whether it's let into its browser's private windows, as its hello says it (session/private_window.rs).
+    func linkChanged(profile: String, browser: String? = nil, privateAccess: Bool? = nil) {
         var input: JSONObject = ["type": "linked", "profile": profile]
         if let browser { input["browser"] = browser }
+        if let privateAccess { input["privateAccess"] = privateAccess }
         drive(core.input(input))
     }
     /// The pages' windows a Margin that ended without its quit left, taken back by the engine: whose each is, as the copies
@@ -1806,6 +1849,8 @@ final class HostedSession {
         if let b = bounds { args["bounds"] = Self.place(b) }
         guard let said = await call("privateWindow", args) as? JSONObject else { return nil }
         if said["made"] as? Bool == true { return .made }
+        // (Its copy made it a window of its page alone: where that is, and whether it's sure of it.)
+        if said["bare"] as? Bool == true { return .bare(Self.place(of: said["window"]) ?? bounds, unknown: said["unknown"] as? Bool == true) }
         if said["menu"] as? Bool == true { return .menu(said["address"] as? String) }
         return .not((said["why"] as? String).flatMap(HostStep.init(rawValue:)) ?? .window)
     }
@@ -1814,6 +1859,53 @@ final class HostedSession {
         guard let raw = await call("strayWindow", ["browser": browser, "bounds": Self.place(bounds)]) as? String, let number = raw.split(separator: "#").last.flatMap({ Int($0) }) else { return nil }
         let target = HostTarget.privateWindow(browser, number)
         return target.id.raw == raw ? target : nil
+    }
+    private static func place(of window: Any?) -> CGRect? {
+        guard let w = window as? JSONObject, let x = num(w["left"]), let y = num(w["top"]), let width = num(w["width"]), let height = num(w["height"]), width > 0, height > 0 else { return nil }
+        return CGRect(x: x, y: y, width: width, height: height)
+    }
+    // A window with no address field that no pick made, in a browser Margin runs: what its copies say of it (`hostWindows`).
+    func leftPrivate(_ browser: String, _ at: CGRect, shown: Int) async -> LeftPrivate {
+        guard let said = await copiesWindows(browser), !said.contains(where: { $0.lists(at) }) else { return .no }
+        if said.contains(where: { $0.own.contains { HostEngine.stands($0, at) } }) { return .own }
+        // (Safari's private windows are of no profile: each copy may count the same ones.)
+        let counts = said.map(\.privates), there = Browsers.named(browser)?.tabbed == true ? counts.max() ?? 0 : counts.reduce(0, +)
+        return there > shown ? .more : .no
+    }
+    // Whether one of them lists a window there: a normal one, never a private one. Nil: they didn't all say.
+    func listsWindow(_ browser: String, _ at: CGRect) async -> Bool? { await copiesWindows(browser)?.contains { $0.lists(at) } }
+
+    // What each copy of a browser's says of its windows now: where the normal ones are, where the private ones it made for
+    // Margin's pages are, and how many private ones there are. Nil: none is linked, or one didn't say (it can't rule a window
+    // out): in 2 s, as Safari can lose an answer.
+    private struct CopyWindows {
+        var places: [CGRect], own: [CGRect], privates: Int
+        func lists(_ at: CGRect) -> Bool { places.contains { HostEngine.stands($0, at) } }
+    }
+    private func copiesWindows(_ browser: String) async -> [CopyWindows]? {
+        let copies = links.browserProfiles(browser)
+        var out: [CopyWindows] = []
+        for profile in copies {
+            guard let answer = await windowsSaid(profile), let windows = answer["windows"] as? [JSONObject] else { return nil }
+            let places = windows.compactMap { Self.place(of: $0) }
+            guard places.count == windows.count else { return nil } // (an older copy knows its tabs, not where they are)
+            func more(_ key: String) -> [CGRect] { (answer[key] as? [JSONObject] ?? []).compactMap { Self.place(of: $0) } }
+            out.append(CopyWindows(places: places + more("others"), own: more("privatePages"), privates: int(answer["private"]) ?? 0))
+        }
+        return out.isEmpty ? nil : out
+    }
+    private func windowsSaid(_ profile: String) async -> JSONObject? {
+        await withCheckedContinuation { (k: CheckedContinuation<JSONObject?, Never>) in
+            var waits = true
+            func ends(_ said: JSONObject?) {
+                guard waits else { return }
+                waits = false
+                k.resume(returning: said)
+            }
+            startNow { ends(await self.links.request(profile: profile, "hostWindows", [:]).result) }
+            guard waits else { return }
+            Task { await self.sleep(2); ends(nil) }
+        }
     }
     private static func place(_ b: CGRect) -> JSONObject { ["x": Double(b.minX), "y": Double(b.minY), "width": Double(b.width), "height": Double(b.height)] }
 
@@ -2039,7 +2131,14 @@ final class LibraryWindowSource: MarginWindowSource {
     var onSuggest: ((JSONObject) -> Void)?
     // The command bar's New Window (the core's `newWindow` route): a Margin window of its own, as ⌘N makes it
     // (ShellHostedGlue.swift: MarginWindows.openNew), from the window it was asked in (its id; nil: not said).
-    var onNewWindow: ((Int?) -> Void)?
+    // `private`: a private one (⇧⌘N, the command bar's New Private Window, Open in Private Window with none open).
+    // `opens`: a page is on its way to it: no command bar over it.
+    var onNewWindow: ((_ from: Int?, _ private: Bool, _ opens: Bool) -> Void)?
+    // Settings in a normal window, one opened for it if there's none (a private window's card, only private ones open).
+    var onSettingsWindow: (() -> Void)?
+    // A private window's line about its browser's switch (`private.allow`): that browser's own page for it (ShellBrowsers.swift
+    // `privateSwitch`).
+    var onPrivateAllow: ((String) -> Void)?
     // A Settings › Browser button, or a page card's (`browser.fix`: a browser, what to do): the shell's (ShellBrowsers.swift
     // `browserFix`).
     var onBrowserFix: ((String, String) -> Void)?
@@ -2061,13 +2160,20 @@ final class LibraryWindowSource: MarginWindowSource {
     func stateText(window: Int? = nil) -> String { stateText(window: window, icons: true) }
     func stateText(window: Int?, icons: Bool) -> String { session.stateText(tail: profileSource.drawnText(icons: icons), window: window) }
     var iconsRev: Int { profileSource.iconsRev }
-    func spaceTheme(window: Int) -> String? { library.spaceTheme(window: window) }
-    func spaceAppearance(window: Int) -> SpaceAppearance? { library.spaceAppearance(window: window) }
+    // (A private window has no space of the library's: it keeps the theme of the window it came from, and it's dark.)
+    func spaceTheme(window: Int) -> String? { if let its = privateThemes[window] { its } else { library.spaceTheme(window: window) } }
+    func spaceAppearance(window: Int) -> SpaceAppearance? { privateThemes[window] != nil ? .dark : library.spaceAppearance(window: window) }
+    private var privateThemes: [Int: String?] = [:]
+    func privateOpened(_ window: Int, from other: Int?) { privateThemes[window] = .some(spaceTheme(window: other ?? window)) }
+    func privateClosed(_ window: Int) { privateThemes[window] = nil }
+    func mayPrivately(window: Int, _ name: String) -> Bool { session.mayPrivately(window, name) }
 
     // A request the UI makes, routed by the core (core/session/ui.rs `ui_request`: an open item's row by the UI's number
     // mapped back to its item, the settings' own, the pasteboard's, the session's flows, `addFavorite`'s scope from the
     // settings, ⌘W, the requests that need nothing): carried out here as it says.
     @discardableResult func perform(_ type: String, _ payload: JSONObject) -> JSONObject? {
+        // (Asked for a private window: only what its page may, whoever asks.)
+        if let window = int(payload["windowId"]), session.isPrivate(window), !session.mayPrivately(window, type) { return MarginWindowController.notPrivately }
         if type == "settings.login" {
             WindowLogin.show()
             return ["ok": true, "result": NSNull()]
@@ -2087,6 +2193,7 @@ final class LibraryWindowSource: MarginWindowSource {
             return ["ok": true, "result": NSNull()]
         }
         let reply = session.uiRequest(type, payload)
+        if type == "private.allow" { onPrivateAllow?(privateBrowser(reply, window: int(payload["windowId"]))) }
         switch reply["route"] as? String {
         case "none" where ["app.open", "goBack", "goForward", "reload", "stop"].contains(type):
             // These presses start a flow without a return value. Ask can acknowledge the request.
@@ -2122,13 +2229,25 @@ final class LibraryWindowSource: MarginWindowSource {
         case "suggest":
             if let fetch = reply["fetch"] as? JSONObject { onSuggest?(fetch) }
             return reply["value"] as? JSONObject
+        case "newWindow" where reply["settings"] as? Bool == true:
+            onSettingsWindow?()
+            return ["ok": onSettingsWindow != nil, "result": true]
         case "newWindow":
             guard let onNewWindow else { return ["ok": false, "error": "no Margin windows"] }
-            onNewWindow(int(reply["window"]))
+            onNewWindow(int(reply["window"]), reply["private"] as? Bool == true, reply["opens"] as? Bool == true)
             return ["ok": true, "result": true]
         default:
             return nil
         }
+    }
+
+    // Whose switch a private window's line is about: as the core answers it, else as the window's state names it.
+    private func privateBrowser(_ reply: JSONObject, window: Int?) -> String {
+        let value = reply["value"] as? JSONObject, result = value?["result"] as? JSONObject
+        let said = [reply["browser"], value?["browser"], result?["browser"]].lazy.compactMap { $0 as? String }.first
+        let state = said != nil ? nil : window.flatMap { (try? JSONSerialization.jsonObject(with: Data(session.stateText(window: $0).utf8))) as? JSONObject }
+        let name = said ?? (state?["privateWindow"] as? JSONObject)?["browser"] as? String ?? ""
+        return Browsers.all.first { [$0.id, $0.name].contains(name) }?.id ?? name
     }
 
     private func answer(_ out: LibraryOutcome) -> JSONObject {

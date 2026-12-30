@@ -2,6 +2,8 @@
 // app's library items, against a stand-in for the tabs API.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { createTabHistories } from '../extension/background/tab-history.ts';
 import { BLANK_MS, CARD_ITEM, createHostedTabs, SLOW_SHOW_MS } from '../extension/background/hosted.ts';
 import { switchLogTo } from '../extension/background/switch-log.ts';
@@ -1590,6 +1592,30 @@ test('browserPage: Settings needs no open site and cannot open an arbitrary addr
   }
   assert.deepEqual(await h.browserPage({ page: 'settings', url: 'chrome://settings/' }, w), { windowId: 500 });
   assert.deepEqual(w.made, [{ type: 'popup', url: 'chrome://settings/', focused: true, width: 860, height: 680 }]);
+});
+
+// (The switch that lets Margin into private windows is on it: a private window's line, `private.allow`.)
+test('browserPage: Margin\'s own page among the browser\'s extensions, at the address the app builds, and no other extension\'s', async () => {
+  // Its id is its manifest key's, and the app's own word of it.
+  const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  const { key } = JSON.parse(read('extension/engines/chromium/manifest.json')) as { key: string };
+  const id = [...createHash('sha256').update(Buffer.from(key, 'base64')).digest('hex').slice(0, 32)].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join('');
+  assert.ok(read('app/engines/chromium/src/lib.rs').includes(`"${id}"`));
+  assert.ok(read('app/platforms/macos/shell/ShellBrowsers.swift').includes('"\\($0)/?id=\\(ChromiumSetup.extensionId)"'), 'how the app builds it');
+  const pages = [...read('app/engines/browsers/src/lib.rs').matchAll(/extensions: Some\("((?:chrome|edge|brave):[^"]+)"\)/g)].map((m) => m[1]!);
+  assert.equal(pages.length, 3);
+  const f = fakeTabs([]), h = createHostedTabs(() => withMove(f)), w = fakeWindows(f, {});
+  for (const page of pages) {
+    const url = `${page}/?id=${id}`, from = w.made.length;
+    assert.equal(typeof (await h.browserPage({ page: 'settings', url }, w, id))?.windowId, 'number', url);
+    assert.deepEqual(w.made.slice(from), [{ type: 'popup', url, focused: true, width: 860, height: 680 }]);
+  }
+  const other = 'abcdefghijklmnopabcdefghijklmnop', from = w.made.length;
+  for (const url of [`chrome://extensions/?id=${other}`, `chrome://extensions/?id=${id}&x=1`, `chrome://extensions/shortcuts?id=${id}`, 'chrome://extensions/', 'chrome://extensions/?id=', `about:addons/?id=${id}`, `https://extensions/?id=${id}`]) {
+    await assert.rejects(h.browserPage({ page: 'settings', url }, w, id), /not a settings page/, url);
+  }
+  for (const url of [`chrome://extensions/?id=${id}`, 'chrome://extensions/?id=undefined']) await assert.rejects(h.browserPage({ page: 'settings', url }, w), /not a settings page/, 'its own id not known');
+  assert.equal(w.made.length, from);
 });
 
 test('Ask never wakes or activates a comparison tab, or uses unknown privacy or a changed URL', async () => {

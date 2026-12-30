@@ -319,6 +319,7 @@ mod tests {
             since: Some(since),
             pid: None,
             sockets_off: None,
+            private_access: None,
         }
     }
 

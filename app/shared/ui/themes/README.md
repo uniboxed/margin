@@ -1015,7 +1015,8 @@ host. Immutable: rows that didn't change are the same objects.
   `sidebarOpen`, `peek`, `pinnedOpen` (Keep open), `frameWhenHidden` (there is a card round the page then: the setting, and never where the
   theme leaves no room round it, `ui/theme-options.ts` `roomRoundPage`). Every page follows Keep open, Margin's own
   too (the launcher, Settings: give them your sidebar's button and lay them out hidden as any page); only before the
-  first data does the launcher keep the sidebar `open` (your start skeleton).
+  first data does the launcher keep the sidebar `open` (your start skeleton). `isPrivate`: a private window
+  ("A private window" below).
 - `space`: `id`, `name`, `emoji` (`''` with its icon removed: `iconless`), `color` (for your window's ground: `''` where the space's was
   picked in Edit Theme Color for a background it isn't shown with any more; have a default), `chipColor` (what the space is known by, its
   `color` in `spaces`: for a picture of the space), `abbr`, `index` (from 0),
@@ -1033,7 +1034,8 @@ host. Immutable: rows that didn't change are the same objects.
   `privates[]` and `hasPrivates` (the space's private windows, drawn above `rows`: `id`, `title` ("Private Window"),
   `browser`, `active`, `isPrivate` (draw your own mark for one; false: a window a browser opened by itself, with that
   browser's `icon` or `letter` and `color`), `hint` (its tooltip), `close` (what its × is called). Nothing else is known
-  of one, and none of it is kept),
+  of one, and none of it is kept. In a private window of Margin's own its pages are `rows` as any tabs are, and only a
+  browser's whole window is one of these),
   `newTab.active`, `background` (the space's background as stored, null for none: Margin draws it, "A space's
   background" below).
 - `favorites`: `items[]` (web tabs & hosted apps, up to 12, sticky `open`/`active`/`drifted`/`rootUrl`/`audible`/`muted`/`sound`), `hasItems`, `columns` (1–4: how many tiles side by side, balanced as Arc does), `few` (in a sidebar too narrow for that many: at most 3, four of them two by two).
@@ -1615,6 +1617,33 @@ Lay out any of these, in any order (leave out what you don't want):
   person's setting says. Nothing for your theme to do.
 
 The example has its own (cells, blocks and a stepper); the built-ins use Margin's.
+
+## A private window
+
+⇧⌘N opens a window of Margin's own over private pages alone (Margin.app). It's your theme in its dark look, with less in it:
+nothing to write for it, and `node scripts/theme-sheet.ts luna --only private-window` draws it.
+
+- **Its pages are rows.** They come as `space.rows`, the newest first, with all a tab's row has: icon, title, sound, ×. A page asked
+  for is a row at once, `loading` until its window is there. `spaces`, `favorites`, `space.pins`, `space.folders` and `media` are
+  empty, `canClear` is false, and `window.isPrivate` is true.
+- **The space is called "Private"** (`space.name`): show the name somewhere, it's what says which window this is. The window opens
+  with the command bar up, so keep it readable then too: a veil no darker than half, or the name again on a bar that covers it.
+- **What it doesn't do isn't there.** Pins, folders, spaces, the Library, Ask, themes, splits: every element whose `m-action` such a
+  window has no use for is left out as your template is read, and so is what held nothing else, up to the whole bar, with its
+  heading and its lines. What stays beside it closes up, so lay your bars out with flex or grid, not by counted places.
+  A button around `{{space.name}}` stays as words (`m-words`: it can't be pressed). `ui/private-window.ts` `privateMay` is the list.
+- **What needs a page in front is off while there's none**, or none Margin can steer: Back, Forward, Reload, a `menu.open` of the
+  page, Copy URL, Close Tab. Such a button is disabled and has `m-nowhere` (faded to 38%), as Back is with nowhere to go. A button
+  of yours that has a look of its own for it sets `opacity: 1` on `[m-nowhere]`.
+- **It's dark whatever the Mac is.** Your `prefers-color-scheme: dark` rules and the second half of each `light-dark()` are used, and
+  `m-appearance="dark"` is on your root. A theme with one look has it here too.
+- **`m-private-window`** is on your root there, for what it needs of its own: a foot that's lower with one button in it, a
+  heading that said "Today". Keep such a rule with the part it's about.
+- **The New Tab page's line**, "Margin keeps nothing you open here. Files you download stay.", is Margin's: `<m-private-note>` over
+  the page's place, a `p` at its foot in your `--own-ink` on your `--own-paper`. Move it with a `padding` on `m-private-note`
+  if something of yours stands there. While the command bar is open with an empty list drawn, the words are in that list
+  instead (`m-in-bar`), in its colour; where they'd lie under the bar they go up over it, or aren't shown.
+- `notice` can say that the browser doesn't let Margin into its private windows, with two buttons: your notice, as ever.
 
 ## What Margin draws itself
 

@@ -1,21 +1,27 @@
-//! A browser's private window as an item of Margin's (⇧⌘N): a whole window of the browser's own, its toolbar and its tabs in
-//! it, over the page area as an app's is. Margin only knows which one it is.
+//! A browser's private window as an item of Margin's (⇧⌘N): one page of it in a private Margin window (private_window.rs), its
+//! row, toolbar and keys Margin's own, or a whole window of the browser's own, its toolbar and its tabs in it, over the page area
+//! as an app's is.
 //!
 //! **Kept in memory only.** Its item (`private-<n>`) is never in the library: no title, no address, no icon, no time, nothing
 //! on disk and nothing to sync. Only three reads answer for it (items.rs `target_of`, `space_of_item`, `title_of`), so what
 //! lists or writes items can't find it; the page is told of it beside the library's state (`private`, [`Core::private_text`]).
-//! The log says the browser, the window's number and how long it took, never an address. An address asked for is held until its
-//! window is there, and gone then (or with its row).
+//! The log says the browser, the window's number and how long it took, never an address or a title.
 //!
-//! - `private.open { url? | query?, spaceId? }`: a new one, its row and its loader at once; `private.show { id }`,
-//!   `private.close { id? }` (its window's own close: the row stays until the window is gone), `private.dismiss` (its card's
-//!   OK: the row goes), `private.outside` (its card's Open in ⟨browser⟩).
-//! - Which browser ([`Core::private_browser`]): the space's, with its profile, unless Settings names another.
-//! - How it's asked for ([`Core::private_window`], the engine's ask once it holds the browser's turn): of the copy
-//!   (`hostPrivateWindow`), or by the browser's own menu, which the platform presses. **Never a normal window in its place, and
-//!   never another browser's**: what doesn't work is said by its card ([`why`]).
-//! - A window of a browser Margin runs that nobody asked Margin for and no copy lists ([`Core::stray_window`]): an item too, with the
-//!   same silence, called by its browser's name. Margin can't tell that it's private, so it never says so.
+//! - `private.open { url? | query?, spaceId? }`: a new one, its row and its loader at once, in the private Margin window used
+//!   last (none open, or no address: a new one of those); `private.show { id }`, `private.close { id? }` (its window's own
+//!   close: the row stays until the window is gone), `private.dismiss` (its card's OK: the row goes), `private.outside` (its
+//!   card's Open in ⟨browser⟩).
+//! - Which browser ([`Core::private_browser`]): that of the space its Margin window came from, with its profile, unless Settings
+//!   names another.
+//! - How it's asked for ([`Core::private_window`], the engine's ask once it holds the browser's turn): of the copy, as a window
+//!   of its page alone (`privatePage`: [`Private::bare`]). Margin's extension not let into private windows: the browser's own
+//!   whole one, of the copy (`hostPrivateWindow`) or by the browser's own menu, which the platform presses. **Never a normal
+//!   window in its place, and never another browser's**: what doesn't work is said by its card ([`why`]).
+//! - A window of a browser Margin runs that nobody asked Margin for and no copy lists ([`Core::stray_window`]): an item too, in
+//!   the normal windows (`window` none), with the same silence, called by its browser's name. Margin can't tell that it's
+//!   private, so it never says so.
+
+use std::rc::Rc;
 
 use serde_json::{Map, Value, json};
 
@@ -23,6 +29,7 @@ use super::engine_op::EngineOp;
 use super::failed::why as failed_why;
 use super::hosting::{BrowserCopy, Ended, HostTarget};
 use super::outside::theirs;
+use super::private_window::{Bare, PRIVATE_SPACE, row_name};
 use super::state::OpenItem;
 use super::{Core, object};
 use crate::browsers::{self, PrivateWay};
@@ -42,6 +49,12 @@ pub const ADDRESS_MAX: usize = 8 * 1024;
 /// How far a copy's word of a window may be from where the platform sees it (points).
 const NEAR: f64 = 4.0;
 
+/// What a copy says that isn't let into its browser's private windows.
+pub(super) const NOT_ALLOWED: &str = "notAllowed";
+/// A browser only just started has no copy linked yet: one that's expected is waited for this long (Safari's own takes 4 to 12 s
+/// from a cold start), then it's asked by its menu.
+const COPY_WAIT: f64 = 10.0;
+
 /// Why one has no window, for its card (failed.rs, app/shared/ui/page-card.ts); the others are any page's.
 pub mod why {
     /// Turned off in its browser: by whoever manages the Mac; `LIMITED`: by Screen Time.
@@ -55,7 +68,10 @@ pub mod why {
     pub const OUTSIDE: &str = "privateOutside";
     /// Its browser isn't set up yet.
     pub const SET_UP: &str = "privateSetUp";
-    pub const ALL: [&str; 6] = [OFF, LIMITED, ADDRESS, NONE, OUTSIDE, SET_UP];
+    /// Margin's extension in its browser went, or isn't let into private windows any more: its page is there, and Margin can't
+    /// draw its toolbar or steer it. Its Close.
+    pub const LOST: &str = "privateLost";
+    pub const ALL: [&str; 7] = [OFF, LIMITED, ADDRESS, NONE, OUTSIDE, SET_UP, LOST];
 }
 
 /// A card's why for one: a plain step's, said of a private window. (Nothing there ever says "try another way".)
@@ -67,34 +83,117 @@ pub(super) fn card_why(why: &'static str) -> &'static str {
     }
 }
 
-/// One, as Margin knows it. (No `Debug`: its address is never printed.)
-#[derive(Clone, PartialEq)]
+/// One, as Margin knows it. (No `Debug`: its address and title are never printed.)
+#[derive(Clone, Default, PartialEq)]
 pub struct Private {
     pub id: String,
     pub number: u64,
     pub browser: String,
     /// The space's profile of that browser, when it names one; the copy it's asked of once that's known.
     pub profile: Option<String>,
-    copy: Option<String>,
+    pub(super) copy: Option<String>,
+    /// Its private Margin window (private_window.rs). None: a window nobody asked for, in the normal ones.
+    pub window: Option<i64>,
+    /// The library's space its row is in, one in the normal windows.
     pub space: Option<String>,
     /// Until its window is there.
-    url: Option<String>,
+    pub(super) url: Option<String>,
     /// Asked of Margin: a private window by the browser's own word. Else one that came by itself: its browser's window.
     pub asked: bool,
     /// The browser was asked for its window: never asked again while that one may come (a show that ended with none: the next
     /// asks anew).
     pub opened: bool,
     /// What its Margin window showed before it: shown again once it's gone.
-    before: Option<String>,
+    pub(super) before: Option<String>,
+    /// Its page alone, in a window its browser's copy made for it: Margin's own row, toolbar and keys, as a web page's.
+    pub bare: bool,
+    /// What that copy says of its page (`privatePage`): here only, and gone as soon as the copy is.
+    pub(super) title: String,
+    pub(super) address: String,
+    pub(super) icon: Option<Rc<str>>,
+    pub(super) loading: bool,
+    pub(super) audible: bool,
+    pub(super) muted: bool,
+    /// Whether there's a page to go back or forward to; None: not known.
+    pub(super) back: Option<bool>,
+    pub(super) forward: Option<bool>,
+    /// Its tab, by its copy's number. `offered`: one that a private page opened, to be moved into a window of its own.
+    pub(super) tab: Option<i64>,
+    pub(super) offered: bool,
+    /// Its copy is gone, or no longer let into private windows: nothing is known of its page, nothing can be asked of it.
+    pub lost: bool,
+    /// Asked to close: one whose page asks something first is shown for that, whatever else.
+    pub(super) closing: bool,
 }
 
 impl Private {
     pub fn host(&self) -> HostTarget {
         HostTarget::Private(self.browser.clone(), self.number)
     }
-    /// Its row's words.
+    /// What Margin's own words call it (its loader, its cards, its Margin window's title): never its page's name.
     pub fn name(&self) -> String {
         if self.asked { PRIVATE_NAME.into() } else { format!("{} Window", browsers::name(&self.browser)) }
+    }
+    /// Its page can be steered: gone back in, sent to an address, reloaded.
+    pub(super) fn steers(&self) -> bool {
+        self.bare && !self.lost
+    }
+    /// What's known of its page, gone.
+    pub(super) fn forget_page(&mut self) {
+        self.title.clear();
+        self.address.clear();
+        self.url = None;
+        self.icon = None;
+        (self.loading, self.audible, self.muted) = (false, false, false);
+        (self.back, self.forward) = (None, None);
+    }
+    /// Its row, as a page draws it (`active`: in front there). What's of its page: only of one Margin knows the page of.
+    /// `opening`: its window isn't there yet, so nobody knows whether it'll be its page alone; whether it's still waited for.
+    fn row(&self, active: bool, opening: Option<bool>) -> Value {
+        let asked_at = self.url.as_deref().unwrap_or("");
+        let name = match opening {
+            Some(_) => row_name("", asked_at),
+            None if self.bare => row_name(&self.title, &self.address),
+            None => self.name(),
+        };
+        let mut out = json!({
+            "id": self.id, "name": name, "browser": browsers::name(&self.browser), "app": browsers::mac_bundle(&self.browser),
+            "spaceId": if self.window.is_some() { Some(PRIVATE_SPACE) } else { self.space.as_deref() },
+            "active": active, "private": self.asked, "bare": self.bare,
+        });
+        if let Some(waits) = opening {
+            out["opening"] = true.into();
+            if waits {
+                out["loading"] = true.into();
+            }
+            if !asked_at.is_empty() {
+                out["url"] = asked_at.into();
+            }
+        }
+        if !self.bare {
+            return out;
+        }
+        for (key, text) in [("url", &self.address), ("title", &self.title)] {
+            if !text.is_empty() {
+                out[key] = text.as_str().into();
+            }
+        }
+        if let Some(icon) = &self.icon {
+            out["icon"] = (**icon).into();
+        }
+        for (key, on) in
+            [("loading", self.loading), ("audible", self.audible), ("muted", self.muted), ("lost", self.lost)]
+        {
+            if on {
+                out[key] = true.into();
+            }
+        }
+        for (key, there) in [("back", self.back), ("forward", self.forward)] {
+            if let Some(there) = there {
+                out[key] = there.into();
+            }
+        }
+        out
     }
 }
 
@@ -108,7 +207,8 @@ pub fn is_private_host(host: &str) -> bool {
     host.starts_with("private:")
 }
 
-/// What a copy said of `hostPrivateWindow`: made, or why not ([`why`]). An answer that isn't one of its own: none came.
+/// What a copy said of `hostPrivateWindow`: made, or why not ([`why`], or [`NOT_ALLOWED`]). An answer that isn't one of its own:
+/// none came.
 pub fn asked_of_copy(result: Option<&Map<String, Value>>) -> Result<(), &'static str> {
     let Some(r) = result else { return Err(why::NONE) };
     if r.get("made").and_then(Value::as_bool) == Some(true) {
@@ -117,6 +217,7 @@ pub fn asked_of_copy(result: Option<&Map<String, Value>>) -> Result<(), &'static
     Err(match r.get("why").and_then(Value::as_str) {
         Some("off") => why::OFF,
         Some("address") => why::ADDRESS,
+        Some(NOT_ALLOWED) => NOT_ALLOWED,
         _ => why::NONE,
     })
 }
@@ -141,7 +242,12 @@ impl Core {
         self.private.borrow().iter().find(|p| p.host().id() == host).cloned()
     }
 
-    fn private_edit(&self, item: &str, f: impl FnOnce(&mut Private)) {
+    /// Whether `host` is a private page's alone, under Margin's own toolbar and keys.
+    pub(crate) fn private_is_bare(&self, host: &str) -> bool {
+        self.private_of_host(host).is_some_and(|p| p.bare)
+    }
+
+    pub(super) fn private_edit(&self, item: &str, f: impl FnOnce(&mut Private)) {
         if let Some(p) = self.private.borrow_mut().iter_mut().find(|p| p.id == item) {
             f(p);
         }
@@ -177,35 +283,35 @@ impl Core {
         let text = |k: &str| payload.get(k).and_then(Value::as_str).filter(|t| !t.is_empty());
         let answer = |id: Option<String>| Some(json!({ "route": "answer", "value": { "ok": true, "result": id } }));
         let w = self.ports.window(window);
+        // (A window's own ones alone: a private window's are no other's, whatever id is said.)
+        let of = w.filter(|w| self.is_private_window(*w));
+        let its = |id: &str| self.private(id).filter(|p| p.window == of);
         match kind {
-            "private.open" => {
-                let w = w?;
-                let query = text("query").map(super::ui::trimmed).filter(|q| !q.is_empty());
-                let url = text("url")
-                    .filter(|u| u.len() <= ADDRESS_MAX && self.web_address(u))
-                    .map(str::to_string)
-                    .or_else(|| query.map(|q| self.search_address(q)));
-                // (An address no private window opens, one of Margin's own or a browser's: said by its card, never an empty
-                // window that looks as if it had worked.)
-                if url.is_none() && (text("url").is_some() || text("query").is_some()) {
-                    return Some(json!({ "route": "answer", "value": { "ok": false, "error": "no address" } }));
-                }
-                answer(Some(self.open_private(w, text("spaceId"), url)))
-            }
+            "private.open" => Some(match self.private_address(payload) {
+                Ok(url) => self.private_elsewhere(w?, url, text("spaceId")),
+                Err(refused) => refused,
+            }),
+            // (Settings' button, for the browser it names.)
+            "private.allow" => Some(self.private_switch(text("browser").filter(|b| browsers::known(b))?)),
             "private.show" => {
-                let id = text("id").filter(|i| self.private(i).is_some())?.to_string();
+                let id = text("id").filter(|i| its(i).is_some())?.to_string();
                 self.private_pick(w?, &id);
                 answer(Some(id))
             }
             "private.close" => {
                 let id = text("id").map(str::to_string).or_else(|| w.and_then(|w| self.private_front(w)))?;
-                self.private(&id)?;
+                its(&id)?;
                 self.close_private(&id);
                 answer(Some(id))
             }
             "private.dismiss" => {
-                let id = w.and_then(|w| self.card_item(w)).filter(|i| self.private(i).is_some())?;
-                self.private_drop(&id);
+                let id = w.and_then(|w| self.card_item(w))?;
+                // (Its window there still, one Margin can't steer: closed, not left behind.)
+                if self.ports.is_hosted(&its(&id)?.host().id()) {
+                    self.close_private(&id);
+                } else {
+                    self.private_drop(&id);
+                }
                 answer(None)
             }
             "private.outside" => {
@@ -239,27 +345,29 @@ impl Core {
         self.front_in(w).filter(|i| self.private(i).is_some())
     }
 
-    /// A new one, in front in `w` at once. (No limit: each is a window the person asked for.)
-    fn open_private(&self, w: i64, space: Option<&str>, url: Option<String>) -> String {
-        let there = |s: &String| self.library.item("spaces", s).is_some();
-        let space = space
-            .map(str::to_string)
-            .filter(there)
-            .or_else(|| self.space_of_window(w).filter(there))
-            .or_else(|| self.spaces().into_iter().next().map(|(id, _)| id));
-        let (browser, profile) = self.private_browser(space.as_deref());
-        let p = self.private_new(browser, space, true);
+    /// A new one, in front in the private window `w` at once. (No limit: each is one the person asked for.)
+    pub(super) fn open_private(&self, w: i64, url: Option<String>) -> String {
+        self.open_private_in(w, url, self.window_browser(w))
+    }
+
+    /// The same in the browser (and its profile's name) of the space it's asked for from.
+    pub(super) fn open_private_in(
+        &self,
+        w: i64,
+        url: Option<String>,
+        (browser, profile): (String, Option<String>),
+    ) -> String {
+        let p = self.private_new(browser, true);
         let id = p.id.clone();
-        self.private.borrow_mut().push(Private { profile, url, ..p });
+        self.private.borrow_mut().push(Private { profile, url, window: Some(w), ..p });
         self.private_pick(w, &id);
         id
     }
 
-    fn private_new(&self, browser: String, space: Option<String>, asked: bool) -> Private {
+    pub(super) fn private_new(&self, browser: String, asked: bool) -> Private {
         let number = self.private_made.get() + 1;
         self.private_made.set(number);
-        let id = format!("{PRIVATE_PREFIX}{number}");
-        Private { id, number, browser, profile: None, copy: None, space, url: None, asked, opened: false, before: None }
+        Private { id: format!("{PRIVATE_PREFIX}{number}"), number, browser, asked, ..Private::default() }
     }
 
     /// Shown in `w`, as a pick of its row (requests.rs `library_request`).
@@ -287,8 +395,22 @@ impl Core {
     /// shown, why kept for its card.
     pub(crate) async fn show_private(&self, w: i64, item: &str) -> bool {
         let Some(p) = self.private(item) else { return false };
+        // (In its own window alone.)
+        if p.window.is_some_and(|its| its != w) {
+            self.failing(w, item, None);
+            return false;
+        }
         let target = p.host();
         let app = browsers::mac_bundle(&p.browser);
+        // (There, and nothing of it known: its card, but for one asked to close that asks something first.)
+        if p.lost && !p.closing {
+            // (In view until now: put away for its card, failed.rs `show_ended`.)
+            if self.shown_in(w).as_deref() == Some(item) {
+                self.edit(super::Field::Shown, |s| s.shown.remove(&w));
+            }
+            self.failing(w, item, Some(why::LOST));
+            return false;
+        }
         if self.ports.is_hosted(&target.id()) {
             if self.quiet_in(w) {
                 self.showing_quiet(w, Some(&p.name()), app, Pace::Quick, &[item.to_string()]);
@@ -319,10 +441,19 @@ impl Core {
             self.showing(w, None, None, Pace::Usual);
         }
         if self.ports.is_hosted(&target.id()) {
-            self.private_edit(item, |p| p.url = None);
+            // (In view, and known of: what was asked of it before is over. One asked to close that stays is a page like any.)
+            self.private_edit(item, |p| (p.url, p.closing) = (None, p.closing && p.lost));
             self.set_open(item, Some(OpenItem { host: target.id(), profile: None }));
+            // (Its row gone while it came: its close, next in the queue, takes it away. Never in view for that long.)
+            return shown && self.private(item).is_some();
         } else {
-            self.private_edit(item, |p| p.opened = false);
+            // (Its page's window, made and not found here: closed, and the next try makes another.)
+            if let Some(q) = self.private(item).filter(|q| q.bare)
+                && let Some(copy) = &q.copy
+            {
+                self.closes_late(&q, copy).await;
+            }
+            self.private_edit(item, |p| (p.opened, p.bare) = (false, false));
         }
         shown
     }
@@ -386,12 +517,45 @@ impl Core {
 
     /// The engine's ask, its browser's turn taken and its windows noted (`privateWindow { host, bounds }`): `{ made }`, asked of
     /// the copy and made there; `{ menu, address? }`, for the platform to ask by the browser's menu; `{ why }`, not made. None:
-    /// not one that's waited for (asked already, or gone).
+    /// not one that's waited for (asked already, or gone). In a private Margin window its copy is asked for a window of the page
+    /// alone first: `{ bare, window: { left, top, width, height } }` is where it is; `unknown` with it: perhaps, and the
+    /// platform closes it if it comes.
     pub(crate) async fn private_window(&self, host: &str, at: Option<Rect>) -> Option<Value> {
         let p = self.private_of_host(host).filter(|p| !p.opened)?;
-        let url = p.url.clone();
-        let copy = p.copy.clone();
         self.private_edit(&p.id, |p| p.opened = true);
+        let copy = match p.copy.clone().or_else(|| self.private_copy(&p.browser, p.profile.as_deref())) {
+            None if p.window.is_some() && at.is_some() => self.private_copy_waited(&p).await,
+            there => there,
+        };
+        // (Closed while it was waited for, or Margin quits.)
+        self.private(&p.id).filter(|_| self.quit_at.get().is_none())?;
+        if let (Some(_), Some(at), Some(copy)) = (p.window, at, copy) {
+            let its = |at: Rect| json!({ "left": at.x, "top": at.y, "width": at.width, "height": at.height });
+            let asked = self.ports.now();
+            let bare = self.private_bare(&p, &copy, at).await;
+            let ms = ((self.ports.now() - asked) * 1000.0).max(0.0).round();
+            let said = match bare {
+                Bare::Made(at) => {
+                    self.note(format!("{host}: its page's own window, {ms} ms"));
+                    return Some(json!({ "bare": true, "window": its(at) }));
+                }
+                Bare::Unknown => json!({ "bare": true, "unknown": true, "window": its(at) }),
+                Bare::Not(why) => json!({ "why": why }),
+                // (A tab that's there already is no whole window.)
+                Bare::Whole if p.offered => json!({ "why": why::NONE }),
+                Bare::Whole => Value::Null,
+            };
+            // (Tried again, it's a page like any: at its address.)
+            self.private_edit(&p.id, |p| (p.offered, p.tab) = (false, None));
+            if !said.is_null() {
+                return Some(said);
+            }
+            self.private(&p.id)?;
+        }
+        let url = p.url.clone();
+        // (Its browser's own whole window: of the copy where that's the way, else by its menu.)
+        let of_copy = browsers::private(&p.browser).is_some_and(|b| b.way == PrivateWay::Extension);
+        let copy = p.copy.clone().filter(|_| of_copy);
         let Some(copy) = copy else { return Some(json!({ "menu": true, "address": url })) };
         let mut ask = json!({});
         if let Some(b) = at {
@@ -404,10 +568,39 @@ impl Core {
         let answer = self.ask_held(&copy, "hostPrivateWindow", object(ask), || self.private(&id).is_some()).await;
         Some(match asked_of_copy(answer.result.as_ref()) {
             Ok(()) => json!({ "made": true }),
+            // (A browser that makes an extension none it isn't let in: its own menu does.)
+            Err(NOT_ALLOWED) => {
+                self.private_access_is(&p.browser, &copy, false);
+                json!({ "menu": true, "address": url })
+            }
             // A missing reply is not the browser's empty success. Never label a window private on that guess.
             // One that comes late can still be taken in as an unnamed browser window.
             Err(why) => json!({ "why": why }),
         })
+    }
+
+    /// The copy of a browser that needs none to be asked by its menu (Safari, Firefox), where one is expected: its extension is
+    /// on, and it hasn't linked yet, as its browser was only just started. The others' is waited for already ([`Core::browser_copy`]).
+    async fn private_copy_waited(&self, p: &Private) -> Option<String> {
+        let settings = self.ports.settings();
+        let list = settings.pointer("/browserSetup/browsers").and_then(Value::as_array);
+        let its = list.and_then(|l| l.iter().find(|b| b.get("id").and_then(Value::as_str) == Some(&p.browser)));
+        let on = its.is_some_and(|b| b.get("extension").and_then(Value::as_str) == Some("on"));
+        if !on || browsers::private(&p.browser).is_none_or(|b| b.way == PrivateWay::Extension) {
+            return None;
+        }
+        let from = self.ports.now();
+        let copy = || self.private_copy(&p.browser, p.profile.as_deref());
+        self.wait(COPY_WAIT, || copy().is_some() || self.private(&p.id).is_none() || self.quit_at.get().is_some())
+            .await;
+        let copy = copy();
+        let ms = ((self.ports.now() - from) * 1000.0).max(0.0).round();
+        self.note(format!(
+            "{}: its copy {} after {ms} ms",
+            p.host().id(),
+            if copy.is_some() { "linked" } else { "not there" }
+        ));
+        copy
     }
 
     /// Closed: its window's own close button, by the engine; its row stays until the window is gone (a page in it may ask
@@ -415,6 +608,7 @@ impl Core {
     pub(crate) fn close_private(&self, id: &str) {
         let Some(p) = self.private(id) else { return };
         let host = p.host().id();
+        self.private_edit(id, |p| p.closing = true);
         if !self.ports.is_hosted(&host) {
             self.private_drop(id);
         }
@@ -428,30 +622,87 @@ impl Core {
     fn private_drop(&self, id: &str) {
         let Some(p) = self.private(id) else { return };
         self.private.borrow_mut().retain(|q| q.id != id);
+        self.exec.notify(); // (asked for still: given up)
         self.set_open(id, None);
-        let mut windows: Vec<i64> = self.read(|s| {
-            let of = |m: &std::collections::BTreeMap<i64, String>| {
-                m.iter().filter(|(_, i)| i.as_str() == id).map(|(w, _)| *w).collect::<Vec<_>>()
-            };
-            [of(&s.shown), of(&s.requested)].concat()
+        let windows = self.private_front_windows(id);
+        self.private_left(&p, windows);
+    }
+
+    /// Its page gone, by its copy's word: its row at once, and its window if it's there still.
+    pub(super) fn private_page_gone(&self, id: &str) {
+        let Some(p) = self.private(id) else { return };
+        let host = p.host().id();
+        self.note(format!("{host}: its page gone: its row with it"));
+        self.private_drop(id);
+        let Some(c) = self.rc().filter(|c| c.ports.is_hosted(&host)) else { return };
+        self.exec.enqueue(async move {
+            if c.ports.is_hosted(&host) {
+                c.engine(EngineOp::Close, json!({ "host": host })).await;
+            }
         });
-        windows.extend(self.card_windows(id));
+    }
+
+    /// Its copy made its page a window: what's known of it until the copy says more.
+    pub(super) fn private_made_page(&self, id: &str, copy: &str, tab: i64) {
+        self.private_edit(id, |p| {
+            p.copy = Some(copy.to_string());
+            (p.bare, p.offered, p.lost) = (true, false, false);
+            p.tab = Some(tab);
+            p.loading = p.url.is_some();
+            p.address = p.url.clone().unwrap_or_default();
+        });
+        self.ports.changed();
+    }
+
+    /// Its host gone (its last tab closed, its close button, its browser quit): `windows`, the Margin windows that showed it.
+    pub(crate) fn private_gone(&self, host: &str, mut windows: Vec<i64>) {
+        let Some(p) = self.private_of_host(host) else { return };
+        self.private.borrow_mut().retain(|q| q.id != p.id);
+        self.note(format!("{host}: its window gone: its row with it"));
+        // (By the screen's word: its tab may live on, moved into a window of the person's. Its copy follows it no more.)
+        if p.bare && !p.closing && !p.lost {
+            self.private_forgotten(&p);
+        }
+        windows.extend(self.private_front_windows(&p.id));
         windows.sort_unstable();
         windows.dedup();
         self.private_left(&p, windows);
     }
 
-    /// Its host gone (its last tab closed, its close button, its browser quit): `windows`, the Margin windows that showed it.
-    pub(crate) fn private_gone(&self, host: &str, windows: Vec<i64>) {
-        let Some(p) = self.private_of_host(host) else { return };
-        self.private.borrow_mut().retain(|q| q.id != p.id);
-        self.note(format!("{host}: its window gone: its row with it"));
-        self.private_left(&p, windows);
+    /// The windows that show it, wait for it or have its card.
+    fn private_front_windows(&self, id: &str) -> Vec<i64> {
+        let mut windows: Vec<i64> = self.read(|s| {
+            let its = s.shown.iter().chain(s.requested.iter()).filter(|(_, i)| i.as_str() == id);
+            its.map(|(w, _)| *w).collect()
+        });
+        windows.extend(self.card_windows(id));
+        windows.sort_unstable();
+        windows.dedup();
+        windows
     }
 
-    /// What `windows` show now that `p` is gone: what they showed before it, else the space's newest page that's open. None:
-    /// the empty page.
+    /// What `windows` show now that `p` is gone: what they showed before it, else the space's newest page that's open; in a
+    /// private window, its own last page. None: the empty page.
     fn private_left(&self, p: &Private, windows: Vec<i64>) {
+        // (Its card in a window another one took it from.)
+        let waits = self.elsewhere_windows(&p.id);
+        self.forget_elsewhere(None, Some(&p.id));
+        let last_of = |w: i64| {
+            let its = |q: &&Private| q.window == Some(w);
+            let before = self
+                .private
+                .borrow()
+                .iter()
+                .filter(its)
+                .find(|q| p.before.as_ref() == Some(&q.id))
+                .map(|q| q.id.clone());
+            before.or_else(|| self.private.borrow().iter().rev().find(its).map(|q| q.id.clone()))
+        };
+        for w in waits.into_iter().filter(|w| p.window == Some(*w) && !windows.contains(w)) {
+            if let Some(next) = last_of(w).filter(|_| self.requested_in(w).is_none() && self.quit_at.get().is_none()) {
+                self.show_elsewhere(&next, w, None);
+            }
+        }
         for w in windows {
             self.clear_cards(w);
             if self.requested_in(w).is_some_and(|r| r == p.id) {
@@ -461,6 +712,14 @@ impl Core {
                 self.edit(super::Field::Shown, |s| s.shown.remove(&w));
             }
             if self.ports.window(Some(w)).is_none() || self.requested_in(w).is_some() || self.quit_at.get().is_some() {
+                continue;
+            }
+            if p.window.is_some() {
+                match last_of(w) {
+                    Some(next) if self.hosting().is_none_or(|h| h == w) => self.private_pick(w, &next),
+                    Some(next) => self.show_elsewhere(&next, w, None),
+                    None => {}
+                }
                 continue;
             }
             let here = self.space_of_window(w);
@@ -514,9 +773,10 @@ impl Core {
                 return None;
             }
         }
-        let w = self.key_window()?;
-        let mut p = self.private_new(browser.to_string(), self.space_of_window(w), false);
-        p.opened = true;
+        // (In a normal window, brought in front for it. None open: left where it is, and looked at again.)
+        let w = self.normal_window(self.key_window())?;
+        let mut p = self.private_new(browser.to_string(), false);
+        (p.space, p.opened) = (self.space_of_window(w), true);
         let (id, host) = (p.id.clone(), p.host().id());
         self.private.borrow_mut().push(p);
         self.note(format!("{host}: a window nobody asked Margin for: its row"));
@@ -528,6 +788,7 @@ impl Core {
             for _ in 0..40 {
                 c.sleep(0.05).await;
                 if c.ports.is_hosted(&waits) {
+                    c.before_private(w);
                     return c.private_pick(w, &id);
                 }
             }
@@ -536,24 +797,26 @@ impl Core {
         Some(host)
     }
 
-    /// The page's list, spliced into its state (`"private":[…]`; empty: nothing said, the state as ever): each one's id, name,
-    /// browser, icon and space, whether it's in front in `window`, whether Margin knows it's private. Never what's in it.
+    /// The page's list, spliced into its state (`"private":[…]`; empty: nothing said, the state as ever): each one's row
+    /// ([`Private::row`]), whether it's in front in `window`. A private window's are its own; any other's, the ones nobody asked
+    /// for: never a private window's, not that there are any.
     pub(crate) fn private_text(&self, window: Option<i64>) -> Option<String> {
-        if self.private.borrow().is_empty() {
+        let of = window.filter(|w| self.is_private_window(*w));
+        let its: Vec<Private> = self.private.borrow().iter().filter(|p| p.window == of).cloned().collect();
+        if its.is_empty() {
             return None;
         }
         let front =
             window.or_else(|| self.hosting()).or_else(|| self.ports.window(None)).and_then(|w| self.private_front(w));
-        let rows: Vec<Value> = self.private.borrow()
-            .iter()
-            .map(|p| {
-                json!({
-                    "id": p.id, "name": p.name(), "browser": browsers::name(&p.browser), "app": browsers::mac_bundle(&p.browser),
-                    "spaceId": p.space, "active": front.as_deref() == Some(p.id.as_str()), "private": p.asked,
-                })
-            })
-            .collect();
+        let rows: Vec<Value> =
+            its.iter().map(|p| p.row(front.as_deref() == Some(p.id.as_str()), self.private_opening(p))).collect();
         Some(format!("\"private\":{}", Value::Array(rows)))
+    }
+
+    /// `p` has no window yet, in its private Margin window: whether one's waited for still (its card says why there's none).
+    pub(super) fn private_opening(&self, p: &Private) -> Option<bool> {
+        let there = p.window.is_none() || p.bare || self.ports.is_hosted(&p.host().id());
+        (!there).then(|| self.card_windows(&p.id).is_empty())
     }
 
     /// The engine's word of a place (`{ x, y, width, height }`).

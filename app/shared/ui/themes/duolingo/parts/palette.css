@@ -51,6 +51,9 @@
 .duolingo .palette .row-x:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
 .duolingo .palette .cmd-icon { flex: none; display: grid; place-items: center; width: 24px; height: 24px; }
 .duolingo .palette .cmd-icon img { width: 24px; height: 24px; }
+/* (The commands' pictures are drawn black: white in the dark, as the words beside them.) */
+@media (prefers-color-scheme: dark) { .duolingo:not([m-appearance=light]) .palette .cmd-icon img { filter: invert(1); } }
+.duolingo[m-appearance=dark] .palette .cmd-icon img { filter: invert(1); }
 .duolingo .palette .cmd-title { flex: 0 1 auto; display: flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; white-space: nowrap; }
 .duolingo .palette .cmd-words { flex: none; }
 .duolingo .palette .cmd-chip { flex: 0 1 auto; display: flex; align-items: center; gap: 6px; box-sizing: border-box; min-width: 0; height: 28px; padding: 0 9px 0 7px; border: 2px solid var(--swan); border-radius: 9px; background: var(--snow); color: var(--k-fg); font-size: 15px; }

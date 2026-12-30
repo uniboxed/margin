@@ -357,9 +357,9 @@ extension Shell {
         // (A download is a page's of Margin's while Margin or an app it hosts is in front: Downloads.swift.)
         windows.downloads.inFront = { [weak self] in
             guard let self, let front = apps.frontPid else { return false }
-            if host?.privateShown == true { return false } // (what comes while a private window is in front is never listed)
             return front == ProcessInfo.processInfo.processIdentifier || host?.pids.contains(front) == true
         }
+        windows.downloads.privateOpen = { [weak self] in self?.host?.privateLately == true }
         if !o.harness { windows.downloads.start() }
         // (Picture in picture's buttons: the core's, as a window's page's `pip.*` are: margin-core session/pip.rs.)
         windows.pip.perform = { [weak self] name, arg in _ = self?.hosted?.uiRequest(name, arg) }
@@ -524,12 +524,12 @@ extension Shell {
     }
 
     // Open in ⟨space⟩ (its bar's button, ⌘O, ⌘↩ in its page) puts the page in Margin's window. With Margin hidden, or its last
-    // window closed, that comes first, as for a link (`opens`).
+    // normal window closed, that comes first, as for a link (`opens`).
     func windowForQuick() {
-        guard let windows = marginWindows, windows.hidden || NSApp.isHidden || windows.controllers.allSatisfy(\.closeHeld) else { return }
+        guard let windows = marginWindows, windows.hidden || NSApp.isHidden || windows.lastNormal == nil else { return }
         let hidden = NSApp.isHidden
         if hidden { NSApp.unhide(nil) }
-        showMarginWindow()
+        showMarginWindow(normal: true)
         if hidden { host?.givesFront(to: getpid()) } // (macOS refuses Margin's own asking while Safari is the active app)
     }
 
@@ -576,11 +576,12 @@ extension Shell {
         _ = windows.entersAfterAll(setUp: true)
     }
 
-    func showMarginWindow() {
+    // `normal`: for what goes into no private window (a link, a quick window's page).
+    func showMarginWindow(normal: Bool = false) {
         asksDesktop()
         let windows = makeMarginWindows()
         tellMenuKeys()
         windows.installMenu()
-        windows.reopen()
+        windows.reopen(normal: normal)
     }
 }

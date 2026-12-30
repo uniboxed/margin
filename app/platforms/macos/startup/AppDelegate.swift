@@ -334,7 +334,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if browserLaunch != nil { startShell() }
     }
     private func opens(_ web: [URL]) {
-        shell.opens(web.map(\.absoluteString)) { [weak self] in self?.showMarginWindow() }
+        shell.opens(web.map(\.absoluteString)) { [weak self] in self?.showMarginWindow(normal: true) }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -367,8 +367,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if had { windows.perform(action) } else { windows.controllers.last?.opensPalette = true }
     }
 
-    // Opening Margin shows its own window.
-    private func showMarginWindow() {
+    // Opening Margin shows its own window. (`normal`: a link's, never a private one.)
+    private func showMarginWindow(normal: Bool = false) {
         shown = true
         guard others.isEmpty else { windowWaits = true; return }
         // (Each only where it changes something: `unhide` puts every window of Margin's in front whether it was hidden or not.)
@@ -376,7 +376,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if NSApp.isHidden { NSApp.unhide(nil) }
         // (No activation of its own after it: Margin is the active app by then, or its page's app is again. One more took the
         // keys from that app, and the page came back a tenth of a second late.)
-        shell.showMarginWindow()
+        shell.showMarginWindow(normal: normal)
         if shell.startQuietly || !HostDestination.hostsAppsHere { NSApp.activate() }
     }
 

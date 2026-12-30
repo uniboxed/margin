@@ -90,3 +90,6 @@
 .arcadia.ubuntu[data-side="right"] .resizer::after { right: auto; left: 4px; }
 .arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar:not(:hover) .resizer::after { opacity: 0; }
 .arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
+/* (A private window has no favorites and one space: no dock, no dots.) */
+.ubuntu[m-private-window] { --u-dock: 0px; }
+.ubuntu[m-private-window] .pager { display: none; }

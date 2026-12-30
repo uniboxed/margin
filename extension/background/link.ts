@@ -77,6 +77,7 @@ import { APP_LINK_KEY } from '../shared/app-link.ts';
 import { navigationFor } from '../shared/shortcuts.ts';
 import { appKeyBindings } from '../shared/app-keys.ts';
 import { switchLog } from './switch-log.ts';
+import type { PrivateGate } from './private-gate.ts';
 
 const APP = 'com.unibox.margin';
 const VERSION = 2;
@@ -180,6 +181,9 @@ export const APP_REQUESTS = new Set([
   'hostQuickWindow', 'hostFocusQuick', 'hostPromoteQuick', 'hostQuickClose',
   // A private window of this profile's browser (background/private.ts, margin-core session/private.rs): made, and forgotten.
   'hostPrivateWindow',
+  // Margin's own private pages (background/private-pages.ts, margin-core session/private_window.rs): one opened, acted on, the
+  // ones that stay, and whether the person lets this copy into private windows.
+  'privatePage', 'privateAct', 'privatePages', 'privateAccess',
   // The mini player's buttons for an item's page (M2.4, background/hosted.ts media).
   'hostMedia',
   // Picture in picture for an item's page (docs/PICTURE-IN-PICTURE.md, background/hosted.ts pip).
@@ -264,6 +268,9 @@ const webSha256 = async (bytes: Uint8Array) => [...new Uint8Array(await crypto.s
 
 // A message as it came (JSON from Margin.app, or a page's): an object whose fields each use checks.
 export type Said = Record<string, any>;
+// What the link asks of private-gate.ts: whether this copy is let into private windows, which windows are, what may be pushed.
+type Gate = Pick<PrivateGate, 'access' | 'ready' | 'isPrivateWindow' | 'mayPush'>;
+const NO_GATE: Gate = { access: () => false, ready: () => Promise.resolve(), isPrivateWindow: () => false, mayPush: () => true };
 // Where Margin.app listens, as it said (its port), and the link's secret and key.
 type KeptLink = { port: number, token: string, key: string, pid?: number, browser?: string };
 
@@ -285,10 +292,12 @@ export function createLink({
   // A monotonic clock (ms) for how long the app's been quiet and whether a check ran late.
   now = () => performance.now(),
   timing = {},
+  gate = NO_GATE,
 }: {
   api: MarginBrowserApi,
   isOwner: () => boolean,
   copy: () => { origin: string, since: number },
+  gate?: Gate,
   instanceId?: string | null,
   WebSocket?: any,
   enabled?: () => boolean,
@@ -964,9 +973,10 @@ export function createLink({
     void Promise.resolve(session()?.set({ [SESSION_KEY]: { port: at, token, key, ...(browserPid ? { pid: browserPid } : {}), ...(browserSaid ? { browser: browserSaid } : {}) } })).catch(() => {});
     setLast('linked', `on port ${at}`);
     const { origin, since } = copy();
+    const letIn = gate.access(); // (not known: not said, and the app asks)
     // The socket guard's sightings, said once to the app and then forgotten: sockets work here.
     const offBefore = hung ? `the socket guard found an unfinished socket in ${hung.count} Safari session${hung.count === 1 ? '' : 's'}, last at ${new Date(hung.at).toISOString()}` : null;
-    send({ k: 'hello', v: VERSION, epoch, profile, browser: browserSaid ?? browserName(), ...(browserPid ? { pid: browserPid } : {}), owner: isOwner(), ext: version(), ...(folderBuild() ? { build: folderBuild() } : {}), instanceId, origin, since, ...(offBefore ? { socketsOff: offBefore } : {}) });
+    send({ k: 'hello', v: VERSION, epoch, profile, browser: browserSaid ?? browserName(), ...(browserPid ? { pid: browserPid } : {}), owner: isOwner(), ext: version(), ...(folderBuild() ? { build: folderBuild() } : {}), instanceId, origin, since, ...(letIn == null ? {} : { privateAccess: letIn }), ...(offBefore ? { socketsOff: offBefore } : {}) });
     if (hung) {
       hung = null;
       void Promise.resolve(local().remove(HUNG_KEY)).catch(() => {});
@@ -1240,6 +1250,7 @@ export function createLink({
   // epoch's only.
   function drawn(m: Said) {
     if (m.epoch !== epoch || !Number.isInteger(m.windowId) || typeof m.on !== 'boolean') return;
+    if (gate.isPrivateWindow(m.windowId)) return; // (never kept, not even its number: pages read what's kept)
     const previous = pageState.drawn[m.windowId];
     if (previous === m.on) return;
     pageState = { ...pageState, drawn: { ...pageState.drawn, [m.windowId]: m.on } };
@@ -1311,9 +1322,10 @@ export function createLink({
   }
   // Each window's place, state and focus. Not its tab in front: the app never read it, and asking Safari for it (and
   // for the list on every tab switch, to keep it current) was in the next switch's way (docs/PROTOCOL.md "windows").
+  // Never a private window, whoever opened it (background/private-gate.ts).
   async function windowList() {
     const wins = await Promise.resolve(api.windows?.getAll?.()).catch((): BrowserWindow[] | null => null);
-    return (wins ?? ([] as BrowserWindow[])).filter((w) => w?.id != null).map((w) => known({
+    return (wins ?? ([] as BrowserWindow[])).filter((w) => w?.id != null && w.incognito !== true).map((w) => known({
       windowId: w.id, left: w.left ?? 0, top: w.top ?? 0, width: w.width ?? 0, height: w.height ?? 0,
       state: w.state ?? 'normal', focused: !!w.focused,
       ...(focusedAt.has(w.id) ? { focusedAt: focusedAt.get(w.id) } : {}),
@@ -1459,7 +1471,7 @@ export function createLink({
     settingsNow = options.settings ?? null;
     if (on || !enabled() || !isOwner()) return;
     on = true;
-    const [, before] = await Promise.all([readMeta(), readPageState()]);
+    const [, before] = await Promise.all([readMeta(), readPageState(), gate.ready()]); // (its hello says whether it's let into private windows)
     if (!on || !isOwner()) return;
     ensurePort();
     // A preceding background may still be writing its final session record.
@@ -1549,9 +1561,13 @@ export function createLink({
       }
       if (pending) flushSoon();
     },
-    // Something for one window's UI (no windowId: every window's).
+    // Something for one window's UI (no windowId: every window's). Never of a private window or its tab.
     push(windowId: number | null | undefined, msg: Record<string, any>) {
-      return !!ws && send({ k: 'push', epoch, windowId: windowId ?? null, msg });
+      return !!ws && gate.mayPush(windowId, msg) && send({ k: 'push', epoch, windowId: windowId ?? null, msg });
+    },
+    // What private-pages.ts alone says, of the private pages Margin opened itself.
+    pushPrivate(windowId: number | null, msg: Record<string, any>) {
+      return !!ws && send({ k: 'push', epoch, windowId, msg });
     },
     // An extension event heard (tabs.onUpdated, a page's runtime message: background.ts; the windows and tabs events
     // below call it too): the link's waits past their time run now (§2 rule 5), as Safari's events come on time while a
@@ -1603,10 +1619,10 @@ export function createLink({
     // What the app said of each window this epoch: whether it draws it.
     view: () => ({ epoch: pageState.epoch, drawn: { ...pageState.drawn } }),
     // Whether the app said it draws over the window (true, false), or hasn't said (undefined).
-    drawn: (windowId: number | null | undefined) => (windowId == null ? undefined : pageState.drawn?.[windowId]),
+    drawn: (windowId: number | null | undefined) => (windowId == null ? undefined : gate.isPrivateWindow(windowId) ? false : pageState.drawn?.[windowId]),
     // Whether the app draws Margin around the window: linked or reconnecting, and not said
-    // otherwise for it (shared/app-link.ts drawsWindow).
-    drawsWindow: (windowId: number | null | undefined) => pageState.state !== 'off' && (windowId == null || pageState.drawn?.[windowId] !== false),
+    // otherwise for it (shared/app-link.ts drawsWindow). Never a private one: nothing of Margin's is in its pages.
+    drawsWindow: (windowId: number | null | undefined) => pageState.state !== 'off' && !gate.isPrivateWindow(windowId) && (windowId == null || pageState.drawn?.[windowId] !== false),
     // Whether the app hosts this copy's windows (`hosts`: above), and its word that it does (a hosted request of its).
     hosts: () => pageState.state !== 'off' && pageState.hosts === true,
     hosting() {

@@ -16,6 +16,7 @@
 // seconds (the request failed: back to what the state says).
 import { stepsFor } from './browsers/steps.ts';
 import { markCopied } from './copied-mark.ts';
+import { ACCESS_NOTICE, isPrivateWindow, KEEPS_NOTHING, privateMay } from './private-window.ts';
 import { colorIsPaint, newSpaceTheme, spaceDark, spaceScheme, spaceThemeId, spaceThemesOn, themeChoices, themeColor } from './space-theme.ts';
 import { chosenOf } from './theme-options.ts';
 import { wearing, wornId, type Worn } from './theme-names.ts';
@@ -522,9 +523,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     container.addEventListener('transitionend', faded);
     offs.push(() => container.removeEventListener('transitionend', faded));
   }
+  // A private window (private-window.ts): its theme drawn dark, whatever the Mac is, and without what it doesn't do.
+  const privately = isPrivateWindow(host.getState());
+  let toPrivate = false;
   const viewOptions: ViewOptions = {
     controlHints: !!host.appWindow,
-    sheets: [theme.sheet, theme.settingsSheet].filter(Boolean),
+    ...(privately ? { may: privateMay, scheme: 'dark' as const } : {}),
+    sheets: [privately ? theme.inScheme('dark') : theme.sheet, theme.settingsSheet].filter(Boolean),
     onAction: (name, arg, info) => { themeClick(name, arg, info); },
     onWindowRows: () => behaviors.selection?.paint(),
     onInput: (name, value) => { for (const b of list) b.onInput?.(name, value); },
@@ -681,10 +686,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (appearance) {
         if (!root.hasAttribute('m-background')) root.setAttribute('m-background', '');
         if (root.getAttribute('m-appearance') !== appearance) root.setAttribute('m-appearance', appearance);
-      } else if (root.hasAttribute('m-background') || root.hasAttribute('m-appearance')) {
+      } else {
         root.removeAttribute('m-background');
-        root.removeAttribute('m-appearance');
+        // (A private window's theme is dark whatever the Mac is.)
+        if (privately) root.setAttribute('m-appearance', 'dark'); else root.removeAttribute('m-appearance');
       }
+      root.toggleAttribute('m-private-window', privately);
     }
     if (space && !next?.otherTheme(space.id)) drawnIn = appearance ?? (darkIn(space.id) ? 'dark' : 'light');
     if (appearance && !was) background.place(view.measurePageOuter());
@@ -1401,6 +1408,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   function render() {
     if (destroyed) return vm;
     const raw = host.getState();
+    // (Known to be private only now: drawn again as one.)
+    if (!privately && !toPrivate && isPrivateWindow(raw)) { toPrivate = true; host.redrawTheme?.(); }
     applyThemeSettings(raw);
     const state = viewState(raw);
     const prev = vm;
@@ -1457,6 +1466,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     view.rootElement()?.toggleAttribute('m-bar-open', !!vm.palette.open);
     // The loader and page covers measure the content below this render's toolbar.
     followToolbar(vm);
+    followPrivateNote();
     followPage();
     followBackground();
     followWait(waits && !view.holdLauncher ? pageSpace : null);
@@ -1926,11 +1936,83 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     }
     placeLoader();
   }
+  // A private window's New Tab page says once what's kept of it (private-window.ts): `<m-private-note>`, Margin's own over
+  // the page's place, its words at the foot in the theme's colours, the same in every theme (BASE_CSS). The command bar is
+  // open as such a window comes: with an empty list drawn (Windows' menus, a Find window) they're what the list says till
+  // something is typed, over a bar at the foot they stand on it, and under one they aren't half seen.
+  let privateNote: HTMLElement | null = null;
+  function followPrivateNote() {
+    const root = privately && vm?.launcher ? view.rootElement() : null;
+    if (!root) { privateNote?.remove(); return; }
+    if (!privateNote) {
+      privateNote = doc.createElement('m-private-note');
+      const words = doc.createElement('p');
+      // (Too narrow for all of it: a line a sentence.)
+      for (const said of KEEPS_NOTHING.split(/(?<=\.) /)) {
+        const part = doc.createElement('span');
+        part.textContent = said;
+        words.append(...(words.firstChild ? [' '] : []), part);
+      }
+      privateNote.append(words);
+      // (The bar slides or grows in: where its list is once it's there.)
+      const settled = (e: Event) => { if (privateNote?.isConnected && (e.target as Element).querySelector?.('[role="listbox"]')) placeLoader(); };
+      for (const type of ['animationend', 'transitionend']) {
+        container.addEventListener(type, settled);
+        offs.push(() => container.removeEventListener(type, settled));
+      }
+    }
+    if (privateNote.parentNode !== root) root.appendChild(privateNote);
+    placeLoader();
+  }
+  const NOTE_ROOM = [240, 72]; // px: an empty list this large says the words
+  /** Where the open command bar has its answers while it has none: its list, or what's free under its field. */
+  function emptyList(list: HTMLElement, bar: HTMLElement) {
+    const own = list.getBoundingClientRect(), all = bar.getBoundingClientRect();
+    const parts = [...bar.children], field = parts.find((el) => el.querySelector('input,textarea'))?.getBoundingClientRect();
+    const under = field ? parts.map((el) => el.getBoundingClientRect()).filter((r) => r.height && r.top >= field.bottom - 1) : [];
+    const free = field && { left: all.left, top: field.bottom, width: all.width, height: Math.min(all.bottom, ...under.map((r) => r.top)) - field.bottom };
+    return [own, free].find((r) => !!r && r.width >= NOTE_ROOM[0] && r.height >= NOTE_ROOM[1]);
+  }
+  function placeNote(note: HTMLElement, g: NonNullable<ReturnType<typeof view.measure>>) {
+    const root = view.rootElement()!, words = note.firstElementChild as HTMLElement;
+    const list = vm?.palette.open ? root.querySelector<HTMLElement>('[role="listbox"]') : null;
+    const dialog = list?.closest<HTMLElement>('[role="dialog"]') ?? list, still = !vm?.palette.rows.length;
+    const at = list && still ? emptyList(list, dialog!) : null;
+    note.toggleAttribute('m-in-bar', !!at);
+    words.style.color = at ? win.getComputedStyle(list!).color : '';
+    note.style.visibility = note.style.paddingBottom = words.style.width = '';
+    if (at) {
+      const c = root.getBoundingClientRect();
+      Object.assign(note.style, { left: `${at.left - c.left}px`, top: `${at.top - c.top}px`, width: `${at.width}px`, height: `${at.height}px` });
+    } else place(note, g);
+    // (On two lines the plate is as wide as the longer one.)
+    const lines = [...words.children].map((el) => el.getBoundingClientRect());
+    if (lines[1].top >= lines[0].bottom - 1) {
+      const cs = win.getComputedStyle(words);
+      words.style.width = `${Math.ceil(Math.max(...lines.map((r) => r.width)) + (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0))}px`;
+    }
+    if (at || !list) return;
+    const bar = dialog!.getBoundingClientRect(), page = note.getBoundingClientRect();
+    // (What else is where the words are: the bar, or one of its panels. Its veil, over the page or the window, is behind it.)
+    const covered = () => {
+      const r = words.getBoundingClientRect(), y = (r.top + r.bottom) / 2;
+      return [r.left, (r.left + r.right) / 2, r.right].some((x) => {
+        const el = (container as unknown as DocumentOrShadowRoot).elementFromPoint?.(x, y), its = el?.getBoundingClientRect();
+        if (!el || !its || el.contains(note) || el.closest('m-launcher,m-page')) return false;
+        return dialog!.contains(el) || its.width < page.width || its.height < page.height;
+      });
+    };
+    if (!covered()) return;
+    if (still) note.style.paddingBottom = `${Math.max(0, page.bottom - bar.top) + 16}px`;
+    if (!still || bar.top - page.top < 2 * NOTE_ROOM[1] || covered()) note.style.visibility = 'hidden';
+  }
   // Margin's default loader over the page's place: `<m-page>`'s content box and its corners, as the view measures them.
   function placeLoader() {
     const els = [defaultLoader, picture, slowNote, restoreNote, quiet].filter((el): el is HTMLElement => !!el?.isConnected);
-    const g = els.length ? view.measure() : null;
+    const note = privateNote?.isConnected ? privateNote : null;
+    const g = els.length || note ? view.measure() : null;
     if (g) for (const el of els) place(el, g);
+    if (g && note) placeNote(note, g);
     if (restoreNote?.isConnected) stackRestore(restoreNote);
     const root = quiet?.isConnected ? (view.rootElement() as HTMLElement | null) : null;
     if (root) paintQuiet(root);
@@ -1996,6 +2078,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       drawn = vm;
       view.update(vm);
       behaviors.palette.afterRender(vm);
+      if (privately) followPrivateNote();
       next?.follow();
     }
     return vm;
@@ -2149,6 +2232,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // True or false (ran, or not), a request's answer to come (tab.move), or a behavior's own.
   function dispatch(name: string, arg: any, origin: 'theme' | 'behavior' | 'menu' = 'theme', info: any = null): unknown {
     if (destroyed) return false;
+    if (privately && !privateMay(name, arg)) return refuse(name, arg, `${name}: not in a private window`);
+    // (Close Tab with the browser's own whole private window in front: that one, as its command does.)
+    const whole = privately && name === 'tab.close' && !arg && !vm?.tab ? vm?.space.privates.find((p) => p.active) : null;
+    if (whole) [name, arg] = ['private.close', whole.id];
     behaviors.tabKeys?.acted();
     // (A preview's card up: the address is its page's, and so is what goes with it, the key that copies it too.)
     if ((origin === 'theme' || (origin === 'behavior' && name === 'tab.copyUrl')) && vm?.address.preview && (arg == null || arg === '')) name = IN_CARD[name] ?? name;
@@ -2220,7 +2307,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // state agrees asks for the other way, not the same again).
     // (A palette row taken with a modifier held, its ⏎'s or its click's: in a split, behind, in the preview card, Arc's:
     // extension/shared/palette-ways.ts. A split of a page needs a page in front to split with, else it opens as ⏎ does.)
-    let way: PaletteWay = name === 'palette.run' ? paletteWay(info?.event ?? null, host.platform?.os, ui.palette.inPlace != null) : 'plain';
+    let way: PaletteWay = name === 'palette.run' && !privately ? paletteWay(info?.event ?? null, host.platform?.os, ui.palette.inPlace != null) : 'plain';
     if (way === 'private' && !host.platform?.features?.privateWindows) return false;
     const row = name === 'palette.run' || name === 'palette.forget' ? items.find((i) => i.id === arg) : null;
     // (The bar opened for a split's new pane: ⏎ and a click take it there.)
@@ -2255,7 +2342,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     }
     if (name === 'palette.run') {
       // The core learns ordinary picks only. Neither a private page nor the command to open a private window leaves a pick.
-      if (way !== 'private' && row?.id !== 'cmd:private-window' && row?.key && ui.palette.query?.trim()) host.picked?.(ui.palette.query, row.key);
+      if (!privately && way !== 'private' && row?.id !== 'cmd:private-window' && row?.key && ui.palette.query?.trim()) host.picked?.(ui.palette.query, row.key);
       const wasNewTab = ui.palette.newTab, split = !!ui.palette.split;
       const opens = request.kind === 'send' && opensNewTab(request.type, request.payload);
       const shows = request.kind === 'send' && SHOWS_ANOTHER_TAB.has(request.type) && !opens;
@@ -2422,6 +2509,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     return id == null ? vm?.media : vm?.mediaDeck.find(item => item.id === id);
   }
 
+  // The line about Margin in private windows (private-window.ts `accessNotice`): answered, it's gone from this window.
+  function answerAccess(type: 'private.allow' | 'private.notNow') {
+    setUi({ privateAsked: true });
+    void host.send(type, {});
+    return true;
+  }
+
   function local(name: string, arg: any, info: any): unknown {
     switch (name) {
       case 'media.dismiss': {
@@ -2437,12 +2531,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         // (At an address, to edit it: Return goes there in its own tab. An app's or a Margin page's opens another tab.)
         // (A preview card's page over an app or a page of Margin's: the address shown is the card's.)
         const at = arg?.address && (vm?.address.preview || !vm?.localAddress) ? editedAddress(arg.tab) : null;
-        const address = !arg?.newTab && arg?.query == null ? at?.query ?? vm?.localAddress : '';
+        const asked = !arg?.newTab && arg?.query == null, own = asked && !at ? vm?.localAddress : '';
+        // (A private window's New Tab page has no address to edit, and finds none of Margin's: an empty field, as for a new tab.)
+        const address = asked ? at?.query ?? (privately ? '' : vm?.localAddress) : '';
         const query = typeof arg?.query === 'string' ? arg.query : address || '';
         setUi({
           // Blank palettes start on the first row. A typed or prefilled
           // address must still honor results that require an explicit choice.
-          palette: { open: true, query, selected: query ? undefined : 0, newTab: !!arg?.newTab || (!at && !!address), selectAll: !!arg?.selectAll || !!address, inPlace: at?.tabId ?? null, by: arg?.address ? 'address' : info?.element ? view.actionOf(info.element)?.name : arg?.newTab ? 'tab.new' : 'palette.open', ...(arg?.split && splitsWithFront() ? { split: true } : {}) },
+          palette: { open: true, query, selected: query ? undefined : 0, newTab: !!arg?.newTab || !!own, selectAll: !!arg?.selectAll || !!address, inPlace: at?.tabId ?? null, by: arg?.address ? 'address' : info?.element ? view.actionOf(info.element)?.name : arg?.newTab ? 'tab.new' : 'palette.open', ...(arg?.split && splitsWithFront() ? { split: true } : {}) },
           menu: null, newTabPending: false,
         });
         return true;
@@ -2657,6 +2753,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         const which = name === 'notice.run' ? 'notice' : 'prompt';
         // (A notice the view model made, the app's switch's, isn't the UI's own: its id is the model's.)
         const id = ui[which]?.id ?? vm?.[which]?.id;
+        if (id === ACCESS_NOTICE) return answerAccess(arg === 'allow' ? 'private.allow' : 'private.notNow');
         setUi({ [which]: null });
         if (which === 'prompt' && id === 'reset-preferences') return arg !== 'reset' || behaviors.settings.reset();
         if (which === 'prompt' && behaviors.addOns.respond(id, arg)) return true;
@@ -2666,6 +2763,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       case 'notice.close': {
         // (Closed with no button: the host hears it, so a question of Margin.app's it asked is answered Not now.)
         const id = ui.notice?.id ?? vm?.notice?.id;
+        if (id === ACCESS_NOTICE) return answerAccess('private.notNow');
         setUi({ notice: null });
         if (id != null) host.perform?.('notice', { id, closed: true });
         return true;

@@ -7,18 +7,22 @@
 // normal window in a private one's place would keep what the person meant to be forgotten.
 type Create = (props: Record<string, unknown>) => Promise<unknown>;
 
-export type PrivateAnswer = { made: true } | { why: 'off' | 'address' | 'failed' };
+export type PrivateAnswer = { made: true } | { why: 'notAllowed' | 'off' | 'address' | 'failed' };
 
 const URL_MAX = 8 * 1024;
 const WEB = /^https?:\/\//i;
+/** An address a private window is opened at: a web page's, and nothing longer than a browser takes. */
+export const webAddress = (url: unknown): url is string => typeof url === 'string' && url.length <= URL_MAX && WEB.test(url);
 
-const placeOf = (m: Record<string, unknown>) => {
+export const placeOf = (m: Record<string, unknown>) => {
   const n = [m.left, m.top, m.width, m.height].map((v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : NaN));
   return n.every(Number.isFinite) && n[2] > 0 && n[3] > 0 ? { left: n[0], top: n[1], width: n[2], height: n[3] } : null;
 };
 /** The browser's error as a word of ours (its own may hold the address: never said on). */
-export function privateRefusal(e: unknown): 'off' | 'address' | 'place' | 'failed' {
+export function privateRefusal(e: unknown): 'notAllowed' | 'off' | 'address' | 'place' | 'failed' {
   const said = String((e as { message?: unknown } | null)?.message ?? e ?? '');
+  // (Firefox's, which makes no window then: "Extension does not have permission for incognito mode".)
+  if (/not have permission for (incognito|private)/i.test(said)) return 'notAllowed';
   if (/invalid value for bounds/i.test(said)) return 'place';
   if (/cannot open url|url .*incognito|invalid url/i.test(said)) return 'address';
   if (/disabled|not (allowed|available)|forced/i.test(said)) return 'off';
@@ -28,7 +32,7 @@ export function privateRefusal(e: unknown): 'off' | 'address' | 'place' | 'faile
 /** `hostPrivateWindow { url?, left, top, width, height }`: made there, focused; `why`: none was. */
 export async function openPrivateWindow(message: Record<string, unknown>, create: Create): Promise<PrivateAnswer> {
   const url = message?.url;
-  if (url != null && (typeof url !== 'string' || url.length > URL_MAX || !WEB.test(url))) return { why: 'address' };
+  if (url != null && !webAddress(url)) return { why: 'address' };
   const props = { incognito: true, type: 'normal', focused: true, ...(url ? { url } : {}) };
   const place = placeOf(message ?? {});
   const answer = (window: unknown): PrivateAnswer =>

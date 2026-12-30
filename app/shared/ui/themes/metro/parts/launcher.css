@@ -60,3 +60,8 @@
   .metro .launcher .tile { transition: transform 240ms var(--metro-out); }
   .metro .launcher .tile:active { transform: perspective(500px) rotateX(-8deg) rotateY(6deg) scale(.97); transition-duration: 60ms; }
 }
+/* A private window's one line (Margin's own: ui/render.ts m-private-note): at the left, where the page's title and the search's begin. */
+.metro > m-private-note { justify-content: flex-start; padding: 0 0 28px; }
+.metro > m-private-note > p { margin: 0 clamp(18px, 6%, 64px); padding: 6px 0; font-weight: 300; text-align: left; }
+.metro > m-private-note[m-in-bar] { align-items: flex-start; padding: 28px 0; }
+.metro > m-private-note[m-in-bar] > p { margin: 0 clamp(16px, 6%, 56px); padding: 0; }

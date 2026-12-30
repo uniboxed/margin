@@ -112,7 +112,7 @@ impl Core {
             .and_then(|r| r["spaceId"].as_str())
             .or(here)
             .map(str::to_owned)
-            .or_else(|| self.ports.window(window).and_then(|w| self.space_of_window(w)))?;
+            .or_else(|| self.normal_window(window).and_then(|w| self.space_of_window(w)))?;
         let own = self.library.item("spaces", &space)?;
         let target = rule.map(|r| &r["target"]).unwrap_or(&own);
         Some(json!({
@@ -139,7 +139,7 @@ impl Core {
         };
         // (The space its rules choose, else the front window's, and that space's profile: the card's and the quick
         // window's, as an item there would have.)
-        let w = self.ports.window(window);
+        let w = self.normal_window(window);
         let route = self.route_for_link(&url);
         let ruled = route.ok.then(|| json::string(route.result.get("spaceId")).map(str::to_string)).flatten();
         // (A card: over the item Margin's hosting window shows, never the launcher, another card or Quick Tab's field.)
@@ -178,7 +178,7 @@ impl Core {
                     return ("quick", Some(placed), Some(id));
                 }
                 self.open_link(&url, window);
-                (if self.ports.window(window).is_some() { "item" } else { "kept" }, None, None)
+                (if self.normal_window(window).is_some() { "item" } else { "kept" }, None, None)
             }
             LinkWay::Item => {
                 self.open_link(&url, window);
@@ -187,12 +187,14 @@ impl Core {
         }
     }
 
-    /// A link another app handed over, opened in a Margin window (None: the front one).
+    /// A link another app handed over, opened in a Margin window (None: the front one; a private one: normal_window).
     pub(crate) fn open_link(&self, raw: &str, window: Option<i64>) {
         let Some(url) = link_address(raw) else {
             return self.note(format!("link: refused (not an http(s) address, {} characters)", raw.chars().count()));
         };
-        let Some(w) = self.ports.window(window) else { return self.keep_link(url) };
+        // (Never in a private window: the normal one used last, in front for it; none open, as with no window at all.)
+        let Some(w) = self.normal_window(window) else { return self.keep_link(url) };
+        self.before_private(w);
         let here = self.space_of_window(w);
         let route = self.route_for_link(&url);
         let rule = route.ok.then_some(&route.result).and_then(Value::as_object).and_then(|r| {
@@ -290,7 +292,7 @@ impl Core {
         if !should_ask_default_browser(is_default, asked, self.browser_asked.get()) {
             return;
         }
-        let Some(w) = self.ports.window(window) else { return };
+        let Some(w) = self.normal_window(window) else { return };
         self.browser_asked.set(true);
         self.note("link: asked whether Margin should open links from other apps (the default browser)".into());
         self.ports.push(w, &json!({ "type": "hostNote", "kind": "default-browser" }).to_string());

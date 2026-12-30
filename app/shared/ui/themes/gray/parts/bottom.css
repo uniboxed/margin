@@ -69,3 +69,6 @@
 .arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar.asking { --room: clamp(0px, (var(--width) - 200px) / 6, 10px); padding-inline: min(var(--pad), var(--room)); gap: min(2px, var(--room) / 3); }
 .arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar.asking > .bar-button { width: calc(20px + var(--room)); min-width: 0; padding: 0; }
 .arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar.asking > .bar-button:is(:active, [aria-expanded="true"]) { padding: 2px 0 0 2px; }
+/* (In a private window the tray is all there is on the taskbar, at its end; out over the page there's nothing on it.) */
+.gray[m-private-window] .bar-tray { margin-left: auto; }
+.arcadia.gray[m-private-window]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { display: none; }

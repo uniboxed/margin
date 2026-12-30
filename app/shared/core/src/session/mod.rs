@@ -57,6 +57,7 @@ mod page_settings;
 pub mod pip;
 mod presses;
 pub mod private;
+pub mod private_window;
 pub mod push;
 pub mod quick;
 pub mod quiet_loader;
@@ -815,10 +816,11 @@ pub enum Input {
     },
     AppMinimumsChanged,
     /// A Margin window made, before its page loads (the first of a run: the item it showed last, the start screen),
-    /// `from` the window it was made from (New Window's: window_space.rs).
+    /// `from` the window it was made from (New Window's: window_space.rs), `private`: a private one (private_window.rs).
     WindowOpened {
         window: i64,
         from: Option<i64>,
+        private: bool,
     },
     /// A Margin window brought in front (its item from another window shown here again).
     WindowFocused {
@@ -850,6 +852,8 @@ pub enum Input {
         /// Its browser, when the shell says it at a link that came up: the copy's set asked for once for the import
         /// (copy_set.rs). None: a link gone, or a shell that doesn't say it.
         browser: Option<String>,
+        /// Whether that copy is let into its browser's private windows, as its hello says it (None: not said).
+        private_access: Option<bool>,
     },
     /// The pages' windows the last Margin left as it ended, taken back by the platform (came_back.rs).
     CameBack(Vec<came_back::Page>),
@@ -980,6 +984,7 @@ impl Input {
             "windowOpened" => Ok(Input::WindowOpened {
                 window: swift_int(o.get("window")).ok_or("no window")?,
                 from: swift_int(o.get("from")),
+                private: json::flag(o.get("private")) == Some(true),
             }),
             "windowFocused" => Ok(Input::WindowFocused { window: swift_int(o.get("window")).ok_or("no window")? }),
             "windowClosing" => Ok(Input::WindowClosing {
@@ -997,6 +1002,7 @@ impl Input {
             "linked" => Ok(Input::Linked {
                 profile: s("profile").ok_or("no profile")?.to_string(),
                 browser: s("browser").map(str::to_string),
+                private_access: json::flag(o.get("privateAccess")),
             }),
             "cameBack" => Ok(Input::CameBack(
                 json::array(o.get("pages")).ok_or("no pages")?.iter().filter_map(came_back::Page::read).collect(),
@@ -1117,6 +1123,16 @@ pub(crate) struct Core {
     /// The browsers' private windows that are items now, and how many were ever made (private.rs): in memory only.
     private: RefCell<Vec<private::Private>>,
     private_made: Cell<u64>,
+    /// Margin's own private windows (private_window.rs), closed ones known as such still; an address asked for before its
+    /// window is there; whether each copy is let into its browser's private windows (browser, copy), as it said; the copies that
+    /// are and get none all the same; whether the line about it was put off. In memory only.
+    private_windows: RefCell<private_window::PrivateWindows>,
+    private_wanted: RefCell<Option<private_window::Wanted>>,
+    private_access: RefCell<std::collections::BTreeMap<(String, String), bool>>,
+    private_whole: RefCell<BTreeSet<String>>,
+    private_not_now: Cell<bool>,
+    /// Margin's windows in the order they were last in use, the one used last at the end.
+    windows_used: RefCell<Vec<i64>>,
     /// The Margin window each host's open or layout under way is for (events.rs `keys_held`), and the window last told
     /// of keys held.
     opening_in: RefCell<std::collections::BTreeMap<String, i64>>,
@@ -1219,6 +1235,12 @@ impl Session {
             quick_made: Cell::new(0),
             private: RefCell::new(Vec::new()),
             private_made: Cell::new(0),
+            private_windows: RefCell::default(),
+            private_wanted: RefCell::default(),
+            private_access: RefCell::default(),
+            private_whole: RefCell::default(),
+            private_not_now: Cell::new(false),
+            windows_used: RefCell::default(),
             opening_in: RefCell::new(std::collections::BTreeMap::new()),
             keys_told: Cell::new(None),
             pane_idle_since: RefCell::new(std::collections::BTreeMap::new()),
@@ -1289,6 +1311,16 @@ impl Session {
         self.0.pinned_or_favorite(item)
     }
 
+    /// A private Margin window (private_window.rs): typed, read by the shell per window, nothing allocated.
+    pub fn is_private_window(&self, window: i64) -> bool {
+        self.0.is_private_window(window)
+    }
+
+    /// Whether a Margin window's page may ask `name` (private_window.rs, its list): true for every normal window.
+    pub fn may(&self, window: i64, name: &str) -> bool {
+        self.0.may(window, name)
+    }
+
     /// A new app's open, awaiting its window, still wanted for `item` in Margin window `window` (the engine's
     /// `wanted`): no other item asked for there since, and the window still there.
     pub fn open_wanted(&self, window: i64, item: &str) -> bool {
@@ -1352,7 +1384,6 @@ impl Session {
     /// spliced in. Nothing of the library is parsed or written again.
     /// `window`: the one that draws it (its own item in front); None: the one hosting.
     pub fn state_text(&self, library: &crate::library::Library, tail: &str, window: Option<i64>) -> String {
-        let plan = self.0.live_plan(window, &mut |item| library.keeps(item));
         let platform = {
             let o = self.0.options.borrow();
             crate::library::commands::Platform {
@@ -1361,7 +1392,14 @@ impl Session {
                 private_windows: o.private_windows,
             }
         };
-        // (The private windows, beside the library's state and never in it: private.rs.)
+        // (A private window's: a text of its own, nothing of the library read for it: private_window.rs.)
+        if let Some(w) = window
+            && let Some(own) = self.0.reading(|c| c.private_state_text(w, tail, platform))
+        {
+            return own;
+        }
+        let plan = self.0.live_plan(window, &mut |item| library.keeps(item));
+        // (The private windows nobody asked for, beside the library's state and never in it: private.rs.)
         let own = self.0.private_text(window);
         let with = own.map(|own| if tail.is_empty() { own } else { format!("{own},{tail}") });
         let tail = with.as_deref().unwrap_or(tail);
@@ -1506,6 +1544,15 @@ impl Core {
         }
     }
 
+    /// A read that asks the shell for something (a port): a call of its that comes back in meanwhile hands nothing out, as in
+    /// any entry's.
+    fn reading<T>(&self, f: impl FnOnce(&Core) -> T) -> T {
+        self.depth.set(self.depth.get() + 1);
+        let read = f(self);
+        self.depth.set(self.depth.get() - 1);
+        read
+    }
+
     fn input(&self, input: Input) -> (Option<Value>, Option<String>) {
         match input {
             Input::Options(v) => {
@@ -1607,17 +1654,28 @@ impl Core {
             }
             Input::RefreshPaneMinimums { window } => self.refresh_pane_minimums(window),
             Input::AppMinimumsChanged => self.app_minimums_changed(),
-            Input::WindowOpened { window, from } => {
+            Input::WindowOpened { window, from, private: true } => self.private_window_opened(window, from),
+            Input::WindowOpened { window, from, private: false } => {
+                self.private_windows.borrow_mut().remove(&window);
+                self.window_used(window);
                 self.window_space_at_open(window, from);
                 self.resume_last(window);
                 // (Links kept until a Margin window is there: links.rs.)
                 self.release_links(window);
             }
-            Input::WindowFocused { window } => self.focused(window),
+            Input::WindowFocused { window } => {
+                self.window_used(window);
+                self.focused(window);
+            }
             Input::WindowClosing { window, then } => return (Some(json!(self.window_closing(window, then))), None),
             Input::WindowClosed { window, quitting } => {
                 self.suggest.borrow_mut().forget(window);
-                self.window_space_at_close(window, quitting);
+                self.window_not_used(window);
+                if self.is_private_window(window) {
+                    self.private_window_closed(window, quitting);
+                } else {
+                    self.window_space_at_close(window, quitting);
+                }
                 self.window_closed(window);
                 self.pip_window_closed(window);
             }
@@ -1627,12 +1685,15 @@ impl Core {
             Input::LastItem { window } => {
                 let last = self
                     .last_item_of(window)
+                    .filter(|_| !self.is_private_window(window))
                     .map(|(item, target, name)| json!({ "item": item, "name": name, "target": target.json() }));
                 return (Some(last.unwrap_or(Value::Null)), None);
             }
-            Input::Linked { profile, browser } => {
+            Input::Linked { profile, browser, private_access } => {
                 self.exec.notify();
+                self.private_unlinked(&profile);
                 if let Some(browser) = browser {
+                    self.private_linked(&browser, &profile, private_access);
                     self.page_settings_to(&profile);
                     self.copy_linked(&browser, &profile);
                     // (Its windows found again: Safari's ids for them are new if its background started again,

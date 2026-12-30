@@ -5,6 +5,8 @@
 .one-ui .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: none; }
 /* (The whole window is dimmed, the list too, though a click there is still the list's.) */
 .one-ui .palette-layer .backdrop::before { content: ""; position: absolute; inset: 0 0 0 calc(-1 * var(--layer-left)); background: light-dark(rgb(24 27 40 / 30%), rgb(0 0 0 / 56%)); pointer-events: none; }
+/* (Less in a private window, which opens with this up: its name, and what it keeps, stay readable.) */
+.one-ui[m-private-window] .palette-layer .backdrop::before { background: rgb(0 0 0 / 48%); }
 .one-ui[data-side="right"] .palette-layer .backdrop::before { inset: 0 calc(-1 * var(--layer-left)) 0 0; }
 .one-ui .palette { --rows: 7; --on-site: var(--site-ink, #ffffff); --foot: max(14px, #ffffff); position: absolute; --foot: max(14px, min(9%, 72px)); position: absolute; bottom: var(--foot); left: calc(50% - var(--layer-left) / 2); display: flex; flex-direction: column-reverse; box-sizing: border-box; width: min(620px, 72px)); bottom: var(--foot); left: calc(50% - var(--layer-left) / 2); display: flex; flex-direction: column-reverse; box-sizing: border-box; width: min(620px, calc(100% + var(--layer-left) - 28px)); max-height: min(476px, calc(100% - var(--foot) - 14px)); padding: 12px; overflow: hidden; direction: ltr; border-radius: 34px; background: light-dark(#f1f2f6, #1b1c20); color: var(--k-surface-fg); box-shadow: 0 14px 50px rgb(10 12 24 / 30%); font: 500 14.5px/20px var(--k-font); transform: translateX(-50%); user-select: none; -webkit-font-smoothing: antialiased; }
 .one-ui[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }

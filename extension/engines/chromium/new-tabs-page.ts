@@ -7,7 +7,8 @@ const win = globalThis as any;
 const runtime = win.chrome?.runtime;
 // (Its extension updated or gone since: this end is dead, the page as the browser has it.)
 const say = async (message: Record<string, unknown>) => (runtime?.id ? runtime.sendMessage(message).catch(() => null) : null);
-if (!win.marginNewTabs && /\bMacintosh\b/.test(win.navigator.userAgent)) {
+// (A private window's page is left as the browser has it.)
+if (!win.marginNewTabs && !win.chrome?.extension?.inIncognitoContext && /\bMacintosh\b/.test(win.navigator.userAgent)) {
   const says = [...win.crypto.getRandomValues(new Uint8Array(16))].map((n) => n.toString(16).padStart(2, '0')).join('');
   let page = false;
   const its = win.marginNewTabs = startNewTabs(win, {

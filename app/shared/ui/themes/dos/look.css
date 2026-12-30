@@ -258,7 +258,7 @@
 @supports (color: oklch(from red calc(l * 2) 0 0)) { .dos .avatar.letter { color: oklch(from var(--letter, #555555) calc((0.67 - l) * 1000) 0 0); } }
 
 .dos .key { display: inline; }
-.dos .margin-sidebar:is(:not([data-keys]), [data-keys=""]) .key { display: none; }
+.dos:not([m-private-window]) .margin-sidebar:is(:not([data-keys]), [data-keys=""]) .key { display: none; }
 
 /* ---- Pop-ups ---------------------------------------------------------------------------------------------------------- */
 

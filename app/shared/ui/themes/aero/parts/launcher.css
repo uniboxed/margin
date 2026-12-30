@@ -67,3 +67,5 @@
 .arcadia.aero .brief-page .settings-form .setting-group { margin: 20px 0 6px; padding: 0; border: 0; font: 15px/1.4 var(--k-font); }
 .arcadia.aero .brief-page .settings-form > .help { font-size: 13px; }
 .aero .brief-page > .settings-slot { display: block; padding: 18px max(28px, 50% - 340px) 48px; }
+/* (Nothing closed is kept in a private window: no window of it on the desktop.) */
+.aero[m-private-window] .desk-window { display: none; }

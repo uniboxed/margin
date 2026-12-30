@@ -15,6 +15,8 @@ final class FakeHostedWindow: HostedWindow {
     var layoutMode: String? { isFullScreen ? "fullscreen" : "windowed" }
     let id: Int
     let number: Int
+    var openedFrom: Int?
+    var isPrivate = false
     var isFullScreen = true // (always, while hosting is on)
     var hosting = false
     var pushed: [String] = []
@@ -24,6 +26,8 @@ final class FakeHostedWindow: HostedWindow {
     // The theme's layout at the window's whole width: Arcadia's in full screen, its sidebar 260 pt, the page card 8 pt from the other edges.
     var layout = PageLayout(left: 260, top: 8, right: 8, bottom: 8, radius: 6, radii: [6, 6, 6, 6], width: 1512, height: 949, mode: "fullscreen")
     init(id: Int, number: Int) { self.id = id; self.number = number }
+    var fronted = 0 // bringToFront: brought in front by the core
+    func bringToFront() { fronted += 1 }
     func toFullScreen() { fullScreenAsks += 1; if goesFullScreen { isFullScreen = true } }
     func setHosting(_ on: Bool) {
         guard on != hosting else { return }
@@ -152,6 +156,7 @@ final class FakeHostedLinks: HostedLinks {
     var onQuickWindow: ((JSONObject) -> JSONObject?)? // (a link's small window asked for, or in front again: its answer, `windowId` and `bounds`)
     var showAnswer: ((JSONObject) async -> String?)? // (a hostShow answered with this error; nil: as usual)
     var refuse: Set<String> = []
+    var silent: Set<String> = [] // read, and not answered for a minute
     // A copy not in charge (Safari running an older copy of Margin beside a newer one): this many newWindow asks answered
     // `stale`, the newer copy's link replacing it as it answers (a new epoch).
     var staleNewWindows = 0
@@ -212,6 +217,7 @@ final class FakeHostedLinks: HostedLinks {
         asked.append((profile, type, payload))
         guard profiles.contains(profile) || chromium.values.contains(where: { $0.contains(profile) }) else { return (nil, "not linked") }
         if refuse.contains(type) { return (nil, "refused") }
+        if silent.contains(type), let world { await world.sleep(60); return (nil, "no answer") }
         switch type {
         case "newWindow":
             if staleNewWindows > 0 {
@@ -248,9 +254,10 @@ final class FakeHostedLinks: HostedLinks {
         case "hostQuickWindow", "hostFocusQuick":
             return (onQuickWindow?(payload) ?? [:], nil)
         default:
-            return ([:], nil)
+            return (onOther?(profile, type, payload) ?? [:], nil)
         }
     }
+    var onOther: ((String, String, JSONObject) -> JSONObject?)? // (its answer to anything else asked: a private page's …)
     func types(since: Int = 0) -> [String] { asked.dropFirst(since).map(\.type) }
     // A copy that reads a hostShow but never answers it (docs/LINK-RESILIENCE.md §1): held until the session cancels it,
     // `onHold` told as it's held; what was cancelled, by the ask's command id.

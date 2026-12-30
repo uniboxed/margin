@@ -41,7 +41,7 @@
             </div>
             <div class="today-section">
               <div class="today-split pt-th pt-sorted">
-                <span class="pl-today" aria-hidden="true">Today</span>
+                <span class="pl-today" aria-hidden="true"><m-if test="window.isPrivate">Tabs<m-else>Today</m-else></m-if></span>
                 <m-if test="space.canClear"><button class="clear" data-help="Archive today’s tabs" aria-label="Clear today’s tabs" m-action="today.clear">Clear</button></m-if>
                 <a class="new-tab-row pt-th" role="button" aria-label="New Tab" m-class:active="{{space.newTab.active}}" m-attr:aria-current="{{space.newTab.active}}" m-action="tab.new"><svg class="pt-sub plus" viewBox="0 -.5 8 8" aria-hidden="true"><path d="M3 0h2M3 1h2M3 2h2M0 3h8M0 4h8M3 5h2M3 6h2M3 7h2"></path></svg><span class="title">New Tab</span></a>
               </div>

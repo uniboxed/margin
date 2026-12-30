@@ -20,6 +20,16 @@ impl Core {
     pub(crate) fn navigate(&self, kind: &str, window: Option<i64>) {
         let Some(w) = self.ports.window(window) else { return };
         let Some(item) = self.shown_in(w) else { return };
+        // (A private page: its own copy's word for it, private_window.rs. One of its browser's whole windows: its own.)
+        if self.private(&item).is_some() {
+            let what = match kind {
+                "goBack" => "back",
+                "goForward" => "forward",
+                other => other,
+            };
+            self.private_act(&item, what, None);
+            return;
+        }
         let Some(o) = self.open_item(&item) else { return };
         let Some(p) = o.profile else { return };
         let role = host_id::safari_role(&o.host);

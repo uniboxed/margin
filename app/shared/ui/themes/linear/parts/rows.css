@@ -217,3 +217,5 @@
 .arcadia.linear[m-starting] .tabs::after { content: ""; flex: none; height: 12px; margin: 8px 40px 88px 30px; border-radius: 4px; background: var(--press); box-shadow: 0 29px 0 color-mix(in srgb, var(--press) 70%, transparent), 0 58px 0 color-mix(in srgb, var(--press) 40%, transparent); }
 .arcadia.linear[m-starting] .today-split :is(.ln-count, .clear) { display: none; }
 @media (prefers-reduced-motion: reduce) { .linear .margin-sidebar .tab-scroller::before { transition: none; } }
+/* (In a private window nothing is over the tabs' group.) */
+.linear[m-private-window] .margin-sidebar .today-split { margin-top: 0; }

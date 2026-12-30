@@ -46,6 +46,8 @@ test('the add-on: an error is said by a word of ours, and never followed by a no
   const says: [string, string][] = [
     ['Incognito mode is disabled.', 'off'], ['Incognito mode is forced. Cannot open normal windows.', 'off'],
     [`Cannot open URL "${SECRET}" in an incognito window.`, 'address'], ['Something else', 'failed'],
+    // (Firefox, not let into private windows: no window at all, where Chromium makes one and says nothing.)
+    ['Extension does not have permission for incognito mode', 'notAllowed'],
   ];
   for (const [error, why] of says) {
     const b = browserThat(() => { throw new Error(error); });

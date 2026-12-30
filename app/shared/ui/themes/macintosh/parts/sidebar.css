@@ -65,3 +65,5 @@
 .arcadia.macintosh:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > :is(.finder, .resizer) { transform: translateX(round(calc(var(--lib-p) * 27px), 1px)); }
 .arcadia.macintosh[data-side="right"]:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > :is(.finder, .resizer) { transform: translateX(round(calc(var(--lib-p) * -27px), 1px)); }
 .arcadia.macintosh[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mac-strip { display: none; }
+/* (A private window has tabs alone.) */
+.macintosh[m-private-window] .mac-facts > :not(:first-child) { display: none; }

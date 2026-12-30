@@ -35,7 +35,10 @@ final class HostedMargin {
   let made: MarginWindows, session: HostedSession
   var library: Library { shell.library }
   private(set) var windowOf: [Int: Int] = [:] // a window's id to its copy → its number
-  private var base = 0, stopped = false
+  let door = StandInDoor()
+  private(set) var popups: [String: Int] = [:] // a private page's window, by its item
+  private var bases: [Int] = [], stopped = false // (each Margin window's, the last opened last)
+  private var base: Int { shell.hosted?.hostingWindow.flatMap { id in made.controllers.first { $0.id == id }?.window.windowNumber } ?? bases.last ?? 0 }
 
   init(_ name: String, session its: HostedSession.Options = HostedSession.Options(), _ set: (inout Shell.Options) -> Void = { _ in }) {
     root = FileManager.default.temporaryDirectory.appendingPathComponent("margin-e2e-\(name)-\(UUID().uuidString)")
@@ -81,10 +84,19 @@ final class HostedMargin {
 
   // The stand-in copy linked as Safari's default profile's, `windows` its own already; the windows it opens and closes are
   // opened and closed in the window manager too.
-  func links(_ fake: Fake, windows: [JSONObject] = [], first: Bool = true) async -> Bool {
+  // `privately`: whether it's let into Safari's private windows (nil: a copy that knows nothing of them).
+  func links(_ fake: Fake, windows: [JSONObject] = [], first: Bool = true, privately: Bool? = nil) async -> Bool {
+    if privately != nil { engine.privateDoor = door }
     fake.heard = { [weak self] e in
       guard let self, let id = int(e["windowId"]), case let pid = world.pid(FakeHostWorld.safari), pid != 0 else { return }
       if e["ev"] as? String == "made" { windowOf[id] = world.newWindow(of: pid, Self.copysWindow) }
+      if e["ev"] as? String == "privateMade", let item = e["item"] as? String, let at = e["payload"] as? JSONObject,
+         let x = num(at["left"]), let y = num(at["top"]), let w = num(at["width"]), let h = num(at["height"]) {
+        let n = world.newWindow(of: pid, CGRect(x: x, y: y, width: w, height: h))
+        popups[item] = n
+        door.popups.insert(n)
+        world.toolbars.remove(n)
+      }
       if e["ev"] as? String == "closed", let n = windowOf.removeValue(forKey: id) { world.closeWindow(n) }
     }
     if first {
@@ -95,20 +107,24 @@ final class HostedMargin {
       guard await until(3, { fake.first("link") != nil }) else { return false }
     }
     let f = Self.copysWindow
-    fake.tell(["do": "connect", "id": "S", "profile": "s-default", "windows": windows, "newWindow": ["left": f.minX, "top": f.minY, "width": f.width, "height": f.height]])
+    var connect: JSONObject = ["do": "connect", "id": "S", "profile": "s-default", "windows": windows, "newWindow": ["left": f.minX, "top": f.minY, "width": f.width, "height": f.height]]
+    if let privately { connect["privately"] = privately }
+    fake.tell(connect)
     return await until(5, { self.shell.isLinked("safari:s-default") })
   }
 
-  // One of Margin's windows, its base and its panel in the window manager too.
-  func open(_ set: (inout MarginWindowController.Options) -> Void = { _ in }) -> MarginWindowController {
+  // One of Margin's windows, its base and its panel in the window manager too. (`from`, `palette`, `new`, `private`: as ⌘N's and
+  // ⇧⌘N's are opened.)
+  func open(from: Int? = nil, palette: Bool = false, new: Bool = false, private isPrivate: Bool = false, _ set: (inout MarginWindowController.Options) -> Void = { _ in }) -> MarginWindowController {
     var o = MarginWindowController.Options()
     (o.front, o.frame) = (made.options.front, Self.frame)
     set(&o)
-    let c = made.open(o), world = world
+    let c = made.open(o, from: from, palette: palette, new: new, private: isPrivate), world = world
     c.hostedBounds = { world.bounds(window: $0) }
     c.hostedPid = { world.wins[$0]?.pid }
     c.appActive = { world.front == FakeHostWorld.own }
-    base = c.window.windowNumber
+    let base = c.window.windowNumber
+    bases.append(base)
     for (n, layer) in [(base, 0), (c.panel.windowNumber, 1)] {
       var w = FakeHostWorld.Win(pid: FakeHostWorld.own, spaces: [FakeHostWorld.marginSpace], frame: Self.frame)
       (w.layer, w.canFullScreen) = (layer, false)
@@ -145,7 +161,7 @@ final class HostedMargin {
   func place(_ id: HostID, over pane: CGRect) -> CGRect {
     let its = bounds(id)
     var f = pane.insetBy(dx: -HostEngine.crop, dy: -HostEngine.crop)
-    if engine.hosts[id]?.target.copyWindow != nil {
+    if engine.hosts[id]?.isCopys == true {
       let top = world.pageTop(window(id)) + 1
       f = CGRect(x: pane.minX - HostEngine.line, y: pane.minY - top, width: pane.width + 2 * HostEngine.line, height: pane.height + top + HostEngine.line) // (started with square corners)
     } else if world.wins[window(id)]?.resizable == false {
@@ -162,6 +178,19 @@ final class HostedMargin {
     if !stopped { stopped = true; shell.stop {} }
     try? FileManager.default.removeItem(at: root)
   }
+}
+
+// Its browser's private windows, by hand: what has no address field (a page's popup), and a pick of its menu's New Private Window.
+final class StandInDoor: PrivateDoor, @unchecked Sendable {
+  var popups: Set<Int> = []
+  var picks: @MainActor () -> Void = {}
+  func menu(_ pid: pid_t, key: String, press: Bool) async -> PrivateMenu {
+    if press { await MainActor.run { picks() } }
+    return .ready
+  }
+  func enters(_ address: String, _ pid: pid_t, window: Int) async -> Bool { true }
+  func startsAgain(_ pid: pid_t, at address: String) async -> Bool { false }
+  func browses(_ pid: pid_t, window: Int) async -> Bool? { !popups.contains(window) }
 }
 
 // The window server's own picture of one of this process's windows (CGWindowListCreateImage of that window alone, as
@@ -1869,4 +1898,220 @@ func glueResumeScenario() async {
     _ = library.perform("renameSpace", ["spaceId": shown, "background": NSNull()])
     try? FileManager.default.removeItem(at: file)
   }
+}
+
+// A private window of Margin's own (⇧⌘N; app/shared/core/src/session/private_window.rs): the real shell, core, page and window, its
+// browser's copy played (fake-extension.mts `privately`). It opens as ⌘N's does, dark and nameless, in the theme of the one it
+// came from; its page may ask what the core's list has and nothing else, always as itself; each page picked in it is a window
+// its browser's copy made, tucked under Margin's look as any page's; it closes after them. Margin not let in there: the
+// browser's own whole window in it.
+func gluePrivateScenario() async {
+  func check(_ label: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") { e2eCheck("glue: private: \(label)", ok, detail()) }
+  let fake = Fake()
+  do { try fake.start() } catch { return check("fake extension starts", false) }
+  defer { fake.stop() }
+  guard await until(5, { fake.first("ready") != nil }) else { return check("fake extension starts", false) }
+  var its = HostedSession.Options()
+  its.preparesBrowser = false
+  let h = HostedMargin("private", session: its)
+  defer { h.ends() }
+  let world = h.world, shell = h.shell, made = h.made, library = h.library, session = h.session, engine = h.engine
+  guard await h.links(fake, privately: true) else { return check("the copy linked", false) }
+  _ = made.source.perform("updateSettings", ["patch": ["sidebarPinnedOpen": true]])
+
+  // ---- with no Margin window open: the menu opens the private one ----
+  check("its copy lets Margin in there: the app knows it as it links, for Settings", await until(5) { shell.privateAccess["safari"] == true }, "\(shell.privateAccess)")
+  made.perform(.newPrivateWindow)
+  if let only = made.controllers.first {
+    let command = await waitJS(only.webView, "return !!document.querySelector('[m-input=\"palette\"]')")
+    check("no Margin window open, File › New Private Window: one opens, private, its command bar open", made.controllers.count == 1 && only.isPrivate && session.isPrivate(only.id) && command)
+    only.window.close()
+  } else { check("no Margin window open, File › New Private Window: one opens", false) }
+  _ = await until(3) { made.controllers.isEmpty }
+
+  // ---- over a normal one that shows an app: as ⌘N's ----
+  let c = h.open()
+  c.visible = { true }
+  guard await until(15, { c.isReady }) else { return check("Margin's window's page drawn", false) }
+  let space = library.spaces().first?.id ?? ""
+  _ = library.perform("setSpaceTheme", ["spaceId": space, "theme": "pixel"])
+  _ = library.perform("renameSpace", ["spaceId": space, "background": ["colors": ["#6c5ce7"], "appearance": "light"] as JSONObject])
+  _ = await js(c.webView, "window.webkit.messageHandlers.margin.postMessage({ op: 'perform', name: 'app.open', arg: { bundleId: 'com.apple.TextEdit' } }); return true")
+  let textEdit = HostTarget.app("com.apple.TextEdit").id
+  guard await until(10, { engine.shown == textEdit && c.pageState == .shown }) else { return check("an app shown in the normal window", false, "\(session.done.suffix(4))") }
+  await session.idle()
+  let p = h.open(from: c.id, palette: true, new: true, private: true) { $0.frame = CGRect(x: HostedMargin.frame.minX + 80, y: HostedMargin.frame.minY + 60, width: 1000, height: 700) }
+  p.visible = { true }
+  guard await until(15, { p.isReady }) else { return check("its page drawn", false) }
+  made.uses(p)
+  check("a small window over the one in use, as ⌘N's, the app behind it as it was", p.isNew && p.panel.hasShadow && p.pageState == .empty && c.pageState == .shown && engine.shown == textEdit, "\(p.isNew) \(p.pageState) \(c.pageState)")
+  check("... its command bar open in it", await waitJS(p.webView, "return !!document.querySelector('[m-input=\"palette\"]')"))
+  check("... called Private Window, to VoiceOver too", p.window.title == "Private Window" && p.panel.accessibilityTitle() == "Private Window", "\(p.window.title) \(p.panel.accessibilityTitle() ?? "none")")
+  let themed = await waitJS(p.webView, "return !!document.querySelector('.pixel')")
+  let dark = await waitJS(p.webView, "return matchMedia('(prefers-color-scheme: dark)').matches")
+  let light = await waitJS(c.webView, "return !matchMedia('(prefers-color-scheme: dark)').matches")
+  check("... in the theme of the one it came from, dark though that one's space is light", themed && dark && light, "pixel \(themed) dark \(dark), the other light \(light)")
+  let own = (try? JSONSerialization.jsonObject(with: Data(made.source.stateText(window: p.id).utf8))) as? JSONObject
+  check("... nothing of the library in what it's told", (own?["spaces"] as? [JSONObject])?.compactMap { $0["name"] as? String } == ["Private"] && !p.pushed.contains { $0.contains("TextEdit") }, "\(p.pushed.filter { $0.contains("TextEdit") }.map { $0.prefix(200) })")
+
+  // ---- what its page may ask ----
+  func asks(_ w: MarginWindowController, _ type: String, _ payload: String = "{}") async -> JSONObject? {
+    let text = await js(w.webView, "return await window.webkit.messageHandlers.margin.postMessage({ op: 'send', type: '\(type)', payload: \(payload) })") as? String
+    return text.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? JSONObject }
+  }
+  var letIn: [String] = []
+  let away = ["workspace", "downloads", "media", "theme.package", "theme.shareCSS", "easel.picture", "easel.export", "pageTool", "pageWarns", "extensionIcons", "backgroundChoose", "backgroundAdd", "folderPrivacy",
+              "allowSafariProfiles", "keys.recording", "settings.login", "settings.about", "historyClear", "app.open", "createSpace", "addItem", "activateTab", "ask", "no.such.name"]
+  for type in away where (await asks(p, type))?["code"] as? String != "refused" { letIn.append(type) }
+  check("its page asks for something it has none of: refused, whatever answers it elsewhere", letIn.isEmpty, "\(letIn)")
+  let spaces = library.spaces().count, items = library.items().count
+  _ = await asks(p, "updateSettings", "{ patch: { theme: 'arcadia' } }")
+  check("... no setting but its sidebar's, nothing made in the library", library.spaces().count == spaces && library.items().count == items)
+
+  // ---- a page picked in it ----
+  let since = fake.events.count
+  _ = await asks(p, "newTab", "{ url: 'https://secret.example/', windowId: \(c.id) }") // (another window's number said: its own all the same)
+  guard await until(10, { fake.first("privateMade", since: since) != nil && p.pageState == .shown }) else {
+    return check("a page opened in it", false, "\(p.pageStates) \(session.done.suffix(6)) \(world.calls.suffix(8)) \(fake.all("req", since: since).compactMap { ($0["msg"] as? JSONObject)?["type"] })")
+  }
+  await session.idle()
+  let asked = fake.first("privateMade", since: since)?["payload"] as? JSONObject
+  let one = fake.first("privateMade", since: since)?["item"] as? String ?? "", popup = h.popups[one] ?? 0
+  let host = engine.hosts.values.first { $0.window == popup }
+  check("a page picked in it: a window asked of its browser's copy for that page alone, at that address", asked?["url"] as? String == "https://secret.example/" && num(asked?["width"]) ?? 0 > 0, "\(asked ?? [:])")
+  check("... in that window of Margin's, which lies over the display from then on, never in the one its page named", !p.isNew && p.hosted == popup && c.hosted != popup && session.shown[p.id] == one && session.shown[c.id] != one, "\(p.isNew) \(String(describing: p.hosted)) \(popup) \(session.shown)")
+  check("... its title bar tucked above the page area, as any page's", host.map { h.rests($0.id, over: p.window.pageRect ?? .zero) } == true && world.keys == popup, "\(host.map { h.bounds($0.id) } ?? .null) \(p.window.pageRect ?? .null) keys \(String(describing: world.keys))")
+  let page: JSONObject = ["type": "privatePage", "id": one, "windowId": 901, "tabId": 1901, "url": "https://secret.example/", "title": "Secret Page", "icon": "", "loading": false, "audible": false, "muted": false, "back": true, "forward": false]
+  fake.tell(["do": "send", "id": "S", "msg": ["k": "push", "windowId": 901, "msg": page] as JSONObject])
+  let rowed = await waitJS(p.webView, "return document.body.textContent.includes('Secret Page') || [...document.querySelectorAll('.tab')].some((e) => e.getAttribute('aria-label') === 'Secret Page')")
+  let rowsSaid = await js(p.webView, "return [...document.querySelectorAll('.tab')].map((e) => e.getAttribute('aria-label')).join()") as? String ?? "?"
+  check("... its title in that window's sidebar", rowed, rowsSaid)
+  check("... in no window's title, and not a word of it in the other window", p.window.title == "Private Window" && p.panel.accessibilityTitle() == "Private Window" && !c.window.title.contains("Secret") && !c.pushed.contains { $0.contains("secret.example") || $0.contains("Secret Page") }, p.window.title)
+  check("... downloads aren't told, and Ask is off there", made.downloads.privateOpen() && shell.askIsPrivate(p.id) && !shell.askIsPrivate(c.id))
+  let acts = fake.events.count
+  p.run(.reload)
+  p.run(.back)
+  let steered = await until(3) { fake.all("privateAct", since: acts).compactMap { ($0["payload"] as? JSONObject)?["do"] as? String } == ["reload", "back"] }
+  check("... Reload and Back are its page's, asked of its copy", steered, "\(fake.all("privateAct", since: acts).compactMap { $0["payload"] }) \(p.asks.suffix(4))")
+  _ = await asks(p, "newTab", "{ url: 'https://other.example/' }")
+  let two = await until(10) { h.popups.count == 2 && p.hosted != popup && p.pageState == .shown }
+  await session.idle()
+  check("another page in it: a window of its own, the first out of sight", two && engine.visible.count == 1 && Set(h.popups.values).allSatisfy { world.bounds(window: $0) != nil }, "\(h.popups) \(String(describing: p.hosted))")
+
+  // ---- from the normal window with this one open: here, in front ----
+  made.uses(c)
+  await session.idle()
+  _ = await asks(c, "private.open", "{ url: 'https://more.example/', spaceId: '\(space)' }")
+  let here = await until(10) { h.popups.count == 3 && made.front === p && p.hosted == h.popups[session.shown[p.id] ?? ""] && p.pageState == .shown }
+  await session.idle()
+  check("Open in Private Window with one open: in that one, which comes in front", here && made.controllers.count == 2 && session.privatePages(p.id).count == 3, "\(made.controllers.count) front \(made.front?.id ?? 0) \(session.privatePages(p.id)) \(session.done.suffix(4))")
+  // What it has none of, asked for in the menus: the normal one's.
+  made.perform(.settings)
+  check("Settings… with the private one in front: the normal one comes in front for it", await until(5) { made.front === c && c.asks.contains("openLauncher") } && !p.asks.contains("openLauncher"), "\(made.front?.id ?? 0) \(c.asks.suffix(3)) \(p.asks.suffix(3))")
+  _ = await js(c.webView, "document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return true")
+  // ⇧⌘N as Margin's own key, the app of a page in front: another one, from the window in front.
+  made.uses(p)
+  _ = await until(8) { !engine.busy && p.pageState == .shown }
+  await session.idle()
+  shell.runHosted(.newPrivateWindow, isRepeat: false)
+  let more = await until(5) { made.controllers.count == 3 }
+  let third = made.controllers.last
+  check("⇧⌘N in it: another private window, from this one", more && third?.isPrivate == true && third?.openedFrom == p.id, "\(made.controllers.count) \(third?.openedFrom ?? 0)")
+  if more, let third { third.window.close(); _ = await until(3) { third.isClosed } }
+  made.uses(p)
+  _ = await until(8) { p.pageState == .shown }
+  await session.idle()
+
+  // ---- it closes: its pages first; one that asks something keeps it ----
+  world.fail = ["close"]
+  p.window.performClose(nil)
+  if !p.isClosed, !p.pagesClosing { _ = p.windowShouldClose(p.window) }
+  let held = p.pagesClosing && !p.isClosed
+  let stays = await until(8) { !p.pagesClosing }
+  check("closed with a page that asks something first: it stays, that page in front for its answer", held && stays && !p.isClosed && !session.privatePages(p.id).isEmpty && p.pageState == .shown, "held \(held) closing \(p.pagesClosing) closed \(p.isClosed) \(session.privatePages(p.id)) \(p.pageState)")
+  world.fail = []
+  await session.idle()
+  var pagesLeft = -1
+  let onClosed = made.onClosed
+  made.onClosed = { id, quitting in
+    if id == p.id { pagesLeft = h.popups.values.filter { world.bounds(window: $0) != nil }.count }
+    onClosed?(id, quitting)
+  }
+  if p.windowShouldClose(p.window) { p.window.close() }
+  let gone = await until(8) { p.isClosed }
+  made.onClosed = onClosed
+  check("closed: its pages' windows first, then it, the other one there still", gone && pagesLeft == 0 && !c.isClosed && made.controllers.map(\.id) == [c.id], "closed \(gone) pages left \(pagesLeft) \(made.controllers.map(\.id))")
+  _ = await until(5) { engine.shown == textEdit && c.pageState == .shown }
+  await session.idle()
+  library.flush()
+  let files = FileManager.default.enumerator(at: h.root, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? []
+  let written = files.filter { f in ["secret.example", "other.example", "more.example", "Secret Page"].contains { (try? Data(contentsOf: f))?.range(of: Data($0.utf8)) != nil } }
+  check("... nothing of its pages in any file of Margin's", !files.isEmpty && written.isEmpty, "\(written.map(\.lastPathComponent))")
+
+  // ---- Open in Private Window, none open: a new one, that page on its way, no command bar over it ----
+  let mark = fake.events.count
+  _ = await asks(c, "private.open", "{ url: 'https://third.example/', spaceId: '\(space)' }")
+  let opened = await until(5) { made.controllers.contains { $0.isPrivate } }
+  if let q = made.controllers.first(where: \.isPrivate) {
+    _ = await until(15) { q.isReady }
+    check("Open in Private Window with none open: a new one, its page on its way, no command bar over it", opened && session.privatePages(q.id).count == 1 && !q.opensPalette && !q.pushed.contains { $0.contains(#""name":"new-tab""#) }, "\(session.privatePages(q.id)) \(fake.all("req", since: mark).count)")
+    _ = q.windowShouldClose(q.window)
+    if !(await until(10) { q.isClosed }) { q.window.close() }
+  } else { check("Open in Private Window with none open: a new one", false) }
+
+  // ---- Margin not let into its browser's private windows: the browser's own whole one, in it ----
+  fake.tell(["do": "close", "id": "S"])
+  _ = await until(5) { !shell.isLinked("safari:s-default") }
+  guard await h.links(fake, first: false, privately: false) else { return check("the copy linked again", false) }
+  var whole = 0
+  h.door.picks = { whole = world.newWindow(of: world.pid(FakeHostWorld.safari), HostedMargin.copysWindow) }
+  let w = h.open(from: c.id, private: true)
+  w.visible = { true }
+  guard await until(15, { w.isReady }) else { return check("another one's page drawn", false) }
+  made.uses(w)
+  _ = await asks(w, "newTab", "{ url: 'https://fourth.example/' }")
+  let took = await until(10) { whole != 0 && w.hosted == whole && w.pageState == .shown }
+  await session.idle()
+  let said = (try? JSONSerialization.jsonObject(with: Data(made.source.stateText(window: w.id).utf8))) as? JSONObject
+  let look = said?["privateWindow"] as? JSONObject, rows = said?["private"] as? [JSONObject] ?? []
+  check("Margin not let in there: its browser's own private window in it, one row, and its page told so", took && look?["access"] as? Bool == false && look?["browser"] as? String == "Safari" && rows.count == 1 && rows.first?["bare"] as? Bool == false && rows.first?["name"] as? String == "Private Window",
+        "\(took) \(whole) \(String(describing: w.hosted)) \(look ?? [:]) \(rows) \(session.done.suffix(4))")
+  check("... the line's button asks for that browser's switch", (await asks(w, "private.allow"))?["ok"] as? Bool == true)
+  if w.windowShouldClose(w.window) { w.window.close() }
+  check("... closed: that window first too", await until(8) { w.isClosed } && world.bounds(window: whole) == nil)
+  check("... the app knows it too, for Settings, as that copy says it", shell.privateAccess["safari"] == false, "\(shell.privateAccess)")
+
+  // ---- only a private window open: what goes into none has a normal one opened for it ----
+  // (Each time: the private one alone, `does`, and the normal one that came.)
+  func alone(_ does: (MarginWindowController) async -> Void) async -> (private: MarginWindowController, normal: MarginWindowController)? {
+    let q = h.open(from: made.lastNormal?.id, private: true)
+    q.visible = { true }
+    guard await until(15, { q.isReady }) else { return nil }
+    for n in made.controllers where !n.isPrivate { n.window.close(); _ = await until(5) { n.isClosed } }
+    made.uses(q)
+    await session.idle()
+    guard made.controllers.map(\.id) == [q.id] else { return nil }
+    await does(q)
+    guard await until(10, { made.lastNormal?.isReady == true }), let n = made.lastNormal else { return nil }
+    return (q, n)
+  }
+  func closes(_ q: MarginWindowController) async { if q.windowShouldClose(q.window) { q.window.close() }; _ = await until(8) { q.isClosed } }
+  // A link from another app, Margin the default browser: as the app opens it (AppDelegate `opens`).
+  let linked = await alone { _ in
+    shell.showMarginWindow(normal: true)
+    shell.openLinks(["https://linked.example/"], facts: Shell.LinkFacts())
+  }
+  let landed = await until(10) { library.items().contains { $0.value["url"] as? String == "https://linked.example/" } }
+  check("a link from another app with only a private window open: a normal window opened, and its page in that one", linked != nil && landed && made.controllers.count == 2 && linked.map { session.privatePages($0.private.id).isEmpty && session.requested[$0.normal.id] ?? session.shown[$0.normal.id] != nil } == true,
+        "\(made.controllers.map { "\($0.id) \($0.isPrivate ? "private" : "normal")" }) \(library.items().count) \(session.requested) \(session.shown)")
+  if let linked { await closes(linked.private) }
+  // A quick window's page, put in Margin.
+  let quick = await alone { _ in shell.windowForQuick() }
+  check("a quick window's page put in Margin with only a private window open: a normal window opened for it", quick != nil && made.controllers.count == 2)
+  if let quick { await closes(quick.private) }
+  // Its card's Show in Settings.
+  let settings = await alone { q in _ = await asks(q, "openLauncher", "{ settings: true }") }
+  let drawn = settings == nil ? false : await waitJS(settings!.normal.webView, "return !!document.querySelector('.settings-page, .settings-form')")
+  check("a private window's Show in Settings with no normal one open: a normal window opened, Settings in it", settings != nil && drawn && settings?.private.asks.contains("openLauncher") == true, "\(settings?.normal.asks.suffix(4) ?? []) \(drawn)")
+  if let settings { await closes(settings.private) }
 }

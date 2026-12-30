@@ -109,3 +109,6 @@
 @media (max-height: 440px) { .aero .start-line { margin: 1px 8px; } .arcadia.aero .start-place { height: 26px; } }
 @media (prefers-reduced-motion: no-preference) { .aero .palette.start, .aero .start-more { animation: aero-show 110ms ease-out; } }
 @media (prefers-contrast: more) { .aero .palette { --k-muted: var(--k-fg); } }
+/* (A private window's space has no picture.) */
+.aero[m-private-window] .start-picture { display: none; }
+.aero[m-private-window] .start-places { padding-top: 12px; }

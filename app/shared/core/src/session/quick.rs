@@ -139,7 +139,7 @@ impl Core {
     /// `profileNames`).
     pub(crate) fn quick_bar(&self, q: &Quick) -> Value {
         let host = self.ports.url_host(&q.url).unwrap_or_default();
-        let space = q.space.clone().or_else(|| self.ports.window(None).and_then(|w| self.space_of_window(w)));
+        let space = q.space.clone().or_else(|| self.normal_window(None).and_then(|w| self.space_of_window(w)));
         let text = |v: &Map<String, Value>, k: &str| {
             v.get(k).and_then(Value::as_str).unwrap_or("").chars().take(80).collect::<String>()
         };
@@ -174,7 +174,7 @@ impl Core {
     /// The platform told a quick window's bar (`quickBar { quickId, bar }`; `bar` null: gone), through a Margin window
     /// (the platform's bars are its own, whichever window carries it).
     fn tell_quick_bar(&self, id: &str, bar: Option<Value>) {
-        let Some(w) = self.ports.window(None) else { return };
+        let Some(w) = self.normal_window(None) else { return };
         let body = json!({ "type": "quickBar", "quickId": id, "bar": bar.unwrap_or(Value::Null) });
         self.ports.push(w, &body.to_string());
     }
@@ -337,9 +337,10 @@ impl Core {
     /// profile's main window as that item's (its page kept), shown in Margin's window in front; Margin made active.
     pub(crate) fn quick_expand(&self, id: &str, space: Option<&str>) {
         let Some(q) = self.quick(id) else { return };
-        let Some(w) = self.ports.window(None) else {
+        let Some(w) = self.normal_window(None) else {
             return self.note(format!("link: quick window {id} not opened in Margin (no Margin window)"));
         };
+        self.before_private(w);
         let space = space
             .filter(|s| self.library.item("spaces", s).is_some_and(|v| v.is_object()))
             .map(str::to_string)

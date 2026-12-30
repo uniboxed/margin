@@ -29,7 +29,9 @@ final class HostEngine {
         var lookEvery = 0.05
         var launchWait = HostCore.wait("launchWait", 10.0)
         var privateSettle = 0.6 // two new windows at once, one of them maybe a private one: told apart by then, or neither is taken
+        var safariFirstWindow = 3.0 // the one Safari opens as it starts: waited for this long before its menu is asked for a private one
         var unaskedAfter = 0.5 // a browser's window nobody asked for stands this long before it's looked at
+        var leftAfter = 6.0 // ...and a private page's this long, for its row to come, before it has one of its own
         var startWindowWait = 30.0 // the window a browser starts with, open for its copy to link: no longer
         var togetherWait = 1.5 // a split's windows are shown together for so long, then those that are there
         var frontWait = 1.5 // a window asked to the front is there by then
@@ -113,7 +115,8 @@ final class HostEngine {
         var unasked = false // ...one nobody asked Margin for: it can't tell that it's private, so it never says so
         // As its row calls it (margin-core session/private.rs `Private::name`): never the page's own title.
         var privateName: String? { target.privateBrowser.map { unasked ? "\(Browsers.named($0)?.name ?? $0) Window" : "Private Window" } }
-        var isCopys: Bool { target.copyWindow != nil } // ...made and closed by its copy, its title bar out of sight
+        var paged = false // ...one its copy made for a page of a private window of Margin's own (⇧⌘N): a title bar and nothing else
+        var isCopys: Bool { target.copyWindow != nil || paged } // ...made by its copy, its title bar out of sight
         // One of Safari's, a page's or a private one: what holds for that whole browser.
         var ofSafari: Bool { isSafari || target.privateBrowser.flatMap(Browsers.named)?.tabbed == true }
         var role: HostRole? // as it's shown, or was last
@@ -266,6 +269,13 @@ final class HostEngine {
     var keepsStart: [pid_t: HostID] = [:] // only the request that started this browser may take its first window
     var keptStart: [pid_t: Int] = [:] // ...and that window, once it's there
     var unasked: [Int: (since: Double, tries: Int, next: Double)] = [:]
+    // Whether a browser's copies list a window at that place: a normal one then, never a private one. Nil: none said in time.
+    var listsWindow: ((String, CGRect) async -> Bool?)?
+    // A private page's window that may still be there with nobody to show it (HostPrivate.swift `leftAlone`): what its browser's
+    // copies say of the one at that place (how many Margin shows of it), and where one was asked for that never came.
+    var leftPrivate: ((String, CGRect, Int) async -> LeftPrivate)?
+    var lateAt: [pid_t: CGRect] = [:]
+    var privateAt = -10.0 // when the last private window went (`privateLately`)
     var closeSafariWindow: ((String?, Int) async -> Bool)?
     // (A profile, an item; its toolbar in or out, nil: only asked how it is; where; out of sight.)
     var itemToolbar: ((String?, String, Bool?, CGRect?, Bool) async -> HostToolbarWindow?)?
@@ -2978,6 +2988,7 @@ final class HostEngine {
 
     func drop(_ h: Host) {
         guard hosts[h.id] === h else { return }
+        if h.isPrivate { privateAt = sys.now() }
         hosts[h.id] = nil
         forget(h)
         if visible[h.id] != nil { hostedClosed?(h.window); gone(h.id) }
@@ -3585,7 +3596,7 @@ final class HostEngine {
             }
         }
         if !fading.isEmpty { fading.formIntersection(list.map(\.number)) }
-        missing(seen.filter { h in !h.isCopys && !list.contains { $0.number == h.window } })
+        missing(seen.filter { h in (!h.isCopys || h.isPrivate) && !list.contains { $0.number == h.window } })
         let tops = left == now ? [] : overTop(list, seen)
         for w in tops where (popovers[w.number] ?? nil) == nil { popovers[w.number] = NSEdgeInsets() } // (all of its window: nothing's asked of its browser)
         letThrough(left == now ? [] : past + tops.filter { w in !past.contains { $0.number == w.number } })
@@ -3612,7 +3623,7 @@ final class HostEngine {
     // question of its own: half of it lies past the page, where Margin's toolbar was drawn over it. (With its own toolbar there
     // for a moment, what hangs from that is `whileOpen`'s.)
     private func overTop(_ list: [ServerWindow], _ shown: [Host]) -> [ServerWindow] {
-        guard lent == nil, case let its = shown.filter({ $0.isCopys && !$0.isSafari }), !its.isEmpty else { return [] }
+        guard lent == nil, case let its = shown.filter({ $0.isCopys && !$0.ofSafari }), !its.isEmpty else { return [] }
         return list.filter { w in
             w.layer == 0 && w.alpha > 0 && w.bounds.width >= 160 && w.bounds.height >= 24 && its.contains { h in
                 let page = h.rect ?? placement.page
@@ -3803,6 +3814,7 @@ final class HostEngine {
         guard let marker, let left = HostMarker.read(marker) else { return }
         guard left.pid == own || !sys.processRuns(pid: left.pid) else { return }
         leftOver = left.pids
+        leftWindows = Set(left.pids.flatMap { sys.serverWindows(pid: $0) ?? [] }.map(\.number))
         let back = left.isTakenBack()
         for w in left.windows where w.personApp == true {
             guard let bundle = w.bundleId, closing[bundle] == nil, case let app = HostApp(pid: w.pid, bundleId: bundle, launchedAt: w.appLaunchedAt), app.identifies(sys.app(pid: w.pid)) else { continue }
@@ -3850,6 +3862,7 @@ final class HostEngine {
     }
     // What the last Margin left, by its record: not the person's on Margin's Desktop (OwnDesktop `held`).
     private(set) var leftOver: Set<pid_t> = []
+    private(set) var leftWindows: Set<Int> = [] // ...the windows those had then
     func recovered() async { await recovery?.value }
 
     // ---- reads ----

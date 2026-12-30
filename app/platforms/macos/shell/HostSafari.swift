@@ -26,6 +26,7 @@ extension HostEngine {
         var asksNow = false // it asks something as it starts, in front for that
         var forPerson = false // in front for the person to do something in (`safariForPerson`)
         var repairAt: Double
+        var firstBy = 0.0 // the window it opens as it starts is there by then
         init(app: HostApp, ax: HostAX, pinned: Bool, repairAt: Double) { (self.app, self.ax, self.pinned, self.repairAt) = (app, ax, pinned, repairAt) }
     }
     enum SafariStart { case on(SafariRun), failed(HostStep, String) }
@@ -83,7 +84,9 @@ extension HostEngine {
         saveMarker()
         staysHere(app)
         note("Safari started in \(ms(t1)) ms, its toolbars \(bare.arguments == nil ? "as they are" : "hidden for this run") (\(bare.why))")
-        return .on(take(app, pinned: bare.arguments?.isEmpty == false))
+        let run = take(app, pinned: bare.arguments?.isEmpty == false)
+        run.firstBy = sys.now() + options.safariFirstWindow
+        return .on(run)
     }
     // An app reads the keys held as it starts: waited for until they're let go, its loader saying which.
     func letsGo(_ id: HostID?, _ bundle: String, _ counts: (String) -> Bool = { _ in true }) async {

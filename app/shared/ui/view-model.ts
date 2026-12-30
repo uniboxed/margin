@@ -52,6 +52,7 @@ import type { PickerUi, PickerVm } from './picker/view.ts';
 import type { LookMarks } from './look-marks.ts';
 import { arcadiaBuilt } from './themes/packages.ts';
 import { DEFAULT_BROWSER } from './platform.ts';
+import { accessNotice, isPrivateWindow } from './private-window.ts';
 
 /** The view model's version: a theme reads what this version documents. */
 export const VM_VERSION = 1;
@@ -117,6 +118,8 @@ export type UiState = {
   newTabPending?: boolean,
   opening?: { title: string, url: string, from: number | null } | null,
   notice?: { id: string, text: string, actions?: { id: string, label: string, primary?: boolean }[] } | null,
+  /** A private window's line about Margin in private windows, answered or closed here (private-window.ts `accessNotice`). */
+  privateAsked?: boolean,
   prompt?: { id: string, title?: string, text: string, actions?: { id: string, label: string, primary?: boolean, danger?: boolean }[] } | null,
   launcher?: { allArchived?: boolean } | null,
   /** Ask's panel over the page, and what it shows (ui/behaviors/ask.ts); none: closed. */
@@ -525,6 +528,8 @@ export type ViewModel = {
     full: boolean,
     /** The three buttons' names, for VoiceOver and a tooltip; the third says what a press does now. */
     closeLabel: string, minimizeLabel: string, fullLabel: string,
+    /** A private window (⇧⌘N, private-window.ts): its one space is called Private, its pages are kept nowhere. */
+    isPrivate: boolean,
   },
   space: SpaceView,
   spaces: SpaceChip[],
@@ -805,6 +810,7 @@ export function sidebarUnder(ui: UiState, state: { settings?: Partial<State['set
 function fresh(input: ViewModelInput): ViewModel {
   const ui = input.ui ?? {};
   const state = usable(input.state);
+  const isPrivate = isPrivateWindow(state);
   const platform = { browser: input.platform?.browser ?? 'unknown', os: input.platform?.os ?? 'unknown' };
   const settings = input.settings ?? {};
   // (The page alone: as with Keep open off, for as long; what the person keeps is still there after.)
@@ -846,10 +852,12 @@ function fresh(input: ViewModelInput): ViewModel {
     closeLabel: 'Close Window',
     minimizeLabel: 'Minimize',
     fullLabel: ui.windowLook === false && !ui.smallWindow ? (full ? 'Exit Full Page' : 'Enter Full Page') : full ? 'Exit Full Screen' : 'Enter Full Screen',
+    isPrivate,
   };
   const paletteUi = ui.palette ?? {};
   const editing = ui.editing ? { kind: ui.editing.kind, id: ui.editing.id } : null;
-  const notice = ui.notice ? noticeView(ui.notice) : null;
+  const asks = ui.privateAsked ? null : accessNotice(state);
+  const notice = ui.notice || asks ? noticeView(ui.notice ?? asks) : null;
   const prompt = ui.prompt ? { ...noticeView(ui.prompt), title: String(ui.prompt.title ?? '') } : null;
   const toast = ui.toast && typeof ui.toast.text === 'string' && ui.toast.text ? { id: String(ui.toast.id ?? 'toast'), text: ui.toast.text.slice(0, 140), action: String(ui.toast.action ?? '').slice(0, 24), hasAction: !!ui.toast.action } : null;
   const downloading = ui.downloads ? { part: ui.downloads.part ?? 0, unsure: ui.downloads.part == null } : null;
@@ -1084,7 +1092,8 @@ function fresh(input: ViewModelInput): ViewModel {
     // Its place counted from 1, for themes that show it (Pixel's "WORLD 2-1").
     number: index + 1,
     active: s.id === view.spaceId,
-    tabCount: counts.get(s.id) ?? 0,
+    // (A private window's: with the browser's own whole window, a row there as its pages are.)
+    tabCount: (counts.get(s.id) ?? 0) + (isPrivate ? V.privateWindows(state, s.id).length : 0),
     label: s.name ?? '',
     iconless: !(s.emoji ?? '').trim(),
     keys: keysOf(index),
@@ -1115,7 +1124,7 @@ function fresh(input: ViewModelInput): ViewModel {
     hasRows: listRows.length > 0,
     privates,
     hasPrivates: privates.length > 0,
-    canClear: today.length > 0 || splits.some((s) => s.panes.some((p) => p.loose)),
+    canClear: !isPrivate && (today.length > 0 || splits.some((s) => s.panes.some((p) => p.loose))),
     crowd: Math.max(past(listRows.length, 16, 23, 30), past(pinnedFlat.length, 13, 19, 27)),
     hasPinned: pinned.length > 0,
     // (A private window in front has no tab of the browser's to be known by.)
@@ -1292,7 +1301,7 @@ function fresh(input: ViewModelInput): ViewModel {
     : localAddressOf((state as { apps?: InstalledApp[] }).apps, bundle, tab?.url);
   const mediaSources: MediaSource[] = (Array.isArray(ui.media) ? ui.media : ui.media ? [ui.media] : []).filter((m) => !!m && typeof m === 'object');
   const reported = new Set(mediaSources.filter((m) => m.source === 'tab').map((m) => m.tabId));
-  for (const t of Object.values(state.tabs)) {
+  for (const t of isPrivate ? [] : Object.values(state.tabs)) {
     if (!t.audible) continue;
     if (reported.has(t.id)) continue;
     mediaSources.push({
@@ -1414,7 +1423,8 @@ function fresh(input: ViewModelInput): ViewModel {
     }),
     window: tab?.loading ? { ...win, reloadLabel: 'Stop' } : win,
     space,
-    spaces,
+    // (A private window has the one, with nothing to switch to: its name stands at the top, the strip of them isn't drawn.)
+    spaces: isPrivate ? [] : spaces,
     spaceAt: Math.max(0, spaces.findIndex((s) => s.active)),
     favorites,
     tab,
@@ -1669,7 +1679,7 @@ function darkInkOn(color: string) {
 
 // The site searched and the "Search <site>" hint (shared/site-search.ts), for the palette's view; the Actions scope
 // as a site's pill (`spaceColor`: its colour).
-function siteOf(p: NonNullable<UiState['palette']>, spaceColor = '') {
+function siteOf(p: NonNullable<UiState['palette']>, spaceColor = '', sites = true) {
   if (p.site === ACTIONS_SCOPE) {
     const color = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(spaceColor) ? spaceColor : ACTIONS_GREY;
     // (Its words white, or dark on a light colour: whichever reads better on it.)
@@ -1678,7 +1688,7 @@ function siteOf(p: NonNullable<UiState['palette']>, spaceColor = '') {
   }
   const site = siteById(p.site);
   if (site) return { site: { name: site.name, color: site.color, ink: siteInk(site), verb: siteVerb(site) }, siteHint: null };
-  const named = p.open ? siteFor(p.query ?? '') : null;
+  const named = p.open && sites ? siteFor(p.query ?? '') : null;
   // (Nothing typed: what Tab does there, Margin's commands.)
   if (p.open && !(p.query ?? '').trim()) return { site: null, siteHint: { name: 'Actions', verb: '' } };
   return { site: null, siteHint: named ? { name: named.name, verb: siteVerb(named) } : null };
@@ -1721,10 +1731,14 @@ export function paletteItems(rawState: any, ui: UiState, platform: ViewModelInpu
   return ranked(state, ui, platform);
 }
 
+const PRIVATE_ROWS = new Set(['go', 'go-open', 'go-search', 'browser-page']);
+
 // A last choice, never the first or an automatic completion. Only picking it puts the words in Ask's field.
 function ranked(state: State, ui: UiState, platform: ViewModelInput['platform']) {
   const query = ui.palette?.query ?? '';
   const items = rankPalette(state, query, paletteContext(ui, platform, state));
+  // (A private window's: what's typed, its own open pages and its few commands, private-window.ts. No page it only knows of.)
+  if (isPrivateWindow(state)) return items.filter((i) => PRIVATE_ROWS.has(i.id) || i.kind === 'tab' || i.kind === 'command');
   const text = query.trim();
   if (platform?.features?.appSearch && text.length >= 3 && !ui.palette?.site && !ui.palette?.split && !/[:/]/.test(text)) {
     const rows = settingsFields(state.settings, platform.features, { os: platform.os, browsers: platform.browsers, airTraffic: { spaces: state.spaces } });
@@ -1894,7 +1908,7 @@ function paletteView(state: State, ui: UiState, platform: ViewModelInput['platfo
     });
     if (at >= 0) ({ selected, completion, fieldIcon } = paletteField(rows[at], !!paletteUi.newTab && !paletteUi.query));
   }
-  const scope = siteOf(paletteUi, spaceColor);
+  const scope = siteOf(paletteUi, spaceColor, !isPrivateWindow(state));
   return {
     open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows,
     hasRows: rows.length > 0, selected, completion, fieldIcon, ...scope,

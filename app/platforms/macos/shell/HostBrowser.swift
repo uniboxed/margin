@@ -13,7 +13,7 @@ extension HostEngine {
     enum BrowserStart { case on(HostApp), failed(HostStep, String) }
     // What's above the page in such a popup: its title bar alone, its buttons in the middle of it (else as high as
     // macOS makes one for Margin).
-    private func titleBar(_ ax: HostAX, _ pid: pid_t, _ window: Int) async -> CGFloat {
+    func titleBar(_ ax: HostAX, _ pid: pid_t, _ window: Int) async -> CGFloat {
         let button = await ax.titleButtons(pid: pid, window: window)?.first
         if let button, case let high = 2 * button.midY, (20...40).contains(high) { return high.rounded() }
         return NSWindow.frameRect(forContentRect: .zero, styleMask: .titled).height
@@ -200,7 +200,7 @@ extension HostEngine {
     // `press`: nil when it wasn't taken, else the window of the browser's menu it was made in, which goes as the panel comes
     // (0: none).
     func overBrowserToolbar(_ window: Int, waits: Double, _ press: @escaping (Int) async -> Int?) async -> Bool? {
-        guard itemToolbar != nil, let h = hosts.values.first(where: { $0.window == window && $0.isCopys && !$0.isSafari }) else { return nil }
+        guard itemToolbar != nil, let h = hosts.values.first(where: { $0.window == window && $0.isCopys && !$0.isSafari && !$0.isPrivate }) else { return nil }
         // (There already, beside a side panel: pressed in it.)
         if let lent, lent.id == h.id, lent.remaking == nil, lent.pressed, !lent.shuts { return await press(h.window) != nil }
         let pid = h.pid, asks = browserAsks[pid] ?? Turns()

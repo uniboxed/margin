@@ -89,3 +89,6 @@
 .platinum .bar.asking .cs > .cs-mod { width: 30px; gap: 3px; }
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .bar.asking .cs-mod { width: clamp(21px, (var(--width) - 164px) / 3, 30px); container-type: inline-size; }
 @container (max-width: 24px) { .platinum .bar.asking .cs-mod .pt-sub { display: none; } }
+/* (A private window has no spaces and no modules: no strip, its tile is the button by the address.) */
+.platinum[m-private-window] .margin-sidebar > .bar { display: none; }
+.arcadia.platinum[m-private-window] { --k-foot: 0px; }

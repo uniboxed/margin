@@ -7,6 +7,7 @@ import type { Target } from './drop-rules.ts';
 import { itemOfRow, maxPanes } from '../picks.ts';
 import { markdownLink } from '../easel-art.ts';
 import { favoriteRefusal } from '../room.ts';
+import { isPrivateWindow } from '../private-window.ts';
 
 type Row = PinRow | TabRow;
 type Pick = { tabId?: string, pinId?: string };
@@ -121,7 +122,7 @@ export function installTabSelection(rt: Rt, copyText: (text: string, label: stri
   function press(name: string, id: any, el: Element, event: MouseEvent, down: boolean) {
     // (With tabs chosen, a press that adds to them on a row that can't be chosen does nothing: they stay chosen.)
     if (selected && ROWS.has(name) && adds(event)) { event.preventDefault(); return 'select'; }
-    if (!host.appWindow || (name !== 'tab.activate' && name !== 'pin.open')) return false;
+    if (!host.appWindow || isPrivateWindow(rt.state) || (name !== 'tab.activate' && name !== 'pin.open')) return false;
     const kind = name === 'pin.open' ? 'pin' : 'tab';
     if (!toggle(event) && !event.shiftKey) {
       if (down && includes(kind, id)) return 'defer'; // let the drag start without switching

@@ -10,6 +10,10 @@
 //   before the folder is read again is known by the browser's mark on it (macOS's quarantine).
 // - How far: macOS's own progress of a file (`Progress`, published by Safari and Chrome, as the Finder shows it), else
 //   only the bytes so far.
+// - A private page open: nothing is told, what was coming before it included, until the last one is closed. What came
+//   meanwhile is never told, and its name is kept in memory only, for one thing: Ask isn't given it (`askRows`) for as long
+//   as Margin runs. The file itself is an ordinary one: started again, Margin knows no more of where it came from, and Ask may
+//   be told its name as any other's in that folder (PRIVACY.md says so).
 // - Cost: the folder is read when it changes, and twice a second only while something is coming.
 import AppKit
 
@@ -38,6 +42,7 @@ nonisolated struct DownloadsSeen: Sendable {
     private var names: Set<String>? // the listing before (nil: none yet)
     private(set) var running: [Item] = []
     var known: Set<String> { names ?? [] }
+    var isFirst: Bool { names == nil }
 
     mutating func take(_ now: [Entry], id: () -> String) -> [Change] {
         let before = names
@@ -100,6 +105,8 @@ final class Downloads {
     let options: Options
     /// Whether what's downloaded now is from a page in Margin: Margin or a browser it shows a page of is the app in front.
     var inFront: () -> Bool = { true }
+    /// Whether a private page is open in Margin, or was a moment ago (HostPrivate.swift).
+    var privateOpen: () -> Bool = { false }
     /// A message for Margin's windows' pages.
     var tell: (JSONObject) -> Void = { _ in }
 
@@ -108,11 +115,14 @@ final class Downloads {
     // Only what the person has already let the Library list. A list never includes a path.
     var askRows: [[String: String]] {
         guard folder != nil else { return [] }
-        return files.prefix(200).map { ["id": $0.key, "name": $0.value.lastPathComponent] }
+        return files.filter { !unsaid.contains($0.value.lastPathComponent) }.prefix(200).map { ["id": $0.key, "name": $0.value.lastPathComponent] }
     }
     private var ids: [String: String] = [:] // a path → its id, the same at every reading
     private var seen = DownloadsSeen()
     private var quiet: Set<String> = [] // running, but not from Margin: never said
+    private var unsaid: Set<String> = [] // the names of what came while a private page was open
+    private var its: Set<String> = [] // ...those of them still running, by id
+    private var later: [String: (item: DownloadsSeen.Item, state: String)] = [:] // told before a private page was open: how it is, for as it's closed
     private var watch: DispatchSourceFileSystemObject?
     private var subscription: Any?
     private var coming: [Progress] = []
@@ -170,9 +180,9 @@ final class Downloads {
         again = false
         timer?.invalidate()
         timer = nil
-        for item in seen.running where !quiet.contains(item.id) { say(item, "gone") }
+        for item in seen.running where !quiet.contains(item.id) { say(item, "gone", anyway: true) }
         seen = DownloadsSeen()
-        quiet = []
+        (quiet, its, later) = ([], [], [:])
     }
 
     /// A download link pressed in a page Margin shows (the core's word, session/visits.rs). With no folder shown yet, whether
@@ -211,20 +221,33 @@ final class Downloads {
     }
 
     private func took(_ now: [DownloadsSeen.Entry], in folder: URL) {
+        let hidden = privateOpen(), first = seen.isFirst, before = seen.known
         let changes = seen.take(now, id: { UUID().uuidString })
         still = changes.isEmpty ? still + 1 : 0
+        if hidden, !first { unsaid.formUnion(now.map(\.name).filter { !before.contains($0) }) }
+        if !hidden { for (item, state) in later.values { say(item, state) }; later = [:] }
         for change in changes {
             switch change {
+            case .moved(let item) where its.contains(item.id): unsaid.formUnion([item.name, item.partial])
+            case .finished(let item) where its.remove(item.id) != nil:
+                unsaid.insert(item.name)
+                quiet.remove(item.id)
+            case .started(let item) where hidden:
+                its.insert(item.id)
+                quiet.insert(item.id)
+                unsaid.insert(item.name)
             case .started(let item):
                 if inFront() || Date().timeIntervalSince(askedAt) < 30 { say(item, "running") } else { quiet.insert(item.id) }
             case .moved: break // (said below, with how far it is)
             case .finished(let item):
                 let url = folder.appendingPathComponent(item.name)
                 if quiet.remove(item.id) != nil { continue }
+                if item.partial.isEmpty, hidden { continue }
                 if item.partial.isEmpty, !inFront(), Date().timeIntervalSince(askedAt) > 30 { continue }
                 files[item.id] = url
                 say(item, "done")
             case .gone(let item):
+                its.remove(item.id)
                 if quiet.remove(item.id) == nil { say(item, "gone") }
             }
         }
@@ -233,7 +256,7 @@ final class Downloads {
         // (The folder says nothing of a file growing in it.)
         // (One that stands still, paused or its connection gone: looked at ten times less often until it goes on.)
         let every = still > 20 ? options.tick * 10 : options.tick
-        if running.isEmpty { timer?.invalidate(); timer = nil }
+        if running.isEmpty, later.isEmpty { timer?.invalidate(); timer = nil }
         else if timer?.timeInterval != every {
             timer?.invalidate()
             timer = Timer.scheduledTimer(withTimeInterval: every, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.look() } }
@@ -249,7 +272,10 @@ final class Downloads {
         }), !p.isIndeterminate, p.totalUnitCount > 0 { row["part"] = min(max(p.fractionCompleted, 0), 1) }
         return row
     }
-    private func say(_ item: DownloadsSeen.Item, _ state: String) { tell(["type": "download", "item": row(item, state)]) }
+    private func say(_ item: DownloadsSeen.Item, _ state: String, anyway: Bool = false) {
+        if !anyway, privateOpen() { later[item.id] = (item, state); return }
+        tell(["type": "download", "item": row(item, state)])
+    }
 
     /// The folder's names and sizes, a partial's own size (Safari's is a folder); whether a new one is a browser's download.
     nonisolated static func list(_ folder: URL, known: Set<String>) -> [DownloadsSeen.Entry]? {

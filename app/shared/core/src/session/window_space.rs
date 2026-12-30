@@ -4,7 +4,8 @@
 //!
 //! - opened (`windowOpened { window, from? }`): the space of the window it came from (`from`, else the window in front,
 //!   never itself), set quietly (its launcher: nothing shown, nothing taken from the window that hosts); the run's first
-//!   window (no other open) keeps the space it showed last. So a window id used again after a restart never inherits
+//!   window (no other open) keeps the space it showed last. A private window (private_window.rs) has none of the library's
+//!   spaces and counts for none of this: from one, it's the normal window used last. So a window id used again after a restart never inherits
 //!   what an earlier run's window of that id showed.
 //! - closed by the person (`windowClosed { window }`) with another Margin window still open: its space forgotten (the
 //!   library's `forgetWindow`); the last one closed by the person (the Mac: Margin left running) keeps it, and the next
@@ -17,11 +18,21 @@ use super::Core;
 
 impl Core {
     pub(crate) fn window_space_at_open(&self, window: i64, from: Option<i64>) {
-        let others = |w: &i64| *w != window;
+        let others = |w: &i64| *w != window && !self.is_private_window(*w);
+        let used = || {
+            self.windows_used
+                .borrow()
+                .iter()
+                .rev()
+                .copied()
+                .filter(others)
+                .find(|w| self.ports.window(Some(*w)).is_some())
+        };
         let source = from
             .filter(others)
             .and_then(|f| self.ports.window(Some(f)))
             .or_else(|| self.ports.window(None).filter(others))
+            .or_else(used)
             .or_else(|| self.ports.window_ids().into_iter().find(others))
             // (None other open: the last one the person closed this run, where they were.)
             .or_else(|| self.last_closed.get().filter(others));
@@ -45,7 +56,7 @@ impl Core {
             return;
         }
         // (The last one: kept, the run's next window opens there.)
-        if !self.ports.window_ids().iter().any(|w| *w != window) {
+        if !self.ports.window_ids().iter().any(|w| *w != window && !self.is_private_window(*w)) {
             self.last_closed.set(Some(window));
             return;
         }

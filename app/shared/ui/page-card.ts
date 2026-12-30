@@ -76,6 +76,7 @@ export function pageCard({ state, name, browser = null, why, restorable = false,
     case 'privateNone': return card(`${b} didn’t open a private window.`, '', 'Try Again', 'retry');
     case 'privateSetUp': return card(`${b} needs one step first.`, '', 'Show in Settings', 'setup');
     case 'privateOutside': return card(`${b} is open outside Margin`, `A private window can open there, or quit ${b} to have it here.`, `Open in ${b}`, 'outside', { label: `Quit ${b} and Try Again`, action: 'quit' });
+    case 'privateLost': return card('Margin can’t show this private page any more.', `Margin in ${b || 'your browser'} stopped, or isn’t allowed in private windows now.`, 'Close Page', 'dismiss');
     case 'profile': return failed(`Open this space’s profile in ${b || 'your browser'} once first.`);
     default: return failed('');
   }

@@ -87,3 +87,5 @@
 .arcadia.aero:not([data-sidebar="open"]) .margin-sidebar .bar .ask { width: calc(20px + var(--room)); }
 .arcadia.aero:not([data-sidebar="open"]) .margin-sidebar .bar.asking .spaces[m-crowded] .chip { flex-basis: 17px; min-width: 17px; }
 .arcadia.aero:not([data-sidebar="open"]) .margin-sidebar .bar .ask svg { width: calc(16px + var(--room)); }
+/* (In a private window: the round button, and the time at the end.) */
+.aero[m-private-window] .tray { margin-left: auto; }
