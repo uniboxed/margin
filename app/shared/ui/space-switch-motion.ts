@@ -50,9 +50,9 @@ export const CARD_MS = Math.round(springRest(CARD_SPRING.response, CARD_SPRING.d
 /** The circle's time and curve: a little longer than the card's, so the window's far corners turn last. */
 export const REVEAL_MS = CARD_MS + 40;
 // The fade, as long as a space's own theme takes to come in (ui/next-space.ts): long enough for the eye to follow it as
-// one (at 180 ms alone it looked like a flicker), and half that for somebody going through several one after the other,
+// one (at 180 ms alone it looked like a flicker), and shorter for somebody going through several one after the other,
 // who has seen where it goes and only waits for it (420 ms each time was a wait, 2026-12-29).
-export const FADE_MS = 320, QUICK_MS = 160, SOON_MS = 4000;
+export const FADE_MS = 320, QUICK_MS = 220, SOON_MS = 4000;
 let changed = -Infinity;
 /** How long the fade that begins now takes. */
 export function fadeMs(now = performance.now()): number {

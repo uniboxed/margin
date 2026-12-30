@@ -28,7 +28,7 @@ test('the card\'s spring: 0 at its start, never past the new card (no overshoot)
   assert.ok(cardProgress(120) > 0.9);
   assert.equal(revealDuration('fade'), FADE_MS);
   assert.ok(FADE_MS >= 280 && FADE_MS <= 360, `long enough to be seen as one, no wait: ${FADE_MS}`);
-  assert.deepEqual([fadeMs(10_000), fadeMs(12_000), fadeMs(15_900), fadeMs(20_000)], [FADE_MS, QUICK_MS, QUICK_MS, FADE_MS], 'half as long for one after the other');
+  assert.deepEqual([fadeMs(10_000), fadeMs(12_000), fadeMs(15_900), fadeMs(20_000)], [FADE_MS, QUICK_MS, QUICK_MS, FADE_MS], 'shorter for one after the other');
   assert.equal(revealDuration('circle'), REVEAL_MS);
   assert.ok(REVEAL_MS <= 300 && REVEAL_MS > CARD_MS, `${REVEAL_MS} after ${CARD_MS}`);
 });

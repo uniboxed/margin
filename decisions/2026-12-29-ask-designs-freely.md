@@ -12,6 +12,6 @@ The user could still not do much with Ask on a theme. What stood in the way was 
 
 Ask's own panel has one look in every theme: the person's words in a bubble, one set of icons, even fields. A new talk is a pencil on paper, since a plus beside a minus reads as zoom.
 
-A switch between two themes takes about 520 to 650 ms instead of 790: the blend is 320 ms, and 160 ms when the last switch was under 4 s ago.
+A switch between two themes takes about 560 to 650 ms instead of 790: the blend is 320 ms, and 220 ms when the last switch was under 4 s ago.
 
 Tried with a real model on One UI, in the sample window: tabs along the top (6.5 minutes: one correction, then one look over how it came out), a dark terminal (2.5 minutes), pastel candy (2 minutes), Back, Forward and Reload at the bottom of the sidebar with a gradient on the tab shown (2.3 minutes), a narrower sidebar (46 s), "a bit taller" after it (11 s). All six were worn.

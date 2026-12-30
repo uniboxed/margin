@@ -12,6 +12,10 @@ import { holdClock } from './film-spaces.ts';
 import { SPACES, WAIT, library, made, mountSpaces, type Space, type SpacesOptions } from './spaces-fixture.ts';
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 import { backgroundOf } from '../../extension/shared/space-background.ts';
+import { FADE_MS, QUICK_MS } from '../../app/shared/ui/space-switch-motion.ts';
+
+/** The least frames of 16 ms a blend is drawn in: a usual one, and one right after another switch. */
+const USUAL = Math.floor(FADE_MS / 16) - 2, QUICK = Math.floor(QUICK_MS / 16) - 2;
 
 async function mount(page: Page, options: SpacesOptions = {}) {
   const errors = await mountSpaces(page, options);
@@ -209,11 +213,11 @@ async function nothingLeft(page: Page, space: string, theme: string) {
 /** A blend read frame by frame: only ever further in, each step a small one, one opening in both drawings, never back. */
 function blends(frames: Seen[], { from, to }: { from: Box, to: Box }) {
   const on = frames.filter((s) => s.layers.length && s.layers[0].opacity > 0 && s.layers[0].opacity < 1);
-  assert.ok(on.length >= 23 && on.length <= 28, `${on.length} frames of 16 ms`);
+  assert.ok(on.length >= USUAL && on.length <= USUAL + 5, `${on.length} frames of 16 ms`);
   let last = 0;
   for (const s of on) {
     const [it] = s.layers;
-    assert.ok(it.opacity > last && it.opacity - last < 0.07, `${last} then ${it.opacity}`);
+    assert.ok(it.opacity > last && it.opacity - last < 1.8 / USUAL, `${last} then ${it.opacity}`);
     last = it.opacity;
     assert.equal(s.page, 1, 'over the page\'s own, whole under it');
     assert.deepEqual(it.holes, s.holes, 'the same opening in both');
@@ -481,7 +485,7 @@ const HOW: Record<string, (browser: Browser) => Promise<void>> = {
         assert.ok(f.page ? under || over : over, `${what}: bare at ${JSON.stringify(f)}`);
       }
       const on = frames.filter((f) => f.top! > 0 && f.top! < 1);
-      assert.ok(on.length >= 23 && on.every((f, i) => !i || f.top! > on[i - 1].top!), `${what}: ${on.map((f) => f.top)}`);
+      assert.ok(on.length >= QUICK && on.every((f, i) => !i || f.top! > on[i - 1].top!), `${what}: ${on.map((f) => f.top)}`);
       if (there) assert.ok(frames.every((f) => !f.asked || f.top === 1 || f.t > on.at(-1)!.t), `${what}: asked for once it covers what was there`);
       await play(page, 500);
       await nothingLeft(page, 'work', 'luna');
@@ -527,11 +531,11 @@ const HOW: Record<string, (browser: Browser) => Promise<void>> = {
         if (now.top < 0 && frames.some((f) => f.whole)) break;
       }
       const first = frames.findIndex((f) => f.top > 0), was = frames[0].dark;
-      assert.ok(first > 0 && frames.filter((f) => f.top > 0 && f.top < 1).length > 15, `${what}: it blends in, ${frames.map((f) => f.top)}`);
-      // (A step of the blend is 6% of the way at the most, and what's under it moves a little.)
+      assert.ok(first > 0 && frames.filter((f) => f.top > 0 && f.top < 1).length >= QUICK, `${what}: it blends in, ${frames.map((f) => f.top)}`);
+      // (A step of the blend is a small part of the way, and what's under it moves a little.)
       const steps = frames.slice(Math.max(0, first - 2)).map((f, i, all) => ({ t: f.t, by: i ? Math.max(...f.mean.map((v, k) => Math.abs(v - all[i - 1].mean[k]))) : 0 }));
       const far = Math.max(...frames[first].mean.map((v, k) => Math.abs(v - frames.at(-1)!.mean[k])));
-      const jumps = steps.filter((s) => s.by > Math.max(8, far * 0.11));
+      const jumps = steps.filter((s) => s.by > Math.max(8, far * 2.4 / QUICK));
       assert.deepEqual(jumps, [], `${what}: all at once, of ${Math.round(far)} in all`);
       assert.ok(frames.every((f, i) => f.top === 1 || i > first && f.top < 0 || f.dark === was), `${what}: turned while the theme before is in sight`);
       assert.deepEqual([frames.at(-1)!.dark, frames.at(-1)!.kept], [!was, false], `${what}: turned, and let go`);
@@ -571,7 +575,7 @@ const HOW: Record<string, (browser: Browser) => Promise<void>> = {
         if (!now.blends) before++;
         seen.push(now.drawn);
       }
-      assert.ok(seen.length - before > 15 && (!docked || before > 10 && seen.some((s) => s.length > 2)), `${what}: it slides, then blends: ${before} of ${seen.length} frames`);
+      assert.ok(seen.length - before >= QUICK - 2 && (!docked || before > 10 && seen.some((s) => s.length > 2)), `${what}: it slides, then blends: ${before} of ${seen.length} frames`);
       assert.deepEqual([...new Set(seen.flat())], [own], `${what}: ${seen.map((s) => [...new Set(s)].join('+')).join(' ')}`);
       await play(page, 600);
       await nothingLeft(page, 'work', to.theme!);
