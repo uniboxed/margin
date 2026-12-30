@@ -618,6 +618,47 @@ fn a_stray_window_is_a_normal_windows_row() {
     assert!(s.core().privates().is_empty());
 }
 
+#[test]
+fn a_private_pages_own_popup_stays_in_its_private_window() {
+    let stray = json!({ "type": "call", "id": 5, "flow": "strayWindow", "args": {
+        "browser": "chrome", "bounds": { "x": 700.0, "y": 60.0, "width": 900.0, "height": 700.0 } } });
+    // (The copy counts the private windows: the one of the page here, and one more.)
+    let look = |s: &Session, world: &World, count: i64| {
+        let mut host = Value::Null;
+        let mut e = let_in(s, world);
+        pump(s, world, s.input(&stray), &mut |c| match c {
+            Command::Ask { kind, .. } if kind == "hostWindows" => {
+                json!({ "result": { "windows": [], "private": count } })
+            }
+            Command::Reply { value, .. } => {
+                host = value.clone();
+                if let Some(h) = value.as_str() {
+                    world.hosted.borrow_mut().push(h.into());
+                }
+                json!({})
+            }
+            c => e.answer(c),
+        });
+        host
+    };
+    let (s, world, lib) = private_world("chrome");
+    let one = open(&s, &world, 2, URL, 41);
+    let two = open(&s, &world, 2, "https://b.example/", 42);
+    let_in(&s, &world).run(asked(&s, 2, "private.show", json!({ "id": one })));
+    acts(&world);
+    assert_eq!(look(&s, &world, 3), json!("private:chrome#3"));
+    let ids: Vec<Value> = rows(&s, &lib, 2).iter().map(|r| r["id"].clone()).collect();
+    assert_eq!(ids, [json!(one), json!("private-3"), json!(two)], "right after the page in view");
+    assert_eq!((s.core().shown_in(2).as_deref(), s.core().shown_in(1)), (Some("private-3"), None), "{:?}", s.done());
+    assert!(named(&acts(&world), "frontWindow").is_empty(), "no other window comes in front");
+    assert_eq!(rows(&s, &lib, 1).len(), 0);
+    // In a normal window: that one's, whatever is private beside it.
+    world.windows.borrow_mut().swap(0, 1);
+    input(&s, &world, json!({ "type": "windowFocused", "window": 1 }));
+    assert_eq!(look(&s, &world, 4), json!("private:chrome#4"));
+    assert_eq!((rows(&s, &lib, 1).len(), rows(&s, &lib, 2).len()), (1, 3));
+}
+
 // ---- the keys that open windows ----
 
 #[test]
@@ -1197,6 +1238,46 @@ fn a_page_it_opens_is_a_row_after_it_moved_into_a_window_of_its_own() {
     e.run(asked(&s, 2, "failed.retry", json!({})));
     let last = e.pages.iter().rev().find(|(k, _)| k == "privatePage").unwrap();
     assert_eq!((last.1.get("tabId"), &last.1["url"]), (None, &json!("https://child.example/2")));
+}
+
+// (Safari never says which page opened a tab: a link there is told of before it opens.)
+#[test]
+fn a_link_it_says_it_opens_is_a_new_page_at_that_address_one_behind_only_a_row() {
+    let (s, world, lib) = private_world("chrome");
+    let one = open(&s, &world, 2, URL, 41);
+    let two = open(&s, &world, 2, "https://b.example/", 42);
+    let link = |id: &str, more: Value| {
+        let mut m = json!({ "type": "privateOpened", "from": id, "url": "https://child.example/" });
+        m.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        m
+    };
+    let mut e = let_in(&s, &world);
+    e.page = made(43);
+    e.run(s.copy_message(
+        "chrome",
+        "p",
+        None,
+        link(&two, json!({ "url": "javascript:alert(1)" })).to_string().as_bytes(),
+    ));
+    assert_eq!(s.core().privates().len(), 2, "a web address alone");
+    e.run(s.copy_message("chrome", "p", None, link(&two, json!({})).to_string().as_bytes()));
+    let its: Vec<Value> = e.pages.iter().filter(|(k, _)| k == "privatePage").map(|(_, p)| p.clone()).collect();
+    assert_eq!((its.len(), &its[0]["url"], its[0].get("tabId")), (1, &json!("https://child.example/"), None));
+    assert_eq!(s.core().shown_in(2).as_deref(), Some("private-3"), "{:?}", s.done());
+    // Behind (⌘ held): the page in view stays so, its row there and no window asked for; picked, it opens.
+    let mut e = let_in(&s, &world);
+    e.page = made(44);
+    let behind = link("private-3", json!({ "url": "https://behind.example/", "behind": true }));
+    e.run(s.copy_message("chrome", "p", None, behind.to_string().as_bytes()));
+    assert!(e.pages.is_empty(), "{:?}", e.pages);
+    assert_eq!(s.core().shown_in(2).as_deref(), Some("private-3"));
+    let row = rows(&s, &lib, 2)[3].clone();
+    assert_eq!((&row["id"], &row["name"], row.get("loading")), (&json!("private-4"), &json!("behind.example"), None));
+    assert_eq!(rows(&s, &lib, 2)[0]["id"], json!(one));
+    e.run(asked(&s, 2, "private.show", json!({ "id": "private-4" })));
+    let last = e.pages.iter().rev().find(|(k, _)| k == "privatePage").unwrap();
+    assert_eq!(last.1["url"], json!("https://behind.example/"));
+    assert_eq!(s.core().shown_in(2).as_deref(), Some("private-4"), "{:?}", s.done());
 }
 
 #[test]

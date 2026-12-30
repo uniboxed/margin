@@ -313,7 +313,11 @@ logged.
   `http(s)` address, else `''`; `icon`: a `data:image/…` address the browser gave already (64 KB at most), else `''`: nothing is ever
   asked of a site for it; `back`, `forward`: whether there's a page there, null when it isn't known.
 - `privateOpened { from, tabId, url }`: the page `from` opened a tab or a window. Margin's row for it, right after it, asks for it
-  with `privatePage { tabId }`; not asked for within 5 s, or `from` not in view, it stays where the browser put it.
+  with `privatePage { tabId }`; not asked for within 5 s, or `from` not in view, it stays where the browser put it. Safari never says
+  which page opened a tab: there a link of the page says so before it opens, with no `tabId`, `{ from, url, behind }`, and it's a new
+  page at that address (`behind`: ⌘ held, a row alone until it's picked). Anything else that opens a window there (a site's own
+  `window.open`) comes as the browser's whole window, a row of the same private window: `hostWindows` counts one more `private` than
+  Margin has.
 - `privateGone { id }`: its tab or its window is gone.
 
 Its link gone, or the extension no longer let in: everything the copy said of its pages is dropped at once, and their rows say

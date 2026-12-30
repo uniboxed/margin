@@ -22,6 +22,9 @@ export type Capabilities = {
   ownPagesOver: () => boolean,
   // Whether that page's tab may move to that window, else its address is opened there anew and the tab closed.
   ownPageMoves: () => boolean,
+  // Whether it says which page opened a new tab or window (`openerTabId`, webNavigation.onCreatedNavigationTarget). Where it
+  // doesn't, a private page's links say it themselves (background/private-pages.ts `linksAside`).
+  saysOpener: boolean,
   nativeApp: boolean,
   blockGestures: boolean,
   search: 'app' | 'browser',

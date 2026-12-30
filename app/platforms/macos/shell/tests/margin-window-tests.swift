@@ -142,6 +142,11 @@ func marginWindowTests() {
         check("...by display; with none left anywhere the one there is", bare(2, [b, other, o1]) == nil && bare(5, [b, n1, other, o1]) == 6 && bare(2, [b, o1]) == 6)
         let next = { MarginWindows.next(after: $0, [a, b, n, other]) }
         check("⌘` goes round all of a display's, new ones too", next(1) == 2 && next(2) == 3 && next(3) == 1 && next(5) == nil)
+        func turns(_ command: Bool = true, menu: Bool = false, asked: Bool = false, closed: Bool = false) -> Bool {
+            MarginWindowController.turnsByKey(command: command, menu: menu, asked: asked, closed: closed)
+        }
+        check("...by ⌘ held alone: never as a menu or a window of Margin's closes (its ⌘W), nor as Margin asked to be in front",
+              turns() && !turns(false) && !turns(menu: true) && !turns(asked: true) && !turns(closed: true))
     }
 
     // ---- its Space shown again (2026-11-20: back from another app's full screen, the app shown wasn't the active one) ----

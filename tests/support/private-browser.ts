@@ -6,7 +6,7 @@
 import { fakeBrowser } from '../fake-browser.ts';
 
 type Listener = (...args: any[]) => unknown;
-type Entry = { key: string, url: string };
+type Entry = { key: string, url: string, doc?: number, how?: string };
 export type FakeTab = BrowserTab & { entries: Entry[], at: number, doc: number, how: string };
 type Call = { name: string, args: any[] };
 
@@ -28,7 +28,7 @@ export function privateBrowser({ scheme = 'chrome-extension', access = true, mor
   const posted: unknown[] = [];
   const local: Record<string, any> = {}, session: Record<string, any> = {};
   const tabs = new Map<number, FakeTab>(), windows = new Map<number, BrowserWindow>();
-  const state = { access, last: 1, nextTab: 1000, nextWindow: 100, nextKey: 1, asks: null as null | ((tabId: number) => boolean), skips: false, create: null as null | ((props: any) => any), look: null as null | ((tab: FakeTab) => any) };
+  const state = { access, last: 1, nextTab: 1000, nextWindow: 100, nextKey: 1, asks: null as null | ((tabId: number) => boolean), skips: false, keeps: false, loses: 0, create: null as null | ((props: any) => any), look: null as null | ((tab: FakeTab) => any) };
   // (What the extension hears of: nothing private while it isn't let in.)
   const seen = (one: { incognito?: boolean }) => state.access || one.incognito !== true;
   const says = (one: { incognito?: boolean }, name: string, ...args: unknown[]) => { if (seen(one)) void fire(name, ...args); };
@@ -45,10 +45,11 @@ export function privateBrowser({ scheme = 'chrome-extension', access = true, mor
     const entry = { key: `k${state.nextKey++}`, url };
     if (how === 'replace') tab.entries[tab.at] = entry;
     else { tab.entries = [...tab.entries.slice(0, tab.at + 1), entry]; tab.at++; }
-    arrives(tab, url, title, how, same);
+    // (Safari's first page says it took the place of the blank one, which is there still.)
+    arrives(tab, url, title, state.keeps && tab.at === 1 ? 'replace' : how, same);
   }
   function arrives(tab: FakeTab, url: string, title: string, how: string, same: boolean) {
-    if (!same) { tab.doc++; tab.how = how; }
+    if (!same) { tab.doc += 100; tab.how = how; Object.assign(tab.entries[tab.at], { doc: tab.doc, how }); }
     change(tab, same ? { url } : { status: 'loading', url });
     if (same) return;
     later(loadMs, () => { if (tabs.get(tab.id) === tab && tab.url === url) { change(tab, { title: title || `Title of ${url}` }); change(tab, { status: 'complete' }); } });
@@ -57,6 +58,14 @@ export function privateBrowser({ scheme = 'chrome-extension', access = true, mor
     const tab = tabs.get(id)!;
     if (!tab.entries[tab.at + by]) throw new Error('Cannot find a next page in history.');
     tab.at += by;
+    // (Safari brings a page back as it was: how it was reached the first time is still its word, its beginning is 1 ms off, no
+    // `complete` comes, and it can't be asked yet as its address is told.)
+    const { doc, how, url } = tab.entries[tab.at];
+    if (state.keeps && doc) {
+      Object.assign(tab, { doc: doc + 1, how });
+      state.loses = 1;
+      return change(tab, { url, title: `Title of ${url}` });
+    }
     arrives(tab, tab.entries[tab.at].url, '', 'traverse', false);
   }
   // (Chromium's own Back and Forward pass over the pages nobody clicked in: `skips`, when that's every one of them.)
@@ -184,6 +193,7 @@ export function privateBrowser({ scheme = 'chrome-extension', access = true, mor
         const tab = tabOf(injection.target.tabId);
         if (/history\.go/.test(String(injection.func))) { step(tab.id, injection.args![0] as number); return [{ frameId: 0, result: undefined }]; }
         if (injection.func?.name !== 'placeInHistory') return [{ frameId: 0, result: false }];
+        if (state.loses > 0) { state.loses--; throw new Error('Cannot access contents of the page.'); }
         if (state.look) return [{ frameId: 0, result: state.look(tab) }];
         if (!/^https?:/.test(tab.url ?? '')) throw new Error('Cannot access contents of the page.');
         const its = (i: number) => tab.entries[i] && origin(tab.entries[i].url) === origin(tab.entries[tab.at].url);

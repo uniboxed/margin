@@ -22,6 +22,7 @@ export const capabilities: Capabilities = {
   sidePanels: false,
   ownPagesOver: () => false,
   ownPageMoves: () => true,
+  saysOpener: false,
   // Margin's Mac app (its Settings › Browser) hears from the extension
   // (onboarding.ts, here; native messaging).
   nativeApp: true,

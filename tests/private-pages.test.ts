@@ -6,19 +6,20 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createPrivateGate } from '../extension/background/private-gate.ts';
-import { createPrivatePages } from '../extension/background/private-pages.ts';
+import { createPrivatePages, linksAside } from '../extension/background/private-pages.ts';
+import { opensFrom } from '../extension/content/new-tabs.ts';
 import { privateBrowser } from './support/private-browser.ts';
 import { elapse, until, untilOr } from './support/wait.ts';
 
 const SECRET = 'https://secret.example/?q=surprise';
 const PLACE = { left: 100, top: 60, width: 900, height: 700 };
-const FAST = { tell: 5, blank: 300, look: 10, make: 120, offer: 80, alone: 80, back: 10 };
+const FAST = { tell: 5, blank: 300, look: 10, settled: 30, make: 120, offer: 80, alone: 80, back: 10 };
 
-function world(options: Parameters<typeof privateBrowser>[0] = {}, timing: object = FAST, b = privateBrowser(options)) {
+function world(options: Parameters<typeof privateBrowser>[0] = {}, timing: object = FAST, b = privateBrowser(options), saysOpener = true) {
   const said: { windowId: number | null, msg: any }[] = [];
   const link = { on: true };
   const gate = createPrivateGate(b.chrome);
-  const pages = createPrivatePages({ gate, push: (windowId, msg) => { if (link.on) said.push({ windowId, msg }); return link.on; }, linked: () => link.on, timing });
+  const pages = createPrivatePages({ gate, push: (windowId, msg) => { if (link.on) said.push({ windowId, msg }); return link.on; }, linked: () => link.on, saysOpener, timing });
   pages.listen();
   const of = (type: string) => said.filter((s) => s.msg.type === type).map((s) => s.msg);
   const called = (name: string) => b.calls.filter((c) => c.name === name);
@@ -243,6 +244,32 @@ test('Back and Forward: as its history has it, and never back to the blank page 
   assert.deepEqual(await old.pages.act({ id: 'private-1', do: 'back' }), { done: false }, 'not known, and the browser says no: left at that');
 });
 
+test('Back and Forward where the browser keeps the pages left, as Safari does: known on the first page, after Back and after Forward', async () => {
+  const w = world();
+  w.b.state.keeps = true;
+  const { tabId } = await open(w, 'private-1', { url: 'https://a.example/' });
+  const ends = (url: string, back: boolean, forward: boolean) => until(() => { const x = w.last('private-1'); return x?.url === url && !x.loading && x.back === back && x.forward === forward && x; }, { what: `${url}: back ${back}, forward ${forward} (${JSON.stringify(w.last('private-1'))})` });
+  await ends('https://a.example/', false, false);
+  w.b.goes(tabId, 'https://b.example/');
+  await ends('https://b.example/', true, false);
+  await w.pages.act({ id: 'private-1', do: 'back' });
+  await ends('https://a.example/', false, true);
+  assert.deepEqual(await w.pages.act({ id: 'private-1', do: 'forward' }), { done: true });
+  await ends('https://b.example/', true, false);
+  // Within a site, and on from a page come back to.
+  w.b.goes(tabId, 'https://b.example/two');
+  await ends('https://b.example/two', true, false);
+  await w.pages.act({ id: 'private-1', do: 'back' });
+  await ends('https://b.example/', true, true);
+  await w.pages.act({ id: 'private-1', do: 'back' });
+  await ends('https://a.example/', false, true);
+  w.b.goes(tabId, 'https://c.example/');
+  await ends('https://c.example/', true, false);
+  await w.pages.act({ id: 'private-1', do: 'back' });
+  await ends('https://a.example/', false, true);
+  assert.deepEqual(await w.pages.act({ id: 'private-1', do: 'back' }), { done: false }, 'the blank page is before it');
+});
+
 test('what\'s asked of a page: only of Margin\'s own, each by the browser\'s own call', async () => {
   const w = world();
   const { windowId, tabId } = await open(w, 'private-1', { url: 'https://a.example/' });
@@ -395,6 +422,72 @@ test('a link of a private page to a new tab or window: offered once, moved into 
   const within = w.b.addTab(windowId, { url: 'https://c.example/' });
   assert.ok(await untilOr(() => w.of('privateOpened').length === from + 4));
   assert.deepEqual(w.of('privateOpened').at(-1), { type: 'privateOpened', from: 'private-1', tabId: within.id, url: 'https://c.example/' });
+});
+
+test('where the browser never says which page opened a tab (Safari): a link of Margin\'s own page says it first, and nobody else\'s is heard', async () => {
+  const w = world({ scheme: 'safari-web-extension' }, FAST, undefined, false);
+  // (The rest of the background hears of no private page's message: here a listener that would.)
+  const heard: any[] = [];
+  w.gate.api.runtime.onMessage.addListener(((m: any) => { heard.push(m); }) as any);
+  const { tabId, windowId } = await open(w, 'private-1', { url: 'https://a.example/' });
+  await settledAt(w, 'private-1', 'https://a.example/');
+  const puts = w.called('scripting.executeScript').map((c) => c.args[0]).filter((i) => i.func === 'linksAside');
+  assert.ok(puts.length > 0 && puts.every((i) => i.target.tabId === tabId && i.target.allFrames === true), JSON.stringify(puts));
+  const says = (id: number, url: unknown, behind = false) => w.b.ask(id, 'privateLink', { url, behind });
+  assert.deepEqual(await says(tabId, 'https://b.example/'), { ok: true, result: true });
+  assert.deepEqual(await says(tabId, 'https://c.example/', true), { ok: true, result: true });
+  assert.deepEqual(w.of('privateOpened'), [{ type: 'privateOpened', from: 'private-1', url: 'https://b.example/', behind: false }, { type: 'privateOpened', from: 'private-1', url: 'https://c.example/', behind: true }]);
+  assert.ok(w.said.filter((s) => s.msg.type === 'privateOpened').every((s) => s.windowId === windowId));
+  for (const url of ['javascript:alert(1)', 'file:///etc/hosts', undefined]) assert.deepEqual(await says(tabId, url), { ok: true, result: false }, String(url));
+  const theirs = w.b.addTab(w.b.addWindow({ incognito: true }).id, { url: SECRET });
+  assert.deepEqual(await says(theirs.id, SECRET), { ok: true, result: false });
+  w.link.on = false;
+  assert.deepEqual(await says(tabId, 'https://b.example/'), { ok: true, result: false }, 'nobody to take it: the page opens it itself');
+  assert.equal(w.of('privateOpened').length, 2);
+  assert.deepEqual(heard, []);
+  assert.ok(!w.called('scripting.executeScript').some((c) => c.args[0].target.tabId === theirs.id), 'nothing runs in a page of the person\'s own');
+  // Where the browser says it, nothing is put in the page.
+  const other = world();
+  await open(other, 'private-1', { url: 'https://a.example/' });
+  await settledAt(other, 'private-1', 'https://a.example/');
+  assert.ok(!other.called('scripting.executeScript').some((c) => c.args[0].func === 'linksAside'));
+});
+
+test('a link clicked in such a page: told of by the rules of a normal page\'s new tabs, and opened by the page if Margin doesn\'t take it', async () => {
+  const link = (attrs: Record<string, string> = {}, href = 'https://b.example/') => ({ nodeType: 1, localName: 'a', href, hasAttribute: (n: string) => n === 'href' || n in attrs, getAttribute: (n: string) => attrs[n] ?? null });
+  const page = (answer: any) => {
+    const on: Record<string, (e: any) => void> = {}, sent: any[] = [], opened: any[] = [];
+    const win = { addEventListener: (t: string, fn: any) => { assert.ok(!on[t], 'once'); on[t] = fn; }, open: (...a: any[]) => { opened.push(a); }, browser: { runtime: { sendMessage: async (m: any) => { sent.push(m); if (answer instanceof Error) throw answer; return answer; } } } };
+    linksAside(win);
+    linksAside(win);
+    const click = (its: any, more: object = {}) => { const e = { type: 'click', button: 0, isTrusted: true, defaultPrevented: false, composedPath: () => [{ nodeType: 1, localName: 'b' }, its], preventDefault() { e.defaultPrevented = true; }, ...more }; const same = opensFrom({ ...e }); on[e.type]!(e); return [e.defaultPrevented, same]; };
+    return { sent, opened, click };
+  };
+  const p = page({ ok: true, result: true });
+  const cases: [any, object, boolean][] = [
+    [link({ target: '_blank' }), {}, true], [link(), { metaKey: true }, true], [link(), { metaKey: true, shiftKey: true }, true], [link(), { type: 'auxclick', button: 1 }, true],
+    [link(), {}, false], [link({ target: '_self' }), {}, false], [link({ target: '_blank', download: '' }), {}, false], [link({ target: '_blank' }, 'mailto:a@b.example'), {}, false],
+    [link({ target: '_blank' }), { isTrusted: false }, false], [link({ target: '_blank' }), { defaultPrevented: true }, false], [link({ target: '_blank' }), { altKey: true }, false], [link(), { type: 'auxclick', button: 2 }, false],
+  ];
+  for (const [its, more, takes] of cases) {
+    const count = p.sent.length, [, same] = p.click(its, more);
+    assert.equal(p.sent.length > count, takes, JSON.stringify([its.getAttribute('target'), more]));
+    assert.equal(!!same, takes, 'as a normal page\'s');
+    if (takes) assert.equal(p.sent.at(-1).behind, !(same as any).active);
+  }
+  assert.deepEqual(p.sent[0], { type: 'privateLink', url: 'https://b.example/', behind: false });
+  // A named window of the page's own, or one that's to know its opener: the browser's own way.
+  const kept = p.sent.length;
+  for (const attrs of [{ target: 'help' }, { target: '_blank', rel: 'opener' }] as Record<string, string>[]) assert.equal(p.click(link(attrs))[0], false);
+  assert.equal(p.sent.length, kept);
+  await elapse(5, 'taken');
+  assert.deepEqual(p.opened, []);
+  for (const answer of [{ ok: true, result: false }, undefined, new Error('gone')]) {
+    const q = page(answer);
+    assert.equal(q.click(link({ target: '_blank' }))[0], true);
+    await elapse(5, 'not taken');
+    assert.deepEqual(q.opened, [['https://b.example/', '_blank', 'noopener']]);
+  }
 });
 
 test('never offered, never taken: a page of the browser\'s own, a tab of the person\'s private window, one the app is too late for', async () => {

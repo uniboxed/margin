@@ -1712,9 +1712,13 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // (AppKit gives them to one as a menu of Margin's closes too, and to the same one each time Margin came in front after,
     // without asking `canBecomeKey`: taken for a turn, it put the page in front, and the menu just opened closed. They're
     // given up then, 2026-12-23.)
+    // (And as a window of Margin's closes, ⌘ of its ⌘W still held: the one it was opened from, just in front, was left for
+    // another at once, 2026-12-30.)
     private var turnPressed: Bool {
-        turn != nil || CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand) && owner?.menuOpenLately != true && owner?.askedLately != true
+        turn != nil || Self.turnsByKey(command: CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand), menu: owner?.menuOpenLately == true,
+                                       asked: owner?.askedLately == true, closed: owner?.closedLately == true)
     }
+    nonisolated static func turnsByKey(command: Bool, menu: Bool, asked: Bool, closed: Bool) -> Bool { command && !menu && !asked && !closed }
     func stopHasKeys() {
         if turn != nil { return awaitTurn() }
         guard NSApp.isActive else { return }
@@ -6038,10 +6042,14 @@ final class MarginWindows {
         onKey?(controller.id)
     }
 
+    // One closed a moment ago: the keys its panel leaves are macOS's to give, to any window of Margin's (`turnPressed`).
+    private var closedAt = -Double.infinity
+    var closedLately: Bool { ProcessInfo.processInfo.systemUptime - closedAt < 0.3 }
     func closed(_ controller: MarginWindowController) {
         let looked = !closingAll && !options.harness && (controller.closedWhereLooked || controller.isSeen)
         controllers.removeAll { $0 === controller }
         if lastKey === controller { lastKey = nil }
+        closedAt = ProcessInfo.processInfo.systemUptime
         leavesBare(controller)
         for c in controllers { c.isUnderNow() }
         controller.teardown() // (closing already)

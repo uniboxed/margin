@@ -224,6 +224,7 @@ export const privatePages = createPrivatePages({
   gate,
   push: (windowId, msg) => appLink.pushPrivate(windowId, msg),
   linked: () => appLink.linked(),
+  saysOpener: capabilities?.saysOpener !== false,
   address: (url) => engine.hostedNavigation?.({ url }).url ?? url,
 });
 // A page's preview clicks waiting for Margin.app's word (background/peek.ts).

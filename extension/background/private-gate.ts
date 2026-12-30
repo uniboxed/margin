@@ -139,14 +139,21 @@ export function createPrivateGate(raw: MarginBrowserApi) {
   }
 
   // ---- a page's messages ------------------------------------------------------------------------
-  // A private page's: answered here, that Margin isn't there (`private`: content/core.ts stands aside for good), no handler run.
+  // A private page's: answered here, that Margin isn't there (`private`: content/core.ts stands aside for good), no handler run
+  // but private-pages.ts's own (`asks`), which takes the word of Margin's own pages alone.
+  const asks = new Map<string, (message: any, tabId: number) => boolean | Promise<boolean>>();
   const answers: Record<string, unknown> = {
     hello: { private: true, tabId: null, windowId: null, instanceId: null, app: null, since: null },
     newTabPage: { app: false },
   };
   const pageSays = (fn: Fn): Fn => (message, sender, answer) => {
     if (!sender?.tab || !tabHidden(sender.tab)) return fn(message, sender, answer);
-    answer?.({ ok: true, result: answers[String(message?.type)] ?? null });
+    const type = String(message?.type), own = isId(sender.tab.id) ? asks.get(type)?.(message, sender.tab.id) : undefined;
+    if (typeof own === 'object') {
+      void own.then((result) => answer?.({ ok: true, result }));
+      return true;
+    }
+    answer?.({ ok: true, result: own ?? answers[type] ?? null });
     return false;
   };
 
@@ -228,6 +235,8 @@ export function createPrivateGate(raw: MarginBrowserApi) {
     api,
     /** The browser itself, private tabs and windows included: private-pages.ts and handlers.ts only (tests/private-gate.test.ts). */
     raw,
+    /** What a private page's message of a kind is answered (private-pages.ts, of its own pages). */
+    asks,
     /** Whether the person lets this extension into private windows, asked of the browser again. Null: it didn't say. */
     askAccess,
     /** …as last heard (null: not known), and once it has been asked at this start. */

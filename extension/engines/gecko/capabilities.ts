@@ -20,6 +20,7 @@ export const capabilities: Capabilities = {
   sidePanels: false,
   ownPagesOver: linksHere,
   ownPageMoves: () => true,
+  saysOpener: true,
   nativeApp: false,
   blockGestures: false,
   // browser.search.query: Firefox's default engine.

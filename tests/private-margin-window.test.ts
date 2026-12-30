@@ -10,7 +10,7 @@ import { ACTIONS } from '../app/shared/ui/actions.ts';
 import { browserRows } from '../app/shared/ui/browsers/list.ts';
 import { menuItems } from '../app/shared/ui/behaviors/menu-items.ts';
 import { pageCard } from '../app/shared/ui/page-card.ts';
-import { accessNotice, asPrivateWindow, KEEPS_NOTHING, PRIVATE_PERFORMS, privateMay, privateRequest, REFUSED } from '../app/shared/ui/private-window.ts';
+import { accessNotice, asPrivateWindow, KEEPS_NOTHING, PRIVATE_PERFORMS, privateHistory, privateMay, privateRequest, REFUSED } from '../app/shared/ui/private-window.ts';
 import { spaceScheme } from '../app/shared/ui/space-theme.ts';
 import { settingsFields } from '../app/shared/ui/settings-form.ts';
 import { SHARED_SIDEBAR_WIDTH, themeOwnSettings } from '../app/shared/ui/theme-schema.ts';
@@ -44,6 +44,13 @@ test('its pages are the rows of its one space, with what a tab\'s row says, the 
   assert.deepEqual([vm.tab?.id, vm.address.url], [2, 'https://two.example/']);
   assert.deepEqual([vm.space.privates.length, vm.space.canClear, vm.media, vm.mediaDeck.length], [0, false, null, 0], 'no player, nothing to clear');
   assert.equal(buildViewModel({ state: smallState(), ui: { windowId: W }, platform } as any).window.isPrivate, false);
+});
+
+test('Back and Forward: what a page said of its history, one half not known lit as in a normal tab; while it loads, as it was', () => {
+  const said = (...its: Record<string, unknown>[]) => privateHistory(privateWindowState({ rows: its.map((more, i) => ({ ...privatePage(i + 1, 'https://one.example/', 'One'), back: undefined, forward: undefined, ...more })) })).map((p) => [p.tabId, p.back, p.forward]);
+  assert.deepEqual(said({ back: false, forward: true }, { back: false }, { forward: false }, {}), [[1, false, true], [2, false, true], [3, true, false], [4, true, true]]);
+  assert.deepEqual(said({ loading: true }, { loading: true, back: true, forward: false }), [[2, true, false]]);
+  assert.deepEqual(privateHistory(smallState()), [], 'a normal window\'s pages say it themselves');
 });
 
 test('nothing of the library is in it, whatever came with its state', () => {

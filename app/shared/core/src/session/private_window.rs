@@ -878,11 +878,14 @@ impl Core {
     }
 
     /// `privateOpened`: a page opened a tab or a window. A page of its own, right after it and in front, moved into a window of
-    /// its own as it's asked for. Not in view: left where its browser put it.
+    /// its own as it's asked for. Not in view: left where its browser put it. No tab: a link there not opened yet (Safari never
+    /// says which page opened one), a new page at its address; `behind`: its row alone, opened as it's picked.
     fn private_opened(&self, browser: &str, copy: &str, from: &str, m: &Map<String, Value>) {
         let Some(opener) = self.private_its(browser, copy, from).filter(|p| !p.lost) else { return };
-        let (Some(tab), Some(w)) = (swift_int(m.get("tabId")), opener.window) else { return };
-        let there = |p: &Private| p.tab == Some(tab) && p.copy.as_deref() == Some(copy) && p.browser == browser;
+        let (tab, address) = (swift_int(m.get("tabId")), page_address(m.get("url")));
+        let Some(w) = opener.window.filter(|_| tab.is_some() || !address.is_empty()) else { return };
+        let there =
+            |p: &Private| tab.is_some() && p.tab == tab && p.copy.as_deref() == Some(copy) && p.browser == browser;
         if self.private.borrow().iter().any(there) {
             return;
         }
@@ -890,7 +893,6 @@ impl Core {
         if !front || self.private_front(w).as_deref() != Some(from) || self.ports.window(Some(w)).is_none() {
             return self.note(format!("{from}: a page it opened, itself not in view: left as its browser's"));
         }
-        let address = page_address(m.get("url"));
         let new = self.private_new(browser.to_string(), true);
         let id = new.id.clone();
         let new = Private {
@@ -898,16 +900,15 @@ impl Core {
             copy: opener.copy,
             window: Some(w),
             url: (!address.is_empty()).then(|| address.clone()),
-            tab: Some(tab),
-            offered: true,
+            tab,
+            offered: tab.is_some(),
             ..new
         };
-        {
-            let mut rows = self.private.borrow_mut();
-            let after = rows.iter().position(|p| p.id == from).map_or(rows.len(), |i| i + 1);
-            rows.insert(after, new);
-        }
+        self.private_after(Some(from), new);
         self.note(format!("{from}: a page it opened: {id}"));
+        if tab.is_none() && json::flag(m.get("behind")) == Some(true) {
+            return self.ports.changed();
+        }
         self.private_pick(w, &id);
     }
 }

@@ -111,13 +111,14 @@ export function asPrivateWindow<T extends Record<string, any>>(state: T | null, 
   };
 }
 
-/** What each of its pages says of its history, for Back and Forward (page-history.ts). */
+/** What each of its pages says of its history, for Back and Forward (page-history.ts); not known: it can, as in a normal tab.
+ *  (Neither, while it loads: as it was.) */
 export function privateHistory(state: any): { tabId: number, url: string, back: boolean, forward: boolean }[] {
   if (!isPrivateWindow(state)) return [];
   return ((Array.isArray(state.private) ? state.private : []) as Row[]).flatMap((row) => {
     const tabId = row?.bare === true ? numberOf(row.id) : null;
-    return tabId != null && typeof row.url === 'string' && typeof row.back === 'boolean' && typeof row.forward === 'boolean'
-      ? [{ tabId, url: row.url, back: row.back, forward: row.forward }] : [];
+    if (tabId == null || typeof row.url !== 'string' || (row.back == null && row.forward == null && row.loading === true)) return [];
+    return [{ tabId, url: row.url, back: row.back !== false, forward: row.forward !== false }];
   });
 }
 

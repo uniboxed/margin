@@ -31,6 +31,7 @@ export const capabilities: Capabilities = {
   // Brave goes down, all its pages with it, as a window closes that its settings' tab was moved to, whatever closes it (Brave
   // 1.101.68, 2026-12-27, headless and seen). Its other pages, and Chrome's settings, don't mind.
   ownPageMoves: () => !inBrave(),
+  saysOpener: true,
   // No extension handler (Safari's set-up messages). Chrome and Edge still link to Margin's app on the Mac and
   // Windows, through its connector (linksApp, below).
   nativeApp: false,

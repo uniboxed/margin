@@ -19,7 +19,8 @@
 //!   window in its place, and never another browser's**: what doesn't work is said by its card ([`why`]).
 //! - A window of a browser Margin runs that nobody asked Margin for and no copy lists ([`Core::stray_window`]): an item too, in
 //!   the normal windows (`window` none), with the same silence, called by its browser's name. Margin can't tell that it's
-//!   private, so it never says so.
+//!   private, so it never says so. One that is, by the copies' count of them, come while a private Margin window is in use (a
+//!   page's own popup there, whose opener Safari doesn't say): that window's.
 
 use std::rc::Rc;
 
@@ -31,7 +32,7 @@ use super::hosting::{BrowserCopy, Ended, HostTarget};
 use super::outside::theirs;
 use super::private_window::{Bare, PRIVATE_SPACE, row_name};
 use super::state::OpenItem;
-use super::{Core, object};
+use super::{Core, object, swift_int};
 use crate::browsers::{self, PrivateWay};
 use crate::geometry::Rect;
 use crate::json;
@@ -368,6 +369,13 @@ impl Core {
         let number = self.private_made.get() + 1;
         self.private_made.set(number);
         Private { id: format!("{PRIVATE_PREFIX}{number}"), number, browser, asked, ..Private::default() }
+    }
+
+    /// Its row right after `from`'s, the page that opened it; the last one with none.
+    pub(super) fn private_after(&self, from: Option<&str>, new: Private) {
+        let mut rows = self.private.borrow_mut();
+        let after = rows.iter().position(|p| Some(p.id.as_str()) == from).map_or(rows.len(), |i| i + 1);
+        rows.insert(after, new);
     }
 
     /// Shown in `w`, as a pick of its row (requests.rs `library_request`).
@@ -760,6 +768,7 @@ impl Core {
         if !self.options.borrow().private_windows || !browsers::known(browser) || self.quit_at.get().is_some() {
             return None;
         }
+        let mut privately = 0;
         for copy in self.ports.profiles(browser) {
             let until = self.ports.now() + 2.0;
             let answer = self.ask_held(&copy, "hostWindows", object(json!({})), || self.ports.now() < until).await;
@@ -772,13 +781,24 @@ impl Core {
             {
                 return None;
             }
+            privately += swift_int(report.get("private")).unwrap_or(0);
         }
-        // (In a normal window, brought in front for it. None open: left where it is, and looked at again.)
-        let w = self.normal_window(self.key_window())?;
-        let mut p = self.private_new(browser.to_string(), false);
-        (p.space, p.opened) = (self.space_of_window(w), true);
+        // (One more private window than the ones here: this one. With a page of that browser's in view in the private window in use, a
+        // page opened it, as a rule: never the person taken out of there for it.)
+        let ours = |p: &&Private| p.browser == browser && self.ports.is_hosted(&p.host().id());
+        let known = self.private.borrow().iter().filter(ours).count() as i64;
+        let from = self.key_window().filter(|w| privately > known && self.is_private_window(*w));
+        let from = from.and_then(|w| Some((w, self.private(&self.private_front(w)?).filter(|p| ours(&p))?.id)));
+        let private = from.as_ref().map(|(w, _)| *w);
+        // (Else in a normal window, brought in front for it. None open: left where it is, and looked at again.)
+        let w = private.or_else(|| self.normal_window(self.key_window()))?;
+        let mut p = self.private_new(browser.to_string(), private.is_some());
+        (p.window, p.opened) = (private, true);
+        if private.is_none() {
+            p.space = self.space_of_window(w);
+        }
         let (id, host) = (p.id.clone(), p.host().id());
-        self.private.borrow_mut().push(p);
+        self.private_after(from.as_ref().map(|(_, id)| id.as_str()), p);
         self.note(format!("{host}: a window nobody asked Margin for: its row"));
         self.ports.changed();
         // (The engine takes it at this answer: shown once it has.)
@@ -788,7 +808,9 @@ impl Core {
             for _ in 0..40 {
                 c.sleep(0.05).await;
                 if c.ports.is_hosted(&waits) {
-                    c.before_private(w);
+                    if private.is_none() {
+                        c.before_private(w);
+                    }
                     return c.private_pick(w, &id);
                 }
             }
@@ -813,10 +835,12 @@ impl Core {
         Some(format!("\"private\":{}", Value::Array(rows)))
     }
 
-    /// `p` has no window yet, in its private Margin window: whether one's waited for still (its card says why there's none).
+    /// `p` has no window yet, in its private Margin window: whether one's waited for still (its card says why there's none; one
+    /// opened behind has none till it's picked).
     pub(super) fn private_opening(&self, p: &Private) -> Option<bool> {
         let there = p.window.is_none() || p.bare || self.ports.is_hosted(&p.host().id());
-        (!there).then(|| self.card_windows(&p.id).is_empty())
+        let picked = || p.opened || p.window.and_then(|w| self.requested_in(w)).as_ref() == Some(&p.id);
+        (!there).then(|| picked() && self.card_windows(&p.id).is_empty())
     }
 
     /// The engine's word of a place (`{ x, y, width, height }`).

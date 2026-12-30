@@ -23,6 +23,7 @@ const TIMING = {
   tell: 50, // a page's changes said together
   blank: 3000, // a new popup's blank page, waited for before it goes anywhere
   look: 100,
+  settled: 300, // where a page is in its history, looked at once more after its last change
   make: 8000, // the browser's answer to a new window
   offer: 5000, // a page's new tab, waited for to be taken by the app
   alone: 60_000, // the link gone: Margin's private pages closed, with nobody left to show or close them
@@ -43,12 +44,15 @@ type Page = Mark & {
   history: TabHistory | null;
   blank: boolean;
   seen: { doc: number, key: string, index: number } | null;
+  last: ReturnType<typeof setTimeout> | null;
   ends: { back: boolean | null, forward: boolean | null };
   looks: Promise<void>;
 };
 /** What a page's own history says (`placeInHistory`). */
 type Look = { doc: number, key: string | null, index: number, entries: number, length: number, how: HistorySeen['how'] };
 
+/** Two of a tab's pages began at least this far apart (ms). A page brought back as it was says its beginning anew, 1 ms off (Safari 27.3). */
+const APART = 5;
 const isId = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
 const wait = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms); });
 /** An answer of the browser's, or 'late' (Safari can lose one). */
@@ -67,12 +71,36 @@ function placeInHistory() {
   return { doc: performance.timeOrigin, key: entry?.key ?? null, index: entry?.index ?? 0, entries: nav?.entries?.().length ?? 1, length: history.length, how: nav?.activation?.navigationType ?? null };
 }
 
+/** Run in the page (each frame) where the browser never says which page opened a new tab: a link that opens one is told of here
+ *  instead, by the rules of content/new-tabs.ts `opensFrom`, and opened by the page after all if Margin doesn't take it. */
+export function linksAside(win: any = globalThis) {
+  if (win.marginLinksAside) return;
+  win.marginLinksAside = true;
+  const hears = (e: any) => {
+    if (e?.isTrusted !== true || e.defaultPrevented || e.ctrlKey || e.altKey) return;
+    const link = e.composedPath().find((n: any) => n?.nodeType === 1 && String(n.localName).toLowerCase() === 'a' && typeof n.href === 'string' && n.hasAttribute('href'));
+    if (!link || link.hasAttribute('download') || !/^https?:/i.test(link.href)) return;
+    const aside = e.type === 'auxclick' ? e.button === 1 : e.button === 0 && e.metaKey === true;
+    const target = String(link.getAttribute('target') ?? '').trim().toLowerCase();
+    if (!aside && (e.type !== 'click' || e.button !== 0 || e.shiftKey || target !== '_blank')) return;
+    // (One that's to know the page it's from: the browser's own way.)
+    if (!aside && /(?:^|\s)opener(?:\s|$)/i.test(String(link.getAttribute('rel') ?? ''))) return;
+    e.preventDefault();
+    const url = link.href, plain = () => { win.open(url, '_blank', 'noopener'); };
+    void Promise.resolve((win.browser ?? win.chrome).runtime.sendMessage({ type: 'privateLink', url, behind: aside && e.shiftKey !== true }))
+      .then((said: any) => { if (said?.result !== true) plain(); }, plain);
+  };
+  for (const type of ['click', 'auxclick']) win.addEventListener(type, hears);
+}
+
 export type PrivatePages = ReturnType<typeof createPrivatePages>;
-export function createPrivatePages({ gate, push, linked, address = (url) => url, timing = {} }: {
+export function createPrivatePages({ gate, push, linked, saysOpener = true, address = (url) => url, timing = {} }: {
   gate: PrivateGate,
   /** To Margin.app (link.ts `pushPrivate`); false: there's no link. */
   push: (windowId: number | null, msg: Record<string, unknown>) => boolean,
   linked: () => boolean,
+  /** Whether the browser says which page opened a new tab (shared/capabilities.ts). */
+  saysOpener?: boolean,
   /** The address as this browser is to be asked for it (Safari's `hostedNavigation`). */
   address?: (url: string) => string,
   timing?: Partial<typeof TIMING>,
@@ -94,7 +122,7 @@ export function createPrivatePages({ gate, push, linked, address = (url) => url,
     return writes;
   };
   const add = ({ id, windowId, tabId }: Mark, blank: boolean) => {
-    const page: Page = { id, windowId, tabId, said: '', timer: null, changed: false, history: blank ? { keys: ['blank'], at: 0 } : null, blank, seen: null, ends: { back: null, forward: null }, looks: Promise.resolve() };
+    const page: Page = { id, windowId, tabId, said: '', timer: null, changed: false, history: blank ? { keys: ['blank'], at: 0 } : null, blank, seen: null, last: null, ends: { back: null, forward: null }, looks: Promise.resolve() };
     pages.set(id, page);
     return page;
   };
@@ -144,6 +172,7 @@ export function createPrivatePages({ gate, push, linked, address = (url) => url,
     if (pages.get(page.id) !== page) return;
     pages.delete(page.id);
     if (page.timer) clearTimeout(page.timer);
+    if (page.last) clearTimeout(page.last);
     void save();
     if (!making.has(page.id)) push(page.windowId, { type: 'privateGone', id: page.id });
     if (!pages.size) together();
@@ -163,16 +192,21 @@ export function createPrivatePages({ gate, push, linked, address = (url) => url,
     if (JSON.stringify(page.ends) !== was) tell(page);
   }
   function endsAt(page: Page, at: Look): Page['ends'] {
+    const last = page.seen, first = page.blank && !last;
     // (Made at a blank page, which the first web page may have taken the place of.)
-    if (page.blank && !page.seen && at.length === 1) { page.blank = false; page.history = null; }
-    const last = page.seen;
+    if (first && at.length === 1) { page.blank = false; page.history = null; }
     page.seen = { doc: at.doc, key: at.key ?? '', index: at.index };
     let ends: Page['ends'] = { back: null, forward: null };
-    const before = page.history?.keys ?? [];
-    const how: HistorySeen['how'] = last && last.key === at.key && last.doc === at.doc ? null
-      : last?.doc !== at.doc && at.how ? at.how
-        : before.includes(at.key) ? 'traverse'
-          : last && last.doc === at.doc && at.index === last.index ? 'replace' : 'push';
+    const before = page.history?.keys ?? [], place = page.history?.at ?? null;
+    const same = !!last && Math.abs(last.doc - at.doc) < APART;
+    // Its own word (`at.how`) is how it was reached the first time: one the browser kept and brought back still says that, and
+    // Safari's first page that it took the blank one's place, which is still there. So: a page older than the one left, or at a
+    // place known already, was gone back or forward to.
+    const how: HistorySeen['how'] = first && page.blank ? 'push'
+      : same && last!.key === at.key ? null
+        : last && at.doc <= last.doc - APART || before.includes(at.key) && (place == null || before[place] !== at.key) ? 'traverse'
+          : !same && at.how ? at.how
+            : same && at.index === last!.index ? 'replace' : 'push';
     const seen = { key: at.key, length: at.length, index: at.index, entries: at.entries, how };
     if (historySeen(seen)) {
       const { keys, at: place, ...said } = historyStep(page.history, seen);
@@ -186,7 +220,15 @@ export function createPrivatePages({ gate, push, linked, address = (url) => url,
     if (page.blank && ends.back !== false) ends.back = at.length <= 2 ? false : at.index > 0 ? true : page.history?.at != null ? page.history.at > 1 : null;
     return ends;
   }
-  const looksAgain = (page: Page) => { page.looks = page.looks.then(() => (pages.get(page.id) === page ? look(page) : undefined)); };
+  // …and once more a moment after the last of its changes: Safari says a page brought back is there before it can be asked, and
+  // nothing after.
+  const looks = (page: Page) => { page.looks = page.looks.then(() => (pages.get(page.id) === page ? look(page) : undefined)); };
+  const looksAgain = (page: Page) => {
+    looks(page);
+    if (!saysOpener) void Promise.resolve(raw.scripting.executeScript({ target: { tabId: page.tabId, allFrames: true }, func: linksAside, injectImmediately: true })).catch(() => {});
+    if (page.last) clearTimeout(page.last);
+    page.last = setTimeout(() => { page.last = null; looks(page); }, T.settled);
+  };
 
   // ---- closing ---------------------------------------------------------------------------------------------------
   /** Its window closed (its page may ask first, and stay). Another tab in it, one its page opened: its own tab alone. */
@@ -404,6 +446,14 @@ export function createPrivatePages({ gate, push, linked, address = (url) => url,
     /** The browser's own events, private tabs in them: only the ones of Margin's own pages are looked at. */
     listen() {
       void load();
+      gate.asks.set('privateLink', (message, tabId) => {
+        const url = webAddress(message?.url) ? message.url as string : null;
+        const goes = () => {
+          const page = byTab(tabId);
+          return !!url && !!page && !page.unkept && push(page.windowId, { type: 'privateOpened', from: page.id, url, behind: message.behind === true });
+        };
+        return loaded ? goes() : load().then(goes);
+      });
       raw.tabs.onCreated.addListener((tab) => {
         if (tab?.incognito !== true) return;
         const its = (now: BrowserTab) => opened(now.id, now.openerTabId ?? tab.openerTabId, now.windowId, now.pendingUrl || now.url);
