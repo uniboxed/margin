@@ -11,7 +11,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...c
 }
 // One set of marks, drawn here, so a font or a theme never changes their size or line.
 const MARKS = {
-  add: 'M8 3v10M3 8h10', less: 'M3.5 8h9', close: 'M4 4l8 8M12 4l-8 8', down: 'M4.5 6.5 8 10l3.5-3.5', next: 'M6.5 4.5 10 8l-3.5 3.5', back: 'M9.5 4.5 6 8l3.5 3.5',
+  write: 'M8.4 3.5H4.3A1.3 1.3 0 0 0 3 4.8v6.9A1.3 1.3 0 0 0 4.3 13h6.9a1.3 1.3 0 0 0 1.3-1.3V7.6M6.9 9.1l.5-2 5.1-5.1 1.5 1.5-5.1 5.1z', less: 'M3.5 8h9', close: 'M4 4l8 8M12 4l-8 8', down: 'M4.5 6.5 8 10l3.5-3.5', next: 'M6.5 4.5 10 8l-3.5 3.5', back: 'M9.5 4.5 6 8l3.5 3.5',
   send: 'M8 13V3.5M4 7.3l4-4 4 4', stop: 'M5 5h6v6H5z', done: 'M3.5 8.4l3 3 6-6.6', out: 'M5 11l6-6M6.2 5H11v4.8',
 };
 export function mark(name: keyof typeof MARKS, cls = 'icon') {

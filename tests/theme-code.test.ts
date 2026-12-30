@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sanitizeTemplate } from '../app/shared/ui/sanitize.ts';
-import { allowedRemovals, change, guide, LIMIT, marked, MARK, ownCss, type Piece } from '../app/shared/ui/theme-code/piece.ts';
+import { allowedRemovals, change, guide, LIMIT, FRAME, marked, MARK, ownCss, type Piece } from '../app/shared/ui/theme-code/piece.ts';
 import { faults, weak, type Reading, type Paper } from '../app/shared/ui/theme-code/try.ts';
 import { checkDrawing, turnOffFailed } from '../app/shared/ui/theme-code/ask.ts';
 import { dress, savedDrawings } from '../app/shared/ui/theme-code/wear.ts';
@@ -20,9 +20,10 @@ test('no answer can write script, ask for a resource, reach a protected part or 
       '<button m-action="space.delete" m-arg="s" aria-label="Delete"></button>', '<span data-keep="m-page-0"></span>'].map(add),
     ...['@import "https://outside.example/"; .tab{color:red}', '.tab{background:url(https://outside.example/x)}',
       '.tab{background:image-set("https://outside.example/x" 1x)}', '.tab{filter:drop-shadow(0 0 2px black)}',
-      '.tab{transition:width 5s}', '.tab{animation:fly 5s}', '.tab{letter-spacing:2px}', '.tab{--mine:1}',
+      '.tab{transition:width 5s}', '.tab{animation:fly 5s}', '.tab{letter-spacing:2px}', '.tab{--m-ink:red}', '.tab{--own-paper:red}', '.tab{--mine:url(https://outside.example/x)}', '.tab::after{content:"a}b"}', '.tab{content:attr(title)}',
+      '.tab{transition:all .2s}', '.tab{transition:opacity 9s}', '.tab{z-index:9999}', '.tab{backdrop-filter:url(#x)}', '.tab{background:\\75rl(x)}', '@media (width>1px){.tab{color:red}}', '.tab{&:hover{color:red}}',
       '.tab:has(.row){padding:1px}', ':host{color:red}', '.tab{position:fixed}', 'x'.repeat(LIMIT.css + 1)].map((css) => ({ part: 'tab', css })),
-    { part: 'settings', html: top }, { part: 'top', html: top.replace(back, '') }, { part: 'top', html: top.replace('aria-label="Back"', '') },
+    { part: 'settings', html: top }, { part: 'top', html: top.replace(back, '') }, { part: 'top', html: top.replace(back, back.replace('aria-label="Back"', '').replace('>Back<', '><')) }, { part: 'top', html: top + top },
     { part: 'top', html: top.replace(back, ''), remove: ['nav.back'] }, { part: 'top', html: 'é'.repeat(LIMIT.html / 2 + 1) },
     { part: 'window', html: '<div></div>' },
     { part: 'top', html: top.replace(back, '<div aria-hidden="true">' + back + '</div>') },
@@ -56,13 +57,41 @@ test('only an explicit request with a second way in releases a button, and the o
   assert.throws(() => change(tree, { part: 'top', html: '<header></header>', remove: ['window.close'] }, 'hide Close'));
 });
 
+test('a design may use the whole of CSS that is safe, and what holds the page only what cannot hide it', () => {
+  for (const css of ['.tab:hover{background:linear-gradient(90deg,red,blue);transform:translateY(-1px)}', '.tab:not(.active):nth-child(2n+1)>.name{opacity:.8}',
+    '.tab::before{content:"";position:absolute;left:2px}', '.tab{box-shadow:0 8px 24px rgb(0 0 0 / .2);transition:background-color .2s ease,transform 160ms cubic-bezier(.2,.8,.2,1)}',
+    '.tab{--mine:4px;border-radius:calc(var(--mine) * 2);backdrop-filter:blur(20px) saturate(1.4)}', '.tab[m-hover], .tab.active:first-child{color:light-dark(#111,#eee)}',
+    '.top{grid-template-areas:"a b" "c c";font:600 13px/1.4 "Avenir Next",sans-serif}']) assert.match(ownCss(css), /^@layer margin-drawing\{/, css);
+  assert.match(ownCss('.tab:hover{color:red}'), /\.tab:is\(:hover,\[m-hover\]\)\[data-margin-drawn\]\{/);
+  assert.match(ownCss('.tab::before{content:""}'), /\.tab\[data-margin-drawn\]::before\{[^}]*\}\.tab\[data-margin-drawn\]::before\{pointer-events:none/);
+  assert.match(ownCss('.tab{transition:opacity .2s}'), /prefers-reduced-motion:no-preference/);
+  const frame = (css: string) => /\[data-margin-frame\]\{([^}]*)\}/.exec(ownCss(css))?.[1];
+  assert.equal(frame('.margin-sidebar{background:red;display:none;opacity:0;transform:scale(0);padding:4px;visibility:hidden}'), 'background:red!important;padding:4px!important');
+  assert.equal(frame('.margin-sidebar::after{background:red}'), undefined);
+});
+
+test('a whole part goes by its name, and a list may be shown twice, but never the tabs, spaces or Settings', () => {
+  const favorites = '<div m-drop="favorites" class="favs"><m-for each="favorites.items" as="f"><button m-action="favorite.open" m-arg="{{f.id}}" aria-label="{{f.title}}"></button></m-for></div>';
+  const list = '<m-for each="space.rows" as="t"><a m-drag="tab" m-action="tab.activate" m-arg="{{t.id}}" aria-label="{{t.title}}">{{t.title}}</a></m-for>';
+  const own = sanitizeTemplate(`<div><m-page></m-page><aside class="margin-sidebar">${top}${favorites}<div m-drop="tabs" class="list">${list}</div><button m-action="settings.open" aria-label="Settings"></button></aside></div>`).tree!;
+  const gone = change(own, { part: 'sidebar', remove: ['favorites'] }, 'get rid of the favorites');
+  assert.doesNotMatch(JSON.stringify(gone.tree), /favorite/);
+  assert.match(JSON.stringify(gone.tree), /tab\.activate/);
+  assert.doesNotMatch(JSON.stringify(change(own, { part: 'top', remove: ['nav.back'] }, 'a minimal layout').tree), /nav\.back/);
+  for (const [remove, wish] of [['tabs', 'remove the tabs'], ['settings.open', 'remove settings'], ['tab.activate', 'remove everything'], ['window.close', 'a minimal layout'], ['favorites', 'make them blue'], ['favorites', 'a clean design but keep favorites']])
+    assert.throws(() => change(own, { part: 'sidebar', remove: [remove] }, wish), Error, `${remove}: ${wish}`);
+  const twice = change(own, { part: 'favorites', html: favorites.replace('</div>', '<span class="more"></span></div>') + '' }, '');
+  assert.match(JSON.stringify(twice.tree), /more/);
+  assert.match(JSON.stringify(marked(own)), new RegExp(FRAME));
+});
+
 test('the description comes from the package and never includes a guarded form or live data', () => {
   const text = guide(tree, '.top{color:var(--ink)}.other{color:var(--other)}', 'window sidebar top', 'Move the top');
   assert.match(text, /--ink/);
   assert.match(text, /data-keep="settings-/);
   assert.doesNotMatch(text, /--other|<input/);
   assert.match(text, /nav.forward/);
-  assert.match(text, /same classes and size/);
+  assert.match(text, /The page may move/);
   const icons = sanitizeTemplate('<header class="top"><button aria-label="Back" m-action="nav.back"><svg class="stroke arrow"><path d="M0 0L1 1"/></svg></button></header>').tree!;
   const described = guide(icons, '', 'window', 'Add a button');
   assert.match(described, /svg-\d+.*stroke arrow/);
@@ -78,14 +107,20 @@ test('the description comes from the package and never includes a guarded form o
 
 test('what the unseen drawing refuses includes a covered button, tiny target, weak words, a moved page and a slow frame', () => {
   const button = { action: 'nav.back', name: 'Back', visible: true, hit: true, outside: false, size: 22 };
-  const base: Reading = { controls: [button], faults: [], page: [250, 10, 700, 600] };
+  const base: Reading = { controls: [button], faults: [], page: [250, 10, 900, 600] };
   const bad = (patch: Partial<Reading>, ms = 10) => faults(base, { ...base, ...patch }, [], ms).join(' ');
   assert.equal(bad({}), '');
   assert.match(bad({ controls: [{ ...button, hit: false }] }), /covered/);
   assert.match(bad({ controls: [{ ...button, size: 12 }] }), /small/);
   assert.match(bad({ controls: [{ ...button, outside: true }] }), /outside/);
   assert.match(bad({ controls: [] }), /Missing/);
-  assert.match(bad({ page: [240, 10, 710, 600] }), /moved/);
+  assert.equal(bad({ page: [240, 60, 1000, 700] }), '', 'the page may move');
+  assert.match(bad({ page: [250, 10, 500, 600] }), /at least half/);
+  assert.match(bad({ page: [400, 10, 1000, 600] }), /outside/);
+  const slight = { ...base, faults: ['.tab “Plan”: contrast 3.10 (needs 4.5)'] }, faint = { ...base, faults: ['.tab “Plan”: contrast 1.60 (needs 4.5)'] };
+  assert.equal(faults(base, slight, [], 10).length, 1);
+  assert.deepEqual(faults(base, slight, [], 10, true), [], 'after two tries it is theirs to like');
+  assert.equal(faults(base, faint, [], 10, true).length, 1, 'never words nobody can read');
   assert.match(bad({}, LIMIT.ms + 1), /took over/);
   assert.match(weak({ bold: false, size: 14, off: false }, 4), /contrast/);
   assert.equal(weak({ bold: true, size: 20, off: false }, 3), '');

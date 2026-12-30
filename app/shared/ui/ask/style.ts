@@ -20,6 +20,7 @@ pre,code{white-space:pre-wrap;background:var(--wash);border-radius:4px;font:12px
 pre{padding:10px}
 .answer,.sent,.person,.card p,.card h3,pre,code{cursor:text;user-select:text;-webkit-user-select:text}
 .icon{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.head .write{margin-right:6px}
 .i-stop{fill:currentColor}
 .icon:is(.i-down,.i-next,.i-out){width:13px;height:13px;opacity:.72}
 .note,summary{color:var(--quiet);font-size:12px;line-height:1.45}

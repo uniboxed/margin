@@ -3,6 +3,9 @@
 use super::*;
 pub(super) const LEFT: &str = "I couldn’t make that part work, so I left it as it was.";
 
+/// Answers for one design. The window holds the last ones only to what must work (theme-code/try.ts `easy`).
+const TRIES: u8 = 5;
+
 #[derive(Default)]
 pub(super) struct Drawing {
     pub(super) theme: String,
@@ -33,7 +36,8 @@ impl Machine {
              For anything else, including a new shape, button or layout, ask draw_theme for the current template first, then give draw_theme the replacement. \
              Parts include window, sidebar, top, address, favorites, title, rows, tabs, tab, player, bottom, spaces. \
              Use \"window sidebar top rows\" to open several parts together. Never write code outside a step. Do only what the person asks. \
-             To take something away, open the part it is in and leave it out, or hide its class with display:none. If you can't tell which thing they mean, ask with a few choices named by what is in the template. People name what they see: the address shows the open page's name, such as Themes or Settings. \
+             You have the whole template: move, rearrange, resize, restyle or rebuild any of it, the page's place too. Give a big wish a complete, finished design, not one small touch. \
+             To take something away, give its action or part in remove, or hide what has no action with display:none. If you can't tell which thing they mean, ask with a few choices named by what is in the template. People name what they see: the address shows the open page's name, such as Themes or Settings. \
              {}\
              A template shows what Margin has. It can't count, fetch or run anything, so for a timer, the weather or the like use offer and say in one sentence that Margin can't do that yet.{}\nThe person says\n{wish}",
             drawing.theme,
@@ -83,6 +87,7 @@ impl Machine {
         let Some(drawing) = now.drawing.as_mut() else {
             return self.no_drawing(&todo, w, out);
         };
+        let removes = |step: &Checked| step.args.get("remove").and_then(Value::as_array).is_some_and(|a| !a.is_empty());
         let mut writing = step.text("css").is_some() || step.text("html").is_some();
         if writing && step.text("part") != drawing.part.as_deref() {
             // Written blind, before it saw this part: it gets the part first.
@@ -91,13 +96,15 @@ impl Machine {
             }
             writing = false;
         }
+        // (What may go is named by its action or its part: no template to write.)
+        writing |= removes(&step);
         if writing && step.text("name").is_none_or(|name| name.contains(['<', '>', '{', '}', '\n', '`'])) {
             return self.wrong_drawing(&todo, "Give the change a short plain name.", w, out);
         }
         let id = format!("d-{}", random_word(20));
         drawing.wish.clone_from(&wished);
         out.push(json!({ "page": { "type":"ask.draw", "id": id, "theme": drawing.theme,
-            "wish": wished, "piece": step.args } }));
+            "wish": wished, "tries": drawing.failures, "piece": step.args } }));
         drawing.waiting = Some(Trial { id, window: w.window, step, todo });
         self.doing_words(Some(if writing { "Checking the theme…" } else { "Looking at the theme…" }));
         out.push(timer("drawing", 8000.0));
@@ -112,7 +119,9 @@ impl Machine {
             return;
         };
         out.push(timer("drawing", 0.0));
-        let writing = step.text("css").is_some() || step.text("html").is_some();
+        let writing = step.text("css").is_some()
+            || step.text("html").is_some()
+            || step.args.get("remove").and_then(Value::as_array).is_some_and(|a| !a.is_empty());
         if let Some(why) = json::string(answer.get("fault")) {
             drawing.failures += 1;
             if why.contains("unknown action") {
@@ -138,7 +147,7 @@ impl Machine {
                 self.reply(&todo, "There is no such action.", w, out);
                 return self.give_up("That button needs an action that isn’t available yet.", w, out);
             }
-            if drawing.failures >= 3 {
+            if drawing.failures >= TRIES {
                 return self.no_drawing(&todo, w, out);
             }
             self.told(&todo, format!("Not worn. Fix and try again: {}", cut(why, 800)), w, out);
@@ -185,7 +194,7 @@ impl Machine {
     pub(super) fn wrong_drawing(&mut self, todo: &Todo, why: &str, w: &World, out: &mut Outs) {
         let Some(drawing) = self.now.as_mut().and_then(|n| n.drawing.as_mut()) else { return };
         drawing.failures += 1;
-        if drawing.failures >= 3 {
+        if drawing.failures >= TRIES {
             return self.no_drawing(todo, w, out);
         }
         self.told(todo, format!("Not worn. Fix and try again: {}", cut(why, 800)), w, out);

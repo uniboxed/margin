@@ -12,10 +12,18 @@ import { LIMIT, MARK } from './piece.ts';
 
 export type Control = { name: string, action: string, visible: boolean, hit: boolean, size: number, outside: boolean, mismatch?: string, hiddenIcon?: boolean };
 export type Reading = { controls: Control[], faults: string[], page: number[] };
-export function faults(before: Reading, after: Reading, remove: string[], elapsed: number) {
+// What makes a design worse without making anything in it unusable: said to the AI, which mends it. Still there after two
+// tries (`easy`), or kept from before, it's worn all the same: it's their theme, and Undo is beside it.
+const SMALL = /same size as its neighbors|overlap|words over words|cut off|small to hit|needs a visible icon/;
+const slight = (s: string) => SMALL.test(s) || Number(/contrast ([\d.]+)/.exec(s)?.[1] ?? 0) >= 2.5;
+/** The least of the window the page may be, across and down. */
+export const PAGE = { width: 0.5, height: 0.5 };
+export function faults(before: Reading, after: Reading, remove: string[], elapsed: number, easy = false, room = [1280, 900]) {
   const out = after.faults.filter((s) => !before.faults.includes(s));
   if (elapsed > LIMIT.ms) out.push(`Drawing took over ${LIMIT.ms} ms.`);
-  if (!after.page.length || before.page.some((v, i) => Math.abs(v - after.page[i]) > 0.5)) out.push('The page moved.');
+  const [x, y, w, h] = after.page;
+  if (!after.page.length || w < room[0] * PAGE.width || h < room[1] * PAGE.height) out.push(`The page needs at least half the window each way (it has ${Math.round(w ?? 0)} × ${Math.round(h ?? 0)} of ${room.join(' × ')}).`);
+  else if (x < -0.5 || y < -0.5 || x + w > room[0] + 0.5 || y + h > room[1] + 0.5) out.push('The page is outside the window.');
   const left = [...before.controls];
   for (const c of after.controls) {
     const index = left.findIndex((x) => c.action === x.action && x.name === c.name);
@@ -31,7 +39,7 @@ export function faults(before: Reading, after: Reading, remove: string[], elapse
     if (c.size < Math.min(18, original?.size ?? 18)) out.push(`${what} is too small to press (${Math.round(c.size)} px).`);
   }
   for (const c of left) if (!remove.includes(c.action)) out.push(`Missing ${c.name || c.action}.`);
-  return [...new Set(out)].slice(0, 8);
+  return [...new Set(out)].filter((s) => !easy || !slight(s)).slice(0, 8);
 }
 
 export function weak(w: Pick<Words, 'off' | 'size' | 'bold'>, ratio: number) {
@@ -147,7 +155,7 @@ function read(doc: Document, view: View, mode: Scheme, context: ActionContext): 
 
 export type Drawing = { template: DocumentFragment, css: string };
 export type Paper = { doc: Document, id: string, settings: Record<string, string | number | boolean>, vars: string };
-export function tryDrawing(paper: Paper, base: Drawing, next: Drawing, remove: string[]) {
+export function tryDrawing(paper: Paper, base: Drawing, next: Drawing, remove: string[], easy = false) {
   const { doc, id, settings, vars } = paper;
   const frame = doc.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
@@ -157,17 +165,17 @@ export function tryDrawing(paper: Paper, base: Drawing, next: Drawing, remove: s
   try {
     const inner = frame.contentDocument!, win = inner.defaultView!;
     const state = sampleState(id), context = contextFromState(state);
-    const model = buildViewModel({
+    const model = (sidebar: 'open' | 'hidden') => buildViewModel({
       state, settings,
-      ui: { windowId: 1, sidebar: 'open', mode: 'windowed', focused: true, appWindow: true, windowButtons: true, sidebarDocked: true },
+      ui: { windowId: 1, sidebar, mode: 'windowed', focused: true, appWindow: true, windowButtons: true, sidebarDocked: true },
       platform: { app: true, features: { ask: true, spaceThemes: true, nestedTabs: true, sleepTabs: 'close' } },
     });
     const sheet = (text: string) => { const s = new win.CSSStyleSheet(); s.replaceSync(text); return s; };
-    const draw = (drawing: Drawing, mode: Scheme) => {
+    const draw = (drawing: Drawing, mode: Scheme, sidebar: 'open' | 'hidden' = 'open') => {
       const stop = 'html,body{width:100%;height:100%;margin:0;overflow:hidden}*,*::before,*::after{animation:none!important;transition:none!important;color-scheme:' + mode + '!important}';
       const view = new View(inner, drawing.template, { sheets: [sheet(cssIn(drawing.css, mode)), sheet(vars), sheet(stop)] });
       try {
-        view.update(model);
+        view.update(model(sidebar));
         if (!view.rootElement()) throw Error('Missing window.');
         return read(inner, view, mode, context);
       } finally { view.destroy(); }
@@ -175,8 +183,14 @@ export function tryDrawing(paper: Paper, base: Drawing, next: Drawing, remove: s
     for (const mode of ['light', 'dark'] as const) {
       const before = draw(base, mode), start = performance.now();
       const after = draw(next, mode);
-      const wrong = faults(before, after, remove, performance.now() - start);
+      const wrong = faults(before, after, remove, performance.now() - start, easy);
       if (wrong.length) throw Error(`${mode}: ${wrong.join(' ')}`);
+    }
+    // (With the sidebar put away, and in a small window, there's still a page.)
+    for (const [what, width, sidebar] of [['With the sidebar hidden', 1280, 'hidden'], ['In a small window', 860, 'open']] as const) {
+      frame.style.width = width + 'px';
+      const wrong = faults({ controls: [], faults: [], page: [] }, { ...draw(next, 'light', sidebar), controls: [], faults: [] }, remove, 0, easy, [width, 900]);
+      if (wrong.length) throw Error(`${what}: ${wrong.join(' ')}`);
     }
     if (!next.template.querySelector(`[${MARK}]`)) throw Error('No editable part.');
   } finally { frame.remove(); }

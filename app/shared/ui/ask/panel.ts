@@ -315,7 +315,7 @@ export function askPanel(at: AskAt): AskPanel {
       top.push(el('span', 'title cut', page ? { history: 'Earlier talks', add: 'Who answers', models: 'Who answers', sent: 'What’s Sent', link: 'Open a page' }[page] : nameShown(rt.themeInfo, rt.host.platform.features)));
     } else {
       top.push(title);
-      if (talk.last && !talk.busy) top.push(button('New talk', () => { void ui.ask('ask.new'); write(''); }, 'tool', mark('add')));
+      if (talk.last && !talk.busy) top.push(button('New talk', () => { void ui.ask('ask.new'); write(''); }, 'tool write', mark('write')));
     }
     top.push(button('Minimize Ask', minimize, 'tool', mark('less')), button('Close', close, 'tool close', mark('close')));
     redraw(head, ...top);

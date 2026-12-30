@@ -8,16 +8,16 @@ import type { Piece } from './piece.ts';
 
 type Window = Pick<Host, 'ask'>;
 type WornTheme = Pick<LoadedTheme, 'id' | 'worn' | 'draw' | 'refusedDrawings'>;
-type Question = { id: string, theme: string, piece: Piece, wish: string };
+type Question = { id: string, theme: string, piece: Piece, wish: string, tries?: number };
 export async function checkDrawing(host: Window, current: () => WornTheme | null, request: Question) {
-  const { id, piece, theme, wish } = request;
+  const { id, piece, theme, wish, tries } = request;
   const deadline = performance.now() + 3000;
   let loaded = current();
   while ((!loaded || wornId(loaded) !== theme) && performance.now() < deadline) {
     await new Promise(requestAnimationFrame);
     loaded = current();
   }
-  const verdict = loaded?.draw && wornId(loaded) === theme ? loaded.draw({ ...piece, wish })
+  const verdict = loaded?.draw && wornId(loaded) === theme ? loaded.draw({ ...piece, wish, tries })
     : { fault: 'This window is no longer wearing that theme.' };
   await host.ask?.('ask.drawing', { id, ...('value' in verdict ? { fits: true } : verdict) });
 }

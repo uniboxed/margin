@@ -1837,14 +1837,27 @@ fn the_same_window_has_to_check_the_drawing_before_it_becomes_one_change() {
 }
 
 #[test]
-fn two_corrections_then_the_theme_is_left_alone() {
+fn what_may_go_is_named_without_writing_the_part_again() {
+    let mut s = design();
+    s.answer("{open}\n{\"do\":\"draw_theme\",\"part\":\"sidebar\",\"name\":\"No favorites\",\"remove\":[\"favorites\"]}\n```");
+    let asked = s.other.iter().rev().find(|o| o["page"]["type"] == "ask.draw").unwrap()["page"].clone();
+    assert_eq!(asked["piece"]["remove"], json!(["favorites"]));
+    s.page(json!({"page":"ask.drawing","id":asked["id"],"fits":true}));
+    assert_eq!(s.done.len(), 1);
+    assert_eq!(s.done[0].1["name"], "No favorites");
+}
+
+#[test]
+fn four_corrections_then_the_theme_is_left_alone() {
     let mut s = design();
     let id = trial(&mut s, false);
     s.page(json!({"page":"ask.drawing","id":id,"guide":"one tab"}));
-    for attempt in 1..=3 {
+    for attempt in 1..=5 {
         let id = trial(&mut s, true);
+        let asked = &s.other.iter().rev().find(|o| o["page"]["type"] == "ask.draw").unwrap()["page"];
+        assert_eq!(asked["tries"], attempt - 1);
         s.page(json!({"page":"ask.drawing","id":id,"fault":"dark: tab covered"}));
-        if attempt < 3 {
+        if attempt < 5 {
             assert!(s.asked().contains("dark: tab covered"));
         }
     }
@@ -1892,8 +1905,8 @@ fn a_trial_after_make_asks_for_the_new_theme_and_ignores_a_malformed_first_answe
     let trial = &s.other.iter().find(|o| o["page"]["type"] == "ask.draw").unwrap()["page"];
     assert_eq!(trial["theme"], "made-1234");
     s.page(json!({"page":"ask.drawing","id":trial["id"],"guide":"one tab"}));
-    // (Told what's wrong, twice, then left alone.)
-    for _ in 0..2 {
+    // (Told what's wrong, four times, then left alone.)
+    for _ in 0..4 {
         s.answer("{open}\n{\"do\":\"draw_theme\",\"css\":\".tab{color:red}\"}\n```");
         assert!(s.asked().contains("Fix and try again"));
     }
