@@ -7,3 +7,11 @@
 .nextstep .release-card:is(:hover, :focus-within, :focus-visible) .release-controls { display: flex; }
 .nextstep .release-card:focus-visible { box-shadow: inset 0 0 0 2px var(--n-fg); }
 .nextstep .release-controls .nx-key { min-width: 0; }
+/* Its "i" beside the button, its cross at the end of its words. */
+.nextstep .release-controls .notes { display: grid; place-items: center; width: 26px; padding: 0; }
+.nextstep .release-close { position: absolute; display: grid; place-items: center; padding: 0; top: 2px; right: 2px; width: 14px; height: 14px; color: inherit; }
+.nextstep .release-card:not(:hover, :focus-within) .release-close { display: none; }
+.nextstep .release-close:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
+.nextstep .release-close:active { background: color-mix(in srgb, currentColor 34%, transparent); }
+.nextstep .release-close:focus-visible { outline: 1px solid currentColor; outline-offset: 0; }
+.arcadia.nextstep .margin-sidebar .release-close svg.k-i { width: 11px; height: 11px; }

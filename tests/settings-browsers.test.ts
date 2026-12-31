@@ -50,3 +50,13 @@ test('Keep This Site Open uses the tab’s own browser and keeps earlier sites',
   state.settings.neverSleepSites.pop();
   assert.equal(keepThisSite(state, 1), null);
 });
+
+import { stepsFor } from '../app/shared/ui/browsers/needs.ts';
+test('Firefox’s add-on comes from this copy of Margin where it has the signed file, else from the release page', () => {
+  const fox = (more: object) => stepsFor({ browsers: [{ id: 'firefox', name: 'Firefox', installed: true, state: 'new', extension: 'missing', fromFile: true, ...more }] }).find(s => s.id === 'extension')!;
+  assert.deepEqual([fox({ way: 'file' }).button, fox({ way: 'file' }).how], ['Open Firefox', 'Firefox asks once. Press Add.']);
+  assert.equal(fox({ way: 'absent' }).button, 'Get It in Firefox');
+  assert.match(fox({ way: 'absent' }).how, /^Margin’s page on GitHub opens in Firefox\. .*firefox-extension\.xpi/);
+  assert.match(fox({ way: 'absent', state: 'silent' }).how, /^If Margin is in Firefox’s add-ons, turn it on\./);
+  assert.equal(fox({ way: 'absent' }).action, 'extensions');
+});

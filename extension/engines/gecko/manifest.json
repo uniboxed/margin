@@ -27,6 +27,7 @@
     "gecko": {
       "id": "margin@com.unibox.margin",
       "strict_min_version": "140.0",
+      "update_url": "https://updates.margin.style/firefox.json",
       "data_collection_permissions": {
         "required": [
           "browsingActivity",

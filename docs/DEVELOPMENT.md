@@ -16,6 +16,8 @@ npm run safari
 
 Builds Margin, signs it with your Apple Developer team, installs it as `~/Applications/Margin.app` and registers it with Safari (`scripts/safari.sh`). Signed, Safari keeps it on, with its data, across relaunches; run the same command again after a change or a `git pull` and Safari takes the new build as an update (nothing to remove or turn on again; pages get the new copy as they're shown). The first time, turn Margin on in Safari → Settings → Extensions and allow it on every website.
 
+It needs Xcode 27.3 or later (the macOS 27.3 SDK), Node 26 and Rust. What's built is for macOS 27.0 and later on Apple silicon: `scripts/mac-target.sh` is the one place that says so, for the app, its extension, the Rust in it and the release's check.
+
 The team comes from Xcode → Settings → Accounts (add your Apple ID once; a free Personal Team works), or `MARGIN_TEAM`, or `xcode/.team`. It builds from `xcode/` (made by `scripts/make-xcode.sh` if missing; regenerate it when files under `dist/webkit/` are added or removed) and unregisters other Xcode builds of Margin, so Safari has one copy.
 
 ## Install for development (temporary extension, no Xcode)
@@ -45,6 +47,8 @@ which names) or from a file each; the add-on comes to `dist/signed/`, and Firefo
 2. The release build makes the draft, with an unsigned add-on on it.
 3. `scripts/release-firefox.sh v<version>` puts the signed one in its place and its line into `SHA256SUMS.txt`. It takes only the same add-on,
    file for file, and only a draft. `--dry` shows what it would do.
+4. Published, it reaches every Firefox that has Margin's add-on within a day, by itself ([UPDATES.md](UPDATES.md)). Published
+   without step 3, they stay on the one they have.
 
 A Margin.app built on that Mac has the signed add-on in it, and its Settings install it from there. The one GitHub builds has none.
 

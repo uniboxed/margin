@@ -5,4 +5,4 @@ books, a gift) are flat shapes in two or three colors, standing on a darker
 lower edge 2 units high. None is copied from the language app this theme is
 after, or from any other set.
 
-Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt
+Licence (Margin's own, the GNU General Public License 3.0 or later): LICENSE-Margin.txt

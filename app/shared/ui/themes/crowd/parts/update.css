@@ -1,5 +1,5 @@
-/* A notice of works: black on yellow, over the map's key; its two controls rise over it. */
-:where(.crowd) .release-slot { position: relative; z-index: 3; flex: none; height: 30px; margin: 0 0 6px; }
+/* A notice of works: black on yellow, over the map's key; its button rises over it. */
+:where(.crowd) .release-slot { position: relative; z-index: 5; flex: none; height: 30px; margin: 0 0 6px; }
 :where(.crowd) .release-card { position: absolute; bottom: 0; left: 6px; right: 6px; border-radius: var(--k-r-field); background: var(--t-out); color: #14171b; overflow: hidden; outline: none; }
 :where(.crowd) .release-title { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; font: 600 14px/20px var(--k-font); white-space: nowrap; }
 :where(.crowd) .release-title span { overflow: hidden; text-overflow: ellipsis; }
@@ -7,6 +7,17 @@
 :where(.crowd) .release-controls { display: none; gap: 6px; padding: 8px 8px 0; }
 :where(.crowd) .release-card:is(:hover, :focus-within) .release-controls { display: grid; }
 :where(.crowd) .release-card:focus-visible { box-shadow: 0 0 0 2px var(--t-focus); }
-:where(.crowd) .release-controls button { display: flex; align-items: center; justify-content: center; gap: 8px; height: 30px; padding: 0 12px; border: 0; border-radius: var(--k-r); background: rgb(20 23 27 / 12%); color: rgb(20 23 27 / 72%); font: 600 14px/20px var(--k-font); }
-:where(.crowd) .release-controls .restart { background: rgb(20 23 27 / 26%); }
+:where(.crowd) .release-controls button { display: flex; align-items: center; justify-content: center; gap: 8px; height: 30px; padding: 0 12px; border: 0; border-radius: var(--k-r); background: rgb(20 23 27 / 12%); color: inherit; font: 600 14px/20px var(--k-font); }
+:where(.crowd) .release-controls .restart { background: #14171b; color: var(--t-out); }
+:where(.crowd) .release-controls .restart:hover { background: rgb(20 23 27 / 86%); }
+:where(.crowd) .release-controls .restart:active { background: rgb(20 23 27 / 72%); }
+:where(.crowd) .release-controls button:focus-visible { outline: 2px solid #14171b; outline-offset: 1px; }
+/* Its "i" beside the button, its cross at the end of its words. */
+:where(.crowd) .release-controls { grid-template-columns: minmax(0, 1fr) auto; }
+:where(.crowd) .release-controls .notes { width: 30px; padding: 0; }
+:where(.crowd) .release-close { position: absolute; display: grid; place-items: center; padding: 0; bottom: 4px; right: 5px; width: 22px; height: 22px; border-radius: var(--k-r); color: inherit; }
+:where(.crowd) .release-card:not(:hover, :focus-within) .release-close { display: none; }
+:where(.crowd) .release-controls .notes:hover, :where(.crowd) .release-close:hover { background: rgb(20 23 27 / 20%); }
+:where(.crowd) .release-controls .notes:active, :where(.crowd) .release-close:active { background: rgb(20 23 27 / 32%); }
+:where(.crowd) .release-close:focus-visible { outline: 2px solid #14171b; outline-offset: -1px; }
 @media (prefers-reduced-motion: no-preference) { :where(.crowd) .release-controls { animation: crowd-shown 90ms linear; } }

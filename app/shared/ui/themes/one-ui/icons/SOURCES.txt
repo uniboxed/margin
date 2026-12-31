@@ -3,4 +3,4 @@ lines 1.9 wide with round ends, a soft fill of the same ink inside what has an
 inside. They are in the manner of the friendly, thick signs a phone's own apps
 have, and take the ink of what they're on. None is Samsung's.
 
-Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt
+Licence (Margin's own, the GNU General Public License 3.0 or later): LICENSE-Margin.txt

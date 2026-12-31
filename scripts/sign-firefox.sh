@@ -46,6 +46,9 @@ WEB_EXT_API_KEY=$(key issuer "${AMO_ISSUER_FILE:-}") WEB_EXT_API_SECRET=$(key se
 mkdir -p dist/signed
 for xpi in "$work"/out/*.xpi; do
   [ -s "$xpi" ] || { echo "Nothing signed came back." >&2; exit 1; }
+  # (Where Firefox looks for the next one: without it this one would stay for ever.)
+  unzip -p "$xpi" manifest.json | node -e 'const f = require("node:fs"), at = (p) => JSON.parse(f.readFileSync(p, "utf8")).browser_specific_settings.gecko.update_url, ours = at(process.argv[1]); process.exit(ours && at(0) === ours ? 0 : 1)' "$work/src/dist/gecko/manifest.json" ||
+    { echo "What came back signed doesn't look for updates where Margin's add-on does." >&2; exit 1; }
   mv "$xpi" "dist/signed/margin-$version-firefox.xpi"
 done
 echo "Signed: $PWD/dist/signed/margin-$version-firefox.xpi"

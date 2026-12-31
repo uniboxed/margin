@@ -21,6 +21,8 @@ import { cleanTheme } from '../app/shared/ui/theme-loader.ts';
 import { ARCADIA_LOOKS, BLANK, BLANK_SHAPES, ICON_SETS, PACKAGE_THEMES, type Look } from '../app/shared/ui/themes/packages.ts';
 import { themeRecipes } from './theme-recipes.ts';
 import { additions, ownParts, shapeFits, sharedSheets, withoutUnplayed, withOwnParts, type OwnParts } from './look-parts.ts';
+import { newsFor } from './news.ts';
+import { readVersion } from './updates.mts';
 
 const root = new URL('../', import.meta.url);
 const SOURCE = new URL('extension/', root);
@@ -59,8 +61,17 @@ export const MANIFESTS: Record<Target, string> = {
 };
 // Overrides replace top-level keys (null: the key left out), except `add_permissions` and `add_content_scripts`, which
 // are appended to the shared `permissions` and `content_scripts` (so each list lives in one place).
+// The version every part of Margin is built with: the extension's, or a nightly's own (MARGIN_VERSION, `0.2.0.14`: what
+// `node scripts/updates.mts nightly` prints; docs/UPDATES.md).
+export function builtVersion(): string {
+  const its = process.env.MARGIN_VERSION;
+  if (!its) return JSON.parse(readFileSync(new URL('manifest.json', SOURCE), 'utf8')).version;
+  if (!readVersion(its)) throw Error(`MARGIN_VERSION isn’t a version: ${its}`);
+  return its;
+}
+
 export function manifestFor(target: Target) {
-  const base = JSON.parse(readFileSync(new URL('manifest.json', SOURCE), 'utf8'));
+  const base = { ...JSON.parse(readFileSync(new URL('manifest.json', SOURCE), 'utf8')), version: builtVersion() };
   const { add_permissions: addPermissions = [], add_content_scripts: addScripts = [], ...overrides } = JSON.parse(readFileSync(new URL(MANIFESTS[target], root), 'utf8'));
   const manifest = Object.fromEntries(Object.entries({ ...base, ...overrides }).filter(([, v]) => v !== null)) as Record<string, any> & { commands: Record<string, any> };
   if (addScripts.length) manifest.content_scripts = [...manifest.content_scripts, ...addScripts];
@@ -195,7 +206,8 @@ export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   // The page's entry and the extension's modules it imports, with the profile's engine's code.
-  bundleScript(out, 'overlay', 'host', profile);
+  // (With what's new in this version, for Settings: scripts/news.ts.)
+  bundleScript(out, 'overlay', 'host', profile, 'overlay', { MARGIN_NEWS: JSON.stringify(newsFor(builtVersion())) });
   cpSync(fileURLToPath(new URL('app/shared/core/websites/NOTICE.txt', root)), `${out}/website-notice.txt`);
   cpSync(fileURLToPath(new URL('app/shared/host/overlay.html', root)), `${out}/overlay.html`);
   // Margin's icon, for Set Up; the ones to choose from beside the theme store's pictures (below).
@@ -230,8 +242,9 @@ export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile
 }
 
 // app/shared/<from>/<entry>.ts (or its folder's own `file`) as one script, <out>/<entry>.js.
-function bundleScript(out: string, entry: string, from: string, profile: Target, file = entry) {
+function bundleScript(out: string, entry: string, from: string, profile: Target, file = entry, define: Record<string, string> = {}) {
   buildSync({
+    define,
     entryPoints: [fileURLToPath(new URL(`app/shared/${from}/${file}.ts`, root))],
     ...engineOptions(profile),
     bundle: true,

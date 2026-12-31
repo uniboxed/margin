@@ -7,6 +7,13 @@
 .fluent .release-card:is(:hover, :focus-within) { box-shadow: var(--w-float); background: var(--w-flyout); border-radius: 8px; }
 .fluent .release-card:is(:hover, :focus-within) .release-controls { display: grid; }
 .fluent .release-card:focus-visible { outline: 2px solid var(--w-focus); outline-offset: 1px; }
-.fluent .release-controls button { display: flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; min-height: 32px; border: 1px solid var(--w-edge); border-radius: 4px; background: var(--w-control-off); color: var(--w-ink-off); font: 400 14px/20px var(--k-font); }
-.arcadia.fluent .release-controls svg.k-i { width: 15px; height: 15px; }
+.fluent .release-controls .w-button { width: 100%; }
+/* Its "i" beside the button, its cross at the end of its words. */
+.fluent .release-controls { grid-template-columns: minmax(0, 1fr) auto; }
+.fluent .release-controls .notes { width: 32px; min-width: 0; padding: 0; }
+.fluent .release-close { position: absolute; display: grid; place-items: center; padding: 0; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 4px; }
+.fluent .release-card:not(:hover, :focus-within) .release-close { display: none; }
+.fluent .release-close:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.fluent .release-close:active { background: color-mix(in srgb, currentColor 5%, transparent); }
+.fluent .release-close:focus-visible { outline: 2px solid var(--w-focus); outline-offset: -1px; }
 @media (prefers-reduced-motion: no-preference) { .fluent .release-controls { animation: fluent-in 83ms linear; } }

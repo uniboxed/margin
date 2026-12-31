@@ -87,10 +87,7 @@ fn the_platforms_failures_in_words() {
         fake.ask(Tier::Small, &test_ask()).unwrap_err()
     };
     let e = fail(Backend::Anthropic, "no-key");
-    assert_eq!(
-        (e.trouble, e.message.as_str()),
-        (Trouble::NoKey, "Add your Anthropic API key in Settings › AI.")
-    );
+    assert_eq!((e.trouble, e.message.as_str()), (Trouble::NoKey, "Add your Anthropic API key in Settings › AI."));
     assert_eq!(fail(Backend::Codex, "not-installed").message, "Margin can't find Codex on this Mac.");
     assert_eq!(fail(Backend::OnDevice, "not-installed").message, "This Mac's on-device model isn't available.");
     assert_eq!(fail(Backend::Local, "network").trouble, Trouble::Network);

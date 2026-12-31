@@ -26,6 +26,23 @@ supported browser for the comparison. Keep account and private pages out of the 
   and Undo. Check possible unfinished edits on a tab with edit tracking and an unavailable one.
   The text typed in a field must never appear in the reply or outgoing excerpt.
 
+## Margin updates itself (2026-12-31)
+
+`npm run test:updates` does it for real with a stand-in (docs/UPDATES.md "Trying it"), and CI runs it; `-- helper` and
+`-- extension` by hand. The rest only a real, signed and notarized Margin can show, so look at it with the first version that
+comes after 0.2.0:
+
+- [ ] Restart to Update from Settings › Apps & Startup. Safari's Margin extension is still on (Safari › Settings › Extensions), it links
+  within about 10 s, and pages show in Margin's window without a word from macOS about its permission.
+- [ ] The same with Chrome, Edge or Brave open: they link again, and their extensions page has the new version once the browser was idle.
+- [ ] Every window is back on its space, the one used last in front with its page.
+- [ ] Later, then quit Margin and open it: it's the new version. The notice hadn't come a second time.
+- [ ] The sidebar's card: its "i" opens that version's place on margin.style/changelog in a new tab; its cross takes the card away in
+  every window, and Settings › Apps & Startup still says it's ready.
+- [ ] With a private window open, Restart to Update asks first and says what closes.
+- [ ] Margin in the menu bar › Check for Updates… with Wi-Fi off: it says it can't reach the internet. Nothing else shows.
+- [ ] `launchctl print gui/$(id -u)/com.unibox.margin.helper` says `state = running` a minute after the update.
+
 ## Windows on Margin's own Desktop (2026-12-23)
 
 docs/WINDOWED-HOSTING.md. macOS 27 or later. Needs the person's OK: `npm run safari` installs Margin and quits the one
@@ -371,7 +388,8 @@ Measured on 2026-11-07, the heavy parts with it: a shared JS module 29 s, a Swif
 ## CI's Mac runners
 
 CI's Mac jobs (`margin-mac` in `.github/workflows/ci.yml`) run on our own Mac: three runners in one standard user, which
-has to be logged in. A fork's pull request runs on GitHub's Macs. The Mac needs Xcode with the macOS 27.3 SDK or newer.
+has to be logged in. A fork's pull request runs on GitHub's Macs with Xcode 27. The Mac needs
+Apple silicon, macOS 27 or later (Margin opens on nothing older: `scripts/mac-target.sh`) and Xcode with the macOS 27.3 SDK or newer.
 
 - **Away for 14 days, forgotten.** GitHub removes a runner it hasn't heard from in 14 days: the jobs then wait in the queue
   and nothing says why. The repository's Settings › Actions › Runners lists the ones it knows. Each one missing is

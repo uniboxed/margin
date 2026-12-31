@@ -822,10 +822,14 @@ pub enum Input {
     AppMinimumsChanged,
     /// A Margin window made, before its page loads (the first of a run: the item it showed last, the start screen),
     /// `from` the window it was made from (New Window's: window_space.rs), `private`: a private one (private_window.rs).
+    /// Back after a restart: `space` the one it was on; `more`: others come after it, and the last alone shows again what
+    /// it showed.
     WindowOpened {
         window: i64,
         from: Option<i64>,
         private: bool,
+        space: Option<String>,
+        more: bool,
     },
     /// A Margin window brought in front (its item from another window shown here again).
     WindowFocused {
@@ -990,6 +994,8 @@ impl Input {
                 window: swift_int(o.get("window")).ok_or("no window")?,
                 from: swift_int(o.get("from")),
                 private: json::flag(o.get("private")) == Some(true),
+                space: s("space").map(str::to_string),
+                more: json::flag(o.get("more")) == Some(true),
             }),
             "windowFocused" => Ok(Input::WindowFocused { window: swift_int(o.get("window")).ok_or("no window")? }),
             "windowClosing" => Ok(Input::WindowClosing {
@@ -1664,14 +1670,16 @@ impl Core {
             }
             Input::RefreshPaneMinimums { window } => self.refresh_pane_minimums(window),
             Input::AppMinimumsChanged => self.app_minimums_changed(),
-            Input::WindowOpened { window, from, private: true } => self.private_window_opened(window, from),
-            Input::WindowOpened { window, from, private: false } => {
+            Input::WindowOpened { window, from, private: true, .. } => self.private_window_opened(window, from),
+            Input::WindowOpened { window, from, private: false, space, more } => {
                 self.private_windows.borrow_mut().remove(&window);
                 self.window_used(window);
-                self.window_space_at_open(window, from);
-                self.resume_last(window);
-                // (Links kept until a Margin window is there: links.rs.)
-                self.release_links(window);
+                self.window_space_at_open(window, from, space);
+                if !more {
+                    self.resume_last(window);
+                    // (Links kept until a Margin window is there: links.rs.)
+                    self.release_links(window);
+                }
             }
             Input::WindowFocused { window } => {
                 self.window_used(window);

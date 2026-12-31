@@ -23,6 +23,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     static func main() {
         // (Started by Margin to give the Dock back should it end without its quit: that alone. DesktopLook.swift.)
         DockKeeper.runs()
+        // (Started while a new version of its own is being put in its place: that one instead. updates/UpdateSwap.swift.)
+        UpdateSwap.standsBack()
         StartTrace.mark("Margin's own code runs")
         // LaunchServices can inherit the environment of the tool that opened
         // Margin. In an Electron GUI this flag runs the command-line runtime
@@ -112,7 +114,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let background = CommandLine.arguments.contains("--background") || quietLogin
         // (The build before this one quit for it with its window open: opened as it was, not in the background.)
         let left = atLogin || shell.trial ? nil : ReopenNote.take(), reopen = left != nil
-        early += (left ?? []).compactMap(URL.init(string:)) // (links that came as the last one was ending)
+        early += (left?.links ?? []).compactMap(URL.init(string:)) // (links that came as the last one was ending)
+        spaces = left?.spaces ?? []
         // (It ended without its quit, what it had open running on: its window is the one way to them, and it's back by itself.)
         let ended = others.isEmpty && shell.lastLeftSomething
         let forLink = Self.startedForLink() && !(atLogin && !quietLogin)
@@ -204,7 +207,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         othersTimer?.invalidate()
         othersTimer = nil
         // (Asked of that one as it was ending: this one's now.)
-        if let left = ReopenNote.take() { early += left.compactMap(URL.init(string:)); windowWaits = true }
+        if let left = ReopenNote.take() { early += left.links.compactMap(URL.init(string:)); spaces = left.spaces; windowWaits = true }
         if windowWaits { windowWaits = false; showMarginWindow() }
         startShell()
     }
@@ -254,6 +257,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         StartTrace.mark("its shell starts (links, host engine, apps)")
         shell.start()
         StartTrace.mark("its shell started")
+        startUpdates()
         idleCheck = Timer.scheduledTimer(withTimeInterval: Self.idleCheckEvery, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkIdle() }
         }
@@ -262,6 +266,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         early = []
         if !web.isEmpty { opens(web) }
     }
+
+    // Margin's own updates (updates/ShellUpdates.swift).
+    private func startUpdates() {
+        guard !shell.trial, shell.ownUpdates == nil else { return }
+        let own = ShellUpdates.forApp(shell)
+        own.startsMoved = { [weak self] app in self?.next = app; NSApp.terminate(nil) }
+        shell.ownUpdates = own
+        own.start()
+    }
+    private var updates: Updates? { shell.ownUpdates?.updates }
 
     // Margin never quits by itself once the person has opened it, or while anything is hosted. Started in the
     // background and never opened, it leaves after a minute with no browser open, no copy linked and nothing hosted
@@ -343,7 +357,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         // Margin's own window: in front, or a new one.
-        if ending.on { wanted() } else {
+        if ending.on || bundle?.check("opened again") == true { wanted() } else {
             if shell.library.startMark["is"] as? String == "waiting" { shell.beginSetUp(background: false) }
             showMarginWindow()
         }
@@ -368,6 +382,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     // Opening Margin shows its own window. (`normal`: a link's, never a private one.)
+    private var spaces: [String] = [] // the last Margin's windows, as it left them for this one: back with the first
     private func showMarginWindow(normal: Bool = false) {
         shown = true
         guard others.isEmpty else { windowWaits = true; return }
@@ -376,7 +391,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if NSApp.isHidden { NSApp.unhide(nil) }
         // (No activation of its own after it: Margin is the active app by then, or its page's app is again. One more took the
         // keys from that app, and the page came back a tenth of a second late.)
-        shell.showMarginWindow(normal: normal)
+        shell.showMarginWindow(normal: normal, spaces: spaces)
+        spaces = []
         if shell.startQuietly || !HostDestination.hostsAppsHere { NSApp.activate() }
     }
 
@@ -387,6 +403,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         ending.wants(links.map(\.absoluteString))
         Diagnostics.note("asked for while it quits\(links.isEmpty ? "" : " (\(links.count) link(s))"): Margin starts again once it's gone")
     }
+    // Another of Margin to start once this one is gone, not the one here: moved to Applications (`startsMoved`).
+    private var next: URL?
     // (`then` once macOS has started it, or won't: a quit never waits for more. The new one waits for this one's end: `endOthers`.)
     private func startAgain(_ then: @escaping () -> Void) {
         var over = false
@@ -394,7 +412,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.addsToRecentItems = false
         configuration.createsNewApplicationInstance = true
-        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { _, error in
+        NSWorkspace.shared.openApplication(at: next ?? Bundle.main.bundleURL, configuration: configuration) { _, error in
             DispatchQueue.main.async {
                 if let error { Diagnostics.warn("Margin couldn't be started again: \(error.localizedDescription)") }
                 once()
@@ -408,7 +426,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let windows = shell.marginWindows
         // (Quitting for another build with Margin's window open: that build opens its window: ReopenNote.swift.)
-        let update = signalled || bundle?.quitting == true, window = windows?.controllers.isEmpty == false
+        // (Its own new version is put in place once it's gone, after Restart to Update by the updater's quit: that one opens
+        // it then. The moved one's too. After an ordinary quit none is started.)
+        let restarts = updates?.restarting == true
+        let update = signalled || bundle?.quitting == true || restarts || next != nil, window = windows?.controllers.isEmpty == false
         // The menu and the Dock get the same question as the key. Never hold up a
         // logout, a replacement build or a quit the prompt has already approved.
         let event = NSAppleEventManager.shared().currentAppleEvent
@@ -417,7 +438,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             if shell.quitPrompt == nil { shell.quitKey() }
             return .terminateCancel
         }
-        guard ending.asked(update: update, window: window) else { return .terminateLater }
+        guard ending.asked(update: update, window: window, spaces: shell.spacesOpen) else { return .terminateLater }
         if update, window {
             Diagnostics.note("Margin.app quits for another build with its window open: the next start opens its window")
         }
@@ -431,7 +452,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             windows?.desktop?.giveBackNow()
             beat.stop()
             self.shell.library.flush() // (what its windows and its apps left as they went)
-            guard self.ending.startsAgain(told: self.signalled) else { return NSApp.reply(toApplicationShouldTerminate: true) }
+            // (A new version waits: put in this one's place in the next moments. updates/UpdateSwap.swift.)
+            if restarts || self.updates?.isReady == true { UpdateSwap.leave(version: self.updates?.view["version"] as? String ?? "") }
+            // (A build put here some other way, with nothing to start it: this one does, as its window was open.)
+            let itself = self.bundle?.quitting == true && window || self.next != nil
+            guard self.ending.startsAgain(told: self.signalled || restarts, itself: itself) else { return NSApp.reply(toApplicationShouldTerminate: true) }
             self.startAgain { NSApp.reply(toApplicationShouldTerminate: true) }
         }
         if let windows { windows.quits(then: done) } else { done() }

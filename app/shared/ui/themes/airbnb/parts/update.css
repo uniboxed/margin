@@ -9,7 +9,16 @@
 .airbnb .release-card:is(:hover, :focus-within) .release-controls { display: grid; }
 .airbnb .release-card:focus-visible { outline: 2px solid var(--a-ring); outline-offset: 2px; }
 .airbnb .release-controls button { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; height: 40px; padding: 0 12px; border-radius: 8px; background: var(--a-fill); overflow: hidden; font: 600 14px/20px var(--k-font); white-space: nowrap; }
-.airbnb .release-controls button:disabled { opacity: .6; }
-.arcadia.airbnb .release-controls svg.k-i { flex: none; width: 18px; height: 18px; }
 .airbnb .release-controls .restart { background: var(--a-black); color: var(--a-on-black); }
+.airbnb .release-controls .restart:hover { background: var(--a-black-over); }
+.airbnb .release-controls .restart:active { background: color-mix(in srgb, var(--a-black) 72%, var(--a-on-black)); }
+.airbnb .release-controls button:focus-visible { outline: 2px solid var(--a-ring); outline-offset: 2px; }
+/* Its "i" beside the button, its cross at the end of its words. */
+.airbnb .release-controls { grid-template-columns: minmax(0, 1fr) auto; }
+.airbnb .release-controls .notes { width: 40px; padding: 0; }
+.airbnb .release-close { position: absolute; display: grid; place-items: center; padding: 0; top: 10px; right: 8px; width: 28px; height: 28px; border-radius: 14px; }
+.airbnb .release-card:not(:hover, :focus-within) .release-close { display: none; }
+.airbnb .release-controls .notes:hover, .airbnb .release-close:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
+.airbnb .release-controls .notes:active, .airbnb .release-close:active { background: color-mix(in srgb, currentColor 18%, transparent); }
+.airbnb .release-close:focus-visible { outline: 2px solid var(--a-ring); outline-offset: 0; }
 @media (prefers-reduced-motion: no-preference) { .airbnb .release-card:hover .air-thing > b { animation: var(--move) 620ms var(--steps) 1; } .airbnb .release-card:is(:hover, :focus-within) .release-controls { animation: airbnb-fade 160ms linear; } }

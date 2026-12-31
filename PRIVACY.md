@@ -1,7 +1,7 @@
 # Privacy
 
 Margin keeps its library on your device. There is no Margin account, advertising or analytics. Online features
-include search suggestions, optional sharing and the web AI you can choose for Ask.
+include search suggestions, the look for a newer Margin, optional sharing and the web AI you can choose for Ask.
 
 ## Asking a question
 
@@ -131,6 +131,27 @@ Margin makes these requests without cookies for sites you visit.
   the site's own `/favicon.ico`. In Chrome, Edge and Brave, Margin uses the icons the browser already has.
 - **The cover of what's playing**: when a page with music or a video names a picture for it, Margin fetches that picture
   from the address the page gives, to show it beside the title.
+
+## Looking for a newer Margin
+
+Margin.app on a Mac asks `updates.margin.style` whether there is a newer version: soon after it starts, every four hours
+while it runs, and after the Mac wakes. The request says “Margin”. It doesn’t say which version you have, which Mac or
+macOS, or who you are, and it has no cookie or number of yours.
+
+- **Who sees it.** The address is a small server of ours at Cloudflare that hands on one file from this project’s GitHub
+  repository. It writes nothing down. As with any request, Cloudflare sees your IP address and the time. If that address can’t
+  be reached, Margin asks GitHub for the same file.
+- **The download** comes from GitHub, which sees your IP address and which version you download. By default Margin fetches a new
+  version by itself and puts it in place when it quits. Turn off **Download new versions by itself** under Settings → Apps &
+  Startup, and it comes only when you press Download. Margin still looks whether there is one.
+- **Before anything is replaced**, Margin checks two signatures: that the file is the one we made, and that the app in it is
+  from the same developer as the one you have.
+- **Margin’s add-on in Firefox.** Firefox looks for a newer one itself, about once a day, at the same address. Its request has
+  what Firefox tells every website (its version, that it’s on a Mac, your languages) and no cookies. It doesn’t say which
+  Margin you have. The add-on comes from GitHub, and Firefox takes it only with Mozilla’s signature. To turn this off, open
+  Margin on Firefox’s Add-ons page and set **Allow automatic updates** to Off.
+
+A Margin you built yourself never looks and never updates itself.
 
 ## Optional workspace sharing
 

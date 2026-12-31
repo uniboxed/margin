@@ -43,6 +43,8 @@ import type { MenuTarget } from './behaviors/menu-items.ts';
 import { spacePlaces } from './browsers/places.ts';
 import { frontPage, searchable, results } from './settings/page.ts';
 import { changesPage } from './settings/changes.ts';
+import { newsPage } from './settings-form.ts';
+import { showsCard, updatesOf } from './updates.ts';
 import { findSettings } from './settings/find.ts';
 import { rowById } from './settings/table.ts';
 import { SETTINGS_CATEGORIES, categoryNamed, fieldsIn, groupsOf, searchFields, settingsFields } from './settings-form.ts';
@@ -771,18 +773,20 @@ export function settingsContent(state: Pick<State, 'settings' | 'spaces' | 'airT
   const front = window && !searching && !ui.settingsCategory;
   const changes = window && (!searching && ui.settingsCategory === 'changes' || /^(?:undo|what changed|reset everything|restore default settings|all changes)$/i.test(query.trim()));
   const recent = ui.settingsChanges ?? [];
+  const news = window && !searching && ui.settingsCategory === 'news' && !!platform?.features?.updates;
   const search = window && searching && !changes ? results(searchable(all, state.settings, platform?.features, (shownSpace as any)?.browser, state.airTraffic ?? [], state.spaces), query, !!ui.settingsMore, !!platform?.features?.ask && askEnabled(state.settings)) : null;
-  const fields = front ? frontPage(all, state.settings, state.spaces, recent, platform?.features?.briefAi) : changes ? changesPage(recent)
+  const fields = front ? frontPage(all, state.settings, state.spaces, recent, platform?.features?.briefAi) : changes ? changesPage(recent) : news ? newsPage(state.settings)
     : search?.fields ?? (searching ? searchFields(all, query, offered) : settingsPage && ui.settingsNav ? fieldsIn(all, category) : all);
   if (settingsPage) {
     const row = (c: { id: string, label: string, help: string, beta?: boolean }, selected: boolean) => ({
       id: c.id, label: c.label, help: c.help, selected, isBeta: !!c.beta && !briefPage,
       isAppearance: c.id === 'appearance', isTabs: c.id === 'tabs', isBrowsing: c.id === 'browsing', isApps: c.id === 'apps', isBrowser: false, isBrief: c.id === 'brief', isKeyboard: c.id === 'keyboard',
     });
-    const categories = offered.map((c) => row(c, !front && !changes && !searching && c.id === category));
+    const categories = offered.map((c) => row(c, !front && !changes && !news && !searching && c.id === category));
     const found = fields.filter((f) => !f.isGroup && !f.joined).length;
     const current = front ? row({ id: 'front', label: 'Find a Setting', help: 'Type what you want, in your own words.' }, true)
       : changes ? row({ id: 'changes', label: 'Changes', help: recent.length + ' in the last 30 days.' }, true)
+      : news ? row({ id: 'news', label: 'What’s New', help: `In Margin ${updatesOf(state.settings)?.version ?? ''}.` }, true)
       : search ? row({ id: 'search', label: 'Search for “' + query.trim().slice(0, 60) + '”', help: search.help }, true)
       : searching ? row({ id: 'search', label: 'Search', help: found ? `${found} setting${found === 1 ? '' : 's'} found.` : `No settings match “${query.trim().slice(0, 60)}”.` }, true) : categories.find((c) => c.selected)!;
     settingsTab = { title: briefPage ? 'Brief' : 'Settings', categories: briefPage ? [] : categories, current, canSearch: !briefPage && !!ui.settingsNav, searchLabel: 'Search Settings', query, searching };
@@ -1447,7 +1451,7 @@ function fresh(input: ViewModelInput): ViewModel {
     prompt,
     toast,
     downloading,
-    media: mediaDeck[0] ?? null, mediaDeck, updateAvailable: ui.updateAvailable === true,
+    media: mediaDeck[0] ?? null, mediaDeck, updateAvailable: ui.updateAvailable === true || !isPrivate && !!input.platform?.features?.updates && showsCard(updatesOf(state?.settings)),
     preview,
     split,
     gesture,

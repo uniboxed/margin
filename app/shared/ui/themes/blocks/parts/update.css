@@ -1,12 +1,22 @@
-/* A new version: a blue plane over the foot, its two choices in cells. */
+/* A new version: a blue plane over the foot, its button in a cell under it. */
 .blocks .release-slot { flex: none; padding: 0; }
 .blocks .release-card { border: solid var(--line); border-width: var(--l2) 0 0; border-radius: 0; background: var(--blue); color: #ffffff; box-shadow: none; }
 .blocks .release-card:focus-visible { outline: 3px solid #ffffff; outline-offset: -4px; }
 .blocks .release-title { padding: 10px 12px 9px; font: 400 14px/17px var(--display); }
 .blocks .release-controls { display: flex; flex-direction: column; border-top: var(--l1) solid var(--line); }
 .blocks .release-controls button { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; border: 0; border-radius: 0; background: var(--paper); color: var(--k-fg); font-size: 14px; font-weight: 700; line-height: 18px; text-align: left; }
-.blocks .release-controls button + button { border-top: var(--l1) solid var(--line); }
-.blocks .release-controls button:disabled { background: var(--gray); color: var(--k-muted); }
-.blocks .release-controls button:enabled:hover { background: var(--k-press); }
-.blocks .release-controls .restart:enabled { background: var(--yellow); color: #0c0c0e; }
-.blocks .release-controls svg { flex: none; width: 12px; height: 12px; fill: currentColor; }
+.blocks .release-controls .restart { background: var(--yellow); color: #0c0c0e; }
+.blocks .release-controls .restart:hover { background: color-mix(in srgb, #0c0c0e 14%, var(--yellow)); }
+.blocks .release-controls .restart:active { background: #0c0c0e; color: var(--yellow); }
+.blocks .release-controls button:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+/* Its "i" beside the button, its cross at the end of its words. */
+.blocks .release-card { position: relative; }
+.blocks .release-controls .notes { flex: none; justify-content: center; width: 40px; padding: 0; border-left: var(--l1) solid var(--line); }
+.blocks .release-close { position: absolute; display: grid; place-items: center; padding: 0; top: 5px; right: 6px; width: 24px; height: 24px; }
+.blocks .release-controls .notes:hover, .blocks .release-close:hover { background: color-mix(in srgb, currentColor 18%, var(--paper)); }
+.blocks .release-controls .notes:active, .blocks .release-close:active { background: var(--k-fg); color: var(--paper); }
+.blocks .release-close:focus-visible { outline: 3px solid #ffffff; outline-offset: -3px; }
+.blocks .release-controls { flex-direction: row; }
+.blocks .release-controls .restart { flex: 1; }
+.blocks .release-card .release-close:hover { background: rgb(255 255 255 / 24%); }
+.blocks .release-card .release-close:active { background: #ffffff; color: var(--blue); }

@@ -181,6 +181,12 @@ typedef struct MarginLibraryEnvOut MarginLibraryEnvOut;
 typedef double (*MarginLibraryEnv)(void *ctx, MarginLibraryEnvOut *out);
 typedef double (*MarginLibraryNow)(void *ctx);
 typedef void (*MarginLibraryChanged)(void *ctx, const uint8_t *collections, size_t len);
+// Margin's own updates (core/updates/, ffi updates.rs): which version may come next, when to look, what's said. One
+// object, the main thread's. `fixed`: 0 it can be updated, 1 built on this Mac, 2 not where it is. Null: no version.
+typedef struct MarginUpdates MarginUpdates;
+MarginUpdates *margin_updates_new(const uint8_t *version, size_t len, uint8_t fixed, const uint8_t *kept, size_t kept_len);
+void margin_updates_free(MarginUpdates *updates);
+uint8_t *margin_updates_happened(MarginUpdates *updates, const uint8_t *event, size_t len, double now, size_t *out_len);
 typedef struct MarginReading MarginReading;
 MarginReading *margin_reading_new(void);
 void margin_reading_free(MarginReading *);

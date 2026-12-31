@@ -552,7 +552,7 @@ private func pagesLeft() {
 // `LibraryWindowSource.perform`), as the sources have them; and whether a private window's page may ask it. A new one there
 // fails here until it's decided: `false` unless the core's list has it (margin-core session/private_window.rs).
 private let answeredHere: [String: Bool] = [
-    "keys.recording": false,
+    "keys.recording": false, "updates": false,
     "theme.shareCSS": false, "theme.package": false, "workspace": false, "downloads": false, "folderPrivacy": false, "media": false,
     "easel.picture": false, "easel.export": false, "pageTool": false, "pageWarns": false, "extensionIcons": false, "toggleFullscreen": true,
     "backgroundChoose": false, "backgroundAdd": false, "allowSafariProfiles": false,

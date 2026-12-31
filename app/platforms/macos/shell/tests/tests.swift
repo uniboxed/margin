@@ -73,6 +73,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     // (Step 4's baselines, a process each: MARGIN_LIBRARY_BASELINE=<items>, library-vectors-tests.swift.)
     if let n = ProcessInfo.processInfo.environment["MARGIN_LIBRARY_BASELINE"].flatMap({ Int($0) }) { libraryBaseline(items: n); exit(failures == 0 ? 0 : 1) }
     bringFileTests()
+    updatesTests() // app/platforms/macos/updates/tests/updates-tests.swift: Margin's own updates
     linkMessages()
     appMessages()
     stateMessages()
@@ -1100,7 +1101,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     check("reopen note: none, nothing to reopen", ReopenNote.take(url: url) == nil)
     ReopenNote.leave(url: url)
     check("reopen note: left, its folder made", FileManager.default.fileExists(atPath: url.path))
-    check("reopen note: taken fresh, the window reopened", ReopenNote.take(url: url) == [])
+    check("reopen note: taken fresh, the window reopened", ReopenNote.take(url: url) == .init())
     check("reopen note: read once (removed)", !FileManager.default.fileExists(atPath: url.path) && ReopenNote.take(url: url) == nil)
     ReopenNote.leave(url: url)
     check("reopen note: one older than \(Int(ReopenNote.fresh)) s is stale (no window), and removed",
@@ -1114,17 +1115,27 @@ final class FakeRegistrar: HotKeyRegistrar {
     ending.wants(["https://b.test/two?x=1"])
     ending.wants()
     let mode = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.posixPermissions] as? Int
-    check("reopen note: the links that came while it quit, in their order, its owner's alone to read", mode == 0o600 && ReopenNote.take(url: url) == ["https://a.test/one", "https://b.test/two?x=1"], "\(mode ?? 0)")
+    check("reopen note: the links that came while it quit, in their order, its owner's alone to read", mode == 0o600 && ReopenNote.take(url: url)?.links == ["https://a.test/one", "https://b.test/two?x=1"], "\(mode ?? 0)")
     check("reopen note: ...opened once", ReopenNote.take(url: url) == nil)
-    check("ending: asked for meanwhile: started again, its links there however long it took", ending.startsAgain(told: false) && ReopenNote.take(url: url) == ["https://a.test/one", "https://b.test/two?x=1"])
-    check("ending: ...not by itself when an installer or a newer Margin starts the next one", !ending.startsAgain(told: true) && ReopenNote.take(url: url) == nil)
+    check("ending: asked for meanwhile: started again, its links there however long it took", ending.startsAgain(told: false) && ReopenNote.take(url: url)?.links == ["https://a.test/one", "https://b.test/two?x=1"])
+    check("ending: ...not by itself when an installer or a newer Margin starts the next one", !ending.startsAgain(told: true) && ReopenNote.take(url: url)?.links.count == 2)
     ending.wants()
     check("ending: another build in its place meanwhile: still started again", !ending.asked(update: true, window: true) && ending.startsAgain(told: false))
     check("ending: ...a quit asked for after that: it stays gone, its note too", !ending.asked(update: false, window: true) && !ending.startsAgain(told: false) && ReopenNote.take(url: url) == nil)
+    var put = Ending(note: url)
+    check("ending: a build in its place that nothing else starts: started by this one, unless it's told not to",
+          put.asked(update: true, window: true) && put.startsAgain(told: false, itself: true) && !put.startsAgain(told: true, itself: true) && ReopenNote.take(url: url) == .init())
     var updated = Ending(note: url), closed = Ending(note: url)
-    check("ending: for another build, Margin's window open: left for that one, which starts by itself", updated.asked(update: true, window: true) && ReopenNote.take(url: url) == [] && !updated.startsAgain(told: false))
+    check("ending: for another build, Margin's window open: left for that one, which starts by itself", updated.asked(update: true, window: true, spaces: ["b", "a"]) && ReopenNote.take(url: url) == .init(spaces: ["b", "a"]) && !updated.startsAgain(told: true))
+    check("ending: ...each of its windows, however long it took", ReopenNote.take(url: url) == .init(spaces: ["b", "a"]))
+    updated.wants(["https://a.test/one"])
+    check("ending: ...a link meanwhile beside them", ReopenNote.take(url: url) == .init(links: ["https://a.test/one"], spaces: ["b", "a"]))
     check("ending: ...with no window open: nothing", closed.asked(update: true, window: false) && ReopenNote.take(url: url) == nil)
-    ReopenNote.leave(links: ["https://a.test/one"], url: url)
+    ReopenNote.leave(.init(links: ["https://a.test/one"]), url: url)
     check("reopen note: ...and never much later", ReopenNote.take(url: url, now: Date().addingTimeInterval(ReopenNote.fresh + 5)) == nil)
+    for (older, links) in [(Data(), []), (Data(#"["https://a.test/one"]"#.utf8), ["https://a.test/one"]), (Data("what".utf8), [])] {
+        try? older.write(to: url)
+        check("reopen note: an older Margin's: \(links.count) link(s)", ReopenNote.take(url: url) == .init(links: links))
+    }
     check("reopen note: Application Support/Margin/reopen", ReopenNote.defaultURL.path.hasSuffix("Application Support/Margin/reopen"))
 }

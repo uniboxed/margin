@@ -4,6 +4,7 @@
 # (its handler/ folder, copied by scripts/make-xcode.sh), and the connector a program of its own.
 app/platforms/macos/shell
 app/platforms/macos/private
+app/platforms/macos/updates
 app/engines/webkit/safari
 app/engines/chromium/mac
 app/engines/gecko/mac

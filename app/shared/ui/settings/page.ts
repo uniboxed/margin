@@ -4,6 +4,7 @@ import { format } from '../../../../extension/shared/shortcuts.ts';
 import { OFTEN, PAGES, rowById } from './table.ts';
 import { findSettings } from './find.ts';
 import { changesPage, type Change } from './changes.ts';
+import { updatesOf } from '../updates.ts';
 
 const group = (id: string, label: string) => field({ id: 'head:' + id, label, kind: 'group' });
 const action = (id: string, title: string, label: string, find = '', help = '') => field({ id, title, label, kind: 'button', help, find });
@@ -19,6 +20,8 @@ export function frontPage(all: SettingsField[], s: any, spaces: any[], changes: 
     const words = browserWords(b, []);
     needs.push(action('browserSteps:' + b.id, b.name + ' · ' + words.state, 'Continue…', '', words.note));
   }
+  const updates = all.find(f => f.id === 'updates' && f.isButton), state = updatesOf(s)?.state;
+  if (updates && ['ready', 'there', 'place'].includes(state ?? '')) needs.push(updates);
   if (ai?.error) needs.push(action('showAI', 'Your AI isn’t answering', 'Show'));
   if (needs.length) fields.push(group('needs', 'Needs you'), ...needs.slice(0, 3));
   fields.push(group('often', 'Often changed'));
@@ -69,7 +72,7 @@ export function searchable(all: SettingsField[], settings: any, features: any, c
   add(action('downloads', 'Downloads', 'Show', 'download folder'));
   add(action('boosts', 'Boosts', 'Show', 'site settings'));
   add(action('easels', 'Easels', 'Show'));
-  add(action('about', 'About Margin', 'Show', 'version check updates newest'));
+  add(action('about', 'About Margin', 'Show', features?.updates ? 'version made by copyright' : 'version check updates newest'));
   add(action('archive', 'Archive', 'Open', 'restore closed pinned tabs'));
   add(action('changes', 'Changes', 'Show', 'reset everything factory undo redo restore default settings what changed'));
   add(field({ id: 'width', kind: 'info', label: 'Drag the sidebar’s inside edge to change its width.', find: 'sidebar width wider narrower' }), 'appearance');

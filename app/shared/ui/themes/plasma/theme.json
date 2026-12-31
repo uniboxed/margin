@@ -6,7 +6,7 @@
   "author": "Margin",
   "tagline": "A floating panel and Breeze’s soft gray",
   "description": "Like a KDE desktop: flat gray bars, places at the left, a command bar that drops from the top, and a panel floating at the bottom with your spaces and favorites. Drawn for Margin, not made by KDE.",
-  "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-NotoSans.txt. Icons: GPL 3.0, see icons/LICENSE-Margin.txt",
+  "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-NotoSans.txt. Icons: GPL 3.0 or later, see icons/LICENSE-Margin.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "fonts": [
     { "family": "Noto Sans", "file": "fonts/noto-sans-latin-ext.woff2", "weight": "400 700", "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF" },

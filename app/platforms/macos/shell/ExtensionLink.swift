@@ -44,7 +44,7 @@ protocol ExtensionDispatch {
     func dispatch(_ name: String, _ info: JSONObject, done: @escaping @MainActor (String?) -> Void)
 }
 
-let marginExtensionIdentifier = "com.unibox.margin.Extension"
+nonisolated let marginExtensionIdentifier = "com.unibox.margin.Extension"
 let safariIdentifier = "com.apple.Safari"
 
 // When Safari started, if it's running. (LaunchServices often publishes no launchDate for an app with no Dock icon, as

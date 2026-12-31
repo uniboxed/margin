@@ -16,6 +16,7 @@
 //   and any changed test file itself (theme tests two at a time: three and four made the drag tests flaky);
 // - Swift (app/platforms/macos/, each engine's app side in app/engines/, app/shared/connector/, tools/app-tests): the app's unit checks (compiled on every
 //   core; the randomized runs cut to 50 and 80 from 300 and 1000; the gate runs them all);
+// - Margin's own updates (their code, on the Mac or in margin-core): with --swift, npm run test:updates too;
 // - Rust (*.rs, Cargo.toml, Cargo.lock, rustfmt.toml): npm run test:rust, all of it (format, clippy, tests, the Windows check);
 // - e2e test files that changed, run on their own (source changes leave e2e to the gate);
 // - what the quick tier never runs is listed at the end (WebKit host, the app's e2e, the e2e
@@ -137,6 +138,8 @@ if (changed.some((f) => /^(extension|app\/shared\/(host|ui))\/|^scripts\/build\.
 }
 // (The app's Swift: app/platforms/macos/, each engine's app side (app/engines/), the connector, and the Swift tests.)
 const swift = all || changed.some((f) => /^(app\/platforms\/macos|app\/engines|app\/shared\/connector|tools\/app-tests|tools\/screen-tests\/apps)\//.test(f));
+// (Margin's own updates: a stand-in made of the app's update code, updated for real. docs/UPDATES.md.)
+const updates = all || changed.some((f) => /^(app\/platforms\/macos\/updates|app\/shared\/core\/src\/updates|tools\/update-tests)\/|^scripts\/(updates\.mts|sparkle\.sh)$/.test(f));
 // (The Rust workspace: any crate's source or the workspace's own files.)
 // (And the theme store's vectors, which margin-core's tests read: cloud/themes/vectors.json.)
 const rust = all || changed.some((f) => /\.rs$|(^|\/)Cargo\.(toml|lock)$|^rustfmt\.toml$|^cloud\/themes\/vectors\.json$/.test(f));
@@ -150,11 +153,12 @@ const sel = (list: string[]) => list.filter((t) => why.has(t));
 // Light by default: the heavy parts the change reaches go to CI unless asked for here (--full, or each by its flag).
 const full = flag('--full');
 const want = { theme: full || flag('--theme'), swift: full || flag('--swift'), rust: full || flag('--rust'), e2e: full || flag('--e2e') };
-const reached = { unit: sel([...UNIT, ...SECURITY]), theme: sel(THEME), e2e: e2eFiles, swift, rust };
-const plan = { unit: reached.unit, theme: want.theme ? reached.theme : [], e2e: want.e2e ? reached.e2e : [], swift: want.swift && reached.swift, rust: want.rust && reached.rust };
+const reached = { unit: sel([...UNIT, ...SECURITY]), theme: sel(THEME), e2e: e2eFiles, swift, updates, rust };
+const plan = { unit: reached.unit, theme: want.theme ? reached.theme : [], e2e: want.e2e ? reached.e2e : [], swift: want.swift && reached.swift, updates: want.swift && reached.updates, rust: want.rust && reached.rust };
 const toCi: string[] = [];
 if (reached.theme.length && !want.theme) toCi.push(`the theme tests (${reached.theme.length} files; --theme)`);
 if (reached.swift && !want.swift) toCi.push('the Swift unit checks (--swift)');
+if (reached.updates && !want.swift) toCi.push('Margin updated for real (--swift, or npm run test:updates)');
 if (reached.rust && !want.rust) toCi.push('the Rust checks (--rust)');
 if (reached.e2e.length && !want.e2e) toCi.push(`the changed e2e files (${reached.e2e.length}; --e2e)`);
 
@@ -162,9 +166,10 @@ console.log(`quick tests: ${all ? 'everything quick' : `${changed.length} change
 const planned = new Set([...plan.unit, ...plan.theme]);
 for (const [t, reason] of [...why].sort()) if (planned.has(t)) console.log(`  ${rel(t)}  (${reason})`);
 if (plan.swift) console.log('  Swift unit checks (the app\'s Swift or its tests changed)');
+if (plan.updates) console.log('  Margin updated for real (its update code changed)');
 if (plan.rust) console.log('  Rust checks (a crate or the workspace changed)');
 for (const t of plan.e2e) console.log(`  ${rel(t)}  (changed)`);
-if (!planned.size && !plan.swift && !plan.rust && !plan.e2e.length) console.log('  no unit tests reach these changes: the build and the type checks only');
+if (!planned.size && !plan.swift && !plan.updates && !plan.rust && !plan.e2e.length) console.log('  no unit tests reach these changes: the build and the type checks only');
 if (toCi.length) console.log(`  left to CI (light; --full runs them here): ${toCi.join('; ')}`);
 if (flag('--dry')) process.exit(0);
 
@@ -198,6 +203,8 @@ if (plan.unit.length) ok = step(`unit (${plan.unit.length} files)`, node, ['--te
 if (plan.theme.length) ok = step(`theme (${plan.theme.length} files)`, node, ['--test', ...quiet, '--test-concurrency=2', ...plan.theme.map(rel)]) && ok;
 if (plan.swift && windows) notRun.push('the Swift unit checks (macOS only)');
 else if (plan.swift) ok = step('Swift unit checks', join(ROOT, 'tools/app-tests/run.sh'), ['unit'], { WINDOW_RUNS: process.env.WINDOW_RUNS ?? '50', VISIBLE_RUNS: process.env.VISIBLE_RUNS ?? '80' }) && ok;
+if (plan.updates && windows) notRun.push('Margin updated for real (macOS only)');
+else if (plan.updates) ok = step('Margin updated for real', node, [join(ROOT, 'tools/update-tests/run.mts')]) && ok;
 if (plan.rust) ok = script('Rust checks', join(ROOT, 'scripts/rust-test.sh'), []) && ok;
 if (plan.e2e.length) ok = step(`e2e (${plan.e2e.length} changed files)`, node, ['--test', ...quiet, '--test-concurrency=2', ...plan.e2e.map(rel)]) && ok;
 

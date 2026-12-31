@@ -2,7 +2,7 @@
 
 From the download to the first page, with everything macOS and your browser ask on the way, and why.
 
-**You need** macOS 27 for pages and apps inside Margin's window, on Apple silicon or Intel. On macOS 14 to 26 Margin opens and keeps your spaces, but your pages open in your browser's own window.
+**You need** macOS 27 or later, on a Mac with Apple silicon. Apple menu › **About This Mac** says both: the version, and a chip whose name starts with Apple.
 
 ## 1. Get Margin
 
@@ -20,7 +20,7 @@ One thing is asked on each page. **Back** goes one page back, and what you picke
 3. **What came over.** Look it through, and take it out again if it isn't right.
 4. **Pick a look.** You can change it later, for each space.
 5. **Let pages open here.** The steps for your browser come first, then macOS's permission. Margin ticks each one off by itself. They're explained below.
-6. **You're all set.** Press **Start Browsing**.
+6. **You're all set.** Want links from Mail or Messages to open in Margin? Press **Use Margin**, and macOS asks you to confirm. You don't have to. Then press **Start Browsing**.
 
 ## 3. Your browser
 
@@ -41,9 +41,19 @@ Margin's extension tells the app which tabs there are, and opens and closes them
 
 The Chrome Web Store still has version 0.1.0, which can't show pages in this version's window. Use the folder until the store has 0.2.0.
 
-### Firefox
+### Firefox (early)
 
-Not for everyday use yet. Firefox keeps only add-ons Mozilla has signed, and this release has no signed one ([DEVELOPMENT.md](DEVELOPMENT.md) has the way for developers).
+It works, and few people have used it yet. You need Firefox 140 or later.
+
+1. In Margin, choose Firefox and press **Get It in Firefox**, or open the [latest release](https://github.com/uniboxed/margin/releases/latest) in Firefox yourself. Press the file that ends in **firefox-extension.xpi**. Mozilla has signed it.
+2. Firefox asks whether GitHub may install an add-on. Allow it, then press **Add**. Firefox says the add-on collects browsing activity and website content: it hands them to Margin on this Mac. What Margin sends online, and when, is on the [privacy page](../PRIVACY.md).
+3. Go back to Margin. If Settings › Browsers says it couldn't connect to Firefox, press **Try Again**.
+
+Good to know:
+
+- **It updates by itself.** Firefox looks for a new version about once a day, and takes one only with Mozilla's signature.
+- Firefox has an icon in the Dock while its pages are open in Margin.
+- **Open Link in New Tab** in Firefox's own menu opens a window behind Margin's.
 
 ### If the browser is already open
 
@@ -71,11 +81,36 @@ Press **⌘T**, type a site and press Return.
 | What | When | Why | Needed? |
 |---|---|---|---|
 | Margin can run in the background | After the first start | A small helper starts Margin when your browser opens | No. Turn it off on the last page of the first start, or in System Settings › General › Login Items. |
+| Margin as the default browser | When you press Use Margin, or turn it on in Settings › Browsing | Links from other apps open in Margin | No |
 | Full Disk Access | Never by itself | Shows your Safari profiles by their names | No |
 | Your Downloads folder | When you press Show My Downloads | Lists your downloads in the Library | No |
 | Calendars | When you press Show calendar | Shows today's and tomorrow's events in the Brief | No |
 | Margin in private windows | In your browser's own settings | Shows a private page's title in Margin's sidebar | No |
-| An AI for Ask | When you choose one | Ask sends your question to the AI you picked | No |
+| An AI for Ask (beta) | When you choose one | Ask sends your question to the AI you picked | No |
+
+## New versions
+
+Margin looks for a new version by itself and downloads it while you use it. Nothing restarts on its own. Once it’s ready,
+Margin says so once:
+
+- **Restart to Update** quits Margin and opens the new one, with your windows on their spaces.
+- **Later** leaves you alone. The new version is in place the next time Margin starts.
+
+Until then a small card in the sidebar has the same button. Its **i** opens what’s new in that version, and its cross puts the card
+away for a day.
+
+To look yourself, choose **Check for Updates…** in the Margin menu. In Settings › Apps & Startup you see the version you have and
+what’s new in it, and choose:
+
+- **Stable** or **Nightly**. Nightly is a build of the newest work, each night there is some. Things may break in it. Back on
+  Stable, Margin stays on the version it has until a stable one is newer.
+- Whether a new version is downloaded by itself.
+
+Margin.app has to be in a folder it can be replaced in. Opened from Downloads or from a disk image, it offers to move itself to
+Applications.
+
+**Coming from 0.1.0:** it can’t update itself. Download the new one, quit Margin, and put it in place of the old one in
+Applications. Your spaces and settings stay.
 
 ## Taking Margin off again
 

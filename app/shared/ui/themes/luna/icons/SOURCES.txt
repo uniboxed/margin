@@ -3,4 +3,4 @@ shape in its color, its edge a darker one, a light at its upper left. The
 arrows, signs and player's marks take the ink of what they're on. None is
 Microsoft's.
 
-Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt
+Licence (Margin's own, the GNU General Public License 3.0 or later): LICENSE-Margin.txt

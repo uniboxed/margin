@@ -1,0 +1,71 @@
+# The feed Margin looks at for a new version of itself, and the list Firefox looks at for one of Margin's add-on
+# (docs/UPDATES.md): made from what's released on GitHub now, the feed signed,
+# and put on the `updates` branch, from where updates.margin.style hands it on. After every change of a release, after a
+# nightly, and by hand. Nothing changed: nothing written. A release taken back is no longer offered.
+name: Updates feed
+
+on:
+  release:
+    types: [published, edited, unpublished, deleted, prereleased, released]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: updates-feed
+
+jobs:
+  feed:
+    name: The feed
+    # (The nightlies' own release is changed by nightly.yml alone, which calls this once it's whole. Its tag can't read the key.)
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-latest
+    environment: updates # MARGIN_UPDATE_KEY: main and version tags only
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: updates
+          path: feed
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+      # (Every archive it offers is downloaded and held against its signature first: scripts/updates.mts `feed`.)
+      - name: Made and signed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MARGIN_UPDATE_KEY: ${{ secrets.MARGIN_UPDATE_KEY }}
+        run: node scripts/updates.mts feed feed/mac.xml && node scripts/updates.mts check feed/mac.xml
+      # (Something wrong with it doesn't hold back the Mac's: the list stays as it was, and the job says so at its end.)
+      - name: Firefox's
+        id: firefox
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/firefox-updates.mts feed/firefox.json
+      - name: Put where it's handed on from
+        working-directory: feed
+        run: |
+          git add -A mac.xml $(ls firefox.json 2>/dev/null)
+          if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "chore: the feed as of $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q origin HEAD:updates
+      - name: There, for everybody
+        run: |
+          for _ in $(seq 1 30); do
+            late=
+            for file in mac.xml firefox.json; do
+              [ ! -f "feed/$file" ] || curl -fsS --max-time 20 "https://updates.margin.style/$file" | cmp -s - "feed/$file" || late="$late $file"
+            done
+            if [ -z "$late" ]; then echo "https://updates.margin.style has them."; exit 0; fi
+            sleep 30
+          done
+          echo "::error::https://updates.margin.style still has another one after 15 minutes:$late"; exit 1
+      - name: Firefox's came out too
+        if: steps.firefox.outcome == 'failure'
+        run: |
+          echo "::error::The list for Firefox wasn't made (its step above says why). Firefox is offered what it was before."; exit 1

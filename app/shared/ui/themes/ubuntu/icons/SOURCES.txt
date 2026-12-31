@@ -6,4 +6,4 @@ system's own, nor from its icon theme.
 The filled ones (folders, a space's round icon, the Library's seven, the nine
 dots) are in the theme's own HTML (parts/), drawn for Margin the same day.
 
-Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt
+Licence (Margin's own, the GNU General Public License 3.0 or later): LICENSE-Margin.txt

@@ -11,7 +11,11 @@ Only the latest release and `main` get security fixes while Margin is early.
 ## What Margin protects, and how
 
 - **Your library stays on your computer.** Margin has no accounts, analytics or ads. Search suggestions, sites' icons, the
-  theme catalog, sharing and the AI you can choose for Ask go online; [PRIVACY.md](PRIVACY.md) says what each one sends.
+  look for a newer Margin, the theme catalog, sharing and the AI you can choose for Ask go online; [PRIVACY.md](PRIVACY.md)
+  says what each one sends.
+- **An update has to be ours, twice.** The list of versions and each archive are signed with a key only the release has, and
+  the app inside must be signed by the developer of the one it replaces. An older version is never installed. One that fails
+  a check is thrown away. ([docs/UPDATES.md](docs/UPDATES.md))
 - **The link between the extension and the app** is a WebSocket on `127.0.0.1` only, opened with a token and a key
   that only Margin's extension gets (through the browser's native messaging, from Safari's extension handler or
   Margin's connector). A connection without them is refused. ([docs/PROTOCOL.md](docs/PROTOCOL.md))

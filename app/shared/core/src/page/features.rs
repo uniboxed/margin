@@ -71,6 +71,8 @@ features! {
     Ask = "ask",
     /// Edit Theme and a theme's list of changes, in that panel (library/changes.rs, app/shared/ui/theme-edit/).
     ThemeChanges = "themeChanges",
+    /// Margin's own updates (updates/): what Settings shows and does about them.
+    Updates = "updates",
     Importing = "importing",
     FirstStart = "firstStart",
     /// Personal actions, saved questions and cards. No platform offers them yet.
