@@ -568,7 +568,8 @@ export function installThemeStore(rt: Rt) {
       asks = '';
       without = theme ? '' : key;
       now();
-      if (!theme && !worn) draw(); else change(theme && want ? { theme, mode: want.mode } : null, way, want?.at);
+      // (In the window's look as it was: the parts that changed, the keys left where they are.)
+      if (!theme && !worn) { if (way === 'over') refresh(); else draw(); } else change(theme && want ? { theme, mode: want.mode } : null, way, want?.at);
       then();
     };
     const theme = rt.host.wearTheme?.(want?.id ?? null) ?? null;

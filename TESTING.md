@@ -368,6 +368,19 @@ At the end it lists what only the gate runs: the e2e suite, the WebKit host, the
 
 Measured on 2026-11-07: a shared JS module 29 s, a Swift file (with its recompile) 36 s, a theme's CSS 50 s, a doc nothing but the build and type check.
 
+## CI's Mac runners
+
+CI's Mac jobs (`margin-mac` in `.github/workflows/ci.yml`) run on our own Mac: three runners in one standard user, which
+has to be logged in. A fork's pull request runs on GitHub's Macs. The Mac needs Xcode with the macOS 27.3 SDK or newer.
+
+- **Away for 14 days, forgotten.** GitHub removes a runner it hasn't heard from in 14 days: the jobs then wait in the queue
+  and nothing says why. The repository's Settings › Actions › Runners lists the ones it knows. Each one missing is
+  registered again with GitHub's own steps there, under the label `margin-mac`.
+- **Registering sets the runner's PATH anew,** and `~/.cargo/bin` isn't in it. `scripts/ci-rust.sh` finds rustup either way
+  and gives the job's later steps its PATH.
+- **One home, one `~/.rustup`.** The three jobs start together, so on the day of a new Rust all three updated it at once and
+  broke each other's files (2026-12-31). `scripts/ci-rust.sh` lets one in at a time (`~/.rustup-install.lock`).
+
 ## Waiting
 
 One rule for every TypeScript test (unit, theme, e2e), in `tests/support/wait.ts`: **wait on a condition or an event,

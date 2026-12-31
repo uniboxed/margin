@@ -3,6 +3,7 @@
 // theme-store.test.ts), what was typed in the editor saved first. Real engines (WebKit, Chromium), real mouse clicks on
 // the theme's own button; nothing of the theme removed by the sanitizer (loadBuiltin's ok).
 import { test } from 'node:test';
+import { scaled } from '../support/wait.ts';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
@@ -37,7 +38,7 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
         await page.waitForFunction(() => T.rtSent().some(([name]) => name === 'setSpace'));
         assert.deepEqual((await sent('setSpace')).map(p => p.spaceId), ['work']);
         await page.evaluate(() => T.rtChange('switchSpace', 'work'));
-        await page.locator('.theme-choice').waitFor({ state: 'visible', timeout: 5000 });
+        await page.locator('.theme-choice').waitFor({ state: 'visible', timeout: scaled(5000) });
         assert.deepEqual(await page.evaluate(() => T.rtText('.theme-choice')), ['Theme: Arcadia…']);
         await page.waitForFunction(() => { // (come to its place)
           const w = window as any, { x, y } = T.rtRect('.theme-choice')!, was = w.__at;

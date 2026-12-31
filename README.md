@@ -7,8 +7,8 @@ Safari, Chrome, Edge and Brave. The browser stays yours: its engine, logins, pas
 working as they are. And the interface is yours too: a theme in Margin isn't a color scheme, it's the whole UI around
 the page, and you can pick one, change one or write your own.
 
-> **Status: early.** Margin is under active development and has no release yet. Expect rough edges and changes.
-> Ready-to-install builds will appear under [Releases](../../releases).
+> **Status: early.** Hardly anyone but its maker has used it yet, and that on a Mac. Expect rough edges and changes. The newest build is under
+> [Releases](../../releases/latest).
 
 ## What makes it different
 
@@ -20,18 +20,22 @@ the page, and you can pick one, change one or write your own.
   be imported.
 - **Never inside your pages.** Margin.app draws its interface in its own windows around the browser's, so websites
   are left untouched and the interface doesn't reload or flicker as pages change.
-- **Private by design.** No Margin account, no ads, no analytics. Your spaces, tabs and history stay on your computer.
-  The few things that go online, such as search suggestions, the theme catalog or an AI you connect yourself, are listed
-  in [PRIVACY.md](PRIVACY.md), with how to turn them off.
+- **Private by design.** No account, no analytics, no ads. Your tabs, spaces, history and settings stay on your Mac. What
+  goes online: search suggestions, from your own search engine (on at first, you can turn them off), and sites' own icons;
+  the theme catalog, when you open it; what you ask an AI you chose; and themes or Easels you decide to share.
+  [PRIVACY.md](PRIVACY.md) has the details.
 
 ## Features
 
+- **Pages and apps in one window** (macOS 27 and later): Notes or Music sits where a page would, or beside one in a split.
 - **Spaces**: separate sets of tabs, pins and folders for work, home or a project, switched with a click, a swipe or a
   key, and spanning your browser's profiles.
 - **Pinned tabs and folders** in each space, kept between sessions.
 - **A command palette** on ⌘T: open a page, search, jump to any tab or space, run any action.
 - **Sleeping tabs** that free their memory when they haven't been used for a while, and an **archive** of tabs closed
   for being idle, to bring back.
+- **Your things come along** from 21 browsers: spaces, pinned tabs and folders from Arc, Zen, Ardia and Cra, bookmarks from
+  the others.
 - **Keyboard first**: next tab and space on ⌥⌘ + arrows in Safari and ⌃⌘ + arrows in Chrome, Edge and Brave, all changeable
   in Settings.
 
@@ -67,7 +71,7 @@ every change. [Writing a theme](app/shared/ui/themes/README.md) explains the fil
 | | macOS | Windows | Linux |
 |---|---|---|---|
 | Safari | ✓ | — | — |
-| Chrome, Edge, Brave and other Chromium browsers | ✓ | in progress | coming soon |
+| Chrome, Edge, Brave | ✓ | early preview | coming soon |
 | Firefox | in progress | coming soon | coming soon |
 
 Safari only runs on Apple's systems, so there's no Safari to work with on Windows or Linux (— in the table).
@@ -77,23 +81,24 @@ macOS 27 on; before that there's only the window itself.
 
 ## Install
 
-**On a Mac** (macOS 14 or later, Apple silicon or Intel):
+**On a Mac**, Apple silicon or Intel. macOS 27 or later for pages and apps inside Margin's window; on macOS 14 to 26 pages
+open in your browser's own window.
 
 1. Download **Margin-x.y.z-macOS.zip** from the [latest release](https://github.com/uniboxed/margin/releases/latest), open it,
    and move **Margin.app** to your Applications folder. It's signed and notarized by Apple.
-2. Open Margin.app. In **Set Up**, pick a browser or a bookmarks file, or choose **Start Empty**.
-   You can come back through **File → Import from Another Browser**.
-3. Pick a look and follow the steps for your browser. On macOS 27 or later, Set Up shows where to let Margin
-   place pages and apps in its window. You can do this later when you open a page.
+2. Open Margin.app. The first start brings your things over, or starts empty, then shows the steps for your browser:
+   - **Safari:** turn Margin on under Extensions, and allow it on every website.
+   - **Chrome, Edge, Brave:** turn on Developer mode on the extensions page and drag Margin's folder onto it. The Chrome Web
+     Store has an older version, which doesn't work with this one yet.
+3. Give Margin the permission macOS asks for before one app may place another's windows. On macOS 27.3 it's called **System &
+   App Protection Override**. What Margin sees this way stays on your Mac. We don’t collect it, and it isn’t sent to anyone.
 
-**Chrome, Edge or Brave on the Mac:** with Margin.app installed, unzip the release's **chromium-extension** zip, open
-`chrome://extensions` (or `edge://extensions`, `brave://extensions`), turn on Developer mode, and choose **Load unpacked**
-with the unzipped folder. Margin is in review for the Chrome Web Store, which will replace these steps.
+[**Every step, and why each permission is asked**](docs/INSTALL.md)
 
 **Firefox on the Mac** works from source for now. Firefox keeps only add-ons signed by Mozilla, and no release has Margin's
 signed one yet ([docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)).
 
-**Windows:** the release has an early preview (x64 and Arm), not yet tried on a real Windows PC.
+**Windows:** the release has an early preview (x64 and Arm). It isn't signed and isn't ready for everyday use.
 
 ### From source
 
@@ -116,9 +121,11 @@ the interface around the browser's windows and keeps your spaces, pins and setti
 token-protected link that never leaves your computer ([docs/PROTOCOL.md](docs/PROTOCOL.md)).
 
 ```text
-extension/          the browser extension every browser shares (TypeScript)  engines/          what differs per browser: webkit/safari, chromium, gecko
-app/                Margin.app  shared/           core (Rust), the connector for Chrome, Edge and Brave (Rust), the page Margin's window shows,
-                    ui (the runtime that draws themes, and the built-in themes)
+extension/          the browser extension every browser shares (TypeScript)
+  engines/          what differs per browser: webkit (Safari), chromium, gecko (Firefox)
+app/                Margin.app
+  shared/           core (Rust), the connector for Chrome, Edge and Brave (Rust), the page drawn over each window
+    ui/             the runtime that renders themes; themes/ has the built-in ones, and how to write one
   engines/          the app's per-browser side
   platforms/        macos (Swift), windows (Rust), linux (later)
 docs/               the protocol, the data, the profile switch, the Windows notes
@@ -145,12 +152,15 @@ elsewhere.
   Changes from anyone else, such as pull requests, are reviewed by a member before they're merged.
 - **Approvers:** the [owners of the uniboxed organization](https://github.com/orgs/uniboxed/people), who approve each
   signing request by hand.
-- **Privacy:** [PRIVACY.md](PRIVACY.md) says what Margin keeps, what it sends to other systems and when.
+- **Privacy:** no account, no analytics, no ads. Beyond what you ask for, Margin sends what you type in its command bar to
+  your search engine for suggestions (you can turn them off) and fetches the icons and style sheets of the sites you visit
+  ([PRIVACY.md](PRIVACY.md) has the details).
 
 ## License
 
 Margin is free software: you can use, study, share and change it under the
 [GNU General Public License, version 3 or later](LICENSE). Anything built from Margin and shared with others must be
 shared under the same license, with its source. The built-in themes' fonts, and the open icon sets a few of them use,
-keep their own licenses, each beside its files. The [offline website directory](app/shared/core/websites/NOTICE.txt) uses Google's Chrome UX Report
-(CC BY 4.0) and the Majestic Million by Majestic 12 (CC BY 3.0).
+keep their own licenses, each beside its files. The
+[offline website directory](app/shared/core/websites/NOTICE.txt) uses Google's Chrome UX Report (CC BY 4.0) and the
+Majestic Million by Majestic 12 (CC BY 3.0).

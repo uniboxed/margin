@@ -12,6 +12,7 @@ import { buildSync } from 'esbuild';
 import { chromium, webkit, type Page } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { elapse } from '../support/wait.ts';
+import { motion as motionCheck } from '../support/motion.ts';
 import { harnessScript, themeForPage, themeDir } from './package.ts';
 import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness } from './harness.ts';
@@ -61,7 +62,7 @@ async function pixels(page: Page, points: [number, number][]): Promise<number[][
 const close = (got: number[], want: number[], eps = 10) => got.every((v, i) => Math.abs(v - want[i]) <= eps);
 
 for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
-  test('the live toolbar shares every Space switch frame with the page in ' + name, { skip: absent(engine) }, async () => {
+  test('the live toolbar shares every Space switch frame with the page in ' + name, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -74,7 +75,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         id, pkg: themeForPage(themeDir(id)), bar: arcadiaBuilt(id) ? 32 : 40,
       }));
       const result = await page.evaluate(async themes => {
-        const errors: string[] = [], looks: string[] = [];
+        const errors: string[] = [], looks: string[] = [], jumped: string[] = [];
         const mount = async (i: number) => {
           const { pkg, id } = themes[i];
           if (!(await T.loadBuiltin(pkg, id)).ok) throw Error(id);
@@ -121,16 +122,17 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           T.rtMoveGround(null);
           T.rtGroundHoles([]);
           if (T.rtBackground().clip.match(/M/g)?.length !== 1) errors.push('window closure left an open cut');
-          if (!mid) errors.push('no intermediate frame');
+          if (!mid) jumped.push(themes[i].id);
           const bar = document.querySelector('m-page-toolbar')!;
           const url = getComputedStyle(bar.querySelector('.m-tool-url')!);
           looks.push([url.borderRadius, url.fontFamily, url.borderWidth, url.boxShadow, url.backgroundColor].join('/'));
           if (document.querySelector('[m-card-moving], [style*="--m-tools-"], #m-theme-card')) errors.push('leftover motion');
         }
-        return { errors: errors.slice(0, 5), looks };
+        return { errors: errors.slice(0, 5), looks, jumped };
       }, themes);
       assert.deepEqual(result.errors, []);
       assert.equal(new Set(result.looks).size, 5, 'each installed theme styles the toolbar');
+      await motionCheck(t, 'every switch drawn between its two ends', () => assert.deepEqual(result.jumped, []));
     } finally { await browser.close(); }
   });
 
