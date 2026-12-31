@@ -35,6 +35,8 @@
 .one-ui .settings-pane > * { max-width: 620px; margin-inline: auto; }
 .one-ui .pane-head { margin-bottom: 24px; padding: 0 20px; }
 .one-ui .pane-title { margin: 0; font-size: 24px; font-weight: 700; line-height: 40px; }
+.one-ui .beta { display: inline-block; margin-inline-start: 3px; padding: 0 7px; border-radius: 99px; background: color-mix(in srgb, currentColor 12%, transparent); font-size: 11px; font-weight: 700; line-height: 18px; vertical-align: 1px; }
+.one-ui .pane-title .beta { margin-inline-start: 5px; padding: 0 9px; font-size: 12px; line-height: 21px; vertical-align: 3px; }
 .one-ui .pane-help { margin: 2px 0 0; color: var(--k-surface-muted); font-size: 14.5px; font-weight: 500; line-height: 21px; text-wrap: pretty; }
 .one-ui .settings-pane > .settings-slot { display: block; }
 /* A narrow page (a small window, the sidebar open): the places are their signs alone, whole again while one is looked for. */

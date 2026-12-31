@@ -24,6 +24,8 @@
 .metro .pane-title { margin: 0; font-size: 28px; font-weight: 300; line-height: 1.357; text-transform: lowercase; }
 /* (The heading's own word is the pivot's.) */
 .metro .settings-page:not(.searching) .pane-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.metro .beta { display: inline-block; margin-inline-start: 3px; padding: 0 6px; background: color-mix(in srgb, currentColor 12%, transparent); font: 400 13px/20px var(--k-font); letter-spacing: normal; vertical-align: 14px; }
+.metro .pane-title .beta { vertical-align: 5px; }
 .metro .pane-help { margin: 0 0 24px; color: var(--muted); font-size: 17px; line-height: 1.353; }
 @media (prefers-contrast: more) { .metro .settings-category { color: var(--muted); } .metro .settings-category.selected { text-decoration: underline; text-underline-offset: 8px; text-decoration-thickness: 2px; } }
 @media (prefers-reduced-motion: no-preference) { .metro .settings-pane { animation: metro-shown 160ms linear; } }

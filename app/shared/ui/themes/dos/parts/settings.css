@@ -21,6 +21,8 @@
 :where(.dos) .settings-pane > * { flex: none; }
 :where(.dos) .pane-title { position: sticky; z-index: 1; top: 0; height: 20px; margin: 0 -22px; font: inherit; background: linear-gradient(#000000, #000000) 0 9px / 100% 1px no-repeat, var(--g-paper); }
 :where(.dos) .pane-title > span { margin-left: 13px; padding: 0 9px; background: var(--g-paper); }
+/* (Half a cell on either side of the word: what comes after it stays on the screen's grid.) */
+:where(.dos) .settings-page .beta { display: inline-block; padding: 0 4.5px; background: #000000; color: #ffffff; font: inherit; vertical-align: baseline; }
 :where(.dos) .pane-end { position: sticky; z-index: 1; bottom: 0; display: block; height: 20px; margin: auto -22px 0; background: linear-gradient(#000000, #000000) 0 9px / 100% 1px no-repeat, var(--g-paper); }
 :where(.dos) .settings-pane > :is(.pane-head, .settings-slot) { display: block; max-width: 630px; }
 :where(.dos) .settings-pane > .settings-slot { padding-bottom: 20px; }

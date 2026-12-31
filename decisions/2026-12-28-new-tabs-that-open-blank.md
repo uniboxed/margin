@@ -12,5 +12,4 @@
 
 ## Left
 
-- A blank tab a page writes itself, in Safari: it can't be told from one ⌘T or Safari opens. Which address Safari gives a `blob:` tab was read in the code
-  only, not tried.
+- A blank tab a page writes itself, in Safari: it can't be told from one ⌘T or Safari opens. Which address Safari gives a `blob:` tab wasn't tried.

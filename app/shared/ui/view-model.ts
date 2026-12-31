@@ -513,7 +513,8 @@ export type SettingsFormView = { fields: import('./settings-form.ts').SettingsFi
  * in `settingsForm`. `search`: its search field (`m-input="settings-search"`); while something's typed there
  * (`searching`), no category is chosen, `current` says what was found, and `settingsForm` has that. Every word is Margin's.
  */
-export type SettingsCategoryView = { id: string, label: string, help: string, selected: boolean, isAppearance: boolean, isTabs: boolean, isBrowsing: boolean, isApps: boolean, isBrowser: boolean, isBrief: boolean, isKeyboard: boolean };
+/** (`isBeta`: new still, and a theme says “Beta” beside its name.) */
+export type SettingsCategoryView = { id: string, label: string, help: string, selected: boolean, isBeta: boolean, isAppearance: boolean, isTabs: boolean, isBrowsing: boolean, isApps: boolean, isBrowser: boolean, isBrief: boolean, isKeyboard: boolean };
 export type SettingsTabView = { title: string, categories: SettingsCategoryView[], current: SettingsCategoryView, canSearch: boolean, searchLabel: string, query: string, searching: boolean };
 export type ViewModel = {
   ask?: { label: string, open: boolean, dot: boolean },
@@ -777,8 +778,8 @@ export function settingsContent(state: Pick<State, 'settings' | 'spaces' | 'airT
   const fields = front ? frontPage(all, state.settings, state.spaces, recent, platform?.features?.briefAi) : changes ? changesPage(recent) : news ? newsPage(state.settings)
     : search?.fields ?? (searching ? searchFields(all, query, offered) : settingsPage && ui.settingsNav ? fieldsIn(all, category) : all);
   if (settingsPage) {
-    const row = (c: { id: string, label: string, help: string }, selected: boolean) => ({
-      id: c.id, label: c.label, help: c.help, selected,
+    const row = (c: { id: string, label: string, help: string, beta?: boolean }, selected: boolean) => ({
+      id: c.id, label: c.label, help: c.help, selected, isBeta: !!c.beta && !briefPage,
       isAppearance: c.id === 'appearance', isTabs: c.id === 'tabs', isBrowsing: c.id === 'browsing', isApps: c.id === 'apps', isBrowser: false, isBrief: c.id === 'brief', isKeyboard: c.id === 'keyboard',
     });
     const categories = offered.map((c) => row(c, !front && !changes && !news && !searching && c.id === category));

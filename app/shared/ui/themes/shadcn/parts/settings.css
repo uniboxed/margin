@@ -19,6 +19,8 @@
 .shadcn .settings-pane { padding: 24px 0 48px clamp(16px, 4%, 40px); overflow-y: auto; overscroll-behavior: none; }
 .shadcn .settings-pane > * { max-width: 640px; }
 .shadcn .pane-title { margin: 0; font-size: 18px; font-weight: 600; line-height: 28px; }
+.shadcn .beta { display: inline-block; margin-inline-start: 3px; padding: 0 7px; border-radius: 6px; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent); font-size: 11px; font-weight: 500; line-height: 18px; vertical-align: 1px; }
+.shadcn .pane-title .beta { margin-inline-start: 5px; padding: 0 8px; font-size: 12px; line-height: 20px; vertical-align: 2px; }
 .shadcn .pane-help { margin: 2px 0 24px; color: var(--k-surface-muted); font-size: 14px; line-height: 20px; text-wrap: pretty; }
 /* A narrow page (a small window, the sidebar open): the places are their pictures alone. */
 @container (max-width: 460px) { .shadcn .settings-page { grid-template-columns: 40px minmax(0, 1fr); } .shadcn .settings-head { padding: 18px 0 14px; } .shadcn .settings-search { display: none; } .shadcn .category-label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } .shadcn .settings-category { justify-content: center; padding: 0; } }

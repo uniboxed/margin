@@ -36,11 +36,11 @@ Only test window IDs, process IDs, relationship metadata and call results are pr
 | Transaction variants, foreign parent/owned child | Same: no combined association and parent ID zero |
 | `SLSSetWindowParent`, foreign parent/owned child | Same: parent ID stays zero |
 
-These calls can report zero without establishing a relationship. Readback, not the return value, is
-the evidence. The transaction commit's return register is not treated as an acknowledgement. AppKit's
-pending removal is allowed to flush before the private same-process control, so that it cannot overwrite
-the test operation afterwards. `result-26B131.json` retains the final observation excerpt and REA Evidence
-ID, executable digest, cleanup result and capture limitations.
+These calls can report zero without establishing a relationship. Readback, not the return value, is the
+evidence. The transaction commit's return register is not treated as an acknowledgement. AppKit's pending
+removal is allowed to flush before the private same-process control, so that it cannot overwrite the test
+operation afterwards. `result-26B131.json` retains the final observation excerpt, executable digest, cleanup
+result and capture limitations.
 
 This tests ordinary off-screen panels, not native fullscreen or Mission Control's compositor. It does
 not prove that every cross-process mechanism is impossible, or that fullscreen has the same restrictions.
@@ -52,15 +52,8 @@ cache was added to the product.
 - [Historical yabai grouping implementation](https://github.com/asmvik/yabai/blob/v3.3.0/src/osax/payload.m#L860-L885): movement and ordering groups, with cleanup. It executes in an injected Dock connection. Its [border implementation](https://github.com/asmvik/yabai/blob/v3.3.0/src/border.c#L50-L63) detaches on native-fullscreen entry; it is not a modern fullscreen solution.
 - [Current query/iterator declarations](https://github.com/asmvik/yabai/blob/master/src/misc/extern.h#L64-L75): association, parent ID and owner readback.
 - [TotalFinder developer's movement-group readback](https://github.com/lwouis/alt-tab-macos/issues/84#issuecomment-641548525): `CopyWindowGroup` with `movementGroup`, caller-freed IDs.
-- Local `dyld_info -disassemble` of the cache-backed SkyLight image confirms the integer arguments, count width and pointer-out layout. Read-only LLDB tracing of this owned fixture's public AppKit control confirms transaction movement arguments `(transaction, parent, child)` and ordering arguments `(transaction, child, order, parent)`. These differ from the older non-transaction ordering API.
-- The REA native-call run stopped on `SIGSTOP` without reaching a breakpoint; that run proves no call behavior. A separate bounded LLDB command run did reach the AppKit calls. The relevant traces stayed under `/tmp/margin-group-lldb.log` during the investigation. No live app was attached.
+- On 26B131 the transaction movement arguments are `(transaction, parent, child)` and the ordering arguments `(transaction, child, order, parent)`. These differ from the older non-transaction ordering API.
 
-The native toolkit could not open the system framework's virtual path as a physical file because it
-lives in the dyld shared cache. Apple's cache-aware `dyld_info` provided static inspection instead.
-Live desktop verification was unavailable through the computer-use tool, and the user supplied the
-failed visual check. Successful off-screen policy assertions alone were insufficient.
-
-A bounded read-only check of Dock and `WindowManager.framework` 462.1.41 found coordinator/XPC client
-entrypoints, not a demonstrated fullscreen thumbnail transform rule or attachment API. It does not
-justify changing another collection flag. The actual compositor implementation, native-fullscreen
-cases, and the installed signed app's permission context remain unverified by this fixture.
+The probe doesn't look at the live desktop: the failed visual check was made by hand. Successful off-screen policy
+assertions alone were insufficient. The actual compositor implementation, native-fullscreen cases, and the installed
+signed app's permission context remain unverified by this fixture.

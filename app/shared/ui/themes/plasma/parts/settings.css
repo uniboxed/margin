@@ -5,6 +5,8 @@
 .plasma .settings-title { padding: 0 14px; }
 .plasma .pane-head { padding: 0 18px; background: var(--head); }
 .plasma .pane-title { margin: 0; overflow: hidden; font-size: 17px; font-weight: 400; line-height: 45px; white-space: nowrap; text-overflow: ellipsis; }
+.plasma .beta { display: inline-block; margin-inline-start: 3px; padding: 0 5px; border-radius: 3px; background: color-mix(in srgb, currentColor 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 28%, transparent); font-size: 10.5px; font-weight: 400; line-height: 16px; vertical-align: 1px; }
+.plasma .pane-title .beta { padding: 0 6px; font-size: 12px; line-height: 18px; }
 .plasma .settings-search { flex: none; display: flex; align-items: center; gap: 6px; height: 32px; margin: 8px 6px 2px; padding: 0 8px; border-radius: 5px; background: light-dark(#ffffff, #1b1e20); box-shadow: inset 0 0 0 1px var(--edge); }
 .plasma .settings-search:focus-within { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 1px var(--accent); }
 .arcadia.plasma .settings-search svg.k-i { flex: none; width: 18px; height: 18px; }

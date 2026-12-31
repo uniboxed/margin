@@ -1,9 +1,8 @@
 // Safari's profile names without Full Disk Access (docs/ARCHITECTURE-PLAN.md, 2026-11-18): the person picks Safari's
 // data folder once in a standard folder picker that opens on it, and macOS lets Margin read that folder from then on
 // (proven on the real Mac with a test app of Margin's team, not sandboxed: no access before, all five profiles and
-// their names after, still after a relaunch, no other prompt; Codex's sandboxed helper the same,
-// tools/safari-profile-lab/folder-access.md on chore/safari-profile-research). Margin reads only the profiles' rows
-// there (SafariProfiles.read), never writes.
+// their names after, still after a relaunch, no other prompt). Margin reads only the profiles' rows there
+// (SafariProfiles.read), never writes.
 //
 // The pick is also kept as a security-scoped bookmark (Application Support/Margin/safari-folder.bookmark) and its scope
 // started at launch: the grant macOS keeps for the app is what the test showed working on its own, the bookmark is

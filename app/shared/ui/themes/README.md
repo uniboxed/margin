@@ -484,8 +484,8 @@ What Margin does with it:
   `~/Library/Application Support/Margin/themes/`), and every profile and
   browser can use them. Each space has its own theme.
 - If Margin can't draw your theme (it's refused, or its page is too small
-  to use), it draws Arcadia and says so; the reason is in Margin's log
-  (`npm run log:app`).
+  to use), it draws Arcadia and says so. Settings › Appearance says why,
+  and so does Margin's log (`npm run log:app`).
 
 ## The template
 
@@ -954,7 +954,8 @@ the new-tab page's `#settings` is the same page. Draw it as macOS's System
 Settings: `settingsTab.title`, its `categories[]` in a sidebar (`id`,
 `label`, `help`, `selected`, and `isAppearance`, `isTabs`, `isBrowsing`,
 `isKeyboard`, and where the app has something for them `isApps` and
-`isBrief`, for an icon of your own), each a button with
+`isBrief`, for an icon of your own, and `isBeta` for one that's still new:
+say “Beta” beside its name), each a button with
 `m-action="settings.category"` and `m-arg="{{c.id}}"`, and beside them
 `settingsTab.current` (`label`, `help`) over your `<m-settings>`. While
 `settingsTab.canSearch`, give it a search field over the categories
@@ -977,7 +978,7 @@ Under the search field, show Settings only while `launcher.hasSettings`
         <h1>{{settingsTab.title}}</h1>
         <m-if test="settingsTab.canSearch"><input type="text" m-input="settings-search" m-attr:aria-label="{{settingsTab.searchLabel}}" m-attr:placeholder="{{settingsTab.searchLabel}}"></m-if>
         <m-for each="settingsTab.categories" as="c">
-          <button m-class:selected="{{c.selected}}" m-action="settings.category" m-arg="{{c.id}}">{{c.label}}</button>
+          <button m-class:selected="{{c.selected}}" m-action="settings.category" m-arg="{{c.id}}">{{c.label}}<m-if test="c.isBeta"> <span class="beta">Beta</span></m-if></button>
         </m-for>
       </nav>
       <section><h2>{{settingsTab.current.label}}</h2><m-settings></m-settings></section>

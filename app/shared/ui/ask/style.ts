@@ -36,6 +36,7 @@ summary{padding:5px 0}
 .head{min-height:44px;padding:6px 9px 6px 13px;gap:3px}
 .head>span.title{align-content:center}
 .title{flex:1;gap:4px;font-weight:650;text-align:left;justify-content:start;min-height:30px;padding:0 4px}
+.beta{flex:none;padding:0 6px;margin-inline:2px;border-radius:min(6px,var(--m-button-r));background:color-mix(in srgb,currentColor 13%,transparent);font-size:11px;font-weight:600;line-height:18px}
 .cut{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;display:block}
 .scroll{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;padding:8px 14px 14px;scrollbar-width:thin}
 .actions{flex-wrap:wrap;margin-top:10px}

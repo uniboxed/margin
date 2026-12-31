@@ -20,6 +20,8 @@
 .aqua .settings-pane { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: none; padding: 20px 28px 40px; }
 .aqua .settings-pane > * { max-width: 640px; margin-inline: auto; }
 .aqua .pane-title { margin: 0; font: 700 14px/18px var(--k-font); }
+.aqua .beta { display: inline-block; margin-inline-start: 3px; padding: 0 5px; border-radius: 7px; background: color-mix(in srgb, currentColor 12%, transparent); font-size: 9.5px; font-weight: 700; line-height: 12px; vertical-align: 0; }
+.aqua .pane-title .beta { padding: 0 6px; font-size: 11px; line-height: 15px; vertical-align: 1px; }
 .aqua .pane-help { margin: 2px 0 12px; color: var(--k-muted); font-size: 12px; line-height: 16px; }
 .aqua .pane-help:empty { height: 0; }
 /* Show All: every pane's picture, a row to each kind, over the pane while the button has the keys or the press. */

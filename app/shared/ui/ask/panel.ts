@@ -331,7 +331,7 @@ export function askPanel(at: AskAt): AskPanel {
     if (saved.small) return drawBar();
     const title = button('Earlier talks', () => { searchText = ''; page = 'history'; draw(); focus(); void ui.ask('ask.open'); }, 'title');
     title.setAttribute('aria-label', 'Earlier talks');
-    title.replaceChildren(el('span', 'cut', talk.title), mark('down'));
+    title.replaceChildren(el('span', 'cut', talk.title), el('span', 'beta', 'Beta'), mark('down'));
     const top: HTMLElement[] = [];
     if (page || face !== 'talk') {
       if (page || enabled) top.push(button('Back', () => page ? back() : at.change('talk'), 'tool', mark('back')));
@@ -368,7 +368,8 @@ export function askPanel(at: AskAt): AskPanel {
     else redraw(body, ...contents());
     if (talk.warning && !warning.childElementCount) warn(talk.warning);
     fit();
-    if (bottom && !page && face === 'talk') body.scrollTop = body.scrollHeight;
+    // (Nothing said yet: from its first line, however short the window.)
+    if (bottom && !page && face === 'talk') body.scrollTop = talk.turns.size ? body.scrollHeight : 0;
   }
 
   // Keep a stream to twenty small paints a second. On the final push the checked answer replaces it, links included.

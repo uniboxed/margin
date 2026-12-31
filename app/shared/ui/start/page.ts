@@ -4,6 +4,7 @@ import { panelTheme } from '../easel-style.ts';
 import { marginStyle } from '../own-surfaces.ts';
 import { browserList, stepsFor, type Step } from '../browsers/steps.ts';
 import { DEFAULT_BROWSER } from '../platform.ts';
+import { DEFAULT_BROWSER_HOW } from '../../../../extension/shared/notices.ts';
 import { pictureName } from '../theme-store/shots.ts';
 import { commandKeys } from '../command-view.ts';
 import { drawing, glyph } from './drawings.ts';
@@ -18,7 +19,7 @@ type Kept = {
   view: View, mark: Mark, rows: Source[], others?: string[], loaded: boolean, just?: Just, older?: boolean, login?: boolean,
   from?: string, found?: Found, why?: Why, groups?: Group[], choice?: Set<string>, confirm?: Last, again?: boolean,
   busy?: string, since?: number, step?: string, waiting?: string, opens?: string, look?: string,
-  focus?: string, scroll?: number, note?: string, done?: boolean, last?: string, retry?: () => void, begun?: boolean, seen?: boolean,
+  focus?: string, scroll?: number, note?: string, done?: boolean, last?: string, retry?: () => void, begun?: boolean, seen?: boolean, links?: boolean,
 };
 const windows = new WeakMap<object, Kept>();
 const file: Source = { id: 'file', name: 'a bookmarks file', brings: 'bookmarks', way: 'none' };
@@ -78,7 +79,11 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
   const ask = (name: string, arg?: object) => !silent && host.perform?.(name, arg);
   const act = (name: string, arg?: unknown) => rt.dispatch(name, arg, 'behavior');
   const say = (s: string) => { if (k.last !== s && !silent) { k.last = s; live.textContent = s; } };
-  const close = () => { ask('start.close'); windows.delete(host); void rt.send('closeTab', { windowId: rt.windowId() }); };
+  const close = () => {
+    // (Seen here and left alone is an answer too: the notice of a day later doesn't ask it again.)
+    if (k.links && settings()?.defaultBrowser === false) void rt.send('updateSettings', { patch: { defaultBrowserAsked: true } });
+    ask('start.close'); windows.delete(host); void rt.send('closeTab', { windowId: rt.windowId() });
+  };
   const source = (id?: string) => k.rows.find(s => s.id === id) ?? file;
   const current = () => k.just?.here;
   const chosen = () => blocked?.browser || current()?.opensIn || setup()?.chosen;
@@ -485,6 +490,21 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
     return sheet([title('Let pages open here'), h('p', 'lead', `${things(n, 'thing')} to allow, once.`), items],
       [btn('later', 'Do This Later', () => { k.view = 'first'; ask('start.later'); })]);
   }
+  /** Margin as the default browser: asked, never needed to go on, and only where pages open in Margin already. */
+  function linksRow(): [detail: string, button: HTMLElement | false] | undefined {
+    const now = settings(), features = host.platform.features;
+    if (!features?.defaultBrowser || k.older || typeof now?.defaultBrowser !== 'boolean') return;
+    if (typeof now.defaultBrowserPending === 'boolean') return ['Waiting for your answer to macOS…', false];
+    if (now.defaultBrowser) {
+      if (!k.links) return;
+      say('Links from other apps open in Margin now.');
+      return ['They do now. You can change this in Settings › Browsing.', h('span', 'dot done', glyph(doc, 'check'))];
+    }
+    k.links = true;
+    const small = features.quickWindows && now.quickWindows !== false && chosen() === DEFAULT_BROWSER;
+    return [`A link in Mail or Messages opens ${small ? 'in a small window first' : 'here'}. ${DEFAULT_BROWSER_HOW[host.platform.os === 'win' ? 'win' : 'mac']}`,
+      btn('links', 'Use Margin', () => rt.send('updateSettings', { patch: { defaultBrowser: true, defaultBrowserAsked: true } }))];
+  }
   function ready() {
     const missing = steps().filter(s => !s.done).length;
     const hasTabs = rt.state?.pins?.length || rt.state?.favorites?.length;
@@ -496,12 +516,14 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
       if (held) keys.append(div('cap', h('kbd', '', held), h('span', '', what)));
     }
     const more = div('list');
-    function option(name: string, detail: string, button: HTMLButtonElement) {
-      if (more.childElementCount < 3) more.append(div('option', div('', h('b', '', name), detail && h('p', 'note', detail)), button));
+    function option(name: string, detail: string, button: HTMLElement | false, beta = false) {
+      if (more.childElementCount < 4) more.append(div('option', div('', h('b', '', name), beta && h('span', 'beta', 'Beta'), detail && h('p', 'note', detail)), button));
     }
     if (missing) option('Let pages open here', '', btn('continue', 'Continue', () => { k.view = 'setup'; drawNow(); }));
+    const links = !missing && linksRow();
+    if (links) option('Open links from other apps in Margin', ...links);
     if (!k.look) option('Pick a look', '', btn('looks', ALL, () => act('themes.open')));
-    if (host.platform.features?.ask) option('Ask', 'Change themes, tabs and settings by saying what you want.', btn('ask', 'Choose an AI…', () => act('ask.toggle')));
+    if (host.platform.features?.ask) option('Ask', 'Change themes, tabs and settings by saying what you want.', btn('ask', 'Choose an AI…', () => act('ask.toggle')), true);
     const a = current();
     if (a && Object.keys(a.waits).length) option('Keep your profiles signed in apart', '', btn('profiles', 'Choose Profiles…', () => {
       act('settings.category', 'browser'); act('settings.open');
@@ -632,7 +654,7 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
       k.just = undefined;
       k.view = next;
     }
-    const signature = JSON.stringify([setup(), settings()?.theme, settings()?.sidebarPinnedOpen, rt.view.rootElement()?.getAttribute('m-appearance'), k.view]);
+    const signature = JSON.stringify([setup(), settings()?.theme, settings()?.sidebarPinnedOpen, settings()?.defaultBrowser, settings()?.defaultBrowserPending, rt.view.rootElement()?.getAttribute('m-appearance'), k.view]);
     if (!next && signature === drawn) return;
     drawn = signature;
     if (k.loaded || blocked) drawNow();

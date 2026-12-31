@@ -11,7 +11,7 @@
             <m-for each="settingsTab.categories" as="c">
               <li>
                 <button class="settings-category" m-class:selected="{{c.selected}}" m-attr:aria-current="{{c.selected}}" m-attr:data-category="{{c.id}}" m-action="settings.category" m-arg="{{c.id}}">
-                  <span class="category-label">{{c.label}}</span>
+                  <span class="category-label">{{c.label}}<m-if test="c.isBeta"> <span class="beta">Beta</span></m-if></span>
                 </button>
               </li>
             </m-for>
@@ -19,7 +19,7 @@
         </nav>
         <section class="settings-pane" m-attr:data-category="{{settingsTab.current.id}}">
           <header class="pane-head">
-            <h2 class="pane-title">{{settingsTab.current.label}}</h2>
+            <h2 class="pane-title">{{settingsTab.current.label}}<m-if test="settingsTab.current.isBeta"> <span class="beta">Beta</span></m-if></h2>
             <p class="pane-help">{{settingsTab.current.help}}</p>
           </header>
           <m-settings class="settings-slot"></m-settings>

@@ -197,8 +197,8 @@ let pageRecorder = """
     host.controllers.forEach { $0.didCloseTab(self, windowIsClosing: false) }
     completionHandler(nil)
   }
-  // tabs.reload. Safari ignores it for a tab it unloaded (BrowserViewController reload: canReload
-  // is false without a page): it loads one only as it's selected.
+  // tabs.reload. Safari ignores it for a tab it unloaded (there's no page to reload): it loads one
+  // only as it's selected.
   func reload(fromOrigin: Bool, for context: WKWebExtensionContext, completionHandler: @escaping (Error?) -> Void) {
     log("delegate: reload \(name) (asleep=\(asleep), shown=\(window?.active === self))\(asleep ? ": ignored, as Safari does" : "")")
     if !asleep { webView?.reload() }
@@ -240,9 +240,7 @@ final class OffScreenWindow: NSWindow {
     if tab.asleep {
       if deferLoads {
         // Safari putting the load off to the end of its selection update: it then loads the
-        // tab selected by then (BrowserWindowController _finishLoadingTab → didSelectTabViewItem).
-        // Its view is made all the same, as Safari selects it (_applyTabSelectionStateUpdate asks
-        // for the tab's web view before _finishLoadingTab).
+        // tab selected by then. Its view is made all the same, as Safari selects it.
         log("  \(tab.name) was asleep: its load put off to the end of the turn")
         if tab.webView == nil { tab.makeWebView(load: false); tab.unloaded = true }
         let atTurnEnd = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, false, 0) { _, _ in

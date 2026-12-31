@@ -23,6 +23,7 @@
 .platinum .settings-category.selected::after { bottom: -2px; }
 .platinum .pane-head { display: flex; align-items: center; gap: 12px; min-height: 26px; margin-bottom: 14px; }
 .platinum .pane-title { display: none; }
+.platinum .beta { display: inline-block; margin-inline-start: 1px; padding: 0 3px; box-shadow: inset 0 0 0 1px currentColor; font: 10px/13px var(--k-font); vertical-align: 1px; }
 .platinum .pane-help { flex: 1; min-width: 0; margin: 0; padding-top: 1px; }
 .platinum .settings-search { flex: none; display: flex; align-items: center; gap: 7px; width: 210px; }
 .platinum .settings-search svg { flex: none; width: 16px; height: 16px; }

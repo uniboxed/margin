@@ -24,6 +24,8 @@
 .teenage-engineering .settings-pane > * { max-width: 680px; }
 .teenage-engineering .pane-head { margin: 0 0 24px; }
 .teenage-engineering .pane-title { margin: 0; font-size: 40px; font-weight: 300; line-height: 46px; text-transform: lowercase; }
+.teenage-engineering .beta { display: inline-block; margin-inline-start: 3px; padding: 0 7px; border-radius: 8px; box-shadow: inset 0 0 0 1px currentColor; font: 700 10px/16px var(--tech); text-transform: lowercase; vertical-align: 1px; }
+.teenage-engineering .pane-title .beta { padding: 0 9px; border-radius: 11px; font-size: 13px; line-height: 21px; vertical-align: 8px; }
 .teenage-engineering .pane-help { margin: 6px 0 0; color: var(--k-muted); font-size: 14px; }
 @container (max-width: 560px) {
   .teenage-engineering .settings-page { display: block; overflow-y: auto; scrollbar-width: none; }

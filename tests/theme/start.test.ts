@@ -33,7 +33,7 @@ async function open(browser: Browser, id: string, mode: 'light' | 'dark', reduce
   await page.emulateMedia({ reducedMotion });
   await page.route('**/margin-icon.png', route => route.fulfill({ contentType: 'image/png', body: readFileSync('brand/margin-logo/png/margin-icon-256.png') }));
   await page.addScriptTag({ content: script });
-  await stage.mount({ size: [1180, 850], over: 'own', features: { importing: true, firstStart: true }, settings: { sidebarPinnedOpen: false, firstStart: { is: 'open' }, browserSetup: setup } });
+  await stage.mount({ size: [1180, 850], over: 'own', features: { importing: true, firstStart: true, ask: true, defaultBrowser: true, quickWindows: true }, settings: { defaultBrowser: false, sidebarPinnedOpen: false, firstStart: { is: 'open' }, browserSetup: setup } });
   await page.evaluate(({ sources, setup }) => {
     const w = window as any, { host, runtime, mock } = w.__rt;
     w.requests = [];
@@ -178,6 +178,23 @@ for (const [engine, api] of enginesInScope([['webkit', webkit], ['chromium', chr
       assert.equal(await name(), 'You’re all set');
       assert.match(await page.locator('[data-start] .stage .caps').innerText(), /Open a page or an app/);
       await capture('ready');
+      // Margin as the default browser: asked in a row of its own, never in the way of Start Browsing.
+      const option = () => page.locator('[data-start] .stage .option', { hasText: 'Open links from other apps' }).innerText();
+      const patches = () => page.evaluate(() => (window as any).T.rtSent().filter(([key]: string[]) => key === 'updateSettings').map(([, arg]: any[]) => arg.patch).filter((p: any) => 'defaultBrowserAsked' in p));
+      assert.match(await option(), /small window first\. macOS asks you to confirm\./);
+      assert.equal(await active(), 'title', 'the row waits: nothing of it is chosen for the person');
+      assert.deepEqual(await patches(), []);
+      await key('links').press('Enter');
+      assert.deepEqual(await patches(), [{ defaultBrowser: true, defaultBrowserAsked: true }]);
+      await page.evaluate(() => (window as any).facts({ defaultBrowserPending: true }));
+      assert.match(await option(), /Waiting for your answer to macOS/);
+      assert.equal(await key('links').count(), 0);
+      await page.evaluate(() => (window as any).facts({ defaultBrowserPending: undefined }));
+      assert.match(await option(), /Use Margin/, 'macOS was told no: asked for again only by the person');
+      await page.evaluate(() => (window as any).facts({ defaultBrowser: true }));
+      assert.match(await option(), /They do now\./);
+      await capture('links');
+      await page.evaluate(() => (window as any).facts({ defaultBrowser: false }));
       await page.evaluate(() => (window as any).showImport());
       await reply({ ...sources, mark: { is: 'done' }, just: undefined });
       await key('row-arc').press('Enter');

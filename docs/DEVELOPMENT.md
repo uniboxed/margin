@@ -39,6 +39,15 @@ sign what's committed (unlisted: not in their store), with the two keys of
 [addons.mozilla.org](https://addons.mozilla.org/developers/addon/api/key/), read from the Mac's Keychain (the script says under
 which names) or from a file each; the add-on comes to `dist/signed/`, and Firefox installs it by **Install Add-on From File…** as below. `--dry` does all but the sending.
 
+**For a release**, on the Mac that has the keys (GitHub never gets them):
+
+1. `scripts/sign-firefox.sh <commit>`: the commit released, or an earlier one whose add-on is the same. Mozilla answers in some minutes.
+2. The release build makes the draft, with an unsigned add-on on it.
+3. `scripts/release-firefox.sh v<version>` puts the signed one in its place and its line into `SHA256SUMS.txt`. It takes only the same add-on,
+   file for file, and only a draft. `--dry` shows what it would do.
+
+A Margin.app built on that Mac has the signed add-on in it, and its Settings install it from there. The one GitHub builds has none.
+
 An unsigned one is tried in Firefox Developer Edition or Nightly. Margin starts the one its add-on is on in, looked up as Margin
 starts:
 

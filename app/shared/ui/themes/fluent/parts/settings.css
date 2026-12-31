@@ -30,6 +30,8 @@
 .fluent .settings-pane { box-sizing: border-box; overflow-y: auto; overscroll-behavior: none; padding: 20px clamp(16px, 5%, 40px) 56px; }
 .fluent .settings-pane > * { max-width: 1000px; margin-inline: auto; }
 .fluent .pane-title { display: flex; align-items: center; flex-wrap: wrap; margin: 0; font: 600 28px/36px var(--k-font); }
+.fluent .beta { display: inline-block; margin-inline-start: 3px; padding: 0 5px; border-radius: 4px; background: color-mix(in srgb, currentColor 12%, transparent); font-size: 11px; font-weight: 600; line-height: 16px; vertical-align: 1px; }
+.fluent .pane-title .beta { margin-inline-start: 11px; padding: 0 6px; font-size: 12px; line-height: 20px; vertical-align: 0; }
 .fluent .pane-crumb { display: flex; align-items: center; color: var(--w-dim); font: 600 28px/36px var(--k-font); }
 .arcadia.fluent .pane-crumb svg.k-i { width: 16px; height: 16px; margin: 4px 12px 0; }
 .fluent .pane-help { margin: 6px 0 20px; color: var(--w-dim); }

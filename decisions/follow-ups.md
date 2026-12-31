@@ -118,3 +118,15 @@ Things to revisit. Remove an item once it's done.
 - **Margin for Windows doesn't look for a newer one** (decisions/2026-12-31-margin-updates-itself.md): no release has it yet. The rules, the
   words and the update card are shared; what's missing is its own feed, download, swap and signature check.
 - **Updates, still to be seen on a real Margin** (TESTING.md "Margin updates itself"): Safari's extension staying on over one, and macOS's permission. The stand-in can have neither.
+- **After 0.2.0: a setting of the Mac's that Margin never takes out.** `SafariScaling.swift` writes
+  `DebugDisableTiledFullScreenScalingMode` = true for every app of the person's, once (docs/PRIVATE-APIS.md). It was for pages in full
+  screen; since 2026-12-23 Margin places ordinary windows. Check on a real Safari that nothing needs it any more, then stop writing it and
+  take it out once where Margin wrote it (`MarginSafariScalingOffSince` says so).
+- **After 0.2.0: `DevHooks.swift` is in the app people get** (app/engines/webkit/safari/). It answers nothing unless `MarginDevHooks` is set on
+  that Mac, but its first line says it goes before production, with every line marked DEV-HOOK. The on-screen checks need it:
+  build it into a development copy only.
+- **After 0.2.0: Margin quit, it starts again with no window** as soon as Safari's extension asks for it
+  (`SafariWebExtensionHandler.swift` `launchApp`). Meant for a link that's gone, not for a person who quit: a quit by hand should hold until
+  Margin is opened, or Safari is.
+- **After 0.2.0: the half of TESTING.md that's marked "Superseded"** (about 100 sections) into a file of its own, so what to check now is
+  what the file shows.
