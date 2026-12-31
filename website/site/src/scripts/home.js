@@ -130,7 +130,7 @@ for (const n of ['wheel', 'touchstart']) addEventListener(n, () => { if (perform
 const big = $('#big'), stack = layers(big, $('.tags'), { still }), win = show(big, { layers: stack }), wheel = $('.dial'), notes = hints($('.hints'), { still });
 const turner = dial(wheel, { still, pick: i => { fingers = false; win.go(SPACES[i].id); }, near: list => { for (const i of list) win.warm(SPACES[i].theme); }, used: () => { own = true; notes.done('dial'); } });
 // It comes at the first sign of a person, so a page nobody touches stays light. Until the window can be used, nothing says so.
-win.onLive(on => { $('.said').classList.toggle('there', on); if (!on) { theme = 0; turner.lead(0); } else { look(); win.live.heard = did; win.frame.contentDocument.addEventListener('input', typed, true); } frame.wake?.(); });
+win.onLive(on => { $('.said').classList.toggle('there', on); if (!on) { theme = 0; turner.lead(0); } else { look(); turner.said(0); win.live.heard = did; win.frame.contentDocument.addEventListener('input', typed, true); } frame.wake?.(); });
 const signs = ['pointermove', 'pointerdown', 'wheel', 'touchstart', 'keydown', 'scroll'], sign = () => { for (const n of signs) removeEventListener(n, sign); if (up === 1) win.start(); else late = true; }; let late = false; for (const n of signs) addEventListener(n, sign, { passive: true });
 // A scroll is always the page's: the window takes the pointer only when it comes while the page is still. But two fingers going sideways over it are never the page's, nor the browser's.
 const open = () => win.live && quietFor > .1 && c === 1 && !free.now, take = on => { if (win.frame) put(win.frame, 'pointerEvents', on ? 'auto' : 'none'); };
@@ -148,7 +148,7 @@ function look() {
   clearTimeout(looking); looking = setTimeout(() => {
     const m = win.live; if (!m || !poses) return; const d = win.frame.contentDocument, k = poses[1].k, at = e => { const b = e?.getBoundingClientRect(); return b?.width && b.x < bw * .4 ? [W / 2 + poses[1].x + (b.x + b.width / 2 - bw / 2) * k, poses[1].y + (b.y + b.height / 2) * k] : null; };
     const bar = d.querySelector('[m-swipe=spaces]'), b = bar?.getBoundingClientRect(), pin = m.lib.state.pins.find(p => p.spaceId === m.tour.here() && !p.folderId && p.url.startsWith('app:'));
-    notes.aim({ dial: above?.(turner.to), swipe: b && b.x < bw * .4 ? [W / 2 + poses[1].x + (b.x + b.width / 2 - bw / 2) * k, poses[1].y + (b.y + b.height * .74) * k] : null, app: at(pin && m.tour.row(pin.title)), bar: at(m.field()) });
+    notes.aim({ dial: above, swipe: b && b.x < bw * .4 ? [W / 2 + poses[1].x + (b.x + b.width / 2 - bw / 2) * k, poses[1].y + (b.y + b.height * .74) * k] : null, app: at(pin && m.tour.row(pin.title)), bar: at(m.field()) });
   }, 900);
 }
 
@@ -164,9 +164,9 @@ function measure() {
   const top = Math.max(said + 116, H * .33), high0 = (top + 58 - said) / 2; // high0: also in home.css, so the words stand there before this runs
   const below = high0 + said, big0 = Math.min(H * .55, W * .62), whole = spot(W / 2, (below + H) / 2 + 4, Math.min((H - below) / 2 - 22, W * .44)), behind = spot(W / 2, top + big0 * .36, big0), around = spot(W / 2, tall ? top + 20 : H * .31, tall ? big0 * .8 : H * .42); // around: the eclipse, with the words inside it
   // To try: the window as large as it goes, with its words above it and the themes beside it, or on a narrow screen under it. There the two may reach past the foot of a low screen, rather than be too small to use.
-  // Beside it on the left stand the notes, on the right the dial: they get what they need, and the window the rest. Its words take one line over it where two would cost it some of its size.
+  // Beside it on the left stand the notes, on the right the dial: they get what they need, and the window the rest. Its words are a little smaller over it where they'd cost it some of its size.
   const from0 = phone ? 62 : flat ? 84 : 66, note = flat ? (phone ? 36 : 48) : 0, foot = flat ? (phone ? 104 : 112) : 16, gap = phone ? 12 : flat ? 24 : 16, [left, side] = [172, 192].map(v => v * Math.max(1, Math.min(1.5, W / 1900))), across = flat ? (W - (phone ? 28 : 72)) / w : (W - left - side) / w;
-  const high = () => (H - from0 - meant.offsetHeight - gap - note - foot) / h; meant.classList.remove('row'); if (!flat && high() < across) meant.classList.add('row'); const head0 = from0 + meant.offsetHeight + gap + note, k3 = flat ? Math.min(across, Math.max(phone ? .5 : 0, high())) : Math.min(across, high()), spare = Math.max(0, H - head0 - h * k3 - foot) * .42, from = from0 + spare, head = head0 + spare, end = head + h * k3, r3 = tall ? W * .6 : Math.min(H * .66, W * .44), off = flat ? 0 : Math.min(0, W / 2 - side - w * k3 / 2);
+  const high = () => (H - from0 - meant.offsetHeight - gap - note - foot) / h; meant.classList.remove('low'); if (!flat && high() < across) meant.classList.add('low'); const head0 = from0 + meant.offsetHeight + gap + note, k3 = flat ? Math.min(across, Math.max(phone ? .5 : 0, high())) : Math.min(across, high()), spare = Math.max(0, H - head0 - h * k3 - foot) * .42, from = from0 + spare, head = head0 + spare, end = head + h * k3, r3 = tall ? W * .6 : Math.min(H * .66, W * .44), off = flat ? 0 : Math.min(0, W / 2 - side - w * k3 / 2);
   put(meant, 'top', from + 'px'); pin = Math.max(H, flat ? end + foot : 0); put($('.pin'), 'height', pin + 'px'); { const was = F; F = Math.round(FILM * H); put($('#themes'), 'top', F + 'px'); apart = was ? apart / was * F : 0; long(Math.max(F, L - was + F)); }
   const right = r => spot(tall ? W * .5 : Math.max(W * .76, 644 + (W - 644) / 2), H * (tall ? .4 : r), tall ? W * .4 : Math.min(H * .31, (W - 700) / 2 - 20));
   const moon = last.offsetWidth ? parseFloat(getComputedStyle(last).getPropertyValue('--moon')) || H * .3 : H * .3; // the end: the words stand in the eclipse (styles/story.css says how large it is)
@@ -180,7 +180,7 @@ function measure() {
   put(wheel, 'fontSize', size > 1 ? 20 * size + 'px' : ''); put($('.hints'), 'fontSize', size > 1 ? 21 * size + 'px' : '');
   put(wheel, 'top', (flat ? end + 14 : mid - reach) + 'px'); put(wheel, 'left', flat ? '0' : R + 6 + 'px'); put(wheel, 'width', flat ? '100%' : W - R - 6 + 'px'); put(wheel, 'height', flat ? foot - 14 + 'px' : 2 * reach + 'px');
   turner.lay(flat ? { flat, x: W / 2, y: phone ? 14 : 18, r: Math.max(420, W * .8), reach: Math.min(W * .56, 520) } : { flat, x: 22, y: reach, r: 420 * size, reach, step, room: W - R - 6 - 14 });
-  notes.lay({ flat, window: [l, head, R, end], left: flat ? Math.max(l, 20) : 20, right: W - 22, top: head - note - 2 }); above = flat ? null : i => [R + 74, mid - Math.min(reach - 34, i * step) - 34 * size]; notes.aim({ dial: above?.(turner.to) }); look();
+  notes.lay({ flat, window: [l, head, R, end], left: flat ? Math.max(l, 20) : 20, right: W - 22, top: head - note - 2 }); above = flat ? null : [R + 74, Math.max(mid - reach + 34 - 34 * size, 96 + 56 * size)]; notes.aim({ dial: above }); look();
   const page = e => e.getBoundingClientRect().top + scrollY; endAt = page(last) + last.offsetHeight / 2 - H / 2 - L + F; ends = [page(makes) - H * .5, page(questions) - H * .45].map(y => y - L + F).concat(endAt - H * .97); // (the eclipse is still under the foot of the screen then, and only its light comes up)
 }
 // The last words are never there without the eclipse they stand in: they come with it. (Should it not come at all, they come alone.)

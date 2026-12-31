@@ -32,16 +32,19 @@ const byPos = l => [...l].sort((a, b) => a.pos - b.pos);
 // A row put before another of its list, or last.
 const placed = (list, row, before) => { const rest = byPos(list.filter(x => x.id !== row.id)), at = before == null ? -1 : rest.findIndex(x => x.id === before); rest.splice(at < 0 ? rest.length : at, 0, row); return new Map(rest.map((x, i) => [x.id, i])); };
 
-// near: the spaces Margin is shown, in a row: as many as somebody has, though there's one for every theme. The row goes on once its first or its last is reached; the space
-// just left stays in it until the next one is there (rest).
+// near: the spaces Margin is shown, in a row: as many as somebody has, though there's one for every theme. The row goes on once its first or its last is reached, and after the
+// last of all comes the first again, as on the dial beside the window (scripts/dial.js). Only at the start does the row begin with the first, so the Library is before it, as in the app.
+// The space just left stays in it until the next one is there (rest), on the side it was left on.
 const ROW = 6, rowAt = (s, id, stays) => {
-  const all = s.spaces.map(x => x.id), i = all.indexOf(id), [a, b] = [s.near[0], s.near.at(-1)].map(x => all.indexOf(x)), end = all.length - 1, whole = s.near.length === ROW && b - a === ROW - 1;
-  const from = whole && (i > a || (!a && !i)) && (i < b || (b === end && i === end)) ? a : Math.max(0, Math.min(end + 1 - ROW, i <= a ? i - 3 : i - 2)); return { ...s, near: all.filter((x, n) => (n >= from && n < from + ROW) || x === stays) };
+  const all = s.spaces.map(x => x.id), n = all.length, i = all.indexOf(id), on = (a, b) => (b - a + n) % n, ends = l => [l[0], l.at(-1)].map(x => all.indexOf(x)); // on: how far on from one to the other
+  const row = [s.near, s.near.slice(1), s.near.slice(0, -1)].find(l => l.length === ROW && on(...ends(l)) === ROW - 1), a = ends(row ?? s.near)[0], far = on(a, i); // (without the one that stayed)
+  const from = row && far < ROW - 1 && (far || !a) ? a : !far || far > n / 2 ? i - 3 : i - 2, near = Array.from({ length: Math.min(ROW, n) }, (_, k) => all[(from + k + n) % n]);
+  if (stays && all.includes(stays) && !near.includes(stays)) on(all.indexOf(stays), i) <= n / 2 ? near.unshift(stays) : near.push(stays); return { ...s, near };
 };
 /** What Margin is told: the spaces in the row, and what's in them. */
 export function told(s) {
   if (!s.near) return s; const { near, ...rest } = s, has = new Set(near), of = list => list.filter(x => has.has(x.spaceId)), tabs = Object.fromEntries(Object.entries(s.tabs).filter(([id]) => has.has(s.tabSpace[id])));
-  return { ...rest, spaces: s.spaces.filter(x => has.has(x.id)), tabs, tabSpace: Object.fromEntries(Object.keys(tabs).map(id => [id, s.tabSpace[id]])), pins: of(s.pins), folders: of(s.folders), splits: of(s.splits) };
+  return { ...rest, spaces: near.map(id => s.spaces.find(x => x.id === id)).filter(Boolean), tabs, tabSpace: Object.fromEntries(Object.keys(tabs).map(id => [id, s.tabSpace[id]])), pins: of(s.pins), folders: of(s.folders), splits: of(s.splits) };
 }
 
 /** What the core says ahead for a click: the row each space shows, the one after a close, the one a split is made with. */
@@ -100,7 +103,7 @@ const ON = {
   createSpace: (s, p) => { const id = 'space-' + fresh(), space = { id, name: p.name || 'New Space', emoji: p.emoji || '', color: p.color || '#8fb8a0', theme: p.theme ?? s.settings.theme }; const at = s.near ? s.spaces.findIndex(x => x.id === s.near.at(-1)) + 1 : s.spaces.length, spaces = s.spaces.toSpliced(at, 0, space); return [{ ...front({ ...s, spaces, ...(s.near && { near: [...s.near, id] }) }, null), activeSpaceByWindow: { [W]: id } }, { spaceId: id }]; },
   renameSpace: (s, p) => ({ ...s, spaces: s.spaces.map(x => x.id !== p.spaceId ? x : { ...x, ...Object.fromEntries(['name', 'emoji', 'color', 'painted'].filter(k => p[k] !== undefined).map(k => [k, p[k]])), ...(p.theme !== undefined && { theme: p.theme ?? s.settings.theme }), ...('background' in p && { background: backgroundOf(p.background) }) }) }),
   setSpaceTheme: (s, p) => ({ ...s, spaces: s.spaces.map(x => x.id === p.spaceId ? { ...x, theme: p.theme ?? s.settings.theme } : x) }),
-  orderSpaces: (s, p) => { const has = new Set(p.spaceIds), row = p.spaceIds.map(id => s.spaces.find(x => x.id === id)).filter(Boolean); return { ...s, spaces: s.spaces.map(x => has.has(x.id) ? row.shift() : x), ...(s.near && { near: p.spaceIds }) }; },
+  orderSpaces: (s, p) => { const has = new Set(p.spaceIds), row = p.spaceIds.map(id => s.spaces.find(x => x.id === id)).filter(Boolean), spaces = [...s.spaces]; for (const id of (s.near ?? s.spaces.map(x => x.id)).filter(id => has.has(id))) spaces[s.spaces.findIndex(x => x.id === id)] = row.shift(); return { ...s, spaces, ...(s.near && { near: p.spaceIds }) }; },
   deleteSpace: (s, p) => { if (s.spaces.length < 2) return; const gone = t => s.tabSpace[t.id] === p.spaceId, to = { ...s, spaces: s.spaces.filter(x => x.id !== p.spaceId), ...(s.near && { near: s.near.filter(x => x !== p.spaceId) }), pins: s.pins.filter(x => x.spaceId !== p.spaceId), folders: s.folders.filter(x => x.spaceId !== p.spaceId), splits: s.splits.filter(x => x.spaceId !== p.spaceId), tabs: Object.fromEntries(values(s.tabs).filter(t => !gone(t)).map(t => [t.id, t])) }; return shownSpace(s) === p.spaceId ? ON.setSpace(to, { spaceId: (to.near ?? to.spaces.map(x => x.id))[0] ?? to.spaces[0].id }) : to; },
   // Splits. A pane is its row's item.
   addToSplit: (s, p) => {

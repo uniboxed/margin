@@ -2,7 +2,7 @@
 import css from '../styles/pages.css?inline';
 import { play, warm } from './live/app.js';
 import { NAMES, frontOf, inFront, splitOf } from './live/library.js';
-import { SPACES, address, at, first, shows } from './live/first.js';
+import { SIDE, SPACES, address, at, first, shows } from './live/first.js';
 import { tour } from './live/tour.js';
 import { turned } from './pushes.js';
 
@@ -29,7 +29,7 @@ function lay(places) { const now = new Set(); for (const p of places) { const e 
 // What a space opens with, made before it's asked for: laid out of sight at about the size it will have, so that its pictures are there when it's shown.
 const waiting = [false, true].map(dark => { const r = under(dark ? 'ahead-dark' : 'ahead', document.body); r.host.classList.toggle('dark', dark); return r; });
 async function ahead(id) {
-  const s = app.lib.state, t = frontOf(s, id), g = t && splitOf(s, t.id), slim = innerWidth < 900, w = innerWidth - (slim ? 222 : 280), dark = +!!SPACES.find(x => x.id === id)?.dark; if (!t || id === s.activeSpaceByWindow[1]) return;
+  const s = app.lib.state, t = frontOf(s, id), g = t && splitOf(s, t.id), slim = innerWidth < 900, w = innerWidth - (slim ? SIDE.slim : SIDE.wide) - 8, dark = +!!SPACES.find(x => x.id === id)?.dark; if (!t || id === s.activeSpaceByWindow[1]) return;
   for (const [i, tab] of (g ? g.panes.map(m => Object.values(s.tabs).find(x => x.mid === m)) : [t]).entries()) {
     const e = pageOf(tab), k = g?.ratios[i] ?? 1; if (e.isConnected) continue; set(e, [0, 0, slim ? w : w * k, slim ? innerHeight * k : innerHeight], []); waiting[dark].append(e);
     await Promise.all([...e.querySelectorAll('img')].filter(i => i.offsetWidth).map(i => { i.loading = 'eager'; return i.decode().catch(() => {}); }));
@@ -61,16 +61,17 @@ const app = await play({ first: normal, lay, card, features: location.hash === '
 if (start) { const { past, ...did } = start.answers(app); Object.assign(DID, did); app.past = past; app.lib.back(began); }
 
 // ---- From space to space: the page around this one has a dial with the same themes (scripts/dial.js), and the two agree.
-const here = () => app.lib.state.activeSpaceByWindow[1], place = id => SPACES.findIndex(s => s.id === id); let was = here(), wanted = null, going = false, turning = 0, tidy = 0;
+const here = () => app.lib.state.activeSpaceByWindow[1], place = id => SPACES.findIndex(s => s.id === id), round = i => (i + SPACES.length) % SPACES.length; // (round: after the last comes the first)
+let was = here(), wanted = null, going = false, turning = 0, tidy = 0;
 const rested = () => app.about.themeDrawn === app.theme && !app.about.swapsPending && !document.querySelector('[m-swipe=spaces].m-swiping');
-app.on(() => { const id = here(); if (id === was) return; was = id; if (from === null) around('look', place(id)); clearTimeout(tidy); tidy = setTimeout(async function done() { if (!rested()) { tidy = setTimeout(done, 300); return; } app.lib.rest(); for (const by of [1, -1]) { const next = SPACES[place(id) + by]; if (next && id === here()) await ahead(next.id); } }, 700); });
+app.on(() => { const id = here(); if (id === was) return; was = id; if (from === null) around('look', place(id)); clearTimeout(tidy); tidy = setTimeout(async function done() { if (!rested()) { tidy = setTimeout(done, 300); return; } app.lib.rest(); for (const by of [1, -1]) { if (id === here()) await ahead(SPACES[round(place(id) + by)].id); } }, 700); });
 // How far the fingers have brought the next one in, while they do; where it goes once they lift; and, when it has come to rest, where it is. from: the space this
 // swipe set out from, to: the one it settles on. (Margin is in the new space as soon as they lift, with the slide still to come: counted from there, it would be one too far.)
 let waits = 0, from = null, to = null; function follow() {
   const e = document.querySelector('[m-swipe=spaces]'), on = e?.classList.contains('m-swiping'), by = on ? -(parseFloat(e.style.getPropertyValue('--m-swipe-offset')) || 0) / (e.offsetWidth || 1) : 0, goes = on && e.classList.contains('m-settling'); turning = 0;
-  if (!on) { if (to !== null) from = to; to = null; if (++waits < 12) { turning = requestAnimationFrame(follow); return; } from = null; around('look', place(here())); waits = 0; return; } waits = 0;
-  if (goes) { if (from !== null && to === null) around('look', to = Math.min(SPACES.length - 1, Math.max(0, from + Math.round(by)))); }
-  else { if (from === null) from = place(here()); else if (to !== null) { const low = Math.min(from, to) - .05, high = Math.max(from, to) + .05, held = [to, from].find(p => p + by >= low && p + by <= high); from = held ?? to; to = null; } around('turning', from + Math.max(-1, Math.min(1, by))); } // (fingers that catch it on its way go on from there)
+  if (!on) { if (to !== null) from = round(to); to = null; if (++waits < 12) { turning = requestAnimationFrame(follow); return; } from = null; around('look', place(here())); waits = 0; return; } waits = 0;
+  if (goes) { if (from !== null && to === null) { to = from + Math.round(by); if (to < 0 && app.lib.state.near[0] === SPACES[0].id) to = 0; around('look', round(to)); } } // (before the first is the Library, at the start)
+  else { if (from === null) from = place(here()); else if (to !== null) { const low = Math.min(from, to) - .05, high = Math.max(from, to) + .05, held = [to, from].find(p => p + by >= low && p + by <= high); from = round(held ?? to); to = null; } around('turning', from + Math.max(-1, Math.min(1, by))); } // (fingers that catch it on its way go on from there)
   turning = requestAnimationFrame(follow);
 }
 /** To a space, however far: one slide, the theme there before it begins. Asked for again meanwhile: that one next. */

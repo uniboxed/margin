@@ -60,6 +60,10 @@ const OPEN = {
 };
 /** In the order of the site's themes. (One the app has got since: a space like the first.) */
 export const SPACES = ORDER.map(theme => ({ id: theme, theme, ...(OPEN[theme] ?? { ...OPEN.arcadia, id: theme, name: 'New' }) }));
+// Where the page begins: at the same place in every theme, so that nothing jumps from one to the next. A theme by itself has a sidebar of its own width (232 to 350); this is the app's own
+// setting for it, as if somebody had dragged each to the same. GAP: a theme that leaves a gap between the two. LEAST: one that doesn't go narrower. A sidebar dragged in the window sets them all, as in the app.
+export const SIDE = { wide: 260, slim: 240 }; const GAP = { omarchy: 12, dos: 8, macintosh: 6 }, LEAST = { ubuntu: 260 };
+const sides = slim => Object.fromEntries(ORDER.map(theme => [theme, { sidebarWidth: Math.max(LEAST[theme] ?? 0, (slim ? SIDE.slim : SIDE.wide) - (GAP[theme] ?? 0)) }]));
 const FAVORITES = ['mail', 'calendar', 'news', 'radio'];
 
 const png = async (name, drawn, colour) => { const i = new Image(), c = document.createElement('canvas'); i.src = real(name) && icon(name) || picture(drawn, colour); await i.decode(); c.width = c.height = 64; c.getContext('2d').drawImage(i, 0, 0, 64, 64); return c.toDataURL(); };
@@ -77,7 +81,7 @@ export async function first({ slim = innerWidth < 900 } = {}) {
   return {
     spaces: SPACES.map(({ id, name, emoji, color, theme, dark }) => ({ id, name, emoji, color, theme, ...(dark && { background: backgroundOf({ appearance: 'dark' }) }) })), activeSpaceByWindow: { [W]: 'weekend' }, tabs, tabSpace, pins, folders, splits, archive: [], favicons, apps,
     favorites: FAVORITES.map((name, i) => ({ id: 'fav-' + name, url: address(name), title: NAMES[address(name)], pos: i })),
-    near: SPACES.slice(0, 6).map(s => s.id), settings: { sidebarPinnedOpen: true, theme: 'arcadia', themes: {}, pageToolbar: false, spaceTransition: 'fade', ...(slim && { sharedSidebarWidth: 214 }) }, openTabsBy: { origin: 'safari-web-extension://margin', since: 1, synced: true }, splitLimits: { paneLeast: { width: 220, height: 220 }, maxPanes: 16 },
+    near: SPACES.slice(0, 6).map(s => s.id), settings: { sidebarPinnedOpen: true, theme: 'arcadia', themes: sides(slim), pageToolbar: false, spaceTransition: 'fade' }, openTabsBy: { origin: 'safari-web-extension://margin', since: 1, synced: true }, splitLimits: { paneLeast: { width: 220, height: 220 }, maxPanes: 16 },
   };
 }
 /** The same with Notes beside the first space's page: what the homepage opens with, a page and an app in one window. */
