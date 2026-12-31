@@ -2,7 +2,7 @@
 
 Plan, 2026-11-06, on `feat/pixel-user-themes` (from `feat/margin-app`). `PLAN.md` §3, §4, §9 and §10 say what Phase 6 is. This file says how, checked against the code of that day.
 
-**History.** The plan as it was written. Themes from a file came of it; Neubrutalism was taken out on 2026-12-27, and `app/shared/ui/themes/README.md` says how a theme works now.
+**History.** The plan as it was written. Themes from a file came of it; on 2026-12-27 Neubrutalism was taken out and Pixel became a look on Arcadia's window. `app/shared/ui/themes/README.md` says how a theme works, `docs/THEME-STORE.md` where themes are added and shared.
 
 ## Sources
 

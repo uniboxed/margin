@@ -6,7 +6,7 @@ is used, since those may not be passed on or used off their own platform, and Ar
 
 ## The window and the page card
 
-- The page card sits **10** inside the window's top, right and bottom edges (its top 8, level with the top row's buttons) and
+- The page card sits **8** inside the window's top, right and bottom edges (its top level with the top row's buttons) and
   starts at the sidebar's edge. A page toolbar is inside the card.
 - **No border.** One shadow only, `0 1px 7px rgba(0, 0, 0, 0.25)`. The corner is 6.
 - **The sidebar out over the page (the peek)**: a floating panel 5 from the window's left, top and bottom, the sidebar's
@@ -14,18 +14,18 @@ is used, since those may not be passed on or used off their own platform, and Ar
   on a framed page it lies on the card (`decisions/2026-12-29-the-panel-on-the-page-card.md`). When it comes out and when it goes is
   one rule for every theme: at the edge at once, and away 150 ms after the pointer is off it (a moment longer just beside it or
   just over the window's edge), looked at also with no move (`decisions/2026-12-29-peek-goes-with-the-pointer.md`).
-- **The window out of focus** pales the sidebar and greys the window's buttons.
+- **The window out of focus** greys the window's buttons.
 
-## The sidebar, top to bottom (259 wide)
+## The sidebar, top to bottom (260 wide)
 
 ### The top row and the address
 
 | What | Frame (x, y, w × h) |
 |---|---|
-| the window's buttons | 12, 16 / 35, 16 / 58, 16, each 16 × 16 |
-| Hide sidebar | 77, 7.5, 32 × 32 |
-| Back, Forward, Reload | 153, 187, 221 (y 7.5), each 32 × 32 |
-| the address | text at 20, 55, 227 × 18, in a pill from x 8 to 251, about 36 tall, radius 10 |
+| the window's buttons | 17, 18 / 37, 18 / 57, 18, each 12 × 12, pressed in a box of 20 × 32 |
+| Hide sidebar | 77, 8, 32 × 32 |
+| Back, Forward, Reload | 154, 188, 222 (y 8), each 32 × 32 |
+| the address | a pill at 8, 46, 244 × 36, corner 12, its text at x 21 |
 
 On hover the pill shows Copy URL and the site controls at its right. Back and Forward are dimmed when there's nowhere to go.
 
@@ -36,24 +36,25 @@ hover colour; the icon turns into a chevron (folds the pinned tabs) and `••�
 
 ### Rows
 
-- A row is **40 tall, 41 apart**. A folder's rows are indented 16. The icon 18 × 18 at x 17 (33 in a folder), the title at x 43,
-  19 tall; a second line (such as "Back to Pinned URL") 16 tall under it.
+- A row is **36 tall, 41 apart**. A folder's rows are indented 16. The icon 16 × 16 at x 18 (34 in a folder), an app's 20, the
+  title at x 43, 19 tall; a second line ("Back to Pinned URL") 14 tall under it.
 - **Font**: the system's at **13.5 px**, weight 450; folders' names semibold.
-- **Hover**: a fill **36 tall**, corner 11, **black at 5%** (white at 10% in dark), there and gone **at once**. A **×** shows at the right.
+- **Hover**: a fill over the row, corner 11.5, **black at 5%** (white at 10% in dark), there and gone **at once**. A **×** shows at the right.
 - **A name being renamed** (a tab, a folder, a pin, the space's): the name where it was, in its own letters, with no field or
   line; only the text is marked, 17 high, in the folders' outline colour at a third over the row. The row's × is gone meanwhile.
   `tests/theme/rename.test.ts`.
-- **Selected**: the same 36 pt shape, a near-white card, opaque, a brighter rim along its top edge and a short, crisp shadow
-  under it (`0 1px 1.5px rgba(0,0,0,.16)`).
-- **A pinned tab that left its address** shows a `/` after its icon and "Back to Pinned URL" under its title.
+- **Selected**: the same shape, a near-white card, opaque, a brighter rim along its top edge and a short, crisp shadow
+  under it (`0 1px 1.6px rgba(0,0,0,.16)`).
+- **A pinned tab that left its address** shows a `/` after its icon; the pointer on the icon shows "Back to Pinned URL" under
+  its title ("Separate From Pinned Tab" with ⌘ held).
 - **The Today divider**: a hairline, and **"↓ Clear"** at its right whenever the pointer is anywhere in the sidebar.
 - **New Tab**: a row with `+` and "New Tab" in the muted colour.
 
 ### The bottom bar
 
-A hairline where the list scrolls under it, the Library's button at 8, the spaces from x 41, and `+` at the sidebar's width − 40,
-each 32 × 32, a rounded-square fill under the pointer. A download is a card over the bar, from its start to its end
-(`decisions/2026-12-28-downloads-seen.md`).
+A hairline where the list scrolls under it, the Library's button at 8, the spaces from x 41, and `+` at the sidebar's width − 40
+(Ask's button before it, where there is one), each 32 × 32, a rounded-square fill under the pointer. A download is a card over the
+bar, from its start to its end (`decisions/2026-12-28-downloads-seen.md`).
 
 ## The space switcher
 
@@ -76,8 +77,8 @@ each 32 × 32, a rounded-square fill under the pointer. A download is a card ove
 | the switcher's hover swap | `230ms cubic-bezier(.42, 0, .58, 1)` |
 | the tooltip | after 470 ms, no fade |
 | switching spaces (a key, a click) | the pages side by side one sidebar width apart, sliding on a spring with a fast start: response 130 ms, damping 1.35; drawn as the `cubic-bezier()` nearest to it, about 200 ms (the system plays that one, where a `linear()` stands still while the page is busy) |
-| hiding and showing the sidebar | about 70 ms, a steep ease-out (Margin.app's) |
-| the peek | a spring with a slight overshoot: response 0.18 s, damping 0.8, both ways |
+| hiding and showing the sidebar | hidden, it slides away as the peek does; shown, it's there at once |
+| the peek | a spring with a slight overshoot, 236 ms, both ways, drawn as the `cubic-bezier()` nearest to it; on a framed page's card, no overshoot |
 | a folder unfolding | its rows out from under it, `cubic-bezier(0.5, 0.8, 0.75, 1)` over 210 ms; folding, `cubic-bezier(0.25, 0, 0.25, 1)` over 250 ms |
 | `+`'s popover | from 0.95 to 1 about its arrow, 100 ms, its opacity in 50 ms; out in 70 ms |
 | closing a tab | the row fades where it was as the rows after it slide up over it |
@@ -90,8 +91,8 @@ A card a page's click opens grows out of the clicked link and closes back into i
 
 - **One spring both ways**, response 0.245 s, damping 0.87. The card's width and its middle follow one progress `p`.
 - **One scale, from the widths**: with a link as tall as the card's shape the card keeps its own shape all the way; with a wide
-  link it's as wide as the scale says but **cropped from the bottom**, its bar and the top of its page shown, never squashed.
-- **The content** comes in with `1 - (1 - p)³`; closing, the card is gone at p = 0.1. The backdrop fades over about 200 ms.
+  link it's as wide as the scale says but **cropped from the bottom**, its top shown, never squashed.
+- **The content** comes in with `1 - (1 - p)³`; closing, the card is gone at p = 0.1. The backdrop fades over 150 ms.
 - Margin's card window can't be scaled per frame, so the card's placeholder (the theme's card box, its page covered) is what
   grows; the window is put in place under it once it's there, and the cover fades out over it in 100 ms.
 
@@ -99,16 +100,14 @@ A card a page's click opens grows out of the clicked link and closes back into i
 
 **Past the first space, the Library** (its button opens the same one, on the switch spring):
 
-- **It follows the fingers**, a page of its own: the sidebar widens from 259 to 417 as the fingers go, the Library slides in from
+- **It follows the fingers**, a page of its own: the sidebar widens from 260 to 417 as the fingers go, the Library slides in from
   the left at the same progress, opaque, on the space's own colour. The space under it fades over the first 55% of the way
   (`1 − p / 0.55`), shrinks about its middle (`1 − 0.1 p`) and drifts right (`27 p`). Let go, it settles on the swipe's spring.
-- **Its layout**: 417 wide, never narrower than the sidebar. A rail of buttons down its left, 8 in, centred down the window: Media,
-  Downloads, Easels, Spaces, Boosts, Archived Tabs. The section beside it from x 112: a 36 pt search pill 10 down, Filter
-  beside it for Downloads and Archived Tabs; then the list, a heading for each day (28) and its rows (56).
-- **The page** slides right where it may pass the window's edge (`m-page-slides`: margin-core's `page_slides`, Margin's own page or a
-  hosted window in a tile), its width kept, the rest past the window's edge (2026-11-26): a hosted window is then only moved, followed
-  live, never resized at every frame. Margin's window a tile beside the app (its width can't change): the sidebar's width, the rail's
-  icons only, the page where it is.
+- **Its layout**: 417 wide, never narrower than the sidebar. A rail of buttons down its left, 8 in, centred down the window: Link Rules, Media,
+  Downloads, Easels, Spaces, Boosts, Archived Tabs. The section beside it from x 112: a 36 pt search pill 10 down (none for
+  Spaces), Filter beside it for Archived Tabs; then the list, a heading for each day (28) and its rows (56).
+- **The page** slides right where it may pass the window's edge (`m-page-slides`: margin-core's `page_slides`, Margin's own page), its
+  width kept, the rest past the window's edge (2026-11-26). A hosted window can't pass it: it makes room, its far edge where it was.
 
 **Past the last space, the pull and Create a Space**:
 
@@ -137,7 +136,7 @@ Two colours: the space's dark shade for the outline, white inside for the one sh
 
 - **Their shapes** are built from simple parts so each part can move on its own: Archive a lid, a box and a slot; Downloads a ring, a
   shaft and a head; Media two photos, a sun and hills; Easels a window with a bar and a squiggle; Spaces two cards; Boosts a
-  square, a brush and sparkles. Where one part lies behind another it's cut once, as a static shape, while the insides are clear;
+  square, a brush and sparkles; Link Rules a way with a branch. Where one part lies behind another it's cut once, as a static shape, while the insides are clear;
   in the one shown each part is whole and the front one covers it.
 - **When they move**: never on hover. **Choosing one** plays its icon from rest (about 567 ms, Boosts 733); the one it leaves goes
   back to rest at once; opening the Library shows the chosen one's last pose, nothing playing. None with less motion.

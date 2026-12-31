@@ -13,7 +13,7 @@
   `-private.exe` (it refuses to be captured, `SetWindowDisplayAffinity`), `-two.exe` (a second window beside its
   first), `-minimized.exe` (its window made minimized), `-single.exe` (one instance: a second start hands over to the
   first, and its window's close leaves its process running), `-stays.exe` (its window refuses to be hidden),
-  `-fixed.exe` (no sizing border), `-pushy.exe` (it raises its own window to the top every 0.4 s, never activating it)
+  `-fixed.exe` (no sizing border), `-pushy.exe` (it raises its own window to the top every 0.4 s, never activating it),
   `-found.exe` (the run starts it itself, as a person would, never Margin) and `-hung.exe` (2.5 s after its window
   shows, its thread stops answering for 60 s: an app not responding).
 - `probe.rs`: what the harness reads of the screen and does to it, each a command printing JSON (windows front to
@@ -45,6 +45,9 @@ sleep. Timings are said in the output, never failed on.
 
 ## What it never touches
 
+(But one thing: each Margin it starts writes the browsers' host files, as any start does, so on a PC they name
+`target\release`'s connector until another Margin is started.)
+
 - Margin's own data: everything goes under the run's folder (`MARGIN_DATA_ROOT`, a test override Margin says in its
   log at start). The page's DevTools open on a port of the run's own (`MARGIN_TEST_DEVTOOLS_PORT`, the same kind).
 - Edge: a throwaway `--user-data-dir` in the run's folder, with `dist/chromium` loaded; its processes ended after.
@@ -54,7 +57,6 @@ sleep. Timings are said in the output, never failed on.
 - The Start menu: a `Margin E2E` folder of shortcuts to the test apps, removed after the run whatever happened (CI
   removes it again in a step that always runs).
 - Keys go only into a window of the run's own once it has the keyboard (the probe reads the foreground first).
-- The connector's registration is written only on CI (`margin-connector.exe --install`).
 - Margin's registration as a browser and to open at sign-in: under the run's own key (`MARGIN_TEST_RUN_KEY`), removed
   after; Windows Settings is never opened by a test run (said in the log instead).
 - ApplicationFrameHost is stopped only on CI (it frames packaged apps' windows, the person's among them on a PC), and
@@ -73,9 +75,9 @@ parks, then gone with Margin running); a window that refuses capture: its card a
 (its close held with its cap said, answered as the park is asked, the refusal said after, the window left on screen); Margin minimized and restored (its title bar's command and ShowWindow); Windows' keys with the hosted app holding the
 keyboard: Win+↓ (Margin minimized with it, restored: back), Win+↑ (Margin maximized, the app at its new page area,
 restored: both back), Win+D twice (both out of sight, then both back; never pressed a third time); full screen and back; a setting kept in Margin's own store; a space's picture (chosen in its picker, dropped, served
-by its id alone, junk refused, removed at the next start when no space names it); opening at sign-in
+by its id alone, junk refused, removed at the next start when no space names it); auto-archive; opening at sign-in (under
 the run's own key, never the person's Run key; Settings' switch off and on; Windows' Startup switch said); Copy Link
-on the clipboard;
+on the clipboard; a theme imported, previewed, used and removed;
 a split side by side, then stacked;
 Ctrl+W in Margin's page (its Close Tab); a close that asks (the app shown with its question, answered); an app slow
 to show its window started once; an app with two windows (its frontmost hosted, the other left on screen); an app
@@ -91,11 +93,13 @@ hosted app; Ctrl+T with a hosted app holding the keyboard (the palette opened, M
 keys typed in its field); Alt+F4 with a hosted app holding the keyboard (Margin's quit prompt, never the app's close;
 Escape cancels it; not pressed where another program holds the hot key, said); another virtual desktop letting Margin's
 keys go; a hosted app that stops responding (Margin's page answering all the while, another app shown over it and it
-shown again); on GitHub's runner only, an open right after ApplicationFrameHost restarted (Settings opened, closed by
+shown again); no connection of the web view's to an address off the PC; `margin.exe` started as a browser's host exiting at
+once; on GitHub's runner only, an open right after ApplicationFrameHost restarted (Settings opened, closed by
 Margin and its frame gone, ApplicationFrameHost stopped, Windows Security opened: its frame hosted with the new
-process's pid, never the stopped one's; skipped on the PC, where ApplicationFrameHost frames the person's own apps); Edge's copy linked and its profile named on the page; an Edge item in its own popup; a link opening a new tab (a new item in a popup of its
+process's pid, never the stopped one's; skipped on the PC, where ApplicationFrameHost frames the person's own apps); Edge's copy linked and its profile named on the page; a setting of the pages' reaching it; an Edge item in its own popup, its row following its page's title; a link opening a new tab (a new item in a popup of its
 own); two Edge items stacked with the band between them; the card from Quick Tab, expanded in place, another closed;
-an Edge item's card in window 1 with its picture while another Margin window covers it;
+an Edge item's card in window 1 with its picture while another Margin window covers it; Ctrl+Alt+↓ with an Edge item in front
+(the next row, Margin's);
 Alt+F4 (Margin's quit prompt, Alt+F4 again quits); Margin's window's close; a start at sign-in (its window out of
 sight until a second launch shows it, the second saying once that another Margin is running); a crash with its watchdog (`margin.exe --watch`: the hidden window given back at
 once, Margin not started again; every quit leaves no watchdog running); a crash that takes the watchdog too and the

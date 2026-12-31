@@ -16,7 +16,7 @@
       "default": "./extension/shared/any-engine-capabilities.ts"
     }
   },
-  "description": "Not a browser. Not a sidebar. A new interface for the browser you already use, for Safari, Chrome and Edge",
+  "description": "Not a browser. Not a sidebar. A new interface for the browser you already use, for Safari, Chrome, Edge and Brave",
   "license": "GPL-3.0-or-later",
   "repository": {
     "type": "git",

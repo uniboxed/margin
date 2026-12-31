@@ -37,7 +37,7 @@ Sources:
 - **The header** (the `lid`): the space's square › site › page (its name is beside it, over the list). A press opens the command bar; the empty part moves the window. Hidden or out over the page, the address is a field among the sidebar's rows, and the favorites, rows with their names in a docked sidebar, are one row of icons.
 - **The window's buttons**: three gray discs, in color under the pointer, the sidebar's button beside them (at the window's edge with the sidebar on the right), where it stays when the page's toolbar takes the arrows.
 - **Color**: four grays do the ordering. The violet is for the ring round what has the keys, a line of progress, a switch that's on. The strongest button is the ink turned round, not violet.
-- **Motion**: 100 to 150 ms, `opacity` and `transform` only, nothing bounces, nothing runs while nothing happens.
+- **Motion**: 80 to 180 ms, `opacity` and `transform` only, nothing bounces, nothing runs while nothing happens.
 
 It keeps apart from its neighbors: Raycast is one command bar, Vercel is lines on a grid, shadcn is plain cards and rings; this is a list.
 

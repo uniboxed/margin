@@ -31,7 +31,7 @@ Flat color, no shadow, no gradient, no round corner but the application bar's ci
 | | |
 | --- | --- |
 | Font | Selawik (free, the same widths as Segoe UI): light 300, regular 400, semibold 600 |
-| Sizes | 14 small · 15–17 words · 20 rows · 25 · 28–32 headings · 38–50 titles · 72 a page's name |
+| Sizes | 13–14 small · 15–17 words · 20 rows · 25 · 28–32 headings · 38–50 titles · 72 a page's name |
 | Case | Lower case for names, titles, buttons; sentences and what a person typed stay as they are |
 | Grid | 14 pt from the sidebar's edges; tiles 6 apart; rows 36 high, 54 where there are two lines |
 | Strokes | 2 on boxes, buttons and circles, and round the pane in front; 3 round the tile, color or space chosen |
@@ -46,7 +46,7 @@ slight tip away from the finger. In front: the accent's ink, regular where the o
 the accent isn't read, so the one in front is semibold. With the keys: a 2 px stroke in the page's ink. Off: half as strong.
 
 **Motion.** Ease out hard, `cubic-bezier(.1,.9,.2,1)`, 160 to 340 ms, `transform` and `opacity` alone. Lists rise 18 px;
-menus swing down on their top edge; bands fall in from the top; a pressed tile tips 8°. With Reduce Motion nothing moves.
+menus swing down on their top edge; bands fall in from the top; a pressed tile tips 8 to 9°. With Reduce Motion nothing moves.
 
 ## What each part is modelled on
 

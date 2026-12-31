@@ -1,8 +1,8 @@
-Icons, drawn for Margin on 2026-12-29, each on a grid of 24 by 24, of two
-kinds. Signs (arrows, a cross, a magnifier) are one line 3 units thick with
-round ends, in the color of the words beside them. Things (a folder, books, a
-gift) are flat shapes in two or three colors, standing on a darker lower edge
-2 units high. None is copied from the language app this theme is after, or from
-any other set.
+Icons (icons.svg), drawn for Margin on 2026-12-29, each on a grid of 24 by 24,
+of two kinds. Signs (arrows, a cross, a magnifier) are one line about 3 units
+thick with round ends, in the color of the words beside them. Things (a folder,
+books, a gift) are flat shapes in two or three colors, standing on a darker
+lower edge 2 units high. None is copied from the language app this theme is
+after, or from any other set.
 
 Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt

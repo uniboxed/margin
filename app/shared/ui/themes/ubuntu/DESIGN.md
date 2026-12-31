@@ -8,12 +8,12 @@ round corners, 10 px from every edge: a list pane and the page under one header.
 
 | What | Value |
 |---|---|
-| Type | Ubuntu Sans; text 14/20 at 473, names and buttons 600, titles and the row in front 700, small 12 and 13, dialog titles 20/26 at 800 |
+| Type | Ubuntu Sans; text 14/20 at 473, names and buttons 600, titles and the row in front 700, small 12 and 13, dialog titles 20/26 |
 | Panel | 32 high; its buttons 26 high, round |
 | Dock | 44 wide, tiles 36, icons 28 (a small size of the system's own setting, so the list has the room); full: 32/26, then 28/24, then it scrolls |
 | Window | 10 of wallpaper round it, corners 12, header 46, header buttons 34 |
 | List | rows 34, 2 apart, corners 6, 8 inside; the row's pill and its dots in the gutter: 14 at the dock's side, 8 at the other |
-| Bubbles | corners 16, 6 inside, rows 34 with corners 10, arrow 16 × 8 |
+| Bubbles | corners 16, 6 inside, rows 32 with corners 10, arrow 16 × 8 |
 | Fields and buttons | 34 high, corners 6; a switch 46 × 26 |
 | Overview | cards with corners 24, icons 56, the field 42, a pill |
 
@@ -29,7 +29,7 @@ round corners, 10 px from every edge: a list pane and the page under one header.
 
 ## States
 
-- Pointed at 10 %, pressed 22 %, in front 15 % of the words' color; at once, no fade.
+- Pointed at 10 %, pressed 22 %, in front 15 % of the words' color (9, 24 and 16 % in dark); at once, no fade.
 - Keyboard focus: 2 px of orange inside the thing's own edge. Nothing gets a border or moves.
 - A window behind: its buttons lose their rounds, the signs stay.
 
@@ -66,7 +66,7 @@ stands still. With less motion: fades, or nothing.
 
 ## Sources
 
-Read 2026-12-28, checked twice; the whole list is with the drawing (`direction.md`).
+Read 2026-12-28, checked twice.
 [Accents](https://github.com/ubuntu/yaru/blob/master/common/accent-colors.scss.in),
 [window colors](https://github.com/ubuntu/yaru/blob/master/gtk/src/default/gtk-4.0/_colors.scss),
 [sizes](https://github.com/ubuntu/yaru/blob/master/gtk/src/default/gtk-4.0/_common.scss),

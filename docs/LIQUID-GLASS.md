@@ -35,7 +35,7 @@ WebKit knows the property only while the app has switched it on for that web vie
    | Capsules on the pane | `glass-material-clear` | at night 20% black under it |
    | What floats over a page | `glass-material` | a tone of its own under it (45% of a near white, a near black): the page is often white |
    | The pane, as "Clear Glass" | `glass-material-clear` | a thin wash: 38% white by day, 34% black by night |
-   | Rows, what's chosen, what's under the pointer | none | a flat tone: 10% black, 12% white |
+   | Rows, what's chosen, what's under the pointer | none | a flat tone: 10% black, 12% white for what's chosen, less under the pointer |
 
 4. **Words stand 4.5:1 on all of it,** measured on pictures with the real glass (below), in light and dark, in spaces of
    several colours. The palette for the ground (`--m-fg` and the rest) can't tell: it knows the silk, not the glass over it.

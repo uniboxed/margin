@@ -1,7 +1,7 @@
-Icons, drawn for Margin on 2026-12-29, each on a grid of 24 by 24: one line of
-2 with round ends and joins, corners as round as they go, nothing filled but
-dots. They stand beside the theme's 3D things (../images), thin where those are
-round and full, and take the ink of what they're on. None is Airbnb's.
+Icons (icons.svg), drawn for Margin on 2026-12-29, each on a grid of 24 by 24:
+one line of 2 with round ends and joins, corners as round as they go, nothing
+filled but dots. They stand beside the theme's 3D things (../images), thin where
+those are round and full, and take the ink of what they're on. None is Airbnb's.
 
 The 3D things in ../images are Margin's own too: modelled as solids in
 scripts/airbnb-things-models.ts and drawn by scripts/airbnb-things.ts.

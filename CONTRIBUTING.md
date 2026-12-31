@@ -7,8 +7,8 @@ Thanks for helping. This page covers setting up, testing and sending a change. H
 
 - **macOS** with Xcode (for Margin.app and Safari), **Node 26**, and **Rust** (stable, from [rustup](https://rustup.rs)).
   On Linux or Windows you can work on the extension (Chromium) and the Rust code.
-- `npm ci` once. `npm run build` builds the extensions into `dist/` (`webkit/` for Safari, `chromium/` for Chrome and
-  Edge) and the host page into `dist/app/`; `npm run safari` builds and installs Margin.app.
+- `npm ci` once. `npm run build` builds the extensions into `dist/` (`webkit/` for Safari, `chromium/` for Chrome, Edge
+  and Brave, `gecko/` for Firefox) and the host page into `dist/app/`; `npm run safari` builds and installs Margin.app.
 
 ## Where things go
 
@@ -24,7 +24,7 @@ Thanks for helping. This page covers setting up, testing and sending a change. H
 | `npm run test:quick` | light: the build, type checks and the unit tests your change reaches (about a minute); the heavy parts it reaches are left to CI (`--full` runs them here) | before each commit |
 | `npm test` | type check and unit tests | any time |
 | `npm run test:rust` | Rust: format, clippy, tests, the Windows targets | Rust changes |
-| `npm run gate` | everything: unit, Rust, theme, security, the app's checks, end-to-end, the WebKit host | before a pull request is merged |
+| `npm run gate` | everything: unit, Rust, theme, security, the app's checks, end-to-end, the WebKit host | to check a big change yourself; CI runs what a change reaches |
 
 The browser tests run headless and the Mac app's tests run off screen: nothing should appear on your screen. CI runs
 the same checks on every pull request, each only where the change reaches (a theme's folder runs that theme's

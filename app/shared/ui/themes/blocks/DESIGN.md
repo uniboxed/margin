@@ -31,7 +31,7 @@ fields next to each other are the same size, and the line of the page's strip ne
 | | |
 | --- | --- |
 | Headings | Margin Planes, capitals: 12 small · 14 a group · 18–22 a panel · 28 · 36–44 a page's name |
-| Words | Familjen Grotesk (free): 12–13 small · 14 rows, 600 · 15 longer text · 18–22 fields to type in · 28 a Settings page's name |
+| Words | Familjen Grotesk (free): 12–13 small · 14 rows, 600 · 15 longer text · 18–22 fields to type in |
 | Lines | 2 between rows, 4 between groups and round a panel, 6 between the window's fields |
 | Grid | rows 36; the icon's cell 36 wide; the page's strip 52; favorites 44 high |
 | Corners | 0, everywhere |

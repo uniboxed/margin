@@ -158,70 +158,30 @@ The Brief is a themed part, as Settings and the preview card are (`app/shared/ui
 
 ## 7. Local Brief on the Mac
 
-**Open Brief** in Settings leads to this space’s recap and the controls for activity, Calendar and morning
-updates. Disabling a feature also stops its work. Saving or clearing a recap leaves chat history alone.
+**Open Brief…** in **Settings › AI** leads to this space’s recap and the controls for activity, Calendar and morning
+updates. Disabling a feature also stops its work. Clearing what the Brief keeps leaves chat history alone.
 
-### Earlier local comparisons
+### App activity
 
-The original on-device panel had these controls for reviewing text and summaries. Their local-only rules
-apply to a Brief or comparison on this Mac. A new question to a web AI follows section 2.
+**Include app activity** opts this space into a separate session recap. Margin lists up to eight recently shown
+native apps with their last display times. It observes which app Margin shows, never infers a document edit or how
+long you worked, and never reads application text for this list. **Stop and clear app activity** removes the list
+and stops observation in this space. It needs no Automation, screen recording or account connection.
 
-### Comparing text on this Mac
+Comparing text on this Mac and saving a summary to the Brief went with the chat panel that Ask replaced on
+2026-12-29. A summary kept from it shows under **Saved summaries** until it expires or **Clear saved summaries**
+removes it.
 
-From a fresh chat, choose **Compare page** for a website or **Compare editor** for a focused
-native text area or supported web editor. Return to the app or page, make a change and bring the
-panel back into focus. **Check now** also requests a fresh comparison. There is no timer. Only
-the first 1,800 characters are compared, and a change in whitespace alone is ignored. A page
-excerpt excludes editors. Comparing a web editor requires an explicitly focused editable region
-outside a form. Standard input fields, textareas and embedded frames are excluded.
+### Memory and related activity
 
-**Earlier** and **Now** show the differing span with nearby words. **Summarize changes** asks the
-on-device model about those two passages, with up to 850 characters per side. Review the result
-before choosing **Add to Brief**. **Start here** makes the latest excerpt the new starting point.
-**Stop comparing** discards the excerpts and conversation. Opening a new chat or changing the hosted
-source also ends the comparison. Ordinary questions during comparison use the latest excerpt.
-
-A comparison can show a text difference, including an edit by a collaborator or a live page update.
-It cannot establish who made the change, whether a file was saved, or whether a document was created.
-Some applications reuse the same editor for several documents. When in doubt, stop and restart
-comparison after switching documents.
-
-### Summaries and app activity
-
-1. Review the attached text (up to 1,800 characters) and press **Summarize for Brief**. The on-device
-   model gets the attached passage and source label, with no earlier questions or answers.
-2. Check the sentence against the attachment. **Add to Brief** saves the sentence, its source label
-   and the time in this space. The attachment and conversation stay out of the Brief.
-3. Open **Settings › Smart Intelligence › Open Brief**. **Clear saved summaries** removes this
-   space’s summaries. Margin keeps the most recent eight per space, up to 32 across spaces.
-
-On the same page, **Include app activity** opts this space into a separate session recap. Margin
-lists up to eight recently shown native apps with their last display times. It observes which
-app Margin shows, never infers a document edit or how long you worked, and never reads application
-text for this list. **Stop and clear app activity** removes the list and stops observation in this
-space. Explicitly saved summaries remain separate. Neither feature needs Automation, screen recording
-or an account connection.
-
-**Auto-draft changes on this Mac** is available during a comparison. It starts off, and applies to this
-comparison alone. When you return to the chat panel or use **Check now**, a new change triggers an
-on-device draft. An unchanged comparison skips the model. **Add to Brief** still requires review.
-
-### Memory and questions about recent activity
-
-- **Remember for 7 days** in the Brief saves current and future summaries and any included app
-  activity on this Mac for this space. The app activity setting is also remembered. Each record
-  expires seven days after its own timestamp. Expiry runs at the next deadline and on launch.
+- **Remember for 7 days** in the Brief saves any included app activity on this Mac for this space. The app
+  activity setting is also remembered. Each record expires seven days after its own timestamp. Expiry runs at
+  the next deadline and on launch.
   **Keep only until quit** deletes this space’s disk copy and returns to the default behavior.
   Deleting the space also removes its records. A storage error appears on the Brief page.
-- **Related activity** shows up to three connections between visible records. Two summaries, or
-  a summary and a recent web title in a generated Brief, can share two or more words. An app and
-  a web page shown within 15 minutes can also appear together. Timing alone cannot tell you
-  whether two records belong to the same project.
-- In chat next to an app or tab, choose **Attach this space’s Brief**. Review the sample of saved
-  summaries, included app names and recent web titles with local times, then ask a question. The
-  sample has a limit of 1,800 characters and may omit records. Changing the underlying sample
-  invalidates it on return, before the model request or before showing the answer. Calendar data,
-  links and other spaces are excluded. This comparison uses the on-device model.
+- **Related activity** shows up to three connections between visible records: an app and a web page of a
+  generated Brief, shown within 15 minutes of each other. Timing alone cannot tell you whether two records belong
+  to the same project.
 
 ### Checking the AI
 
@@ -239,9 +199,9 @@ When available, Apple’s on-device model groups numbered titles. Margin checks 
 ranks groups by repeat visits and recency, and calculates the recap from those records. A second on-device
 request writes a sentence for each accepted topic using excerpts from two different titles. Margin checks
 the wording and marks the two sources **Cited**. If the check fails, the topic and links still appear.
-Without the model, the same button gives a recap in recency order. No API key or account is required. Select a source to return to its tab
-or reopen the history page. A changed or deleted source requires a refresh. Leaving the category or space
-discards the result. This action grants no continuing access.
+Without the model, the same button gives a recap in recency order. No API key or account is required. Select a
+source to return to its tab or reopen the history page. A changed or deleted source requires a refresh. Leaving
+the page or space discards the result. This action grants no continuing access.
 
 **Open Brief** opens a dedicated tab in Margin.app on the Mac. **Create a Brief** and **Refresh Brief**
 work on demand. Two optional features are available on this page.
@@ -258,11 +218,8 @@ work on demand. Two optional features are available on this page.
   clears the result and run times, so relaunching can produce a fresh update. No wake or background service
   is installed.
 
-On a Mac with Apple’s on-device model available, **Group Recent Tabs** makes a one-time preview.
-It uses up to ten distinct web tabs in the current space used in the last 72 hours. Only numbered titles go to
-Apple’s model on the Mac, regardless of either provider choice. Pick a title to return to that tab. Leaving
-Brief clears the preview. Tabs keep their order. With no usable groups, the titles appear in recency order.
-This preview does not enable a daily Brief, read page contents or connect a source.
+Settings draws the provider checks and **Group Recent Tabs**, a one-time preview of the same grouping, only in a
+window without Ask. Margin.app’s always has it, so only the app test sees them.
 
 - `MARGIN_E2E_ONLY=brief tools/app-tests/run.sh e2e` exercises the off-screen Settings page, including an intentionally
   incorrect answer, a correct answer, switching providers, a local Chat Completions test server on a free port,
@@ -270,7 +227,7 @@ This preview does not enable a daily Brief, read page contents or connect a sour
   It also opens the Brief tab, simulates Calendar denial and sample events, and checks low battery, morning
   updates and disabling them. It needs no AI account. The normal app suite includes it.
 - `MARGIN_E2E_ONLY=brief MARGIN_BRIEF_AI_LIVE=on-device tools/app-tests/run.sh e2e` uses Apple’s model for the
-  provider check, sample tabs, local recap, changes and questions about synthetic activity.
+  provider check, sample tabs and the local recap.
   Both the live model and the local test server passed on 2026-12-12.
 
 The earlier checks are recorded in [the backend decision](../decisions/2026-12-11-brief-ai-backends.md).

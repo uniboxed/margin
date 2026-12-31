@@ -42,8 +42,8 @@ Light and in Dark, with Stage Manager off first. Known costs are in `decisions/f
   what you type goes to the last one picked. ⌘\` with two Margin windows goes from one to the other and stops nowhere else.
 - [ ] **A split.** An app with a page, two apps, two pages; side by side and stacked: both halves come in together. One
   click in the other half works there and gives it the keys. ⌘W closes the focused one only.
-- [ ] **The divider.** Dragged: a preview and "Release to resize", the windows still; let go: each placed once. Escape
-  while dragging leaves all as it was, a double-click makes equal sizes.
+- [ ] **The divider.** Dragged: the windows on both sides follow it live. Escape while dragging puts all back as it was, a
+  double-click makes equal sizes.
 - [ ] **A pane smaller than its app.** Drag a divider past where the app stops getting smaller, sideways and up and down, also in
   a grid of four: the pane goes on to Margin's least size, the app cut at its right or its bottom, an arrow there. Click, type,
   open a menu and select text in it: nothing of it comes over the pane beside it. The arrow opens it to fit, and back.
@@ -62,8 +62,8 @@ Light and in Dark, with Stage Manager off first. Known costs are in `decisions/f
   used before is shown. ⌘H and back, ⌘Q with three open, one Desktop taken away by its × in Mission Control.
 - [ ] **The menu bar.** The pointer held at the top edge: the menu bar comes down over a plain strip, its menus work, and
   it goes as the pointer leaves. Passing the edge quickly changes nothing.
-- [ ] **Stage Manager on, then off again.** The app shown never goes to the strip. With Settings › "Hide apps from the
-  Dock" off, both halves of a split stay side by side. Open a file from the app shown into another app and come back: the
+- [ ] **Stage Manager on, then off again.** The app shown never goes to the strip. With Settings › "Hide app icons in
+  the Dock" off, both halves of a split stay side by side. Open a file from the app shown into another app and come back: the
   page isn't left empty.
 - [ ] **A link from another app.** On your own Desktop: a small window there; ⌘O opens it in Margin, ⌘W closes it, and the
   app it came from is in front again. On Margin's Desktop: the card or a new item. With Margin hidden, without a window
@@ -137,8 +137,7 @@ Light and in Dark, with Stage Manager off first. Known costs are in `decisions/f
 
 ## Split resizing across apps on macOS (2026-12-20)
 
-A divider shows a preview and the windows are placed on release (decisions/2026-12-21-split-resize-preview.md); in the
-sidebar's drag they follow live.
+The windows follow a divider live (decisions/2026-12-24-split-divider-live.md), as they do the sidebar's edge.
 
 - [ ] In a disposable workspace place a browser tab beside a native document. Repeat with two native apps,
   two tabs in separate hosted windows, and a fixed-size utility. Drag both ways, pause without releasing,
@@ -157,8 +156,8 @@ sidebar's drag they follow live.
 - [ ] Restore one Safari pane above three, with the page toolbar off. Check the gap between rows stays at the theme's
   divider width as each pane appears. Only the new panes should show loaders. Watch for any glimpse of the Desktop.
 - [ ] Drag the horizontal divider slowly, reverse quickly, then release at a different height. Repeat with a column
-  divider. Use a responsive page and a playing video or a clock in different panes. The preview follows the pointer and
-  the pages stay still under it; on release each pane is placed once. Check the gap, the corners and a narrow pane
+  divider. Use a responsive page and a playing video or a clock in different panes. The pages follow the pointer and
+  stay where it's released. Check the gap, the corners and a narrow pane
   beside a wider one, then click and scroll in every pane, including the focused one.
 - [ ] Try a very short drag, immediate second drag, and a drag back to the starting size. Switch tabs and Desktops.
   Check for any lagging pane or clicks going to the previous layout.
@@ -174,18 +173,18 @@ log: `/usr/bin/log stream --predicate 'subsystem == "com.unibox.margin"'`.
 **Set up:** quit Chrome and Edge. `npm run safari`. Load `dist/chromium` unpacked in each (`chrome://extensions`,
 Developer mode; its ID `njeebbcmlenfopaecfbphgcfihbdmkec`), then quit them again.
 
-- [ ] Settings › Browsers: every browser Margin can use is in the menu (one not installed says so and can't be chosen).
-  Choose Chrome: one line, "Google Chrome is ready. It opens with your first page." Turn Margin off in Chrome: the step
-  says so (after Margin comes back in front) with a button that opens Chrome's Extensions page. Delete
-  `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.unibox.margin.json`: a step to connect Chrome to
-  Margin; its button does it (the ready line within 3 s). A browser not chosen has one line, and how many steps it needs.
+- [ ] Settings › Browsers: the menu has the browsers that are ready, and "Set Up …" for one that's installed and isn't. Those not
+  installed are in one row, "Not on this Mac". Choose Chrome: its row says "Ready" and which spaces use it. Turn Margin off in
+  Chrome: the row says what's missing (after Margin comes back in front), its step with a button that opens Chrome's Extensions
+  page. Delete `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.unibox.margin.json`: the row says Margin
+  couldn't connect; its button does it ("Ready" within 3 s). A browser not chosen has its own row, with its state.
 - [ ] Settings… (⌘,) in Margin's menu: Margin's Settings with a window open, and with none (one opens first). Over a page, ⌘, is
   the browser's own. The sidebar's + menu ends with Settings….
 - [ ] Settings › Keyboard: click Next tab and press ⌘T, a key Margin uses: it's recorded or refused under that row, and no command
   bar opens. Esc, then ⌘T: the command bar again. ⌘Q while recording still asks.
-- [ ] Settings › Browsing, Open links from other apps in Margin: macOS asks; answer no and it stays off, answer yes and it's on. Turned
+- [ ] Settings › Browsers, Open links from other apps in Margin: macOS asks; answer no and it stays off, answer yes and it's on. Turned
   off, macOS asks for the browser that was the default before Margin.
-- [ ] Choose Chrome. Open a new tab (⌘T, an address): the log says `chrome's copy linked … after it was asked`, then
+- [ ] Choose Chrome. Open a new tab (⌘T, an address): the log says `…'s copy linked … s after its start`, then
   `chrome:p…@<item>: shown`. Chrome started with no window of its own and no Dock icon; each page is a popup window with
   **no toolbar, tab strip or address field**: at the open, on switching to another Chrome item and back, after a reload.
 - [ ] Navigation from Margin: back, forward (the toolbar's buttons, ⌘[ ⌘], the swipe), reload (⌘R), an address and a
@@ -267,7 +266,7 @@ decisions/2026-12-26-page-full-screen.md. In Chrome, Edge and Firefox, and an ap
 - [ ] Switch to Settings during startup. Check that an unused launch exits. Reopen with Settings
   selected, then with Safari already running outside Margin. Check the outside windows stay untouched.
 - [ ] Switch between spaces with different themes, including Settings, a split and a hosted page.
-  Try Fade, Circle, Off, Reduce Motion and one longer effect. Interrupt a fade with another switch.
+  Try Smooth blend, Circle, None, Reduce Motion and one longer effect. Interrupt a blend with another switch.
   Check that the final toolbar, page, active row and hit targets agree and no old layer remains.
 - [ ] Lift after a fast swipe, then try consecutive swipes and reverse direction. Check the last selected
   theme appears promptly after landing without replacing the sidebar while fingers are still moving.
@@ -302,8 +301,8 @@ For the hand checks use a test library in Margin.app on macOS with Safari hosted
 2. Preview the saved link. Pick another space with the arrow beside Open in Space and verify the tab lands there.
    Repeat with the other themes using **View Easels** in the command bar. Check light and dark, a narrow window,
    Escape, editing with the keyboard, and that the hosted page gets focus back after Done.
-3. Right-click a closed folder and make a subfolder. Give it an icon, move it, change themes and restore Default
-   Folder. In Arcadia fold the pins from the space title, switch spaces and return. Creating a folder reveals it.
+3. Right-click a closed folder and make a subfolder. Give it an icon, move it, change themes and choose No Icon
+   again. In Arcadia fold the pins from the space title, switch spaces and return. Creating a folder reveals it.
 4. With Margin in the background, open the same outside link twice. Check the second press raises the same quick
    window without a reload. Navigate away and repeat. The new link should leave that page alone. Copy its link
    and use the space menu to promote the tab.
@@ -321,7 +320,7 @@ For the hand checks use a test library in Margin.app on macOS with Safari hosted
    the preview in place. Check Archive search with the seven-day filter and return to All time.
 
 9. Launch with an explicitly empty `MARGIN_WORKSPACE_URL`, open **Boost Gallery**, try Paperback, copy its code and use it on a second site.
-   Verify the site stays unchanged until Save Boost. Community and Share should explain that sharing is off.
+   Verify each change is saved as it's made and Revert undoes it. Community and Publish should explain that sharing is off.
 10. Start the local [workspace service](cloud/workspace/README.md) and use the same URL in two Mac windows. Share a
     copy of an Easel and paste the invite in **View Easels → Join**. Move a card in one window and type in the
     other. Check both changes arrive. Edit the same text at once and recover a separate copy. Stop sharing,
@@ -337,7 +336,7 @@ open and dismissed it. Safari remained on screen and regained input after each d
 window and panel handoff. Native file dialogs, Finder, floating video and capture from real browsing still
 need the hand checks above. The installed copy was restored.
 
-## Automated (cloud / any machine with Node 22)
+## Automated (cloud / any machine with Node 26)
 
 **GitHub CI** runs the affected checks on each pull request and again on the proposed merge in the queue.
 On a push to `main`, look in **What changed** for a link to the successful queue run. CI skips duplicate
@@ -348,25 +347,26 @@ the separate release workflow are independent of this lookup.
 
 ```sh
 npm run test:quick  # before each commit: light, the build, type checks and the unit tests a change reaches (about a minute)
-npm run gate        # once, before merging to main: every suite below, in order (about 10-15 min)
-npm test            # unit tests: node --test tests/*.test.js
+npm run gate        # optional, on a Mac: every suite, in order (hours: the theme tests run one file at a time)
+npm test            # the type checks and the unit tests
 npm run test:e2e    # builds dist/, then the e2e suite: headless Chromium and WebKit, two files at a time
 ```
 
-**The quick tier** (`scripts/quick-test.mts`) compares the branch with `main` (its commits since it left `main`, plus anything staged, unstaged or untracked). It always runs the build and the type check. Since 2026-12-04 it's **light** by default: it runs only the first two kinds below (the unit tests) and lists the heavy parts the change reaches as left to CI, which runs them once on the same Mac's runner (`decisions/2026-12-04-light-quick-tests.md`). `--full` runs everything below here; `--theme`, `--swift`, `--rust` and `--e2e` add one heavy part (to reproduce a CI failure). It runs:
+**The quick tier** (`scripts/quick-test.mts`) compares the branch with `main` (its commits since it left `main`, plus anything staged, unstaged or untracked). It always runs the build and the type check. Since 2026-12-04 it's **light** by default: it runs only the first two kinds below (the unit tests) and lists the heavy parts the change reaches as left to CI (`decisions/2026-12-04-light-quick-tests.md`). `--full` runs everything below here; `--theme`, `--swift`, `--rust` and `--e2e` add one heavy part (to reproduce a CI failure). It runs:
 - the JS tests whose imports reach a changed file, followed through every relative import;
 - the tests that name a changed theme, page or fixture file;
 - every theme test when a theme or the UI runtime changed (two at a time: more made the drag tests flaky);
-- the Swift unit checks when `app/platforms/macos/shell`, `app/platforms/macos/startup` or `tools/app-tests` changed (compiled on every core);
+- the Swift unit checks when `app/platforms/macos`, `app/engines`, `app/shared/connector`, `tools/app-tests` or `tools/screen-tests/apps` changed (compiled on every core);
+- the Rust checks when a Rust or Cargo file changed;
 - any e2e file that itself changed.
 
-At the end it lists what only the gate runs: the e2e suite, the WebKit host, the app's e2e checks. Options:
+At the end it lists what's left to CI, and what it never runs of what the change reaches: the e2e suite, the WebKit host, the app's e2e checks. Options:
 - `--dry`: the plan only;
 - `--files a b …`: these files instead of git's;
 - `--base REF`: compare with REF instead of `main`;
 - `--all`: every quick test.
 
-Measured on 2026-11-07: a shared JS module 29 s, a Swift file (with its recompile) 36 s, a theme's CSS 50 s, a doc nothing but the build and type check.
+Measured on 2026-11-07, the heavy parts with it: a shared JS module 29 s, a Swift file (with its recompile) 36 s, a theme's CSS 50 s, a doc nothing but the build and type check.
 
 ## CI's Mac runners
 
@@ -378,7 +378,7 @@ has to be logged in. A fork's pull request runs on GitHub's Macs. The Mac needs 
   registered again with GitHub's own steps there, under the label `margin-mac`.
 - **Registering sets the runner's PATH anew,** and `~/.cargo/bin` isn't in it. `scripts/ci-rust.sh` finds rustup either way
   and gives the job's later steps its PATH.
-- **One home, one `~/.rustup`.** The three jobs start together, so on the day of a new Rust all three updated it at once and
+- **One home, one `~/.rustup`.** Three jobs start together, so on the day of a new Rust all three updated it at once and
   broke each other's files (2026-12-31). `scripts/ci-rust.sh` lets one in at a time (`~/.rustup-install.lock`).
 
 ## Waiting
@@ -428,7 +428,7 @@ dropped: each timing claim is a motion check.
   request, push and merge queue, and `judge` on the nightly run on our own Mac (`.github/workflows/ci.yml`). Anything
   else is an error.
 
-Everything below "The e2e suite" is **manual, in Safari on macOS**. The automated tests prove the extension and the overlay work in Chromium and WebKit, against a stand-in Margin.app. `npm run test:webkit` and `npm run test:app` cover the extension on WebKit's own engine and the real app, off screen: the WebKit host's window stays at −20000, −20000 for the whole run, never on a display (until 2026-11-06 AppKit moved it to the top left of the main display, in front of your windows). Sections marked superseded test what Margin 2 removed: they're kept as history.
+Everything above "Automated" and below "The e2e suite" is **manual, on a Mac**, but for the real-screen suite. The automated tests prove the extension and Margin's page work in Chromium and WebKit, against a stand-in Margin.app. `npm run test:webkit` and `npm run test:app` cover the extension on WebKit's own engine and the real app, off screen: the WebKit host's window stays at −20000, −20000 for the whole run, never on a display (until 2026-11-06 AppKit moved it to the top left of the main display, in front of your windows). Sections marked superseded test what Margin 2 removed: they're kept as history.
 
 ## The e2e suite
 
@@ -447,7 +447,7 @@ How to run it:
 - One file: `node scripts/build.ts && node --test tests/e2e/chrome-build.test.ts`.
 - One test: add `--test-name-pattern="..."`.
 - Headless only. Nothing shows on screen. Never run `playwright install`.
-- Screenshots go to `$MARGIN_E2E_SHOTS/<file>-<test>/` (default `$TMPDIR/margin-e2e-shots`), never the repo (`tests/e2e/build-helpers.ts`).
+- Screenshots go to `$MARGIN_E2E_SHOTS/<file>-<test>/` (default: a new `margin-e2e-shots-…` folder in `$TMPDIR`), never the repo (`tests/e2e/build-helpers.ts`).
 - `node tests/e2e/site/shoot.mts [dir]` photographs every page of the test site.
 
 What each file covers:
@@ -457,9 +457,9 @@ What each file covers:
 | `chrome-build` | the Chrome build on its own |
 | `chromium-relay` | Chrome's and Edge's copy linked through the real connector to a stand-in app: the link, the state mirror (`snapshot`, `delta`, the windows) |
 | `chromium-hosted` | Chrome and Edge hosted like Safari: a window made for an item, the item shown, its picture, full screen, closed |
+| `ask-page` | Ask on a page: a local picture made into a reference without an upload, excerpts, only the reviewed control changed |
+| `webkit-chat` | Ask reading a page in WebKit without its editors or what's typed in its forms (a Mac only) |
 | `site` | the test site itself |
-
-Tests marked `todo` found a product bug: they stay in, failing, until it's fixed. `DECISIONS.md` lists them.
 
 What the suite can't see (covered by `npm run test:app` and `npm run test:webkit`):
 
@@ -470,24 +470,18 @@ What the suite can't see (covered by `npm run test:app` and `npm run test:webkit
 ## Smart Intelligence on Mac (manual checks, pending)
 
 Use a disposable space, a scratch document and non-sensitive sample text. The automated checks use
-off-screen windows, synthetic data and WebKit. They cannot verify Safari’s extension permissions,
-what a particular editor exposes through Accessibility or the quality of a week of real recaps.
+off-screen windows, synthetic data and WebKit. They cannot verify Safari’s extension permissions
+or the quality of a week of real recaps.
 
-1. Open a normal article in Safari inside Margin. Right-click the active tab, choose **Ask Smart
-   Intelligence**, and attach a selected sentence. Confirm the preview matches the selection.
-   Start **Compare page** in a new chat, then navigate away. The old conversation should close.
-   In a web editor, check **Compare editor** separately. A form field should give no excerpt.
-2. In a scratch note and then a third-party editor, focus the text area. Compare “Delivery Tuesday”
-   with “Delivery Friday” using **Compare editor** and **Auto-draft changes on this Mac**. Return
-   to chat. Check the two passages and the proposed change. Unsupported editors should offer no
-   comparison. Confirm that switching documents does not produce a misleading summary.
-3. Save one reviewed sentence with **Add to Brief**. In **Settings › Smart Intelligence › Open
-   Brief**, enable app activity and memory. Show an app and visit a web page, then refresh the Brief.
-   Ask a question using **Attach this space’s Brief**. Check that the preview contains only this
-   space’s recent activity. Confirm another space remains empty. Quit and reopen Margin and verify
-   the saved sentence and enrolled app records. Switch back to **Keep only until quit**, quit and
+1. Open a normal article in Safari inside Margin. Right-click the active tab, choose **Ask**, and
+   ask about a selected sentence. Confirm the excerpt matches the selection. A web editor and a
+   form field should give no excerpt.
+2. In **Settings › AI**, Daily summary, press **Open Brief…**, then **Include app activity** and
+   **Remember for 7 days**. Show an app and visit a web page, then press **Refresh Brief**. Check
+   that it contains only this space’s recent activity. Confirm another space remains empty. Quit
+   and reopen Margin and verify the app records. Switch back to **Keep only until quit**, quit and
    reopen, and check that the records are gone.
-4. If testing morning updates, leave the space open past 5 AM and compare the recap with the source
+3. If testing morning updates, leave the space open past 5 AM and compare the recap with the source
    titles. Check the next update after three hours. Check Calendar separately if access is granted.
    Turn off the test settings and remove only the scratch material created for these checks.
 
@@ -537,7 +531,7 @@ Its parts still expect the full-screen tiles that went on 2026-12-23 (`decisions
 - [ ] Switch between a website, a native app, Settings and New Tab. The bar should keep its height with the current address, no leftover site color or website controls on other views, and no overlap during loading or restore. Turn the preference off from Settings and check that the page reclaims the space immediately.
 - [ ] Leave Settings selected in a second Space. Switch there from a website and from an app by click and swipe. The form and `margin://settings` should appear together, with no launcher or loader in between. Click a category immediately, reverse quickly, and repeat with different themes and Reduce Motion. Check the outgoing app never gets the click and the returning page has no leftover Settings controls.
 - [ ] Swipe from a site to Settings in a Space with a different built-in theme. The destination form should already be visible as the sidebar settles. Check that the theme picker names the destination. Open Tabs immediately, scroll and type in the never-sleep list. The category, scroll, focus and draft should survive the end of the slide. Undo the test edit. Reverse before landing and check the website takes input again.
-- [ ] Leave Settings selected in both Spaces, with different themes and opposite sidebar sides. Choose Browsing and swipe back and forth. Check the form and address stay visible through the slide, the same category takes input when the new theme appears, and a quick reversal never shows a blank background or changes a setting.
+- [ ] Leave Settings selected in both Spaces, with different themes and opposite sidebar sides. Choose Browsers and swipe back and forth. Check the form and address stay visible through the slide, the same category takes input when the new theme appears, and a quick reversal never shows a blank background or changes a setting.
 - [ ] Click a local address or press ⌘L. Check the whole address is selected. Copy it and open it from the command bar. Try `margin://settings`, `margin://newtab`, `margin://newspace` and `app://notes`. With two apps of the same name, check that each full address opens its own app and the short address waits for a choice.
 - [ ] Open a site with a solid header. Change its light/dark setting, follow a same-site link, return, and switch to another site and back. Watch for a delayed color change or a flash of another site's color. A site without a usable color should use the current appearance. Repeat in Developer Mode and check the Space background stays in place.
 - [ ] Turn the global setting off. Use Site controls to enable Developer Mode for one host. Check its full URL, Inspector and Console, switch to a subdomain and back, then turn it off. A fresh localhost should stay in the sidebar. With Safari developer features off, expect guidance and no preference changes.
@@ -551,30 +545,30 @@ Its parts still expect the full-screen tiles that went on 2026-12-23 (`decisions
 
 Manual verification checklist in real Safari + Margin.app (automated unit, Rust, security, theme, and headless E2E suites verify model/state/view-model/UI/layout logic; real macOS window hosting, the mini player in real Safari pages, and Safari Web Extension behavior require manual verification):
 
-- [ ] **M2.1 QoL & Shortcuts:** Press `⇧⌘C` on any web page → URL copied to clipboard and a `"Copied URL"` toast pill fades in/out. Press `⌘L` → palette opens pre-filled and selected with the current URL. Press `⌘D` → toggles pin. Press `⇧⌘T` → reopens last archived tab. Press `⌃1`–`⌃9` → jumps to Spaces 1–9; `⌘1`–`⌘9` → jumps to Favorites then Pins then Today tabs. Right-click a tab → Mute/Unmute, Duplicate, and Unload (Sleep) work cleanly.
-- [ ] **M2.2 Sticky Pins, Inline Rename & Nested Folders:** Open a pinned tab and click a link to a subpage → tab stays bound to the pin row (does not jump to Today), shows a drifted reset button (`pin.reset`), and clicking reset navigates back to the pinned root URL. Closing a sticky pinned tab unloads it without archiving it. Double-click or choose Rename on a tab/pin → custom title persists across reloads. Create subfolders up to 4 levels deep (`depth` 0–3); verify depth 5 is refused and drag-and-drop rejects cycles.
-- [ ] **M2.3 Favorites Grid:** Add up to 12 web tabs and macOS apps to Favorites via context menu or dragging into the Favorites grid. Switch Spaces → global Favorites remain fixed above Space swipes. Switch Settings → Tabs → Favorites scope to `Per-profile` and confirm per-profile filtering. `⌘1`–`⌘9` jumps to Favorites first.
+- [ ] **M2.1 QoL & Shortcuts:** Press `⇧⌘C` on any web page → URL copied to clipboard and a `"Copied Current URL"` toast pill fades in/out. Press `⌘L` → palette opens pre-filled and selected with the current URL. Press `⌘D` → toggles pin. Press `⇧⌘T` → reopens last archived tab. Press `⌃1`–`⌃9` → jumps to Spaces 1–9; `⌘1`–`⌘9` → jumps to Favorites then Pins then Today tabs. Right-click a tab → Mute/Unmute, Duplicate, and Unload (Sleep) work cleanly.
+- [ ] **M2.2 Sticky Pins, Inline Rename & Nested Folders:** Open a pinned tab and click a link to a subpage → tab stays bound to the pin row (does not jump to Today), shows a drifted reset button (`pin.reset`), and clicking reset navigates back to the pinned root URL. Closing a sticky pinned tab unloads it without archiving it. Double-click or choose Rename on a tab/pin → custom title persists across reloads. Create subfolders up to 16 levels deep; verify a 17th is refused and drag-and-drop rejects cycles.
+- [ ] **M2.3 Favorites Grid:** Add up to 12 web tabs and macOS apps to Favorites via context menu or dragging into the Favorites grid. Switch Spaces → global Favorites remain fixed above Space swipes. Turn off Settings → Tabs → Same favorites in every space and confirm per-profile filtering. `⌘1`–`⌘9` jumps to Favorites first.
 - [ ] **M2.4 Background Mini Player (Safari tabs in Margin.app):** In a Margin window, play audio/video in a web item (YouTube, YouTube Music, Spotify Web, SoundCloud), then show another item (a web item or a Mac app) → the mini player appears in the sidebar with the title, artist and artwork (the page's Media Session artwork; the site icon or a letter while it loads, or when Safari won't let the copy read it); returning to the playing item hides it. Play/Pause, Mute and the title (shows the item) work on every site; Next and Previous where the site has its own Next/Previous buttons (Previous otherwise restarts the track). Pause from the mini player → it stays (paused) for 30 s, then goes. Close the playing item, or navigate it to another site → the mini player goes at once. Quit and reopen Safari (tab ids change) and update Margin with media playing → the mini player comes back once the page plays (or at once after an update, as the content script is put in again). Media inside a frame (an embedded player) or an `Audio()` never put in the page: shown from Safari's `audible` (the tab's title), Play/Pause may do nothing there. Check that the Safari copy has the "Allow on every website" permission for artwork from other sites. Hosted Mac apps (Spotify, Music) in the mini player: later (MediaRemote is closed to third parties since macOS 15.4), not part of this check.
 - [ ] **M2.5 The preview card and Quick Tab (Margin.app, real Safari; DECISIONS.md "The preview card and Quick Tab in
-  Margin.app").** Auto-preview is on by default on this branch. Watch Margin's log alongside:
+  Margin.app").** Auto-preview is on by default (Settings → Tabs). Watch Margin's log alongside:
   `/usr/bin/log show --predicate 'process == "Margin"' --last 5m --style compact | grep -E "Preview|Quick Tab|layout:|card"`.
-  - [ ] **Shift+click a link** in a web item → the page area dims (the item still visible through it), the card scales in (≈150 ms) with its bar; the first time, its page area shows a spinner until Safari's card window is in place, then the page shows through, exactly inside the card frame (no gap, no Safari toolbar showing). Log: `Peek asked by a page: shown`, `Safari window N made for hosting (its card)`, `layout: 2 item(s) shown`. Nothing of the page card's own loader ever covers the item under the card.
+  - [ ] **Shift+click a link** in a web item → the page area dims (the item still visible through it), the card grows out of the link with its bar; the first time, its page area shows a spinner until Safari's card window is in place, then the page shows through, exactly inside the card frame (no gap, no Safari toolbar showing). Log: `Preview asked by a page: shown`, `Safari window N made for hosting (its card)`, `layout: 2 item(s) shown`. Nothing of the page card's own loader ever covers the item under the card.
   - [ ] Shift+click the same kind of link again after closing → the card comes back fast (no new window: no `made for hosting (its card)` line), the item under it never flickers or reloads.
   - [ ] **Auto-preview:** in a pinned tab or a favorite, click a link to another site → card; a link to the same site → navigates as usual; a Google/Apple/Microsoft sign-in link → navigates as usual (never a card). A link the page handles itself (Gmail's message list, a menu, a range selection with Shift) works as before. In a Safari window of your own (not Margin's) nothing is intercepted.
-  - [ ] **Not drawn by Margin:** quit Margin.app and Shift+click in Safari → nothing intercepted (Safari's own Shift+click: Reading List). Back in Margin, a link in a window Margin doesn't host (a Safari window of your own) → Safari's own behaviour, at most a ½ s pause the first time (the app refuses: log `Peek asked by a page: refused (not a window Margin hosts)`), then the link opens once (a `target=_blank` one in a new tab).
-  - [ ] **Bar:** Back, Forward (the card's own history), Copy URL (toast; paste it), the host text follows navigation inside the card, Open in Space (Expand: the page becomes the space's tab in the sidebar, shown as the main page, logged in still, same scroll; the card goes; log `Peek: expanded into item`), ✕ closes (reverse animation, then gone; log `Peek: the card closed (its close)`).
+  - [ ] **Not drawn by Margin:** quit Margin.app and Shift+click in Safari → nothing intercepted (Safari's own Shift+click: Reading List). Back in Margin, a link in a window Margin doesn't host (a Safari window of your own) → Safari's own behaviour, at most a ½ s pause the first time (the app refuses: log `Preview asked by a page: refused (not a window Margin hosts)`), then the link opens once (a `target=_blank` one in a new tab).
+  - [ ] **Bar:** Back, Forward (the card's own history), Copy URL (toast; paste it), the host text follows navigation inside the card, Open in Space (Expand: the page becomes the space's tab in the sidebar, shown as the main page, logged in still, same scroll; the card goes; log `Preview: expanded into item`), ✕ closes (reverse animation, then gone; log `Preview: the card closed (its close)`).
   - [ ] **Close every way:** Esc in the card's page (not while typing in a field there; a page that uses Esc itself, e.g. a lightbox, keeps it), ⌘W while the card has the keys (closes the card, never the item under it: check the sidebar still has it), a click on the dimmed area around the card. After each, typing goes to the item under it again.
   - [ ] **⌘↩** in the card's page (not in a field) expands it.
   - [ ] **Keys/focus:** with the card open, type in the card's page (keys reach it); open the palette (⌘T) and Esc it → the keys come back to the card, not the item under it.
   - [ ] **Attached to its opener:** with a card open, pick another item in the sidebar → the card goes (no animation glitch), the other item shows alone; pick the first item again → the card is back with its page as it was. Pick an item in another space and come back → same.
   - [ ] **A new tab inside the card** (a `target=_blank` link in the card's page) → the card shows that page (no extra Safari tab shows up anywhere).
   - [ ] **Quick Tab (⌥⌘N):** the card's field appears over the item, focused; type an address → Return → the card loads it; type words → a search with Safari's engine; Esc or a click outside closes the field. With nothing hosted (the launcher), ⌥⌘N then an address → it opens as the space's new tab (decided: there's no page under a card there).
-  - [ ] **Look:** all five themes (Settings → Appearance), light and dark: the bar drawn in the theme, the dim over the page area only (not over the sidebar), the card's corners; Reduce Motion (System Settings → Accessibility → Display) → a fade only.
+  - [ ] **Look:** the built-in themes, light and dark: the bar drawn in the theme, the dim over the page area only (not over the sidebar), the card's corners; Reduce Motion (System Settings → Accessibility → Display) → a fade only.
   - [ ] **Its window:** never Safari's empty new-tab page in the card, and no toolbar of Safari's over its page. Leave the card closed 15 minutes → its Safari window is closed (log `the card window unused for 15 minutes: closed`); quitting the item's Safari window (closing its last tab from Safari) closes the card window too.
   - [ ] **Resize:** with the card open, drag the sidebar's edge or change theme → the card's window follows its new place (or is placed once the drag ends).
   - [ ] **Over a split (M2.7):** in a split of a web page and an app, Shift+click a link in the web pane → the card over both panes, both still visible (dimmed) at their places; ⌘W → only the card closes, the split stays with the pane that had the keys focused; open it again and drag the sidebar's edge → the panes and the card all land at their new places; click the dim → the card goes, the split stays. Log: `layout: 3 item(s) shown`, then `layout: 2 item(s) shown`.
   - [ ] **Card over a split, the card window's first open:** quit Safari's card window first (or start fresh); a stacked split [web page (main), Notes below], main focused; Shift+click a link in main → the card's page shows the linked page only (never main's page in its top half), no dark stripe across it where the panes meet. Then add a third pane (Add to Split View): its window in front, the keys in it.
-- [ ] **M2.6 Link Rules:** Right-click a tab → `Always Open <host> in This Space` adds a link rule. Open a link matching that host from another Space → tab auto-routes and switches to the target Space. Edit/disable/remove rules in library/settings.
+- [ ] **M2.6 Link Rules:** Right-click a tab → `Always Open <host> in This Space` adds a link rule. Open a link matching that host from another Space → tab auto-routes and switches to the target Space. Edit/disable/remove rules in Settings → Browsers → Link Rules….
 - [ ] **Live page resize in a hosted Safari window.** Use a Google results tab and a page with wrapping text.
   Drag the sidebar slowly and quickly on both sides, reverse direction, then release. The page should change size
   during the drag, keep its text scale and end aligned with the frame. Try a link at each edge. Switch between two
@@ -594,10 +588,9 @@ Manual verification checklist in real Safari + Margin.app (automated unit, Rust,
   3. **Keys and focus.** Click in A: the ring moves to A, the sidebar's capsule lights A, typing goes to A. Click in the
      app: the same for it. ⌘L, ⌘T, the palette closed with Escape: the keys go back to the pane that had them, never
      another.
-  4. **Divider.** Drag the divider between A and B: a preview with "Release to resize", the windows still under it; let
-     go: both placed once at the new sizes (`hosted: page area changed`). Escape while dragging: all as it was. A divider
-     stops where a pane would go below its window's minimum (Weather, Maps have one). Double-click: equal sizes. Quit and
-     relaunch: the ratios kept.
+  4. **Divider.** Drag the divider between A and B: both windows follow it live. Escape while dragging: all as it was. A
+     divider stops at Margin's least pane size; a window whose own minimum is larger (Weather, Maps have one) is cut there.
+     Double-click: equal sizes. Quit and relaunch: the ratios kept.
   5. **Sidebar drag.** Drag the sidebar's edge: every pane follows, the sidebar stops where the panes wouldn't fit.
   6. **Stacked.** Right-click a pane's row in the capsule → **Stacked**: the panes one above the other; **Side by Side**
      back. **Swap Panes**: the two change places (each window keeps its tab: no page reloads). With three panes or more that's
@@ -616,15 +609,15 @@ Manual verification checklist in real Safari + Margin.app (automated unit, Rust,
   10. **⌃⇧=.** With a tab in front and another used before: ⌃⇧= splits them (the one used last added). In a space with
      only one item: the palette opens, its field saying "Open in Split View…"; a site, a search or a tab taken there comes in
      beside the one in front, never alone first. An app the space doesn't have opens, then is put beside it.
-  11. **No room.** In a small window (or with 3 panes), add a pane that can't fit: a toast "Not enough room for another
+  11. **No room.** In a small window (or with many panes), add a pane that can't fit: a toast "Not enough room for another
      pane", nothing changes.
-  12. **All 5 themes**, light and dark: the gap, the grip (hover, drag), the focused ring, the capsule row.
+  12. **The built-in themes**, light and dark: the gap, the grip (hover, drag), the focused ring, the capsule row.
   13. **Real use (fix/split-real-use, 2026-11-21).** Display 1512×982, page area 1264×933 (sidebar 240).
      a. **Split from a Safari page, its first pane window.** A shown alone; right-click B → **Add to Split View**. Seen:
         no slide to another Desktop; A stays as it is until B's window is in, then both stand side by side together. Log:
         `hosted: Safari window <id> made for hosting (its pane1)`, then `host: 2 laid out: … ms`.
-     b. **A third Safari pane.** With A and B side by side, right-click C → Add to Split View: the toast "Not enough room
-        for another pane", nothing opened (no `made for hosting (its pane2)`, no `#pane2` line at all).
+     b. **A third Safari pane.** With A and B side by side, right-click C → Add to Split View: C stands beside them in a
+        window of its own (`made for hosting (its pane2)`), each pane 220 pt wide or more.
      c. **Stacked that can't fit.** In a small page area (a wide sidebar) with two panes whose minimums don't fit stacked,
         **Stacked** from the pane menu: the toast "Not enough room to stack these panes", nothing changes.
      d. **A pane that fails** (hard to cause by hand; if it happens): `hosted: split …: <item>: out of the split (…)`, a
@@ -673,6 +666,8 @@ Manual verification checklist in real Safari + Margin.app (automated unit, Rust,
 
 ## Prepared layouts across full-screen Spaces (2026-11-10)
 
+> Superseded (2026-11-16): the layouts drawn over the browsers' own full-screen windows went with the overlay over Safari. Kept as history; don't run these checks.
+
 Known open issue: the user confirmed detached/scaled Mission Control thumbnails while the live layout is correct after exiting. The stationary-policy experiment did not fix it and was reverted. `tools/window-group-lab/README.md` records the bounded native-grouping investigation; automated policy/group checks do not prove a correct preview.
 
 - [ ] **Mission Control thumbnails:** with the browser in full screen, swipe up with three fingers or press Control-Up. Margin's layout may disappear on entry and come back during exit (accepted 2026-11-10: see "Installed candidate `595c83cc`" below); it must never show as a separately scaled sidebar, a detached palette, a duplicate tile or a full-size overlay covering Mission Control, and it's back, aligned, before Safari finishes returning. Repeat from the Desktop while the browser Spaces are in the background. Exit with Escape, select a Space, and try a partial swipe/reversal: the layout is immediately usable, clicks reach the correct page, and keyboard focus stays correct. Repeat on another display, if available. This compositor check is manual; off-screen tests cannot establish it.
@@ -686,7 +681,9 @@ Known open issue: the user confirmed detached/scaled Mission Control thumbnails 
 
 ## Chrome and Edge on the Mac (2026-11-09)
 
-Margin.app now links Chrome's and Edge's copies the way it links Safari's (docs/PROTOCOL.md "Transport (Chrome and Edge, on the Mac)"). Margin.app's log: `/usr/bin/log stream --predicate 'subsystem == "com.unibox.margin"'` (zsh's `log` is a builtin).
+> Superseded (2026-11-16): the checks under "Check" are of a sidebar over Chrome's own window, which went with the overlay over Safari; "Chrome and Edge hosted on the Mac" above has today's. The set-up still holds.
+
+Margin.app links Chrome's and Edge's copies the way it links Safari's (docs/PROTOCOL.md "Transport (Chrome and Edge, on the Mac)"). Margin.app's log: `/usr/bin/log stream --predicate 'subsystem == "com.unibox.margin"'` (zsh's `log` is a builtin).
 
 **Set up once:**
 - `npm run safari` (it builds the connector, Rust, into Margin.app). Margin.app has it write the host files at launch (`margin-connector --install`): `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.unibox.margin.json` and Edge's (`Microsoft Edge/NativeMessagingHosts/`), naming `…/Margin.app/Contents/Helpers/margin-connector`. Chrome or Edge open while you install an older build's update: quit and reopen them once, so they start the new connector.
@@ -719,6 +716,8 @@ restarted.
 
 ## Classic scroll bars (issue #17, 2026-11-10)
 
+> Superseded (2026-11-16): Margin draws nothing in or over a page any more. Kept as history; don't run these checks.
+
 In real Safari, with System Settings → Appearance → Show scroll bars: **Always** (set it back afterwards):
 
 - [ ] On a site with a fixed top bar, a cookie banner or a chat bubble (any big news or shop site): the bar ends at the
@@ -728,6 +727,8 @@ In real Safari, with System Settings → Appearance → Show scroll bars: **Alwa
 - [ ] With the setting back on "Automatically" (overlay scroll bars): everything looks as before.
 
 ## Safari behaviors to confirm first
+
+> Superseded (Margin 2, Phase 3, 2026-11-05): checks from when Margin's UI was drawn in pages, with their results of 2026-10-24. Kept as history; don't run these checks.
 
 None of these can be tested in the cloud. The code feature-detects each one and degrades as described, and DECISIONS.md records each fallback. Do these right after setup, and write the results into DECISIONS.md.
 
@@ -764,6 +765,8 @@ Also observed: with "Keep open" on, on github.com the sidebar appears only once 
 
 ## One-time setup
 
+> Superseded: `npm run safari` builds, signs and installs Margin with its extension (docs/DEVELOPMENT.md). A temporary extension can't link to Margin.app, so nothing of Margin shows with it. Kept as history.
+
 **Recommended: temporary extension** (no Xcode, no "Allow unsigned extensions").
 
 1. Safari → Settings → Advanced → enable **Show features for web developers** (older Safari: "Show Develop menu in menu bar").
@@ -781,10 +784,14 @@ Also observed: with "Keep open" on, on github.com the sidebar appears only once 
 
 ## M1 smoke check
 
+> Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages. Kept as history; don't run these checks.
+
 - [ ] Open any website (e.g. https://example.com). In Web Inspector → Elements, there's a `<margin-sidebar-host>` element at the end of `<html>` with a `#shadow-root (closed)`.
 - [ ] Press ⌘T. The page is Margin's new tab (title "New Tab"), not Safari's Start Page.
 
 ## M2 sidebar overlay
+
+> Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages. Kept as history; only the second item, how the sidebar hides, is still checked, in Margin's window.
 
 - [ ] On a normal site, the sidebar is hidden. Move the cursor to the very left edge: it slides in over the page (the page does not shift).
 - [ ] Move the cursor onto the page: it hides after about 150ms, with no further move too. Just beside the sidebar (16 px), or as far over the window's top edge, it waits about 0.6 s; back on it before that keeps it open.
@@ -800,6 +807,8 @@ Also observed: with "Keep open" on, on github.com the sidebar appears only once 
 
 ## M3 new-tab page
 
+> Superseded (2026-11-27): the new-tab page draws nothing of Margin's. Kept as history; don't run these checks.
+
 - [ ] ⌘T shows the sidebar on the left (always open) and a centered search field. Safari puts focus in the address bar first: **this is expected**. Click the field to type.
 - [ ] Typing `example.com` + Return opens https://example.com in the same tab.
 - [ ] Typing `hello world` + Return searches with Safari's search engine. Before you've searched from Safari's address bar since installing Margin, that's Google (Safari's default); Settings says so.
@@ -810,16 +819,20 @@ Also observed: with "Keep open" on, on github.com the sidebar appears only once 
 
 ## M4 spaces and pins
 
+> Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages. Kept as history; only Space Color's picture chooser is still checked.
+
 - [ ] "+" in the chip row creates a space and opens its editor with the name selected. Type a name, press the icon and pick one (typing in its search works too, and Ctrl+⌘+Space), pick a color, Save. The chip updates.
 - [ ] Right-click a chip: the editor opens. Rename and recolor work. (If Safari shows its own context menu instead, double-click the chip.)
 - [ ] Delete: Margin asks, saying how many tabs and pins move and to which space. Cancel keeps the space; Delete Space deletes it, and its tabs and pins now show under the first space.
-- [ ] **Edit Theme Color's picture chooser** (Margin.app, a page or an app shown): Add Picture… › Cancel, then Escape: the color panel closes, the page doesn't get the key. Add one, then ⌘Z: the picture goes.
+- [ ] **Space Color's picture chooser** (Margin.app, a page or an app shown): Add Picture… › Cancel, then Escape: the color panel closes, the page doesn't get the key. Add one, then ⌘Z: the picture goes.
 - [ ] With only one space, Delete is disabled.
 - [ ] Drag a tab row onto another space's chip: it disappears from the list and appears when that space is selected.
 - [ ] Two windows can show different spaces at the same time.
 - [ ] Typing in the space editor on github.com doesn't trigger GitHub's keyboard shortcuts.
 
 ## M5 command palette
+
+> Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages. Kept as history; don't run these checks.
 
 - [ ] Option+K on a website opens the palette, centered, with the cursor in the field. Esc closes it and focus returns to the page.
 - [ ] Typing part of a tab title (letters can be scattered, e.g. `gthb` for GitHub) lists it. Tabs from the current space rank above other spaces, and other-space tabs show the space name.
@@ -831,6 +844,8 @@ Also observed: with "Keep open" on, on github.com the sidebar appears only once 
 - [ ] New tab → Settings → Command palette shortcut: click, press e.g. ⌃⇧P. It updates there and on already-open websites.
 
 ## M6 auto-archive
+
+> Superseded (2026-11-27): the new-tab page these go through draws nothing of Margin's; the setting is Settings › Tabs, Close unused tabs. Kept as history; don't run these checks.
 
 - [ ] New tab → Settings → "Archive tabs not used for" shows 12.
 - [ ] Fast check: set the value to `0.001` (about 4 seconds), open two sites, switch to one, wait 5 seconds, then in the background console run `margin.archiveNow()`. The other tab closes and appears under "Recently archived" on the new tab. Set the value back to 12 afterward.
@@ -857,6 +872,8 @@ Also observed: with "Keep open" on, on github.com the sidebar appears only once 
 
 ## Highlighted tab
 
+> Superseded (2026-11-16): Safari's own tab bar isn't there in Margin's window. Kept as history; don't run this check.
+
 - [ ] Open five or six pages in a row (e.g. several searches from the new tab), then switch between them from the sidebar and with Safari's own tab bar or ⌃Tab. Every time, exactly one row is highlighted: the page you're on.
 
 ## Tab and space shortcuts
@@ -865,16 +882,19 @@ Also observed: with "Keep open" on, on github.com the sidebar appears only once 
 - [ ] Favorites and pins that aren't open: one press opens the one it lands on, at once. Hold the key over several of them: the highlight goes past each, and only the one it stops on opens, a moment after you let go. A click, ⌘W or another space in between: nothing opens that you only went past.
 - [ ] A sidebar with more rows than fit (favorites in a grid that scrolls, a long list): the row landed on comes into sight; one in sight already doesn't move the list.
 - [ ] ⌘⌥→ / ⌘⌥← switch to the next/previous space. In auto-hide mode the sidebar peeks open for about a second showing the new space. With "Keep open" it just switches.
-- [ ] Both work on Margin's new-tab page (click the page first; Safari focuses the address bar on a new tab).
-- [ ] Note any of the four combos that Safari or macOS swallows (nothing happens). Record them in DECISIONS.md.
+- [ ] Note any of the four combos that Safari or macOS swallows (nothing happens). Record them in `decisions/`.
 
 ## Site icons
+
+> Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages. Kept as history; don't run these checks.
 
 - [ ] Visit a few sites (github.com, google.com, youtube.com). Within a second or two of each page loading, its sidebar row shows the real site icon instead of a letter. Icons also show in the palette, on pinned tiles on the new tab, and for closed pins and archived tabs.
 - [ ] Check what was stored: background console → `browser.storage.local.get('favicons').then(s => Object.entries(s.favicons).map(([o, f]) => [o, f.data.length]))`. Entries are `data:image/png…` of roughly 1–3k characters (larger means Safari couldn't shrink them; note it).
 - [ ] A site whose icon can't be fetched still shows a colored letter, with no errors in the page.
 
 ## ⌘T / ⌘N
+
+> Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages. Kept as history; don't run these checks.
 
 - [ ] On a website, ⌘T: the new tab disappears (it may flash briefly), you're back on the page, and the command palette is open. Note whether you can type straight away or the cursor is in Safari's address bar. Typing a URL or search + Enter opens it in a new tab.
 - [ ] ⌘N: a new window opens showing Margin's new-tab page with the palette open, and the sidebar shows the same space as the window you came from.
@@ -883,6 +903,8 @@ Also observed: with "Keep open" on, on github.com the sidebar appears only once 
 
 ## Which ⌘⌥-arrow keys reach Margin
 
+> Superseded (Margin 2, Phase 3, 2026-11-05): Margin.app takes the keys, not the page. Kept as history; don't run this check.
+
 - [ ] On a normal website, open Web Inspector → Console and paste:
   `addEventListener('keydown', e => e.key.startsWith('Arrow') && console.log('[key]', e.key, 'cmd', e.metaKey, 'opt', e.altKey), true)`
   Then click the page and press ⌘⌥↑, ⌘⌥↓, ⌘⌥←, ⌘⌥→. Every combo that prints a `[key]` line reaches Margin; one that prints nothing is taken by Safari or another app first. Also look in Safari's **Window** menu for shortcuts shown next to "Show Previous/Next Tab", and check apps like Rectangle, Magnet, Raycast or BetterTouchTool for ⌘⌥ arrow bindings.
@@ -890,14 +912,15 @@ Also observed: with "Keep open" on, on github.com the sidebar appears only once 
 ## Resizing the sidebar
 
 - [ ] Hover the sidebar's right edge: the cursor becomes ↔ and a light rounded line appears just inside the sidebar
-  edge, running the height of the page, almost touching it. Drag: the sidebar resizes live between 160 and 500 wide, and
+  edge, running the height of the page, almost touching it. Drag: the sidebar resizes live between 160 and 500 wide (a few themes stop sooner), and
   stops at both ends.
 - [ ] With "Keep open" on, the page and the frame move with the edge while dragging. Release: other tabs use the new width, and newly opened pages appear at the new width from their first frame (no jump from the old width).
 - [ ] In hover mode the sidebar stays open while you drag, and the page doesn't move.
 - [ ] Double-click the edge: back to the default width.
-- [ ] At the narrowest width the footer shows "+ New tab" and just the ⇤/⇥ icon, all on one line.
 
 ## Keyboard shortcuts (settings) and ⌘N
+
+> Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages. Kept as history; don't run these checks.
 
 - [ ] New tab → Settings → Keyboard shortcuts shows: palette ⌥K, next tab ⌥⌘↓, previous tab ⌥⌘↑, next space ⌃⌘→, previous space ⌃⌘←.
 - [ ] On a website: ⌥⌘↓/↑ move through the sidebar's tabs; ⌃⌘→/← switch spaces (the sidebar peeks open).
@@ -907,9 +930,13 @@ Also observed: with "Keep open" on, on github.com the sidebar appears only once 
 
 ## Command bar look
 
+> Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages. Kept as history; don't run this check.
+
 - [ ] ⌥K or ⌘T: a dark, slightly see-through panel about half the window wide, a third of the way down, with "Search or Enter URL…". Rows show favicon, title, the space name and an arrow button. The selected row is filled with the current space's color.
 
 ## Navigation shortcuts (⌃⌘ + arrows everywhere; ⌥⌘↓/↑ on pages)
+
+> Superseded (2026-11-08): Safari's extension has no keys of its own, and Margin's are ⌥⌘ + arrows ("Tab and space shortcuts" above). Kept as history; don't run these checks.
 
 - [ ] Settings shows ⌥⌘↓ / ⌥⌘↑ for next/previous tab (also after upgrading from a version that showed ⌃⌘; shortcuts you changed yourself stay).
 - [ ] ⌃⌘↓ / ⌃⌘↑ switch to the next/previous tab in the sidebar's order, also when pressed quickly several times in a row, and right after a page starts loading.
@@ -921,12 +948,10 @@ Also observed: with "Keep open" on, on github.com the sidebar appears only once 
 ## Trackpad gestures (Safari)
 
 - [ ] On a normal page, two-finger swipe left/right does **not** go back/forward. Vertical scrolling is unaffected, and so are things that scroll sideways (a carousel, a wide table, a horizontally scrolling page): they scroll.
-- [ ] Pinching in (two fingers together) at normal zoom does **not** open the all-tabs overview, on web pages and the new-tab page.
+- [ ] Pinching in (two fingers together) at normal zoom does **not** open the all-tabs overview, on web pages.
 - [ ] If the overview still opens: on that page, open Web Inspector → Console, paste
   `['gesturestart','gesturechange','gestureend'].forEach(t => addEventListener(t, e => console.log(t, e.scale.toFixed(2), 'blocked:', e.defaultPrevented, 'zoom:', visualViewport.scale)))`
   then pinch in once and send the lines. "blocked: true" on all of them while the overview still opens means Safari doesn't let pages stop it.
-- [ ] Same on the new-tab page.
-- [ ] New tab → Settings → "Block Safari's swipe back/forward and pinch for all tabs" off: both gestures work again on pages you then use.
 - [ ] Known gaps: over an embedded frame (e.g. a YouTube video inside another page) the gestures still work; a swipe that starts mostly up/down and turns sideways can still go back.
 
 ## Vertical scrolling (Safari)
@@ -937,14 +962,15 @@ Also observed: with "Keep open" on, on github.com the sidebar appears only once 
 - [ ] A quick flick up at the top, or scrolling up from further down the page into the top, never reloads. A mouse wheel never reloads.
 - [ ] Scrolling over the sidebar never scrolls the page. With more tabs than fit, the tab list scrolls (and stops at its ends without moving the page).
 - [ ] With the palette open, scrolling moves only its results.
-- [ ] Settings: "Pull down at the top of a page to reload" off: pulling does nothing. "Block Safari's swipe… and page bounce" off: the bounce and Safari's own pull-to-refresh come back (Margin's is then off).
+- [ ] Settings › Tabs, Pull down to reload off: pulling does nothing.
 
 ## Pinch to zoom and swipe back/forward (Safari)
 
 - [ ] Swipe right with two fingers (back): a dark round badge with ← appears on the page's left edge, darkening as you swipe; let go past the point where it's fully dark and the page goes back. Swipe left: → on the right edge, forward. A short swipe, or one over a carousel/wide table that scrolls sideways, doesn't navigate.
-- [ ] Settings → "Swipe sideways with two fingers to go back or forward" off: no badge, no navigation.
 
 ## Optional feature flags (Safari → Settings → Feature Flags)
+
+> Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages. Kept as history; don't run these checks.
 
 - [ ] "CSS corner-shape property" on or off: corners look the same, rounded (Margin doesn't use it; Safari's experimental version draws squares).
 - [ ] "Threaded Time-based Animations" on: sidebar slide/badges stay smooth while a heavy page is loading.
@@ -1012,10 +1038,14 @@ Setup: load `dist/webkit/` (Develop → Add Temporary Extension…), allow Margi
 
 ## Option+S and the tab menu (Safari)
 
+> Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages. Kept as history; "The menu bar" below has today's ⌥S.
+
 - [ ] ⌥S shows and hides the sidebar on any page, including while a text field has focus. Settings → Keyboard shortcuts → "Show or hide the sidebar" can change it.
 - [ ] Right-click a tab in the sidebar → Pin Tab: it moves to the pinned section. Right-click → Move to another space, and Close Tab: both work. Same on the new-tab page's sidebar.
 
 ## Switching tabs and Margin updates
+
+> Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages. Kept as history; don't run these checks.
 
 - [ ] Clicking a tab in the sidebar (or the palette, a pin, ⌃⌘↓/↑) switches without a black frame, including to tabs you left minutes ago: the previous tab stays until the new one is drawn.
 - [ ] A tab Safari unloaded (after quitting and reopening Safari, or one unused for a long time): the sidebar and frame appear right away and the page fills in, with at most a brief empty moment while Safari fetches it.
@@ -1023,6 +1053,8 @@ Setup: load `dist/webkit/` (Develop → Add Temporary Extension…), allow Margi
 - [ ] Allowing or denying Margin on a site in Safari's settings doesn't reload any tab.
 
 ## After the restructuring (bundles, modules, background split; 2026-10-25)
+
+> Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages. Kept as history; don't run these checks.
 
 Files were added under `dist/webkit/`, so re-run `scripts/make-xcode.sh`, then Run in Xcode.
 
@@ -1038,6 +1070,8 @@ Files were added under `dist/webkit/`, so re-run `scripts/make-xcode.sh`, then R
 
 ## Themes: Arcadia in its own folder (2026-10-25)
 
+> Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages. Kept as history; don't run these checks.
+
 Files were added and moved under `dist/webkit/`: re-run `scripts/make-xcode.sh`, then Run in Xcode. Nothing should look or behave differently.
 
 - [ ] After installing, pages you open show the sidebar as before (it now comes from `themes/arcadia/`). Also right after relaunching Safari: the first restored tabs still get it (they ask the background for the theme if Safari hasn't loaded its registrations yet).
@@ -1047,6 +1081,8 @@ Files were added and moved under `dist/webkit/`: re-run `scripts/make-xcode.sh`,
 - [ ] Loader pill, pull-to-refresh and swipe badge look and behave as before.
 
 ## Sites that don't want a frame (2026-10-26)
+
+> Superseded (Margin 2, Phase 3, 2026-11-05): the fitted layout is gone. Kept as history; don't run these checks.
 
 With Keep open on:
 
@@ -1058,6 +1094,8 @@ With Keep open on:
 - [ ] Known (WebKit): after switching away from a fitted tab and back, its scrollbar may not draw until the next load; scrolling still works.
 
 ## Chrome: Margin full screen (2026-10-26)
+
+> Superseded (2026-11-16): Margin no longer draws over Chrome's own windows. Kept as history; don't run these checks.
 
 Reload Margin in chrome://extensions after pulling.
 
@@ -1071,6 +1109,8 @@ Reload Margin in chrome://extensions after pulling.
 - [ ] Settings → "In full screen, hide Chrome's toolbar" off: the green button gives Chrome's own full screen again.
 
 ## Chrome: Margin only in full screen (2026-10-26)
+
+> Superseded (2026-11-16): Margin no longer draws over Chrome's own windows. Kept as history; don't run these checks.
 
 Reload Margin in chrome://extensions after pulling.
 
@@ -1119,6 +1159,8 @@ Keep open on (Safari, and Chrome in Margin full screen), signed in:
 
 ## ⌘T and "+ New Tab" (2026-10-26)
 
+> Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages. Kept as history; don't run these checks.
+
 - [ ] ⌘T: the palette opens over the page you're on (no new tab left in the tab bar); the sidebar highlights "+ New Tab" fully and your tab softly (lighter than "+ New Tab"). Typing works at once (keyboard not stuck in the address bar).
 - [ ] Escape, or clicking outside the palette: your tab is fully highlighted again.
 - [ ] Typing a URL and Enter: it opens in a new tab; the highlight goes straight from "+ New Tab" to the new tab (never back to your tab in between).
@@ -1130,6 +1172,8 @@ Keep open on (Safari, and Chrome in Margin full screen), signed in:
 - [ ] How much of a flash do you still see on ⌘T (first one after launching vs later ones)?
 
 ## Command palette's size (2026-10-26)
+
+> Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages. Kept as history; don't run these checks.
 
 - [ ] In Safari full screen, ⌥K or ⌘T: the palette's size and place (765 wide, centered on the window, about a third of the way down, five rows).
 - [ ] With more than five results, the arrow keys scroll the list and the selected row is never cut off; no scrollbar shows.
@@ -1242,6 +1286,8 @@ Keep open on (Safari, and Chrome in Margin full screen), signed in:
 
 ## Switching, getting ready, one copy in charge (2026-10-28)
 
+> Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages. Kept as history; don't run these checks.
+
 Install the build once, then **quit and reopen Safari** (an earlier copy of Margin can keep running until Safari quits).
 
 - [ ] Quit and reopen Safari, allow unsigned extensions: while Margin starts, a page you're looking at shows "Getting your tabs ready…" over everything for a moment (or nothing, if it's quick), then the sidebar with your spaces. Clicking another tab right away switches to it once and stays there.
@@ -1261,10 +1307,12 @@ Install the build once, then **quit and reopen Safari** (an earlier copy of Marg
 - [ ] Swipe right: the previous space. A short, slow swipe slides back. A quick flick switches.
 - [ ] At the first or last space the list only stretches a little and comes back.
 - [ ] Scrolling the tab list up and down still works; a sideways swipe on the page itself still goes back/forward.
-- [ ] Same on Margin's new-tab page and with the sidebar on auto-hide: while it's out, swiping keeps it out on the page that comes forward (clicking a space's icon too).
+- [ ] Same with the sidebar on auto-hide: while it's out, swiping keeps it out on the page that comes forward (clicking a space's icon too).
 - [ ] Swipe, then right away swipe again or scroll the list: it responds at once (not after a pause).
 
 ## Like the browser's own UI (2026-10-27)
+
+> Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages. Kept as history; don't run these checks.
 
 - [ ] ⌘+ / ⌘− on a page: the page zooms, the sidebar and the frame stay the same size; the page still starts right after the sidebar; resizing the sidebar, its menus and swiping still line up.
 - [ ] Pinch over the page zooms it; pinch over the sidebar does nothing.
@@ -1274,11 +1322,13 @@ Install the build once, then **quit and reopen Safari** (an earlier copy of Marg
 
 ## Tabs keep their spaces (2026-10-27)
 
-- [ ] Put tabs in two or three spaces, rebuild Margin in Xcode: every tab is still in its space.
+- [ ] Put tabs in two or three spaces, run `npm run safari` again: every tab is still in its space.
 - [ ] Quit Safari with tabs in several spaces and reopen it (tabs restored): every tab is back in its space, and clicking a space brings its last-used tab.
 - [ ] If Safari opens with a new window: History › Reopen All Windows from Last Session: the reopened tabs go back to their spaces.
 
 ## ⌘T with no flicker (2026-10-27)
+
+> Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages. Kept as history; don't run these checks.
 
 - [ ] With Safari's "New Tab" moved to another shortcut (System Settings › Keyboard › App Shortcuts): ⌘T on a page opens Margin's palette at once, no tab appears, nothing flickers; Escape leaves you where you were; choosing a page opens one new tab.
 - [ ] ⌘T on Margin's new-tab page and in a fitted site: the same.
@@ -1287,11 +1337,11 @@ Install the build once, then **quit and reopen Safari** (an earlier copy of Marg
 
 ## Setting Margin up (2026-12-28)
 
-Settings › Browser is the one page for it; the set-up window of 2026-10-28 is gone (`decisions/2026-12-28-set-up-in-settings.md`).
+Set Up is a page in Margin's window (`decisions/2026-12-29-set-up.md`, `decisions/2026-12-31-the-first-start.md`); Settings › Browsers says what each browser needs. The set-up window of 2026-10-28 is gone.
 
-- [ ] A new person's first start (an empty library): the sidebar is docked with the card for their space in it, its name selected. Without Margin's permission from macOS, Settings › Browser is open beside it.
-- [ ] Its first row says whether Margin may show apps and pages; Open System Settings opens Privacy & Security (up to 27.2 at Accessibility). Once it's given and Margin is in front again, the row has its check mark.
-- [ ] Margin › Set Up Margin… opens the same page. Holding Option as Margin opens changes nothing.
+- [ ] A new person's first start (an empty library): Set Up is open, the sidebar hidden until something is brought over or Start Empty is pressed.
+- [ ] Without Margin's permission from macOS, the first row of Settings › Browsers is "Let Margin place windows"; Open System Settings opens Privacy & Security (up to 27.2 at Accessibility). Once it's given and Margin is in front again, the row is gone.
+- [ ] Margin › Set Up Margin… opens Set Up, or Settings › Browsers once every step is done. Holding Option as Margin opens changes nothing.
 - [ ] Safari's row says whether Margin works on every website, once Margin in Safari has said so. Its button opens Safari's Extensions settings, in front of Margin.
 
 ## After Margin ends by itself (2026-12-28)
@@ -1307,7 +1357,7 @@ Settings › Browser is the one page for it; the set-up window of 2026-10-28 is 
 
 - [ ] With a page shown and the pointer at the display's top edge: File, Edit, View, Tabs, Spaces, Window, Help. Each item does what its key does; Back, Forward, Reload and Copy Address are gray with an app or nothing shown. Spaces lists them by name, the one shown ticked.
 - [ ] Help's search field finds them. Services has the system's.
-- [ ] A key changed in Settings › Shortcuts is the menu's too. View › Toggle Sidebar shows ⌥S.
+- [ ] A key changed in Settings › Keyboard is the menu's too. View › Toggle Sidebar shows ⌥S.
 - [ ] Margin › About Margin opens over Margin's window.
 - [ ] Two windows (⌘N): the Window menu names each by its space and what it shows.
 - [ ] The Dock icon's menu, from another app: New Window and New Tab, with a window open and with none.
@@ -1319,7 +1369,7 @@ Settings › Browser is the one page for it; the set-up window of 2026-10-28 is 
   page shown before it.
 - [ ] The keyboard set to Polish Pro while Margin runs: ⌥S in a page and in the command bar types ś, and View › Toggle Sidebar shows no key there; with Margin
   in front and no field open it hides the sidebar. Back to US: ⌥S brings the sidebar over a page.
-- [ ] Settings › Shortcuts › Show or hide the sidebar, then Delete: Off, and ⌥S is the page's. ⌘[, ⌘] and ⌘R can't be recorded for anything.
+- [ ] Settings › Keyboard › Show or hide the sidebar, then Delete: Off, and ⌥S is the page's. ⌘[, ⌘] and ⌘R can't be recorded for anything.
 - [ ] Quit, and at once the Dock icon, or a link clicked in Mail: Margin starts again once it's gone, the link opened.
 - [ ] A French keyboard chosen in System Settings while Margin runs: ⌘Z over a page undoes, ⌘W (the W's key) closes the tab.
 
@@ -1440,18 +1490,20 @@ The honest numbers, until gate G16 measures them:
 
 Build with `npm run safari`. Use a copy of a theme to import, never one of Margin's folders as it is: `cp -R skills/margin-theme/template ~/Desktop/my-neo`, then in `~/Desktop/my-neo/theme.json` set `"id": "my-neo"` and `"name": "My Neo"`. Check it first: `MARGIN_THEMES=~/Desktop/my-neo npm run test:security`. Make a `.margintheme` too: `npm run theme:pack ~/Desktop/my-neo ~/Desktop/my-neo.margintheme`.
 
-1. **Import a folder over full screen.** Safari in full screen, Margin's new-tab page, Settings › Import Theme…. The file panel shows over full-screen Safari, not on another Space. Choose `my-neo`. The window draws My Neo at once, with a dark bar at the top: "Previewing “My Neo” 1.0.0 by Margin. Use this theme?". The pages move to My Neo's box.
+1. **Import a folder.** Themes (`margin://themes`) › Import Theme…. The file panel shows over Margin's window, not on another Desktop. Choose `my-neo`. The window draws My Neo at once, with a dark bar at the top: "Previewing “My Neo” 0.1.0 by Your Name. Use this theme?". The page moves to My Neo's box.
 2. **Cancel.** Press Cancel: the theme from before comes back. Import again and press Escape: the same. Import again, click a tab, open the command bar and press Escape: the preview stays. Leave it for 30 s: the last ten are counted down, it ends by itself and the theme store says so.
-3. **Use it.** Import again, press Use Theme. Settings lists “My Neo” 1.0.0 with Remove, and the Theme menu shows My Neo. Other profiles keep their theme; their Settings list My Neo too.
-4. **The `.margintheme` file.** Change the version in `theme.json` to 1.1.0, pack it again, import the file: the bar says "Replaces version 1.0.0". Use it.
-5. **A broken theme.** Add an `evil.js` file to the folder and import it: nothing previews, Settings says it can't use it and names `evil.js`. Finder's Compress on the folder, renamed `.margintheme`: imports like the folder.
-6. **The theme's own settings.** With My Neo in use, Settings shows "Settings of “My Neo”" with its sidebar width. Change it: the sidebar follows.
-7. **Remove while in use.** Remove “My Neo” and confirm. The window goes back to Arcadia at once. A second profile that used it goes back to Arcadia too.
+3. **Use it.** Import again, press Use Theme. Themes has My Neo, with Remove…, and says this space uses it. Other spaces keep their theme.
+4. **The `.margintheme` file.** Change the version in `theme.json` to 0.2.0, pack it again, import the file: the bar says "Replaces version 0.1.0". Use it.
+5. **A broken theme.** Add an `evil.js` file to the folder and import it: nothing previews, Themes says it can't use it and names `evil.js`. Finder's Compress on the folder, renamed `.margintheme`: imports like the folder.
+6. **The theme's own settings.** With My Neo in use, its Options in Themes have its sidebar width. Change it: the sidebar follows.
+7. **Remove while in use.** Remove My Neo and confirm. Every space that used it changes at once to the theme the question named.
 8. **Fallback.** Hard to make by hand: skip unless a theme goes blank. A theme Margin can't draw shows Arcadia with "Margin couldn’t draw the theme you chose…" and Settings and OK.
 9. **After an import, resize the window** (or dock the Web Inspector): the pages still follow the box. (In the off-screen app tests an overlay that had the keyboard got no resize events; on screen it should.)
 10. Light and dark system modes: the bar looks the same in both.
 
 ## Margin 2: Safari reliability (2026-11-05)
+
+> Superseded (hosted only, 2026-11-16): nothing is drawn over Safari's own windows any more, the new-tab page says nothing of its own, and a copy's data isn't carried over at a signing change. `npm run log:app` still has the link's lines, and `npm run safari -- --unsigned` still asks first. Kept as history; don't run these checks.
 
 `npm run safari` from `fix/safari-reliability`, then `npm run log:app` (or `scripts/margin-log.sh 5`) in a terminal to watch Margin.app's log.
 
@@ -1506,14 +1558,14 @@ Build with `npm run safari`. Use a copy of a theme to import, never one of Margi
 
 **Safari's profile names** (Personal and Test showed as "Profile 2" and "Profile 3").
 - [ ] `scripts/margin-log.sh 5 | grep "safari profiles"`: the line lists `s-8d8d8d8d-…` under “Personal” and
-  `s-42424242-…` under “Test”, each with `(VSNN5UW99X, 2 entries)`. Note the line if either shows another id or
+  `s-42424242-…` under “Test”, each with `(TEAM, 2 entries)`. Note the line if either shows another id or
   `no copy yet`.
 - [ ] The sidebar's profile marks and the space menus say “Personal” and “Test” with Safari's symbol, not “Profile 2” and “Profile 3”. Switch to a space of a profile with no window open: the notice says "File › New Window › New Personal Window" (or Test), a menu item Safari has.
-- [ ] `scripts/margin-log.sh 5 | grep "isn't any Safari profile's"` shows nothing. A line there names a copy that said hello but that no profile in Safari's files maps to: send it to me.
+- [ ] `scripts/margin-log.sh 5 | grep "isn't any Safari profile's"` shows nothing. A line there names a copy that said hello but that no profile in Safari's files maps to: note it.
 
 **A signing change** (Personal's and Test's spaces would start fresh). Only once the check above shows the right ids: the first correct read saves the link to Safari's profiles that the carry-over needs.
 - [ ] `npm run safari` as usual: no question about signing.
-- [ ] `npm run safari -- --unsigned`: it warns that the installed copy is signed with team VSNN5UW99X and this build
+- [ ] `npm run safari -- --unsigned`: it warns that the installed copy is signed with your team and this build
   would be unsigned, and asks `Build and install it anyway? [y/N]`. Press Return: it stops, and nothing is installed.
   Only if you want to try the carry-over: answer y, then turn on Safari › Settings › Developer › **Allow unsigned
   extensions** and Margin in Safari › Settings › Extensions, and open a Personal and a Test window. Their sidebars show
@@ -1553,7 +1605,7 @@ Build with `npm run safari`. Use a copy of a theme to import, never one of Margi
 - [ ] Web Inspector docked on the left (⌘⌥I, then dock left): Margin moves beside it as before.
 - [ ] Open Margin.app from Applications or Spotlight: the log says `Margin.app opened by hand: set-up window shown`. With no profile linked and the set-up window open, it says once `no copy linked, but the set-up window is open: Margin.app doesn't quit by itself while it is`. After `npm run safari` with Safari open, the new build says `Margin.app started with --background: no set-up window` or `Margin.app started for a link (the extension's note): no set-up window`.
 
-**The log for what the tests can't settle.** Before you start, open `npm run log:app -- --stream` in a terminal. Afterwards, save the whole session with `scripts/margin-log.sh 30 > ~/Desktop/margin-log.txt` and keep that file. Margin's lines carry ids, counts and times only, never a page's address or title. Use three profiles, one full-screen window each on one display, as in your report.
+**The log for what the tests can't settle.** Before you start, open `npm run log:app -- --stream` in a terminal. Afterwards, save the whole session with `scripts/margin-log.sh 30 > ~/Desktop/margin-log.txt` and keep that file. Margin's lines carry ids, counts and times only, never a page's address or title. Use three profiles, one full-screen window each on one display.
 - [ ] **Window server blips.** Swipe between the three Spaces for a minute, quickly. Each read without Safari's windows is one line: `safari: a read of the window server without the browser's windows (E entries, M the browser's, K at layer 0; window N at layer L, alpha A, on screen …): bindings kept, nothing learned from it; the last read that told something had J at layer 0; the source gave a list` (or `an empty list`, or `nil` with `the window server gave no list`). The end of each such run is `safari: the window server's list has the browser's windows again after X ms (N reads told nothing)`. One bound window missing is `safari:…#K: window N missing from one read (kept for 3 s)`, then `safari:…#K: window N back after X ms`. Together these say whether Safari's windows leave the list, change layer, or the list itself comes back empty.
 - [ ] **Why a window isn't bound.** In the same run, look for `safari: settled focus can't bind window N: …` (once per change of reason), `safari:…#K: focus heard at … not used: …` or `… agrees with its binding (…)` (one line per focus event weighed), `safari: the front window: N at …, none at …` (at most once a second), `safari: window N (on screen, …) not bound from its page: …` and `safari: the visible rule not weighed: the browser isn't in front` (or `links held (…)`).
 - [ ] **What Safari tells each profile.** From each copy: `focus heard: window N at HH:MM:SS.mmm` or `focus heard: none (WINDOW_ID_NONE) at …`, `windows report at …: N focused (focus heard …) shown …`, and new: `window N hidden at HH:MM:SS.mmm (content script, tab T, heard X ms later)` (or `shown`, or `new-tab page`). Swipe from one profile's Space to another's and stop for 5 s, three times. For each swipe, compare `the active Space changed (…)` with the window you left saying `hidden` and the one you came to saying `shown`. Do they come at all, and how many ms after the Space change? Does a profile hear `focus heard` when another profile's window comes forward?
@@ -1577,7 +1629,7 @@ Build with `npm run safari`. Use a copy of a theme to import, never one of Margi
 
 Before: after an update or a quick quit and restart of Margin.app, often only the profile that asked last (usually Work) linked; the others stayed unlinked until Safari restarted, and the toolbar button and new pages didn't help. Checked on Test A and Test B already (`DECISIONS.md`, same title). What's left for you:
 
-- [ ] With windows open in three or more profiles, run `npm run safari`. Within about 5 s every profile's window has Margin drawn again. In `npm run log:app` there's one `hello: safari:…` per profile.
+- [ ] With windows open in three or more profiles, run `npm run safari`. Within about 5 s `npm run log:app` has one `hello: safari:…` per profile.
 - [ ] Quit Margin.app from its menu and open it again, once with each profile's window in front and once with another app in front. Every profile links within about 4 s each time.
 - [ ] Lines like `wantLink: no answer from the extension handler within 3000 ms …` are fine (Safari lost that answer; the copy asks again). Note any `the link's try has been under way N s …` or `unlinked with no try under way or to come …` line, with the time.
 
@@ -1620,6 +1672,8 @@ Before: after an update or a quick quit and restart of Margin.app, often only th
 
 ## Margin 2 Phase 3: the extension slimmed, the first paint at any layout (2026-11-05)
 
+> Superseded (hosted only, 2026-11-16): a page has no box and no first paint of Margin's: it fills its own window, hosted in Margin's. Kept as history; don't run these checks.
+
 What changed for you: no Margin sleep page any more (Safari's sleeping tabs are closed and kept, as since step 1), a page is in its box from its first frame at whatever layout the theme gives the window (no more one file per sidebar width), and the development log and its leftovers are gone. Nothing else should look or behave differently. Install over the build you have now (`npm run safari`: the Xcode project is made again, files were added and removed) and keep `npm run log:app -- --stream` open.
 
 **The update from the build before.**
@@ -1646,10 +1700,12 @@ What changed for you: no Margin sleep page any more (Safari's sleeping tabs are 
 
 ## Margin 2 Phase 2 step 9: Safari's own profile names (2026-11-05)
 
+> Superseded (hosted only, 2026-11-16): the set-up window and Edit Profile are gone. The names still come from Safari's own files, and `safari profiles` in the log still says each profile's copy. Kept as history; don't run these checks.
+
 `npm run safari` from the branch with step 9 (it changes Margin.app; the Xcode project is made again because a shell file was added and one removed). Margin.app has Full Disk Access already (System Settings › Device Control and Data Access › Full Disk Access). Two Safari profiles with Margin on in both, and a window of each opened once this session.
 
 - [ ] The log says how each profile was linked: `scripts/margin-log.sh 5 | grep "safari profiles"` shows one line like
-  `3 profiles: “Work” (DefaultProfile, person.fill) → s-default; “Personal” (A1A1A1A1-…, person.lanyardcard.fill) → s-8d8d8d8d-… (VSNN5UW99X, 2 entries); “Test” (CDC954CA-…, …) → s-42424242-… (VSNN5UW99X, 2 entries)`.
+  `3 profiles: “Work” (DefaultProfile, person.fill) → s-default; “Personal” (A1A1A1A1-…, person.lanyardcard.fill) → s-8d8d8d8d-… (TEAM, 2 entries); “Test” (CDC954CA-…, …) → s-42424242-… (TEAM, 2 entries)`.
   Personal must list `s-8d8d8d8d-…` and Test `s-42424242-…` (the copies that say hello), never `s-50505050-…` or
   `s-bebebebe-…` (until "Margin 2: Safari reliability" it did, from the removed unsigned build's entries). A profile
   where Margin has never run says `no copy yet`. Note the line if a profile you use says `no copy yet` or names the
@@ -1666,6 +1722,8 @@ What changed for you: no Margin sleep page any more (Safari's sleeping tabs are 
 
 ## Margin 2: the layout at once on window switches, a faster inspector (2026-11-05)
 
+> Superseded (hosted only, 2026-11-16): Margin draws its own window and hosts Safari's in it, nothing over Safari's own. Kept as history; don't run these checks.
+
 `npm run safari`. Two or more full-screen Safari windows (one profile or two).
 
 - [ ] Switch between them (three-finger swipe, ⌃→/⌃←, Mission Control, ⌘\`): Margin's sidebar is already there as the window slides in, never appearing a moment after. Also after each window has been shown once since Margin.app started (the first showing of a window may still take a moment).
@@ -1674,6 +1732,8 @@ What changed for you: no Margin sleep page any more (Safari's sleeping tabs are 
 - [ ] ⌘⌥I docked at the bottom, then left and right: Margin moves out of its way as it opens, and follows as you drag its edge, with no noticeable wait.
 
 ## Margin 2 Phase 2 step 8: what you saw in full-screen Safari, fixed (2026-11-05)
+
+> Superseded (hosted only, 2026-11-16): Margin draws its own window and hosts Safari's in it, nothing over Safari's own. Kept as history; don't run these checks.
 
 Build and install as usual (`npm run safari`), open Margin.app's log in Terminal first: `npm run log:app -- --stream` (or `scripts/margin-log.sh 10` afterwards for the last 10 minutes). Each check says what the log shows.
 
@@ -1686,6 +1746,8 @@ Build and install as usual (`npm run safari`), open Margin.app's log in Terminal
 - [ ] **Generally smoother.** With the sidebar docked, the app no longer hands the overlay the pointer's moves at all (none needed); hidden, only at the edge. `slow: following the windows took …` lines (over 8 ms) should be rare.
 
 ## Margin 2 Phase 2 step 7: notices, loading and gestures drawn by Margin.app (2026-11-05)
+
+> Superseded (hosted only, 2026-11-16): notices, loading and the gestures' badges are drawn in Margin's own window, not over a full-screen Safari. Kept as history; don't run these checks.
 
 `npm run safari` from the branch with step 7 (it changes Margin.app's shell too, so the app needs the new build). A Safari window in full screen, linked. What pages used to say or draw now comes from the window's overlay, in the theme's own notice style. `npm run log:app` shows the copy's side (`notice …`, `tab … loaded again from the notice`). Write what you see in DECISIONS.md.
 
@@ -1714,6 +1776,8 @@ Build and install as usual (`npm run safari`), open Margin.app's log in Terminal
 
 ## Margin 2 Phase 2 step 5: only Margin.app draws Margin (2026-11-05)
 
+> Superseded (hosted only, 2026-11-16): pages still never draw any of Margin's UI, but the page's box, the overlay and the new-tab page's words and Start button are gone. Kept as history; don't run these checks.
+
 `npm run safari` from the branch with step 5. Pages never draw any of Margin's UI now, linked to Margin.app or not: what you see of Margin is the app's. The lists below for Phase 1 and step 1 that say "in-page development host" now check the app's UI (there's no in-page one to fall back to). Write what you see in DECISIONS.md.
 
 Not linked (quit Margin.app with `killall -TERM Margin`; it starts again on demand, so check quickly, or before the next page loads):
@@ -1733,6 +1797,8 @@ Linked:
 
 ## Margin 2 Phase 2 step 6: which window is which (2026-11-05)
 
+> Superseded (hosted only, 2026-11-16): Margin draws its own window and hosts Safari's in it, nothing over Safari's own. Kept as history; don't run these checks.
+
 `npm run safari` from `feat/margin-app` with step 6 merged. Two Safari profiles with Margin on in both. After each check, `npm run log:app` (or `scripts/margin-log.sh 10 | grep -E "is window|no longer|isn't bound|kept"`) shows every binding and why; paste it in if anything is off.
 
 - [ ] **The swap, again.** One full-screen window per profile (same display). Swipe between them ten times, slowly and quickly, and with ⌃→/⌃←. Each Space always shows its own profile's sidebar, spaces and tabs, never the other's, not even for a moment. *If wrong:* a flash of the other profile's sidebar; the log has a `(was …)` or `no longer` line at that time.
@@ -1749,6 +1815,8 @@ Linked:
 - [ ] **Safari quitting** with both windows open, then reopening: the log shows each binding dropped (`gone from the window server` or `its copy isn't linked`), then made again; every window's sidebar is its own.
 
 ## Margin 2 Phase 2 step 4: spaces across Safari profiles (2026-11-05)
+
+> Superseded (hosted only, 2026-11-16): a switch to another profile's space stays in Margin's window, which hosts that profile's; no full-screen window is made or closed for it. Kept as history; don't run these checks.
 
 Needs two Safari profiles (Safari › Settings › Profiles; here "Default" and "Work"), Margin turned on in both, and step 3's checks done. Each switch to the other profile's space creates a full-screen window and closes one, with macOS's slide: ask before starting, and do one switch first and check it before doing more. Margin.app's log: `/usr/bin/log stream --predicate 'subsystem == "com.unibox.margin"'` (lines `profile switch: …` and `link down (…)`).
 
@@ -1778,6 +1846,8 @@ Needs two Safari profiles (Safari › Settings › Profiles; here "Default" and 
 
 ## Margin 2 Phase 2 step 3a: the extension linked to Margin.app (2026-11-05)
 
+> Superseded (hosted only, 2026-11-16): Margin draws its own window and hosts Safari's in it, nothing over Safari's own; the link itself is checked in "The instant link and margin-helper". Kept as history; don't run these checks.
+
 `npm run safari` from `feat/margin-app` once step 3 is merged (the app's shell and the extension's end together). Margin.app needn't be open: the extension starts it.
 
 - [ ] **Started on demand.** Quit Margin.app (or log in fresh), then open Safari: Margin.app starts by itself within a second or two, with no Dock icon flashing, no set-up window and no change of the app in front (Safari stays in front, its window doesn't dim). Activity Monitor shows one Margin, not two, also with two Safari profiles' windows open.
@@ -1796,6 +1866,8 @@ Needs two Safari profiles (Safari › Settings › Profiles; here "Default" and 
 - [ ] Safari's console for the background (Develop › Web Extension Background Content › Margin): `[margin] link: linked on <port>`, and no errors.
 
 ## Margin 2 Phase 2 step 1: Margin's tabs (in-page development host) (2026-11-05)
+
+> Superseded (hosted only, 2026-11-16): the list of tabs is Margin.app's, in its own window; the start page and the background's `margin.sleepNow` are gone. Kept as history; don't run these checks.
 
 Margin's sidebar is now the real list of tabs. A tab whose browser tab is gone stays in its space as a dimmed row ("not open"), and opens again when you click it. Run `npm run safari`. Have a space with a few tabs and a second space. To watch what happens, open the background's console (Develop → Web Extension Background Content → Margin). Write what you see in DECISIONS.md.
 
@@ -2072,6 +2144,8 @@ Before you start: run `npm run safari`, and have Terminal ready. Safari's log ke
 
 ## "Margin isn't responding" fix: check this first (2026-11-03)
 
+> Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages, and the anti-blackout switching and its Switch log are gone (Phase 2 steps 5 and 8). Kept as history; don't run these checks.
+
 This build fixes the notice that came up on nearly every switch this morning, and the blanks after it. Run `npm run safari`. Then do the 20-minute check below, with these added. The worst case is right after a reboot or a Safari relaunch, when every tab is unloaded, so do the first part then.
 
 - [ ] Right after quitting and reopening Safari (Margin turned on again if Safari asks), switch through Margin's sidebar to 10 tabs you haven't opened since. Each one either comes up within about 6 seconds, or Margin says "Margin couldn't show that tab. Try again." "Margin isn't responding on this page" should never appear.
@@ -2162,6 +2236,8 @@ A tab Safari has put to sleep used to be flicked to the front and straight back 
 - [ ] Chrome: switching behaves as before.
 
 ## Space icons switch on press (2026-11-03)
+
+> Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages. In Margin's window a space's icon still switches as the button goes down. Kept as history; don't run these checks.
 
 A space's icon at the bottom of the sidebar now switches as the mouse button goes down, like tab rows: the sidebar shows that space at once and its tab starts coming to the front, instead of nothing happening until the button comes up and Margin has saved the space. Margin also no longer waits for that save before bringing the tab.
 
@@ -2288,6 +2364,8 @@ Keep-ready now holds the six tabs you used last in the space shown, not every ta
 
 ## Lighter page work (2026-11-02)
 
+> Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages, and the Switch log is gone. Kept as history; don't run these checks.
+
 Pages read less of Margin's storage, a hidden tab finishes its page's work before it's shown, and Chrome doesn't draw the sidebar where it can't be seen.
 
 - [ ] **Icons:** visit a site you haven't been to with Margin, then go to a tab you'd left a while ago (behind, maybe suspended) and back: the new site's icon is in both sidebars, not its letter. The same after a Safari relaunch, and after updating Margin with `npm run safari`.
@@ -2301,7 +2379,7 @@ Pages read less of Margin's storage, a hidden tab finishes its page's work befor
 Margin's listeners come off as a page is left and go back on if you come back to it with Back or Forward.
 
 - [ ] Memory: in one tab, follow 20 or so links on one site (Wikipedia, a docs site). Activity Monitor → Memory, the tab's process (`Safari Web Content` with its address, or `ps` with the pid from `/usr/bin/log`): it goes up and down with each page, but doesn't keep climbing by about a page's size each time. If it climbs: turn Margin off, do the same, and note both.
-- [ ] Back and Forward: follow a link, change something in another tab's sidebar (rename a space, pin a tab, turn Keep open on or off), come back to the first tab and press Back: the page comes back at once and its sidebar shows the change. Switching from it with the sidebar, ⌘T and ⌃⌘↓ work as before.
+- [ ] Back and Forward: follow a link, press Back: the page comes back at once. Switching from it with the sidebar, ⌘T and ⌥⌘↓ work as before.
 - [ ] Chrome: the same Back test.
 
 ## Keep-ready holds end when they're no longer wanted (2026-11-02)
@@ -2390,6 +2468,8 @@ Margin wakes fewer tabs it doesn't then show: a pointer passing over sidebar row
 
 ## A hidden tab's changes are written together (2026-11-02)
 
+> Superseded (hosted only, 2026-11-16): the list of tabs is Margin.app's, and the extension saves none of it; the Switch log is gone. Kept as history; don't run these checks.
+
 Margin saves a hidden tab's new title, icon and load a moment later, together, instead of on every change. A new address is still saved at once. Fewer saves means less work in every open tab.
 
 - [ ] A chat or mail tab behind whose title counts messages, or a page with a timer in its title: its row follows within about 2 seconds. The tab you're on shows its own title changes at once.
@@ -2402,6 +2482,8 @@ Margin saves a hidden tab's new title, icon and load a moment later, together, i
 - [ ] Chrome: rows follow titles and addresses as above.
 
 ## Cheap page fixes (2026-11-02)
+
+> Superseded (hosted only, 2026-11-16): Margin draws no frame, box or sidebar in a page. Kept as history; don't run these checks.
 
 Margin repeats less work in the tab in front: it no longer checks for its first-paint frame on every redraw, remembers for a second whether something fixed is outside the page's body, keeps each site's zoom in the background, and clears out what pages throw away.
 
@@ -2416,6 +2498,8 @@ Margin repeats less work in the tab in front: it no longer checks for its first-
 - [ ] Chrome (full screen, the default): the frame, the sidebar and zoom behave as before.
 
 ## The page's box, on every page (2026-11-01)
+
+> Superseded (hosted only, 2026-11-16): a page has no box: it fills its own window, hosted in Margin's. Kept as history; don't run these checks.
 
 No iframe anymore, Keep open or hidden. Reload pages once after updating. Off-screen tests can't sign in or feel a trackpad, so these are done by hand. Note the site for anything wrong.
 
@@ -2448,6 +2532,8 @@ Pinch, on a page with a box (Safari's own since 2026-11-07; Margin's own pinch w
 
 ## Pinch zoom (2026-10-31)
 
+> Superseded (2026-11-07): Margin's own pinch was removed; a pinch is Safari's own. Kept as history; don't run these checks.
+
 - [ ] A page with Keep open off: pinch out and in. It follows your fingers smoothly, as in Safari, with no percentage, and the page doesn't re-lay out. ⌘+ / ⌘− stay a separate zoom.
 - [ ] Pinch in at normal size: nothing happens, and the all-tabs overview never opens, right after zooming back to normal and on quick repeated pinches too.
 - [ ] Pinch out several times: how often does one do nothing? A pinch whose very first movement is slightly inward is treated as pinching in, and it can't be recovered mid-pinch.
@@ -2456,9 +2542,13 @@ Pinch, on a page with a box (Safari's own since 2026-11-07; Margin's own pinch w
 
 ## The theme renamed to Arcadia (2026-10-31)
 
+> Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages. Kept as history; don't run this check.
+
 - [ ] The first `npm run safari` after the rename, with pages open and Keep open on: the sidebar shows on pages after reopening Safari, at the width you had. Your settings show Arcadia. New pages have their sidebar and frame from the first frame.
 
 ## One bare tag in the page (2026-10-31)
+
+> Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages, and it puts no tag in them. Kept as history; don't run these checks.
 
 - [ ] Web Inspector on any page: the last child of `<html>` is `<margin-app>`, with `<margin-sidebar-host>` inside it, and `<margin-palette-host>` too once the palette has opened. No `style` or `data-` attributes on them (`popover` on the palette's), on Margin's new-tab page too.
 - [ ] Everything works as before: the sidebar, the palette (⌘T, Option+K, Escape, a short window), page zoom with ⌘+ keeps the sidebar's size, the fitted layout, full screen.
@@ -2483,11 +2573,11 @@ Pinch, on a page with a box (Safari's own since 2026-11-07; Margin's own pinch w
 ## Sidebar feedback in Margin.app (2026-12-11)
 
 - [ ] Set the global side to Left and override one theme to Right. Switch between them. Back, Forward and Reload stay together next to the page and the toggle stays on the outside. Try the narrowest windowed width and reveal the hidden sidebar. Check that the toggle remains clickable and clear of the window buttons.
-- [ ] With the sidebar on the right, check the heavy left edge of Neubrutalism's page in light and dark, including a space with a background. Button and tab shadows still fall to the right. Pixel's page has its stepped shadow on the left and light edge on the right. Reset the override and check that both return to their original sides.
+- [ ] With the sidebar on the right, check the heavy left edge of Neubrutalism's page in light and dark, including a space with a background. Button and tab shadows still fall to the right. Reset the override and check that it returns to its original side.
 - [ ] With search suggestions and history off in a test profile, type `jupyter` in the command bar. The Website row opens `https://jupyter.org/`. Type `gith` for GitHub. Type another character quickly or replace the text with multiple words and check that a late result never opens the wrong site. Re-enable suggestions and check that engine replies preserve the Website row.
 - [ ] In the command bar, type `github` without a GitHub tab or homepage in history. Check that `github.com` appears as a Website below any matching apps and history. Highlight it, then press Return. Repeat with `wikipedia`, an existing homepage and a deeper page. Check plain Return on the initial row, Tab for site search, and a query with multiple words.
-- [ ] Sweep down a context menu and reverse, move off it, then use the arrow keys. Check that only one item lights at a time. Repeat over palette results, favorites, and the toolbar in all five themes. Move the window between displays with different refresh rates if available. Check that idle CPU settles after the pointer stops.
-- [ ] With the hosted browser focused, sweep quickly down a long list of tabs, reverse, stop on a row, then leave for the page. Only the current row lights up and the highlight clears on exit. Repeat after focusing a Margin field and returning to the page. Check all five built-ins and an imported theme with an immediate hover fill.
+- [ ] Sweep down a context menu and reverse, move off it, then use the arrow keys. Check that only one item lights at a time. Repeat over palette results, favorites, and the toolbar in several themes. Move the window between displays with different refresh rates if available. Check that idle CPU settles after the pointer stops.
+- [ ] With the hosted browser focused, sweep quickly down a long list of tabs, reverse, stop on a row, then leave for the page. Only the current row lights up and the highlight clears on exit. Repeat after focusing a Margin field and returning to the page. Check several built-ins and an imported theme with an immediate hover fill.
 - [ ] With three spaces and the sidebar on either side, flick twice before the first swipe settles. Reverse mid-slide and lift immediately. The visible pane follows the fingers without a blank strip or a jump. After landing, check that the correct row opens and that the next swipe shows any recent rename.
 
 ## Sidebar efficiency: scrolling, redraws, wheel (2026-10-31)
@@ -2506,9 +2596,9 @@ Pinch, on a page with a box (Safari's own since 2026-11-07; Margin's own pinch w
 
 ## Pages open while Safari reloads Margin (2026-10-31)
 
-- [ ] **An update reloads Margin in Safari**, and so does opening Margin.app (the system registers the app again each time it's opened). With some pages open (one with something typed in a field), run `npm run safari`, then look at those pages: the one in front and the ones behind are loaded again within a second or two (the background's console says `tab … still had Margin from before it was reloaded: loaded again`); the one with something typed keeps it and shows no sidebar until you reload it.
+- [ ] **An update reloads Margin in Safari**, and so does opening Margin.app (the system registers the app again each time it's opened). With some pages open (one with something typed in a field), run `npm run safari`, then look at those pages: the ones behind are loaded again within a second or two, the one in front once you leave it (the background's console says `tab … still had Margin from before it was reloaded: loaded again`); the one with something typed keeps it until you reload it.
 - [ ] Then switch tabs from the sidebar (to a tab Safari unloaded too), open a new tab from the palette, and wait a minute: no spinner that stays, no rows missing, and no ⌘R needed.
-- [ ] With Margin's new-tab page open in a tab during the update: switch to it, it's loaded again (its address ends in `?again`), stays open, and its sidebar has every tab.
+- [ ] With Margin's new-tab page open in a tab during the update: switch to it, it's loaded again (its address ends in `?again`) and stays open, blank.
 
 ## Rows press and drag (2026-10-29)
 
@@ -2517,19 +2607,21 @@ Pinch, on a page with a box (Safari's own since 2026-11-07; Margin's own pinch w
 - [ ] Drag pins and folders to new places, a pin into a folder (open and closed), a pin out to the tabs, the tab in front into the pinned area and onto another space's icon: each lands where the line was.
 - [ ] Drop it nowhere (outside the list), or press Escape mid-drag: the copy glides back.
 - [ ] With a long list, drag toward the top or bottom edge: the list scrolls.
-- [ ] Zoomed page (⌘+), the overlay sidebar, Keep open, Margin's new-tab page: the copy stays under the pointer and lands in place.
+- [ ] With the sidebar docked, and hidden and brought out over the page: the copy stays under the pointer and lands in place.
 
 ## The instant link and margin-helper (2026-11-10)
 
 After `npm run safari`:
-- [ ] System Settings › General › Login Items lists Margin (its helper) under "Allow in the Background", and Margin.app itself is no longer under "Open at Login".
-- [ ] Quit Safari: Margin.app quits about a minute later (Activity Monitor), and `margin-helper` stays (about 9 MB).
-- [ ] Open Safari: Margin's UI comes as soon as Safari's windows do, with no 6 s blank; `npm run log:app` (or `/usr/bin/log stream --predicate 'subsystem == "com.unibox.margin"'`) says `wantLink: the link in the extension handler's answer (N ms)` and no `SFErrorDomain`.
+- [ ] System Settings › General › Login Items lists Margin (its helper) under "Allow in the Background", and Margin.app itself isn't under "Open at Login" unless Settings › Apps & Startup › Open Margin when you log in is on.
+- [ ] With Margin's window not opened since it started, quit Safari and any other browser Margin works in: Margin.app quits about a minute later (Activity Monitor), and `margin-helper` stays (about 9 MB).
+- [ ] Open Safari: Margin.app starts in the background, with no window; `npm run log:app` (or `/usr/bin/log stream --predicate 'subsystem == "com.unibox.margin"'`) says `wantLink: the link in the extension handler's answer (N ms)` and no `SFErrorDomain`.
 - [ ] Safari's Start Page, an empty window, and a window opened from Safari's Dock menu with no other window: linked all the same.
-- [ ] Log out and back in with Safari set to reopen its windows: Margin is there with them.
+- [ ] Log out and back in with Safari set to reopen its windows: Margin.app runs and is linked.
 
 
 ## Sidebar restore, Settings and Mission Control fallback (2026-11-10, superseded below)
+
+> Superseded (hosted only, 2026-11-16): the layers over Safari's windows are gone, and Settings (`margin://settings`) is a tab of Margin's own window. Kept as history; don't run these checks.
 
 The user chose hiding the separate native layers in Mission Control after the stationary preview experiment failed. The earlier faithful-composition check is superseded for this candidate: only Safari should be arranged. Native tests verify transient flags on all layers and repeated Space visits retaining the same views; the compositor result remains a manual check.
 
@@ -2543,6 +2635,8 @@ Live desktop capture remains unavailable (previous ScreenCaptureKit -3811 result
 
 ## Mission Control model geometry candidate (2026-11-10)
 
+> Superseded (hosted only, 2026-11-16): the layers over Safari's windows are gone. Kept as history; don't run these checks.
+
 The user observed a return gap with the transient fallback. The new candidate validates an independent model rectangle before enabling native preview participation. During a displayed-size discrepancy, a fresh matching model rectangle preserves an already shown layout. Failure retains transient hiding; a genuine resize, closed/reused owner or unknown placement retains conservative handling. The prior stationary experiment and unconditional transient policy are superseded for validated own-Space bindings.
 
 - [ ] Visit each full-screen browser Space once, swipe up and pause: frame/sidebar remain aligned with the browser thumbnail, with no independent tile or full-sized layer. Return by Escape, selecting that Space and selecting another Space; no bare Safari frame before Margin draws.
@@ -2555,12 +2649,16 @@ Installed candidate `595c83cc`, user visual result (2026-11-10): full layout is 
 
 ## Reload with focus in Margin (2026-11-10)
 
+> Superseded (hosted only, 2026-11-16): these are for the layers over Safari's windows, which are gone. Kept as history; don't run these checks.
+
 - [ ] In full-screen Safari, click a tab in the sidebar and press ⌘R: the selected page reloads once. Repeat with a palette/search field, a rename field and Settings focused; the underlying selected browser tab reloads while Margin's field text/focus stay in place.
 - [ ] With two browser windows/profiles on different pages, reload from each one's focused layout: only its own selected page reloads. Hold ⌘R briefly: it must not build up repeated reload requests. Confirm ordinary page-focused ⌘R still uses the browser's behavior. Repeat in Chrome/Edge.
 
 (Superseded 2026-11-16, removed with the overlay.) `MARGIN_E2E_ONLY=keyboard tools/app-tests/run.sh e2e` exercised AppKit's key-equivalent entry point on the actual off-screen WKWebView with a focused field and the real native link to a fake extension. It verifies the scoped reload, same layout page/time origin, focus/draft retention, and repeat suppression. Modifier/key-up checks are in native unit tests. The fixture never activates a real browser or injects desktop key events.
 
 ## Small snap after a Space swipe (2026-11-10)
+
+> Superseded (hosted only, 2026-11-16): the layers over Safari's windows are gone. Kept as history, with the parts below it; don't run these checks.
 
 - [ ] Swipe from full-screen Safari to a different Space and back several times in both directions, including slow/partial swipes. As the slide settles, Margin stays aligned with the page without a final sideways bounce. Repeat after visiting each window, on another display and browser if available.
 - [ ] A real browser move/resize, display arrangement change, full-screen exit and page full-screen still update or hide Margin appropriately.
@@ -2569,7 +2667,7 @@ The provided recording measured a two-pixel reversal on a Retina recording at ro
 
 ### Issue #15: gated live profile cover
 
-(Superseded 2026-11-16: the profile handoff, its live cover, the dev hook's switch kinds and `tools/handoff-lab/` were removed with the overlay over Safari; the lab and its results are in git history before that date. Kept as history.)
+(Superseded 2026-11-16: the profile handoff, its live cover, the dev hook's switch kinds and `tools/handoff-lab/` were removed with the overlay over Safari; the lab and its results are in git history before that date. Kept as history, with the parts after it up to "default live cover and Low Power Mode".)
 
 The implementation is opt-in (`MarginLiveProfileCover`, read at app launch), default off until acceptance. Private capability/setup failure logs a degraded freeze/slide fallback. No PR is authorized for this work.
 
@@ -2599,7 +2697,7 @@ synthetic sampler/report checks. The actual owned off-screen component probe
 passes three rounds. The earlier unexplained lifetime-read failure and the
 unchanged assertion's diagnostic/rerun evidence are recorded in DECISIONS.md.
 
-The [validation protocol](tools/handoff-lab/VALIDATION.md) defines a separately
+The validation protocol (`tools/handoff-lab/VALIDATION.md`) defines a separately
 approved maximum 50-request Test A/Test B experiment with balanced same-process
 controls, 30 measured normal live transitions, pre/post-idle, covered recovery
 and close fallback. It stops at the first unexpected failure and checks actual
@@ -2619,7 +2717,7 @@ The summary reported a full-screen timeout/recovery, with a 1,707 ms watchdog
 and 1,788 ms request-to-reveal. No live, matched, idle, deliberate-fault or close
 request ran. The sampler was stopped before restoring the original absent flag
 and restarting Margin; live cover remains off. See the latest VALIDATE entry
-in [the dated lab report](tools/handoff-lab/results/26B131-2026-11-10.md).
+in the dated lab report (`tools/handoff-lab/results/26B131-2026-11-10.md`).
 
 The off-screen trace replay fails four new checks on the old matcher. Its
 correction requires geometry agreement for the exact-profile shortcut and
@@ -2646,7 +2744,7 @@ The confidence fix passes 2,251 native logic and 545 integration checks. The
 real matched attempt then passes its two live warmups but stops at a late
 freeze-control watchdog. That matched experiment stays failed. A separate
 36-request live-only observation stays inside the original 50-request approval:
-40 total requests consumed, ten unused. See the [detailed results](tools/handoff-lab/results/26B131-2026-11-10-live-validation.md).
+40 total requests consumed, ten unused. See the detailed results (`tools/handoff-lab/results/26B131-2026-11-10-live-validation.md`).
 
 - [x] 30/30 normal live transitions with exact destination/source state.
 - [x] Covered fullscreen-failure recovery, both close cases and park-failure close fallback.
@@ -2729,39 +2827,39 @@ Stop at the first thing that's wrong.
 1. **Dictionary, not running.** ⌘T, Dictionary: Margin's page with the loading bar until it's in place, its window never seen on its own over Margin. Its row closed: Dictionary quits.
 2. **The loading bar.** ⌘T, TextEdit (first open): the theme's bar on the page card's top edge while it opens, gone once it's shown; its row lit at once. ⌘T, type a slow address (a web item): the bar while Safari's tab loads, gone when it's loaded. Switch back and forth between TextEdit and Notes: no bar (instant).
 3. **Margin's keys.** With TextEdit in front (type in it first): ⌥⌘↓ and ⌥⌘↑ go to the next and previous row of the sidebar (a favorite, a pin, Notes, a web item…), each shown as a sidebar click would; held, they repeat, and Tabs › Next Tab and Previous Tab do the same. ⌘T opens Margin's palette, Escape closes it. With Margin itself in front, the same. Switch to Finder (⌘-Tab): ⌥⌘↓ and ⌘T are Finder's again. TextEdit never also gets the press (⌘T in it: no Fonts panel).
-4. **The page card's corners.** TextEdit shown, Arcadia: the card's four corners rounded over its window at the card's own radius, the frame's colour around them, no dark arc or line along the page area's edges; click right at a corner: TextEdit gets the click. Neubrutalism: its ink border and the bottom right's ink shadow round the corners; Pixel: square corners, nothing drawn. TextEdit's own menu and a sheet: both above the corners. Close its row (nothing hosted): no corner squares left.
+4. **The page card's corners.** TextEdit shown, Arcadia: the card's four corners rounded over its window at the card's own radius, the frame's colour around them, no dark arc or line along the page area's edges; click right at a corner: TextEdit gets the click. Neubrutalism: its ink border and the bottom right's ink shadow round the corners; 8-Bit: square corners, nothing drawn. TextEdit's own menu and a sheet: both above the corners. Close its row (nothing hosted): no corner squares left.
 
 ## Hosted: the quit prompt and the sidebar's edge (2026-11-17)
 
 On the real screen, with TextEdit, Calculator and one web item open in Margin. Stop at the first thing that's wrong.
 
-**The quit prompt.** Before: `defaults read com.unibox.margin MarginAskBeforeQuit` (not set, or 1).
+**The quit prompt.** Before: Settings › Apps & Startup › When you quit Margin is Ask me.
 
-1. **⌘Q with a hosted app in front** (click in TextEdit first, then in a Safari page): Margin's prompt in the middle of Margin's window, above the app (and above the page card's corners), the app still the active one (its menu bar title unchanged). It reads "Are you sure you want to quit Margin?" and a line with numbers only (`Margin will close N open tabs and quit N apps it opened…`), no title, address or app's name. The log: `⌘Q with Margin or an app it hosts in front: Margin's quit prompt (…)`.
+1. **⌘Q with a hosted app in front** (click in TextEdit first, then in a Safari page): Margin's prompt in the middle of Margin's window, above the app (and above the page card's corners), the app still the active one (its menu bar title unchanged). It reads "Are you sure you want to quit Margin?", a line that only counts the tabs (`Margin will close N open tabs…`), no title or address, and the hosted apps by name, each with a box: checked for those Margin opened. The log: `⌘Q with Margin or an app it hosts in front: Margin's quit prompt (…)`.
 2. **Cancel.** Escape: the prompt goes, nothing closed, typing goes to the app again at once. Again, then click in the app, in Margin's sidebar, and on another display or Desktop: gone each time, never left up. Again, then ⌘-Tab to Finder: gone.
 3. **Light and dark.** System Settings › Appearance, each way: a light card with dark text, a dark card with light text; the red Quit button in both. Switch while it's up: it follows.
-4. **⌘Q with Margin itself in front** (click the sidebar first): the same prompt. Margin's menu › Quit Margin (clicked) and the Dock's Quit: no prompt, Margin quits (as before).
+4. **⌘Q with Margin itself in front** (click the sidebar first), Margin's menu › Quit Margin (clicked) and the Dock's Quit: the same prompt.
 5. **Quit.** ⌘Q, then Return (and once more with ⌘Q twice): Margin quits, TextEdit and Calculator with it, nothing left in Mission Control or the Dock.
 6. **An app Margin doesn't host** (Finder, Preview opened from the Dock): ⌘Q quits that app as ever, no prompt. The person's own Safari on another Desktop: ⌘Q there is Safari's.
-7. **Always quit.** ⌘Q, click Always quit: Margin quits; `defaults read com.unibox.margin MarginAskBeforeQuit` is 0. Open Margin, host a web item, ⌘Q in it: no prompt, and Margin quits as a whole (everything given back; never Safari alone: DECISIONS.md "The quit key after Always quit"). With Margin's sidebar clicked first: Margin's own Quit, the same. Back on: `defaults delete com.unibox.margin MarginAskBeforeQuit`, then ⌘Q asks again within a second (no relaunch).
+7. **Always quit.** ⌘Q, click Always quit: Margin quits. Open Margin: When you quit Margin is Quit its apps too (Leave its apps open, had their boxes been unchecked). Host a web item, ⌘Q in it: no prompt, and Margin quits as a whole (everything given back; never Safari alone: DECISIONS.md "The quit key after Always quit"). With Margin's sidebar clicked first: Margin's own Quit, the same. Set back to Ask me, ⌘Q asks again (no relaunch).
 
-**The sidebar's edge.** In Arcadia, then Neubrutalism and Pixel. The handle is the last few points of the sidebar's right edge (the part over the page area is the hosted app's).
+**The sidebar's edge.** In Arcadia, then Neubrutalism and 8-Bit. The handle is the last few points of the sidebar's right edge (the part over the page area is the hosted app's).
 
 1. **Wider, then narrower, over TextEdit.** Drag the edge right, then left, slowly: the sidebar follows the pointer and TextEdit follows the sidebar, its corners round, never drawn over the sidebar. Between them only the frame's colour is seen, never black, never another window, never TextEdit's three buttons. Let go: TextEdit ends flush with the page area.
 2. **Safari's window shown.** The same two drags over a web page: its page isn't reloaded.
 3. **An app of a fixed size (Calculator).** It stays in the middle of the page area, its size unchanged.
 4. **One not shown.** After a drag with TextEdit shown, click the web item's row: it comes in at the new size, never seen at its old one; back to TextEdit: the same.
 5. **Double-click on the handle:** the theme's default width. A press on the handle with no move: nothing happens.
-6. **Kept.** Quit Margin and open it again: the sidebar as wide as it was left (`defaults read com.unibox.margin MarginWindowThemeSettings`).
+6. **Kept.** Quit Margin and open it again: the sidebar as wide as it was left.
 7. **Fast and odd drags.** A fast flick; a drag past the theme's minimum and maximum; ⌘-Tab away mid-drag; a drag while an app is still opening (its loading bar): the sidebar never sticks and the app takes clicks again.
 
 ## Edit Theme Color's ticks (M2.9 step 6, 2026-11-25)
 
-Margin.app, Arcadia's panel, then Material's picker; the built-in trackpad, then the Magic Trackpad; a mouse when one
+Margin.app, Arcadia's panel, then 8-Bit's picker; the built-in trackpad, then the Magic Trackpad; a mouse when one
 is at hand. The logic was tested off screen; nothing here was felt or heard. Note each step's answer, as these settle
 the spike's open question (which evidence tap-to-click gives).
 
-1. **A physical click.** Settings › Appearance › Edit Theme Color's ticks: Automatic. Open the panel and press each
+1. **A physical click.** Settings › Appearance › Trackpad ticks: on. Open the panel and press each
    appearance button with a real click: a haptic tick each time, no sound.
 2. **Tap-to-click.** The same with a tap (System Settings › Trackpad › Tap to click on): a haptic, or a click sound?
    (Either is acceptable; note which.)
@@ -2770,22 +2868,22 @@ the spike's open question (which evidence tap-to-click gives).
 4. **The dial's texture.** Click the dial: a different, firmer haptic (the level's change). Scroll on the dial with two
    fingers: ticks as its amount steps.
 5. **A mouse** (when one is at hand), or the Magic Mouse: the same gestures give a soft click (or, on a Magic Mouse,
-   possibly silence: note it). Haptics only: nothing heard with the mouse.
-6. **Settings.** Sound: clicks on the trackpad too. Off: nothing. With System Settings › Sound › "Play user interface
-   sound effects" off: no clicks in Automatic or Sound, the haptics still in Automatic.
-7. **Material.** Its segmented buttons, chips and sliders tick the same.
+   possibly silence: note it).
+6. **Settings.** Trackpad ticks off: nothing. On, with System Settings › Sound › "Play user interface sound effects"
+   off: no clicks, the haptics still.
+7. **8-Bit.** Its cells, blocks and arrows tick the same.
 8. **macOS's haptics off.** System Settings › Trackpad › Point & Click › "Force Click and haptic feedback" off, then
-   within 10 s press in the panel on the trackpad: a click sound in Automatic, not silence; nothing in Haptics only.
-   Turn it on again: haptics again in Automatic (within 10 s).
+   within 10 s press in the panel on the trackpad: a click sound, not silence. Turn it on again: haptics again (within
+   10 s).
 
 ## A space's picture (M2.9 step 7, 2026-11-25)
 
-Margin.app, Arcadia first, then Material, Neubrutalism and Pixel (their own pickers); a hosted app shown, and the
+Margin.app, Arcadia first, then 8-Bit, Mondrian and Windows 11 (their own pickers); a hosted app shown, and the
 launcher. Off screen: the store, the scheme and the page's requests (`tools/app-tests/run.sh unit|e2e`), the panel and
 the drawing in WebKit and Chromium (`tests/theme/picker-picture.test.ts`, `background-picture.test.ts`); none of this
 was seen on the real screen. Stop at the first thing that's wrong and note which step.
 
-1. **Choose one.** Edit Theme Color… › Add Picture…: the file picker comes over Margin's window (not on
+1. **Choose one.** Right-click the space's chip › Space Color… › Add Picture…: the file picker comes over Margin's window (not on
    another Desktop), titled Choose a Picture; only pictures can be picked. Pick a large photo from Photos or an iPhone
    HEIC: within a second or two the space's background is the photo, filling the window; the panel shows its
    thumbnail, Fill chosen. The log says `backgrounds: a picture kept (chosen)`, no name or path.
@@ -2802,25 +2900,24 @@ was seen on the real screen. Stop at the first thing that's wrong and note which
 6. **Remove, and after.** Remove Picture: the colours as they were (or the theme's own ground, with none). Quit and
    open Margin: a picture still used is kept; one no space uses is gone from
    `~/Library/Application Support/Margin/data/app/backgrounds/` (the log: `… picture file(s) no space names removed`).
-7. **Themes.** In Material, Neubrutalism and Pixel: their own Add Picture…, the fit and Remove Picture, the refusal's
-   words in their own look; in Safari's sidebar (the extension): no picture controls at all, a space with a picture
-   drawn with its colours only.
+7. **Themes.** In 8-Bit, Mondrian and Windows 11: their own Add Picture…, the fit and Remove Picture, the refusal's
+   words in their own look.
 
 ## A theme's own Edit Theme Color (M2.9 step 5b, 2026-11-24)
 
-Margin.app (or Safari's sidebar), Material, then Neubrutalism, then Pixel; light and dark where the theme has both. Off screen they were drawn by the real runtime in WebKit (`tools/glass-shots/run.sh <dir> material`, the `picker` pictures); none of this was seen on the real screen.
+Margin.app, 8-Bit, then Mondrian, then Windows 11; light and dark where the theme has both. Off screen they were drawn by the real runtime in WebKit (`tools/glass-shots/run.sh <dir> pixel`, the `picker` pictures); none of this was seen on the real screen.
 
-1. **Its own.** Right-click a space's chip › Edit Theme Color…: the theme's picker (Material's dialog, Neubrutalism's card, Pixel's dialog), not Margin's glass panel; where the menu was, inside the window; no `overlay system appearance … on` in the log.
-2. **Everything works.** Drag in the field (Pixel: the knobs jump from cell to cell); −/+; the rule; a preset; the pages; the intensity (Material and Neubrutalism: the bar, dragged; Pixel: a block); a texture (Material: a chip; Neubrutalism: a tile; Pixel: the arrows); an amount (Material: its slider; the others: a block); the background changes as you go, each change saved once.
+1. **Its own.** Right-click a space's chip › Space Color…: the theme's own picker, not Margin's glass panel; where the menu was, inside the window; no `overlay system appearance … on` in the log.
+2. **Everything works.** Drag in the field (8-Bit and Mondrian: the knobs jump from cell to cell); −/+; the rule; a preset; the pages; the intensity (Windows 11: the bar, dragged; the others: a block); a texture (the arrows); an amount (Windows 11: its slider; the others: a cell); the background changes as you go, each change saved once.
 3. **Keys.** Tab moves through the picker and stays in it; Escape puts back what the space had; ⌘Z a step back; arrows on the field's key and on a slider.
 4. **Closing.** Done; a click outside; switching spaces.
-5. **Looks.** Material in its space's colours, light and dark; Neubrutalism light in both modes; Pixel dark in both. Labels readable everywhere, nothing clipped at the window's edge, the picker scrolls if the window is short.
+5. **Looks.** Each in its theme's own look, light and dark. Labels readable everywhere, nothing clipped at the window's edge, the picker scrolls if the window is short.
 
 ## Edit Theme Color's glass (M2.9 step 5, 2026-11-24)
 
 Margin.app on macOS 26 or later, Arcadia. Off screen it was measured (`DECISIONS.md` "M2.9 step 5 spike") and photographed (`tools/glass-shots/run.sh <dir> arcadia`, the `picker` pictures); none of this was seen on the real screen. Stop at the first thing that's wrong and note which step.
 
-1. **The glass.** Right-click the space's chip › Edit Theme Color…. The log says `overlay system appearance (system materials: a theme's, or Edit Theme Color's glass): on`. The panel is real glass: the sidebar and the space's colours blur through it, with a bright rim, and no shadow ring round it. Done: the log says `… off`, and nothing else in the window changed while it was open or as it closed.
+1. **The glass.** Right-click the space's chip › Space Color…. The log says `overlay system appearance (system materials: a theme's, or Edit Theme Color's glass): on`. The panel is real glass: the sidebar and the space's colours blur through it, with a bright rim, and no shadow ring round it. Done: the log says `… off`, and nothing else in the window changed while it was open or as it closed.
 2. **Light and dark.** Give the space a dark appearance (☾) while the Mac is light, and the other way round: the glass follows the space (smoky with ☾, milky with ☀), every label readable on it.
 3. **Over the page.** With a Safari tab hosted beside it, open the picker so that it lies over the page area: what shows through is what's under it in Margin's window.
 4. **Settings.** Open Margin's Settings tab, then the picker from the space's menu: the panel is solid (no `on` in the log). Open the picker first and then Settings (⌘,): the picker closes, the log says `off`. With Neubrutalism in Dark Mode and Settings shown, the number fields keep their ⌃⌄ steppers throughout.
@@ -2830,23 +2927,23 @@ Margin.app on macOS 26 or later, Arcadia. Off screen it was measured (`DECISIONS
 
 ## Liquid Glass (2026-11-17)
 
-Margin.app on macOS 26 or later, Settings › Theme › Liquid Glass. Nothing of this was seen on the real screen; off screen it's `tools/glass-shots/run.sh` (pictures and each glass layer's box). Stop at the first thing that's wrong and note which step.
+Margin.app on macOS 26 or later, Settings › Appearance › Change Theme… › Liquid Glass. Nothing of this was seen on the real screen; off screen it's `tools/glass-shots/run.sh` (pictures and each glass layer's box). Stop at the first thing that's wrong and note which step.
 
 1. **The switch.** Choose Liquid Glass. The log says `overlay system appearance (system materials: a theme's, or Edit Theme Color's glass): on` once. The sidebar is real glass: it bends and blurs the ground's colors at its edges, with a bright rim. Choose Arcadia: the log says `… off`, Arcadia looks exactly as before. Back to Liquid Glass: glass again, at once, with no flash of the plain look.
 2. **Other themes untouched.** With Neubrutalism in Dark Mode, open Settings: the number fields' steppers and the page's scroll bars are light, as before this change (they'd be dark if the switch leaked).
-3. **The shapes.** The panel is 8 pt in from the window's left, top and bottom edges and stops 8 pt short of the page card; its glass is exactly that box (no glass under the gap or past the window's edge). The address pill, the back/forward/reload capsule and the space switcher are quieter glass inside it; the tab in front is a lit capsule; no other row has glass.
+3. **The shapes.** The panel is 8 pt in from the window's left, top and bottom edges and stops 8 pt short of the page card; its glass is exactly that box (no glass under the gap or past the window's edge). The address pill and the favorites are clearer glass inside it; the tab in front is a plain tone, and no row has glass.
 4. **Light and dark, each space.** Switch spaces: the ground's colors change, the glass picks them up. Labels readable over every space color in both modes (dark text on the milky light glass, white on the smoky dark one), secondary text too.
 5. **The command bar** (⌘T): a large glass panel in the middle, what's under it blurred through it; the typed text and each row readable; the selected row a faint fill; Escape closes it. Then with a Safari tab hosted: what the panel shows over the page area (the hosted window is under Margin's then).
 6. **A menu** (right-click a tab), **the space editor** (right-click a space chip › Edit Space…), **a notice** (click a tab closed elsewhere): each a glass panel of its own, over the sidebar's glass without looking doubled. Menu items highlight in the accent.
-7. **Moving.** Scroll the tab list so the lit tab passes under the list's top and bottom: its glass is cut cleanly, never drawn over the header or the space switcher. Drag a tab: its copy under the pointer is plain, the drop line in the accent. Swipe between spaces: the lit tab slides with the list. Resize the sidebar by the gap beside the panel: the glass follows without lag.
+7. **Moving.** Scroll the tab list: the rows fade out at its top and bottom, never drawn over the header or the space switcher. Drag a tab: its copy under the pointer is plain, the drop line in the accent. Swipe between spaces: the lit tab slides with the list. Resize the sidebar by the gap beside the panel: the glass follows without lag.
 8. **Smoothness and cost.** Scroll a long list and move the pointer over rows for a minute: no dropped frames (`MarginFrameProbe`), no fan; compare Activity Monitor's GPU and Energy for Margin with Arcadia.
-9. **Accessibility.** System Settings › Accessibility › Display: Reduce Transparency on (the glass should turn solid by macOS's own doing; text still readable), Increase Contrast on (the theme's plain look: solid fills, stronger text and hairlines, no glass), Reduce Motion on (the loading light is a still bar, the reload button doesn't spin).
+9. **Accessibility.** System Settings › Accessibility › Display: Reduce Transparency on (solid fills, no glass; text still readable), Increase Contrast on (the theme's plain look: solid fills, stronger text and hairlines, no glass), Reduce Motion on (the loading light is a still bar).
 10. **Off.** `defaults write com.unibox.margin MarginSystemAppearance -bool NO`, restart Margin: Liquid Glass draws its plain look (translucent fills, hairlines), the log says `off: MarginSystemAppearance is NO`. `defaults delete` it again.
-11. **Loading.** Load a slow page: a light runs along the gutter above the page card, the reload button turns, the row's icon breathes.
+11. **Loading.** Load a slow page: a light runs along the page card's top edge, and the reload button is a stop button until it's loaded.
 
 ## Margin's window in front of what it hosts (2026-11-17)
 
-What only eyes can judge. Arcadia first, then Neubrutalism, Pixel and Liquid Glass. The log: `/usr/bin/log stream --predicate 'subsystem == "com.unibox.margin"'`.
+What only eyes can judge. Arcadia first, then 8-Bit and Liquid Glass. The log: `/usr/bin/log stream --predicate 'subsystem == "com.unibox.margin"'`.
 
 1. **Open Margin and that's it.** Quit Safari and Margin. Open Margin: its window with the theme's sidebar and launcher at once, never a see-through or black page area, and nothing of Safari seen at any moment (no window of Safari's flashing over Margin while it starts).
 2. **The first web item.** Click a tab's row: the page in the page area. It stays: no launcher coming back, no second click needed.
@@ -2878,7 +2975,7 @@ app with a selection and a toolbar: Mail, Notes, Finder-like lists) and Safari w
 3. **A switch.** Click another item's row (Safari's page): the page shows and Safari is the active app (its menu bar), with its active look; click back to Messages: the same.
 4. **The palette.** ⌘T with Messages shown: the palette over the page, its field focused with a blinking caret, Messages still the active app (its menu bar) and still in its active look. Type: the letters go to the palette, not to Messages. Try an accented letter with a dead key (⌥E then E: é), the Japanese or Chinese input source if installed (the candidate window by the field), ⌘A, ⌘C, ⌘V, ⌘X, ⌘Z in the field, ← → and ↑ ↓ through the results, Return to open one. Escape: the palette goes, and typing goes to Messages again at once, no click.
 5. **Other fields of Margin's.** Double-click a row to rename it, open the space editor, Settings' fields: each takes the typing while the app shown keeps its active look; Return or Escape, then type: the app has the keys again. Click the hosted page while a rename is open: the rename ends and the page has the keys.
-6. **What still makes Margin active, on purpose.** Margin's Dock icon or ⌘-Tab to Margin: Margin's menu bar, the hosted app inactive (as any app switch). Use one of Margin's menu items (File › New Tab, View › Toggle Sidebar): it runs and the app shown is the active one again right after. Settings › Import Theme…: the file picker in front (Margin active), and after it closes the app shown is active again. ⌘Q's prompt over a hosted app: the app stays active behind it; Cancel, then type: the app has the keys.
+6. **What still makes Margin active, on purpose.** Margin's Dock icon or ⌘-Tab to Margin: Margin's menu bar, the hosted app inactive (as any app switch). Use one of Margin's menu items (File › New Tab, View › Toggle Sidebar): it runs and the app shown is the active one again right after. The theme store's Import Theme…: the file picker in front (Margin active), and after it closes the app shown is active again. ⌘Q's prompt over a hosted app: the app stays active behind it; Cancel, then type: the app has the keys.
 7. **Nothing hosted.** With the launcher (no item shown), a click in it makes Margin the active app (its menu bar), typing in its field works as before.
 8. **Still in front, still whole.** Every step of "Margin's window in front of what it hosts" above holds as before. In Mission Control, Margin's Desktop shows its UI, and the sidebar is never left on another Desktop after a swipe. If the log ever says `its panel wasn't its child any more`, copy the line and the five before it. If it says `didn't become key for a field of Margin's … as a last resort`, note what you'd just done (the hosted app then goes inactive, as before this change).
 9. **Cost.** With a page shown and nothing moving, Margin's CPU in Activity Monitor as before (0.0-0.3 %); its memory within a few MB of before.

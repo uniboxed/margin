@@ -2,8 +2,9 @@
 
 **Since 2026-12-23 the Mac hosts ordinary windows on a Desktop of its own (`docs/WINDOWED-HOSTING.md`), and none of the
 engine below runs there any more:** no full-screen Space, tile, slot or parked Space, no model, reconciler or window kinds.
-Still holds: the principles (look, don't assume; no app by its bundle id), the behaviour test app, and margin-core's `host`
-module, which drives Windows' engine; the Mac asks it only which of an app's windows to host, and for its waits.
+Still holds: the principles (look, don't assume; no app by its bundle id, but for Apple TV's full screen at its start:
+`FullAtStart`), the behaviour test app, and margin-core's `host` module, which drives Windows' engine; the Mac asks it only which
+of an app's windows to host, whether a running app is the launch it knows, and for its waits. The text below is as it was written.
 
 **2026-12-18: one route.** The engine hosts by one route only, from macOS 27: a launch assigned its Space (process
 placement: window mode, parking by hiding, `.ordinary`) and the single full-screen Space's group (`FullScreenGroup`,
@@ -333,8 +334,8 @@ Not in scope here: the sidebar click's brief key flicker. (Live resize and the p
 hosted window is an ordinary one since 2026-12-23, framed by Accessibility: `decisions/2026-12-23-own-desktop.md`. Kept here as that route's history, through "Not proven" below.)
 
 Asked for on 2026-11-17, after the kit's second round (`/tmp/margin-toolbar-test/live-resize/opt4/FINDINGS.md`):
-the shown app follows a drag of the sidebar's edge live, every frame, "properly without causing any issues or errors
-and without reducing efficiency or performance", on the privileged route (the window manager's bridged operations,
+the shown app follows a drag of the sidebar's edge live, every frame, with no errors and no loss of speed, on the
+privileged route (the window manager's bridged operations,
 which Margin already uses for every move and destroy). Until now a hosted full-screen window was a plain member of
 Margin's Space with its own Space destroyed: nothing could resize it, so a drag re-fitted it once at its end (out of
 full screen and in, about 0.9 s, behind the loader) and a parked one was re-fitted only when next shown.

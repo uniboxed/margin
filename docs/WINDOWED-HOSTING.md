@@ -18,7 +18,7 @@ full screen of its own.
 | the apps and pages shown | 0 | each placed over its page and a little larger, so its edge, corners and shadow are under the panel: an app's 4 pt on every side (`HostEngine.crop`), a page's 1 pt at its sides and below (`line`: the browser is started with square corners, `squareArguments`), and its title bar above. Where macOS doesn't take that, 2 pt at the sides (`side`) and below as far as the page area's own corner asks (`low`). A preview card's window isn't larger |
 | a `Plate` under each pane that lies over the rest of another's window | 0 | the page's ground: that window isn't seen through a see-through app (`placePlates`) |
 | two `TurnStop`s | 0 | empty windows that ⌘\` stops at, in place of what lies behind Margin |
-| `MarginWindow`, the base | 0 | opaque: the page's ground. It never has the keys. Mission Control leaves it out (`.transient`), and the panel's panes are filled meanwhile (`PaneFill`). Its Desktop's own (`.managed`) while a link's small window is open: a transient one is taken along to that window's Desktop (`own`) |
+| `MarginWindow`, the base | 0 | opaque: the page's ground. It never has the keys. Mission Control leaves it out (`.transient`), and the panel's panes are filled meanwhile (`PaneFill`). Its Desktop's own (`.managed`) while another Desktop is shown, a link's small window is open or Margin has more than one window: a transient one is taken along to the Desktop shown (`own`) |
 | the apps and pages not shown | 0 | where they were, under the base. With Stage Manager on, those with a Dock icon are hidden instead |
 | the third `TurnStop` | 0 | behind everything, for ⇧⌘\` |
 
@@ -41,7 +41,8 @@ the band, or past the display's top edge where there is none.
   subtype 20), a press a point above the window's lower edge, a pull of a point. Its place is then asked for by Accessibility as ever, and
   the pull is let go of 0.05 s later (0.25 s after a drag's last step). The pointer doesn't move and nothing comes in front.
 - **A pull is delivered with the display's next frame**, unless something follows it: subtype 20 again. A browser that's busy hears it later:
-  its own word for where it has the window says so at once, and it's pulled again with twice the time, which it's given from then on.
+  its own word for where it has the window says so at once, and it's pulled again with twice the time (0.06 s at most); the next pulls have
+  half as much time again, less and less of it as they hold.
   Its place and size are looked at for 26 ms after they were last asked for: a browser that was late can go back to where it was
   pulled from, or to the height it had then, a frame after it was right.
 - **Brought forward** (`AXRaise`, `AXMain`) its app has it at the line again, and lower too where it's higher than the room there.
@@ -66,7 +67,7 @@ the band, or past the display's top edge where there is none.
 |---|---|
 | Opening, switching, splits, cards, closing, giving back, quitting | `shell/HostEngine.swift` |
 | Web pages: a Safari of Margin's own, its windows with no toolbar | `shell/HostSafari.swift`, `shell/SafariWaker.swift`, `engines/webkit/safari/SafariBare.swift` (under `app/`) |
-| Web pages of Chrome and Edge: a popup window per page | `shell/HostBrowser.swift` |
+| Web pages of Chrome, Edge, Brave and Firefox: a popup window per page | `shell/HostBrowser.swift` |
 | A page's title bar out of its page | `shell/PageLift.swift`, and in the engine `lifts`, `staysFlat`, `rises` |
 | What the engine asks of macOS, and a test's stand-in for it | `shell/HostSystem.swift` |
 | What a hosted app does by itself: a window moved, closed, opened, resized | `shell/HostObserver.swift` |
@@ -142,7 +143,7 @@ Desktops, or by ⌘`. Each keeps in view what it shows, live, whichever is shown
   browser with pages in view on two is kept to neither: each window stays where it is, and a new one comes up on the Desktop
   shown (`home`, `comesUpHere`). Safari's pages are tabs of one window a profile, so a second Margin window has another Safari
   window for its own (`#pane4`, `#pane8` …), closed a minute after its last page left it. A page asked for in the other window goes
-  there with its tab, live. A page with a browser window to itself (Chrome's, Edge's) that can't come along gets a new one round it
+  there with its tab, live. A page with a browser window to itself (any browser's but Safari's) that can't come along gets a new one round it
   there, and the old one is closed (`forget`).
 - **Closed**: what it showed is put away first, what lies on its Desktop goes to the next one's, and that one is shown as the Desktop
   goes, under a cover (`leavesDesktop`, `clears`). Taken away in Mission Control: its window goes to the one in use, with its card.

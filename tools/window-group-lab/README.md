@@ -1,5 +1,8 @@
 # Window grouping observation (macOS 27.2.1, build 26B131)
 
+**History (2026-11-10), of the overlay Margin drew over a browser's full-screen windows then.** Since 2026-12-23 Margin's
+window and those it hosts are ordinary ones on a Desktop of their own (`docs/WINDOWED-HOSTING.md`). The text below is as written.
+
 **Mission Control previews remain unresolved.** This is an isolated research fixture, never part of
 Margin.app, its helper, or the automatic app tests. It does not demonstrate a Mission Control fix.
 
