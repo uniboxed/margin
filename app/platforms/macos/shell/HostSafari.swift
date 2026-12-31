@@ -758,6 +758,16 @@ extension HostEngine {
             personsTurn?()
         }
     }
+    // Margin itself in front, a step the person took in another app done (Set Up): by the window server, AppKit's own way is
+    // refused while that app is the active one. `window`: its window, not told here before a page or an app was shown. False: one
+    // is shown, or it can't be done so.
+    func comesBack(_ window: Int) -> Bool {
+        guard !quitting, !hidden, shown == nil, givesFront(to: own, window) else { return false }
+        restack?()
+        CATransaction.flush()
+        note("Margin in front again: a step in another app done")
+        return true
+    }
     // Its window closed: what Margin shows in front again, else Margin itself, that browser's pages under it. (Looked at till it's so:
     // Safari stayed the front app with its pages over Margin's own page, 2026-12-31.)
     private func backFrom(_ pid: pid_t, _ name: String) async {

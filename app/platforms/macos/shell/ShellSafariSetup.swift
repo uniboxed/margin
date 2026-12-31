@@ -26,7 +26,8 @@ extension Shell {
 
     func backToSetUp() {
         hostedSettings?.readBrowserSetup()
-        hosted?.activateMargin()
+        guard let window = marginWindows?.front?.window.windowNumber, host?.comesBack(window) == true else { hosted?.activateMargin(); return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in if NSWorkspace.shared.frontmostApplication != .current { self?.hosted?.activateMargin() } }
     }
 
     // One of the settings that suit Margin (`Wish`): set in Safari's settings, in front for as long as that takes. Not set (no
@@ -38,15 +39,22 @@ extension Shell {
         SafariSetup.turn += 1
         let turn = SafariSetup.turn
         hostedSettings?.readBrowserSetup()
-        cardFixes?.fix("off")
+        // (Safari's settings come up on its Extensions, the one pane an app can ask for, and Safari goes to that one again once
+        // it has heard of it: another chosen before that was gone at once, 2026-12-31.)
+        var opened = false
+        Task { [cardFixes] in
+            await cardFixes?.showsSafari(CardFixes.extensions)
+            opened = true
+        }
         Task { [weak self] in
             let ax = SafariSetupAX(), t0 = ProcessInfo.processInfo.systemUptime
             func waited() -> Double { ProcessInfo.processInfo.systemUptime - t0 }
-            var set = false
-            while waited() < 12, SafariAX.trusted {
-                if let pid = self?.safariPid, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, await ax.isOpen(pid) {
+            var set = false, tries = 0
+            while waited() < 15, tries < 3, SafariAX.trusted {
+                if opened || waited() > 5, let pid = self?.safariPid, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, await ax.isOpen(pid) {
                     set = await ax.sets(wish, pid)
-                    break
+                    if set { break }
+                    tries += 1
                 }
                 try? await Task.sleep(nanoseconds: 100_000_000)
             }

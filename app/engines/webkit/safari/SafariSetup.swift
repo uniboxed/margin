@@ -44,7 +44,6 @@ nonisolated final class SafariSetupAX: BrowserToolbarAX, @unchecked Sendable {
     func sets(_ wish: SafariSetup.Wish, _ pid: pid_t) async -> Bool {
         await act { [self] in
             let app = of(pid)
-            guard let its = settings(app), its.panes.indices.contains(wish.pane), press(its.panes[wish.pane]) else { return false }
             return switch wish {
             case .compact: compact(app)
             case .newTabs: pages(app)
@@ -79,6 +78,16 @@ nonisolated final class SafariSetupAX: BrowserToolbarAX, @unchecked Sendable {
         }
         return nil
     }
+    // Something in its pane, that pane pressed again while it isn't there: Safari may go back to another a moment after.
+    private func shown(_ app: AXUIElement, _ pane: Int, _ find: (AXUIElement) -> AXUIElement?) -> AXUIElement? {
+        for _ in 0..<4 {
+            guard let its = settings(app), its.panes.indices.contains(pane) else { return nil }
+            var found = find(its.window)
+            if found == nil, press(its.panes[pane]) { _ = until(0.7) { found = settings(app).flatMap { find($0.window) }; return found != nil } }
+            if let found { return found }
+        }
+        return nil
+    }
     private func until(_ most: Double, _ met: () -> Bool) -> Bool {
         let t0 = ProcessInfo.processInfo.systemUptime
         while ProcessInfo.processInfo.systemUptime - t0 < most {
@@ -96,8 +105,7 @@ nonisolated final class SafariSetupAX: BrowserToolbarAX, @unchecked Sendable {
     private func isMargin(_ menu: AXUIElement) -> Bool { str(menu, kAXValueAttribute) == "Margin" }
     private func pages(_ app: AXUIElement) -> Bool {
         for id in Self.menus {
-            var its: AXUIElement?
-            guard until(2, { its = settings(app).flatMap { menu(id, $0.window) }; return its != nil }), let its else { return false }
+            guard let its = shown(app, SafariSetup.Wish.newTabs.pane, { self.menu(id, $0) }) else { return false }
             if isMargin(its) { continue }
             guard press(its) else { return false }
             var item: AXUIElement?
@@ -124,9 +132,10 @@ nonisolated final class SafariSetupAX: BrowserToolbarAX, @unchecked Sendable {
     private func isOn(_ choice: AXUIElement) -> Bool? { (attr(choice, kAXValueAttribute) as? Int).map { $0 == 1 } ?? attr(choice, kAXSelectedAttribute) as? Bool }
     // (Already so: left alone. Its menu's item pressed twice in a row leaves a row of tabs in every window for good.)
     private func compact(_ app: AXUIElement) -> Bool {
-        var its: AXUIElement?
-        guard until(2, { its = settings(app).flatMap { layout($0.window, app) }; return its != nil }), let its else { return false }
+        guard let its = shown(app, SafariSetup.Wish.compact.pane, { self.layout($0, app) }) else { return false }
         if isOn(its) == true { return true }
-        return press(its) && until(1.5) { isOn(its) != false }
+        guard press(its), until(1.5, { isOn(its) != false }) else { return false }
+        // (As it says now, its pane shown again if Safari left it meanwhile.)
+        return shown(app, SafariSetup.Wish.compact.pane, { self.layout($0, app) }).flatMap(isOn) != false
     }
 }

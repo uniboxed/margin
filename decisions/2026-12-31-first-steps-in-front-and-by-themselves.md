@@ -23,3 +23,6 @@ Tried on a second Mac as a new person would, then on this one with every browser
   only there with that window in front, goes where the window goes, and Margin comes back by itself once the step is done.
 
 Turning Margin on, and allowing it on websites, stays the person's own press: those are Safari's questions to them, not Margin's to answer.
+- **With a third app the active one** (Safari's settings still in front, Margin without its permission yet): macOS refuses both of the polite ways, Margin taking its turn and passing it on, so System Settings came up behind Safari's settings and Margin didn't come back once a step was done. Then by the window server: `OpensOver.fronts` after the first ask, `HostEngine.comesBack` for Margin itself. Seen on a Mac that never had Margin.
+- **Started while another app stays in front**, macOS says nothing of the front app, and Margin's panel stayed a level over that app's windows: asked for once, 3 s after the start.
+- **Compact and Margin's new tabs:** an app can only open Safari's settings on Extensions, and Safari goes back there a moment after another pane was chosen. So Margin waits for its answer, and presses the pane again until what it looks for is there; three tries, then the person does it with the card beside it.

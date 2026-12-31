@@ -87,6 +87,10 @@ extension Shell {
         desktop?.ours = { [weak engine] pid in pid == ProcessInfo.processInfo.processIdentifier || engine?.pids.contains(pid) == true && engine?.isLent(pid) != true }
         engine.personsTurn = { [weak desktop] in desktop?.front(NSWorkspace.shared.frontmostApplication) }
         OpensOver.invites = { [weak engine] in engine?.invites($0) }
+        OpensOver.fronts = { [weak engine] in engine?.sys.allFront(pid: $0) == true }
+        OpensOver.there = { [weak engine] in engine?.personsTurn?() }
+        // (Started with another app staying the front one, nothing says so: Margin's panel lay over that app's windows, 2026-12-31.)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak engine] in MainActor.assumeIsolated { engine?.personsTurn?() } }
         windows.heldWindows = { [weak engine] in engine?.heldWindows ?? [] }
         desktop?.home = { [weak windows] in windows?.front?.window.screen.map { ScreenGeometry.appKitRect($0.frame) } }
         windows.secondWindows = { [weak engine] in engine?.seconds ?? [] }

@@ -659,6 +659,18 @@ private func ownSafari() {
         let its = r.run { await r.engine.safariForPerson { opened = true } }
         check("own Safari: none of Margin's runs: left to macOS", its == false && !opened)
     }
+    // A step of Set Up done in another app, that one the active app still: Margin in front again by itself, with none of its pages;
+    // with a page shown, or as it quits, it isn't (2026-12-31).
+    do {
+        let r = HostRig(), w = r.world
+        let pid = w.personOpens("test.Other")
+        r.waits(1)
+        let before = w.front == pid
+        let back = r.engine.comesBack(FakeHostWorld.marginWindow)
+        check("a step done in another app: Margin in front again", before && back && r.front == "Margin", "\(before) \(back) \(r.front)")
+        r.open("page")
+        check("a step done in another app: a page shown: left to the usual way", !r.engine.comesBack(FakeHostWorld.marginWindow) && r.front == "Safari", r.front)
+    }
 }
 
 // ---- its windows that are no page's ----
