@@ -5,9 +5,8 @@ import Foundation
 //
 // Safari writes the engine chosen in its Settings (never the private windows' one) to the user's global preferences,
 // `NSPreferredWebServices` → `NSWebServicesProviderWebSearch` { NSProviderIdentifier, NSDefaultDisplayName }, and does
-// again each time it starts (read in Safari 27.2's code: `-[SearchProvidersController _setSystemDefaultProvider:]`,
-// from `setDefaultProvider:forPrivateBrowsing:` and as it loads its engines). CoreFoundation's writer posts the Darwin
-// notice `com.apple.CFPreferences.WebServices._didChange` after it. Any app reads the record: no permission asked.
+// again each time it starts. The Darwin notice `com.apple.CFPreferences.WebServices._didChange` is posted after it. Any
+// app reads the record: no permission asked.
 // Read at launch and at each notice; what it says goes to the core as it is (`changed`).
 final class SearchEngineRecord {
     static let notice = "com.apple.CFPreferences.WebServices._didChange"

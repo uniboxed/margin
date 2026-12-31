@@ -19,8 +19,7 @@ loader. The panel cover sits at level 0, which is under the Dock's transition Sp
 
 ## What we found
 
-This came from Margin's own reading of AppKit, the Dock and SkyLight on 26C62, plus two outside reviews. The notes are
-kept out of the repo.
+On 26C62:
 
 - **The Dock has an add-tile request.** It goes over `com.apple.dock.fullscreen`:
   - Message 16 asks whether a tile can be added (`wid`, `spid`; the reply carries `add` and `switching`).
@@ -30,11 +29,11 @@ kept out of the repo.
 - **The parent Space must hold one tile.** The Dock refuses a parent holding two. Margin's Space already holds two once
   one app is in, so the parent is a companion of Margin's, restored into a one-tile Space of its own and never shown.
   The new tile is then moved into Margin's Space, as the old route already does.
-- **The request is AppKit's own.** `+[NSDockConnection connectionWithServiceName:]` returns AppKit's shared
-  connection. The Dock checks only that the sender's PID owns its registered connection, so no entitlement is needed.
+- **The request needs no entitlement.** It goes over the app's own connection to the Dock
+  (`+[NSDockConnection connectionWithServiceName:]`).
 - **A private Space can sit above the transitions.** `SLSSpaceCreate` and `SLSSpaceSetAbsoluteLevel` (under 750 needs
   no entitlement) put one at level 100, above the Dock's transition Spaces (levels 1–3).
-- **`NSFullScreenTransitionDuration` doesn't help.** It is only a fallback for a NaN duration; the Dock sends 0.5 s.
+- **`NSFullScreenTransitionDuration` doesn't help.** The Dock sends a duration of its own, 0.5 s.
 - **Two apps' tiles in one Space list its `pid` as an array.** So the Space's owner can't be read there.
 
 ## Experiments
