@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Margin</title>
+    <sparkle:bundleIdentifier>com.unibox.margin</sparkle:bundleIdentifier>
+  </channel>
+</rss>
+<!-- sparkle-signatures:
+edSignature: Z/+Viex3iwaYZ9t43qEhUE2FBtkrBW7vagOqnuzv7umj21fX2AZDiuswaq+/NjWA9zvP4TKFp9SpFq3mUthSCg==
+length: 260
+-->
