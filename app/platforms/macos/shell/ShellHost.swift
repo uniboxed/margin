@@ -189,6 +189,7 @@ extension Shell {
         engine.toolbarsMade = { [weak windows] in windows?.quickBars.readsAgain() }
         desktop?.small = { [weak engine] in engine.map { $0.quickComes || !$0.quickWindows.isEmpty } ?? false }
         desktop?.barChanged = { [weak windows] in for c in windows?.controllers ?? [] { c.coverBar(slowly: true) } }
+        desktop?.clearsBar = { [weak engine] in engine?.clearsBar() }
         desktop?.tracking = { [weak windows] in (windows?.menusTracking ?? 0) > 0 }
         desktop?.takeFront = { [weak windows] in
             if windows?.controllers.first.map({ windows?.takeFront($0.panel.windowNumber) == true }) != true { NSApp.activate() }

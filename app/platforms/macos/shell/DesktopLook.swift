@@ -135,6 +135,25 @@ final class DesktopLook {
     var covers: Bool { on && here && !barAway && !lifted }
     var barChanged: () -> Void = {}
     var tracking: () -> Bool = { false } // a menu of Margin's open
+    // What's seen behind the bar then. An ordinary window that reaches into it by a point, one drawn see-through too, has macOS
+    // 27.3 lay its own copy of the wallpaper there, over any window under the bar (faded in over 0.6 s; every level tried): and
+    // a page's title bar is right behind it (PageLift). So Margin's own bar has the look it has in an app's full screen, black
+    // or white with nothing behind it. An app's own bar can't be told to: the pages waiting behind that app go out of its way
+    // (`clearsBar`). As the pointer arrives, so both are done by the time the band goes.
+    var plain: (Bool) -> Void = { on in if let look = DesktopLook.look { look.0(NSMenu.self, look.1, ObjCBool(on)) } }
+    var clearsBar: () -> Void = {}
+    private var isPlain = false
+    private func setPlain(_ on: Bool) {
+        guard on != isPlain else { return }
+        isPlain = on
+        plain(on)
+    }
+    private nonisolated static let look: (@convention(c) (AnyClass, Selector, ObjCBool) -> Void, Selector)? = {
+        let selector = NSSelectorFromString("_agent_setUseFullScreenAppearanceOnUserSpace:")
+        guard !PublicOnly.on, !PrivateCalls.inTests, let its = class_getClassMethod(NSMenu.self, selector),
+              method_getTypeEncoding(its).map({ String(cString: $0) })?.hasPrefix("v") == true, method_getNumberOfArguments(its) == 3 else { return nil }
+        return (unsafeBitCast(method_getImplementation(its), to: (@convention(c) (AnyClass, Selector, ObjCBool) -> Void).self), selector)
+    }()
     private var there: Set<Int> = [] // the windows on the screen as the pointer came
     private var openRead = (at: 0.0, open: false)
     // Something open that came from the bar: an app's menu, Control Center, a status item's panel (read every 50 ms at most).
@@ -161,6 +180,7 @@ final class DesktopLook {
                   at.y <= screen.minY + 1 || NSScreen.screens.contains(where: { ScreenGeometry.appKitRect($0.frame).contains(CGPoint(x: at.x, y: screen.minY - 1)) }) else { return }
             (hovering, place, band, quiet) = (true, screen, height, 0)
             arrivals += 1
+            if ownMenus { clearsBar() } else { setPlain(true) }
             let mine = arrivals
             // (Stays a moment first, as for macOS's own: one on its way past changes nothing.)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in if let self, hovering, arrivals == mine { atTop ? reveal() : drop() } }
@@ -188,7 +208,11 @@ final class DesktopLook {
         if barIsMargins || Date() > until { return lift() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.008) { [weak self] in self?.liftOnceMargins(until: until) }
     }
-    private func lift() { lifted = true; barChanged() }
+    private func lift() {
+        if !ownMenus { setPlain(true) }
+        lifted = true
+        barChanged()
+    }
     private func end() {
         let was = lifted || took
         drop()
@@ -202,6 +226,8 @@ final class DesktopLook {
         if was, ownMenus { menusAt = ProcessInfo.processInfo.systemUptime }
         (hovering, lifted, took) = (false, false, false)
         if was { barChanged() }
+        // (Once the band is over it again.)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (was ? 0.3 : 0)) { [weak self] in if let self, !hovering { setPlain(false) } }
     }
 
     // (The same whichever app is in front: the Dock coming back at each change made macOS cut the apps' windows to the

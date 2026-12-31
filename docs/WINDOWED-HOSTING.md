@@ -13,7 +13,7 @@ It needs macOS 27 or later (`HostDestination.hostsAppsHere`), as all of Margin.a
 | Window | Level | What it is |
 |---|---|---|
 | `DesktopLook.Band` | 25 | black over the menu bar's strip and beside the camera, as in any app's own full screen; it fades as the menu bar comes down. Margin's ground over the first points of its window, where the hidden menu bar throws its shadow |
-| `Band.under` | 23 | the lifted menu bar's plain ground |
+| `Band.under` | 23 | the plain ground behind the menu bar while it's down. macOS lays its own picture of the wallpaper over it where an ordinary window reaches into the bar's strip: the bar is asked to be plain itself then (`DesktopLook.setPlain`), and with a hosted app's menus in it those pages go down out of the strip (`HostEngine.clearsBar`) |
 | `MarginPanel` | 1 | Margin's UI, see-through where the page is. Level 0 while another app is in front, or another window of an app shown is let in over the page (its settings, a dialog) |
 | the apps and pages shown | 0 | each placed over its page and a little larger, so its edge, corners and shadow are under the panel: an app's 4 pt on every side (`HostEngine.crop`), a page's 1 pt at its sides and below (`line`: the browser is started with square corners, `squareArguments`), and its title bar above. Where macOS doesn't take that, 2 pt at the sides (`side`) and below as far as the page area's own corner asks (`low`). A preview card's window isn't larger |
 | a `Plate` under each pane that lies over the rest of another's window | 0 | the page's ground: that window isn't seen through a see-through app (`placePlates`) |

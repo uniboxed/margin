@@ -1020,6 +1020,17 @@ final class HostEngine {
     private var inDock: Set<pid_t> = [] // browsers whose title bars are covered for Stage Manager: said once
     private var flats: [pid_t: Int] = [:] // browsers whose windows didn't go up, that many in a row: not asked any more
     private func isLifted(_ h: Host, _ frame: CGRect) -> Bool { frame.minY < screenTop(placement(of: h).page) - 0.5 }
+    // The menu bar about to be seen, an app's own: the pages waiting behind that app are put down to the line, out of the bar's
+    // strip, or macOS lays the wallpaper there (DesktopLook `plain`). Each goes up again as it's next shown (`place`).
+    func clearsBar() {
+        guard !quitting, !hidden else { return }
+        for h in hosts.values where h.isCopys && visible[h.id] == nil && opening[h.id] == nil {
+            let line = screenTop(placement(of: h).page)
+            guard let b = sys.bounds(window: h.window), b.minY < line - 0.5, b.maxY > line else { continue }
+            h.asked = nil
+            Task { _ = await h.ax.setFrame(pid: h.pid, window: h.window, CGRect(x: b.minX, y: line, width: b.width, height: b.height), size: false) }
+        }
+    }
     // It's below the place it was put up to: its title bar is covered there, as long as this page is shown.
     private func staysFlat(_ h: Host, _ want: CGRect, _ why: String) {
         h.flat = true
