@@ -3,8 +3,8 @@
 # Linux: the type check and the unit tests (npm test: the security suite's unit half among them, with every theme
 # package's checks: no browser). macOS: the browser tests (npm run test:theme, with the security suite's browser half,
 # and npm run test:e2e) in Chromium and WebKit, the browsers Margin runs on; npm run test:rust as a Mac runs it
-# (margin-ffi's macOS parts), Margin.app's Swift checks (run.sh unit) and the WebKit host (npm run test:webkit) in one
-# job, the app's end-to-end checks (run.sh e2e: real windows, off screen, against the window server) in another, side
+# (margin-ffi's macOS parts), Margin.app's Swift checks (run.sh unit), its updates (npm run test:updates) and the WebKit
+# host (npm run test:webkit) in one job, the app's end-to-end checks (run.sh e2e: real windows, off screen, against the window server) in another, side
 # by side. Rust: also on Linux with both Windows targets checked, and tested on Windows itself. On the virtual Macs the
 # waits that end on evidence run longer (MARGIN_E2E_SLOW, MARGIN_HOST_SLOW: 3). Motion checks (frame pacing, a slide's
 # frames, how fast a switch or a fallback is in place: TESTING.md "Motion and behaviour") are apart from the behaviour
@@ -386,6 +386,9 @@ jobs:
           # npm run gate), otherwise only logged.
           MARGIN_MOTION: ${{ github.event_name == 'schedule' && runner.environment != 'github-hosted' && 'judge' || 'log' }}
         run: node scripts/build.ts && tools/app-tests/run.sh unit
+      - name: An app that updates itself for real, a stand-in with a feed of its own (tools/update-tests/)
+        if: env.APP == 'true'
+        run: npm run test:updates
       - name: Scroll bars that show while scrolling only, as on a Mac with a trackpad
         run: defaults write -g AppleShowScrollBars -string WhenScrolling
       # GitHub's macOS image ships with both on (seen on ci/mac-vm-diagnostics, 2026-12-01): the browsers then report

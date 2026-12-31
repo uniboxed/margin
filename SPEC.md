@@ -42,7 +42,7 @@ Margin for Windows is built and run on a Windows 11 PC (`app/platforms/windows/R
 - **Themes made in Ask.** A design can change the look or edit parts of the theme’s HTML and CSS. Check every drawing against the allowed template language, actions and styling rules. Try it with invented data in light and dark before saving. Keep the change in the list with a switch and Undo. See [Trying drawings](decisions/2026-12-29-try-theme-drawings-before-wearing-them.md).
 - **Answers and changes.** Build help from the same controls, commands and shortcuts the app uses. Check the proposed steps against current state. Ask before sensitive actions. A card records what happened and offers Undo where possible. A missing feature or problem can lead to an editable draft. Only a press opens GitHub with the draft, and only the person submits it there. See [the decision](decisions/2026-12-29-ask-facts.md).
 - **Out of scope** are iframing other sites, header stripping, iOS, syncing, Margin accounts and monetization. Split View uses the windows Margin hosts.
-- **Distribution (Margin 2):** Margin.app ships with Developer ID, notarized, with its own updates. No App Store version. Margin for Windows' distribution (signing, installer, updates) isn't decided yet.
+- **Distribution (Margin 2):** Margin.app ships with Developer ID, notarized, with its own updates (stable or nightly, `docs/UPDATES.md`). No App Store version. Margin for Windows' distribution (signing, installer, updates) isn't decided yet.
 
 ## Tech choices (decided)
 

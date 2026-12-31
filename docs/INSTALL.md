@@ -77,6 +77,27 @@ Press **⌘T**, type a site and press Return.
 | Margin in private windows | In your browser's own settings | Shows a private page's title in Margin's sidebar | No |
 | An AI for Ask | When you choose one | Ask sends your question to the AI you picked | No |
 
+## New versions
+
+Margin looks for a new version by itself and downloads it while you use it. Nothing restarts on its own. Once it’s ready,
+Margin says so once:
+
+- **Restart to Update** quits Margin and opens the new one, with your windows on their spaces.
+- **Later** leaves you alone. The new version is in place the next time Margin starts.
+
+To look yourself, choose **Check for Updates…** in the Margin menu. In Settings › Apps & Startup you see the version you have and
+what’s new in it, and choose:
+
+- **Stable** or **Nightly**. Nightly is a build of the newest work, each night there is some. Things may break in it. Back on
+  Stable, Margin stays on the version it has until a stable one is newer.
+- Whether a new version is downloaded by itself.
+
+Margin.app has to be in a folder it can be replaced in. Opened from Downloads or from a disk image, it offers to move itself to
+Applications.
+
+**Coming from 0.1.0:** it can’t update itself. Download the new one, quit Margin, and put it in place of the old one in
+Applications. Your spaces and settings stay.
+
 ## Taking Margin off again
 
 1. Quit Margin and move Margin.app to the Trash.

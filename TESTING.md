@@ -26,6 +26,20 @@ supported browser for the comparison. Keep account and private pages out of the 
   and Undo. Check possible unfinished edits on a tab with edit tracking and an unavailable one.
   The text typed in a field must never appear in the reply or outgoing excerpt.
 
+## Margin updates itself (2026-12-31)
+
+`npm run test:updates` does it for real with a stand-in (docs/UPDATES.md "Trying it"), and CI runs it. Two things only a real,
+signed and notarized Margin can show, so look at them with the first version that comes after 0.2.0:
+
+- [ ] Restart to Update from Settings › Apps & Startup. Safari's Margin extension is still on (Safari › Settings › Extensions), it links
+  within about 10 s, and pages show in Margin's window without a word from macOS about its permission.
+- [ ] The same with Chrome, Edge or Brave open: they link again, and their extensions page has the new version once the browser was idle.
+- [ ] Every window is back on its space, the one used last in front with its page.
+- [ ] Later, then quit Margin and open it: it's the new version. The notice hadn't come a second time.
+- [ ] With a private window open, Restart to Update asks first and says what closes.
+- [ ] Margin in the menu bar › Check for Updates… with Wi-Fi off: it says it can't reach the internet. Nothing else shows.
+- [ ] `launchctl print gui/$(id -u)/com.unibox.margin.helper` says `state = running` a minute after the update.
+
 ## Windows on Margin's own Desktop (2026-12-23)
 
 docs/WINDOWED-HOSTING.md. macOS 27 or later. Needs the person's OK: `npm run safari` installs Margin and quits the one
