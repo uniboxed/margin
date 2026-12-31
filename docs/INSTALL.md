@@ -51,7 +51,7 @@ It works, and few people have used it yet. You need Firefox 140 or later.
 
 Good to know:
 
-- **It doesn't update by itself yet.** When a new version of Margin has a new file for Firefox, add it the same way.
+- **It updates by itself.** Firefox looks for a new version about once a day, and takes one only with Mozilla's signature.
 - Firefox has an icon in the Dock while its pages are open in Margin.
 - **Open Link in New Tab** in Firefox's own menu opens a window behind Margin's.
 
