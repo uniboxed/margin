@@ -66,6 +66,7 @@ func briefScenario() async {
   web.configuration.userContentController.addUserScript(WKUserScript(source: """
     (() => {
       const handler = window.webkit.messageHandlers.margin, post = handler.postMessage.bind(handler);
+      window.keptHandler = handler; // (WebKit may drop the object with nothing holding it, and the way in below with it.)
       handler.postMessage = async message => {
         const result = await post(message);
         if (message.op !== 'hello') return result;

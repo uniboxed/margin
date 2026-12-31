@@ -91,12 +91,11 @@ pub fn install(connector: &Path, support: Option<&Path>) -> Result<Vec<String>, 
     Ok(written.iter().map(|p| p.to_string_lossy().into_owned()).collect())
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;
 
     #[test]
-    #[cfg(target_os = "macos")]
     fn firefoxs_host_file_beside_the_chromium_browsers() {
         let root = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(root.path().join("Google/Chrome")).unwrap();

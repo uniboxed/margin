@@ -1,10 +1,11 @@
 // CI's plan (scripts/ci-plan.mts): what a change reaches, and the theme browser tests scoped to it, Chromium's on Linux
-// and WebKit's on one Mac; and how a theme test file picks its themes from MARGIN_TEST_THEMES (tests/theme/package.ts
+// and WebKit's on the Mac; and how a theme test file picks its themes from MARGIN_TEST_THEMES (tests/theme/package.ts
 // themesInScope) and its engines from MARGIN_TEST_ENGINES (tests/theme/engines.ts enginesInScope).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { plan, type Plan } from '../scripts/ci-plan.mts';
+import { shardOf } from '../scripts/ci-test-run.mts';
 import { ARCADIA, themeDir, themesInScope } from './theme/package.ts';
 import { ARCADIA_LOOKS } from '../app/shared/ui/themes/packages.ts';
 import { enginesInScope } from './theme/engines.ts';
@@ -14,10 +15,10 @@ const OWN = ['tests/theme/arcadia.test.ts', 'tests/theme/example.test.ts'];
 const AGNOSTIC = THEME_TESTS.filter((f) => !OWN.includes(f));
 const LOOPED = ['tests/theme/add-ons.test.ts', 'tests/theme/app-icon.test.ts', 'tests/theme/side-menu.test.ts', 'tests/theme/settings-kept.test.ts', 'tests/theme/start.test.ts', 'tests/theme/switch-motion.test.ts', 'tests/theme/private-windows.test.ts', 'tests/theme/private-margin-window.test.ts', 'tests/theme/easels.test.ts', 'tests/theme/many-spaces.test.ts', 'tests/theme/library-pages.test.ts', 'tests/theme/library-slide.test.ts', 'tests/theme/library-spaces-themes.test.ts', 'tests/theme/library-spaces-slides.test.ts', 'tests/theme/background.test.ts', 'tests/theme/behaviors.test.ts', 'tests/theme/picker.test.ts', 'tests/theme/page-state.test.ts', 'tests/theme/feedback.test.ts', 'tests/theme/security.test.ts', 'tests/theme/sidebar-input.test.ts', 'tests/theme/space-settle.test.ts', 'tests/theme/next-space.test.ts', 'tests/theme/open-buttons.test.ts', 'tests/theme/intents.test.ts', 'tests/theme/row-icons.test.ts', 'tests/theme/space-themes.test.ts', 'tests/theme/nested-indent.test.ts', 'tests/theme/favorites-drop.test.ts', 'tests/theme/mini-player.test.ts', 'tests/theme/peek-card.test.ts', 'tests/theme/rename.test.ts', 'tests/theme/folder-card.test.ts', 'tests/theme/split-view.test.ts', 'tests/theme/card-over-split.test.ts', 'tests/theme/pane-ring.test.ts', 'tests/theme/empty-dblclick.test.ts', 'tests/theme/split-drop.test.ts', 'tests/theme/split-tree.test.ts', 'tests/theme/split-moves.test.ts', 'tests/theme/chrome.test.ts', 'tests/theme/pane-cover.test.ts', 'tests/theme/command-rows.test.ts', 'tests/theme/command-bar-ways.test.ts', 'tests/theme/history-rows.test.ts', 'tests/theme/quick-bar.test.ts', 'tests/theme/space-appearance.test.ts', 'tests/theme/tab-selection.test.ts', 'tests/theme/pane-toolbars.test.ts', 'tests/theme/split-background.test.ts', 'tests/theme/split-row.test.ts', 'tests/theme/theme-store.test.ts', 'tests/theme/store-worn.test.ts', 'tests/theme/window-buttons.test.ts', 'tests/theme/theme-options.test.ts', 'tests/theme/theme-sheet.test.ts', 'tests/theme/every-theme.test.ts', 'tests/theme/own-surfaces.test.ts', 'tests/theme/card-words.test.ts', 'tests/theme/hidden-sidebar.test.ts', 'tests/theme/panel-shape.test.ts', 'tests/theme/sidebar-undo.test.ts', 'tests/theme/spaces-room.test.ts', 'tests/theme/at-rest.test.ts', 'tests/theme/hidden-sidebar-closes.test.ts', 'tests/theme/page-as-used.test.ts'];
 const MAC_E2E = ['tests/e2e/chromium-hosted.test.ts', 'tests/e2e/chromium-relay.test.ts', 'tests/e2e/webkit-chat.test.ts'];
-// Linux's jobs by kind and shard, then the Mac's one: WebKit's theme tests, Chrome linking to the app, or both.
+// Linux's jobs by kind and shard, then the Mac's: WebKit's theme tests, Chrome linking to the app, or both.
 const kinds = (p: Plan) => [
   ...p.browsers_linux.include.map((j) => `${j.kind} ${j.shard}${j.themes ? ` ${j.themes}` : ''}`),
-  ...p.browsers.include.map((j) => `mac: ${[j.engines === 'webkit' && j.files.includes('tests/theme/') ? 'webkit' : null, j.rust ? 'chrome' : null].filter(Boolean).join('+')}${j.themes ? ` ${j.themes}` : ''}`),
+  ...p.browsers.include.map((j) => `mac ${j.shard}: ${[j.engines === 'webkit' && j.files.includes('tests/theme/') ? 'webkit' : null, j.rust ? 'chrome' : null].filter(Boolean).join('+')}${j.themes ? ` ${j.themes}` : ''}`),
 ];
 
 test('docs only: nothing heavy runs', () => {
@@ -33,26 +34,30 @@ test('a decision recorded (DECISIONS.md, decisions/): the unit tests only, which
   }
 });
 
-test('everything (a nightly, by hand, no base) and the workflow itself: every theme test in every theme, Chromium on two Linux runners, WebKit on one Mac', () => {
+test('everything (a nightly, by hand, no base) and the workflow itself: every theme test in every theme, Chromium in four Linux jobs, WebKit in three on the Mac', () => {
   for (const p of [plan([], { everything: true }), plan(['.github/workflows/ci.yml']), plan(['package-lock.json'])]) {
     assert.deepEqual([p.unit, p.e2e, p.rust, p.rust_mac, p.app, p.browsers_any, p.browsers_linux_any], [true, true, true, true, true, true, true]);
     assert.deepEqual(p.themes.files, THEME_TESTS);
     assert.equal(p.themes.scope, '');
-    assert.deepEqual(kinds(p), ['theme 1/2', 'theme 2/2', 'e2e 1/1', 'mac: webkit+chrome']);
+    assert.deepEqual(kinds(p).filter((k) => !k.startsWith('mac')), ['theme 1/4', 'theme 2/4', 'theme 3/4', 'theme 4/4', 'e2e 1/1']);
+    assert.deepEqual(p.browsers.include.map((j) => j.shard), ['1/3', '2/3', '3/3'], 'one for each of our Mac\'s three runners');
   }
 });
 
-test('where each browser test runs: Chromium\'s theme tests and the end-to-end tests on Linux, WebKit\'s and Chrome linking to the app on one Mac', () => {
+test('where each browser test runs: Chromium\'s theme tests and the end-to-end tests on Linux, WebKit\'s and Chrome linking to the app on the Mac', () => {
   const p = plan([], { everything: true });
-  assert.deepEqual(p.browsers_linux.include.filter((j) => j.kind === 'theme').map((j) => [j.engines, j.files.split(' ')]), [['chromium', THEME_TESTS], ['chromium', THEME_TESTS]]);
+  assert.deepEqual(p.browsers_linux.include.filter((j) => j.kind === 'theme').map((j) => [j.engines, j.files.split(' ')]), Array(4).fill(['chromium', THEME_TESTS]));
   const e2e = p.browsers_linux.include.find((j) => j.kind === 'e2e')!;
   assert.equal(e2e.rust, false, 'no connector to build on Linux');
   assert.ok(!MAC_E2E.some((f) => e2e.files.includes(f)), 'the WebKit and Chrome linking tests are the Mac\'s');
   assert.ok(e2e.files.includes('tests/e2e/chrome-build.test.ts') && e2e.files.includes('tests/e2e/site.test.ts'));
-  assert.equal(p.browsers.include.length, 1, 'one Mac');
-  const [mac] = p.browsers.include;
-  assert.deepEqual([mac.engines, mac.shard, mac.rust], ['webkit', '1/1', true]);
-  assert.deepEqual(mac.files.split(' '), [...THEME_TESTS, ...MAC_E2E]);
+  const times = JSON.parse(readFileSync(new URL('./ci-times.json', import.meta.url), 'utf8'));
+  for (const mac of p.browsers.include) {
+    assert.equal(mac.engines, 'webkit');
+    assert.deepEqual(mac.files.split(' '), [...THEME_TESTS, ...MAC_E2E]);
+    const [k, n] = mac.shard.split('/').map(Number);
+    assert.equal(mac.rust, shardOf(mac.files.split(' '), k, n, times)!.some((f) => MAC_E2E.includes(f)), 'the connector built where a test links Chrome to it');
+  }
 });
 
 test('the UI runtime, the host page or the harness: the theme-agnostic tests, against the reference theme', () => {
@@ -60,7 +65,10 @@ test('the UI runtime, the host page or the harness: the theme-agnostic tests, ag
     const p = plan([f]);
     assert.deepEqual(p.themes.files, AGNOSTIC, f);
     assert.equal(p.themes.scope, 'reference', f);
-    assert.deepEqual(kinds(p), f.startsWith('tests/') ? ['theme 1/1 reference', 'mac: webkit reference'] : ['theme 1/1 reference', 'e2e 1/1', 'mac: webkit+chrome reference'], f);
+    assert.equal(p.browsers_linux.include.some((j) => j.kind === 'e2e'), !f.startsWith('tests/'), f);
+    assert.equal(p.browsers.include.some((j) => j.rust), !f.startsWith('tests/'), f);
+    assert.deepEqual([p.browsers_linux.include.filter((j) => j.kind === 'theme').length, p.browsers.include.length], [4, 3], f);
+    assert.ok([...p.browsers_linux.include, ...p.browsers.include].every((j) => j.themes === 'reference' || j.kind === 'e2e'), f);
   }
 });
 
@@ -89,7 +97,7 @@ test('a look on Arcadia\'s window: the looks\' own test, and the look in the tes
 test('a theme test file itself: that file, in every theme it has (and no end-to-end tests)', () => {
   const own = plan(['tests/theme/example.test.ts']);
   assert.deepEqual(own.themes.files, ['tests/theme/example.test.ts']);
-  assert.deepEqual(kinds(own), ['theme 1/1', 'mac: webkit']);
+  assert.deepEqual(kinds(own), ['theme 1/1', 'mac 1/1: webkit']);
   const p = plan(['tests/theme/behaviors.test.ts']);
   assert.deepEqual(p.themes.files, ['tests/theme/behaviors.test.ts']);
   assert.equal(p.themes.scope, '');
@@ -99,7 +107,7 @@ test('what the theme suite never loads (the background, an e2e test, the connect
   for (const f of ['extension/background/store.ts', 'tests/e2e/chromium-relay.test.ts', 'tests/e2e/build-helpers.ts', 'app/shared/connector/src/lib.rs']) {
     const p = plan([f]);
     assert.deepEqual(p.themes.files, [], f);
-    assert.deepEqual(kinds(p), ['e2e 1/1', 'mac: chrome'], f);
+    assert.deepEqual(kinds(p), ['e2e 1/1', 'mac 1/1: chrome'], f);
   }
 });
 
@@ -159,7 +167,8 @@ test('MARGIN_TEST_ENGINES: every engine by default or with all; one by name; a n
   assert.deepEqual(names(enginesInScope(both, 'chromium')), ['chromium']);
   assert.deepEqual(names(enginesInScope(both, ' WebKit ')), ['webkit']);
   assert.deepEqual(names(enginesInScope([['WebKit', engine('webkit')]] as const, 'webkit')), ['WebKit'], 'by the engine, not the label');
-  assert.throws(() => enginesInScope(both, 'firefox'), /isn't one of this file's engines/);
+  assert.deepEqual(names(enginesInScope([['webkit', engine('webkit')]] as const, 'chromium')), [], 'a file in one engine only: the other half runs it');
+  assert.throws(() => enginesInScope(both, 'firefox'), /isn't one of CI's engines/);
 });
 
 test('windows\' own shell: rust and unit, never the mac app job; anything else in app/ still reaches it', () => {

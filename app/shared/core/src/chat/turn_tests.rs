@@ -225,7 +225,8 @@ impl Stage {
             at += 1;
             let args: Vec<&str> = s["args"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
             let program = s["program"].as_str().unwrap();
-            let said = match (program.rsplit('/').next().unwrap(), args.as_slice()) {
+            // (Its name after either slash: these tests run on Windows too.)
+            let said = match (program.rsplit(['/', '\\']).next().unwrap(), args.as_slice()) {
                 ("claude", ["--version"]) => "2.1.358 (Claude Code)",
                 ("codex", ["--version"]) => "codex-cli 0.180.0",
                 ("agy", ["--version"]) => "1.6.5",
