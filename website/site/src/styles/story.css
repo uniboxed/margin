@@ -10,7 +10,7 @@
 .scene.tour h2{font-size:clamp(38px,3vw,56px)}.scene.tour p{font-size:clamp(18px,1.35vw,23px);line-height:1.4;margin:9px auto 0;max-width:none}
 
 /* The themes' names, beside the window that wears them. */
-.names{position:absolute;right:44px;top:50%;translate:0 -50%;display:grid;justify-items:end;gap:2px;text-align:right;text-shadow:0 0 14px var(--g),0 0 5px var(--g)}.names :is(button,a){all:unset;cursor:pointer;font-size:19px;padding:6px 0;opacity:.72;transition:opacity .2s}.names :is(button,a):hover{opacity:1}.names button[aria-pressed=true]{opacity:1;font-weight:700}.names a{margin-top:8px;text-decoration:underline 1.5px;text-underline-offset:5px}.names :focus-visible{outline:3px solid #6fb0ff;outline-offset:4px;border-radius:6px;opacity:1}
+.names{position:absolute;right:44px;top:50%;translate:0 -50%;display:grid;justify-items:end;gap:2px;text-align:right;text-shadow:0 0 14px var(--g),0 0 5px var(--g);--shade:color-mix(in srgb,var(--g) 78%,transparent)}.names:before{content:"";position:absolute;z-index:-1;inset:-56px -44px -56px -64px;background:radial-gradient(closest-side,var(--shade) 45%,transparent)}.names :is(button,a){all:unset;cursor:pointer;font-size:19px;padding:6px 0;color:color-mix(in srgb,var(--ui) 84%,var(--g));transition:color .2s}.names :is(button,a):hover{color:var(--ui)}.names button[aria-pressed=true]{color:var(--ui);font-weight:700}.names a{margin-top:8px;text-decoration:underline 1.5px;text-underline-offset:5px}.names :focus-visible{outline:3px solid #6fb0ff;outline-offset:4px;border-radius:6px}
 .tall .names,.scene:not(.on) .names{visibility:hidden}
 
 /* Every theme there is. */
