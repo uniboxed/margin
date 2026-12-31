@@ -4,7 +4,7 @@ Follows `decisions/2026-12-17-single-space-default.md` and `decisions/2026-12-18
 
 ## What happened
 
-Tirth saw the Dock come up as apps opened, on the real Mac at 16:18 on 2026-12-18. The log showed the cause.
+The Dock came up as apps opened, on the real Mac at 16:18 on 2026-12-18. The log showed the cause.
 
 - **The second window.** At 16:18:21 a ⌘N opened a second Margin window in its own full-screen Space. That window asked
   for the item shown, Antigravity.
@@ -24,7 +24,7 @@ cover (Music's activation at 16:16:16), and the Dock comes up there. The cover h
 
 That was measured on the real Mac. A red panel in Margin's cover Space was put up at level 100, and a regular app
 ordered a window on Desktop 1 so the Dock switched there and slid in. Every frame captured stayed red, through the
-slide. Tirth watched the same test and saw only red.
+slide. A person watching the same test saw only red.
 
 ## Decision
 
@@ -47,7 +47,7 @@ slide. Tirth watched the same test and saw only red.
   holds the others. Each empty group is retired at the quit.
 - **At Margin's quit, per group.** Each group's members are moved out at once, and its last member leaves as that
   group's final pair.
-- **⌘N stays Margin's.** It is still Margin's "new window" while a hosted app is in front. Tirth meant it so.
+- **⌘N stays Margin's.** It is still Margin's "new window" while a hosted app is in front. That's meant.
 
 ## Tests
 

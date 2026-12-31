@@ -2,7 +2,7 @@
 
 ## What was asked
 
-Tirth, after per-window groups (`2026-12-18-group-per-window.md`):
+Asked for, after per-window groups (`2026-12-18-group-per-window.md`):
 
 - ⌘N opens a Margin window on the same space (and so the same profile) as the window it came from.
 - The new window shows nothing selected: the empty new-tab view, its palette already open to search.
@@ -23,7 +23,7 @@ Tirth, after per-window groups (`2026-12-18-group-per-window.md`):
 - **Held while an app opens.**
   - New Window doesn't open while the host engine is opening or placing an app (`HostEngine.busy`), or while the first window is showing its last item again (the core's `resuming`). That covers ⌘N in Margin and in a hosted app, the menu and the command bar (`MarginWindows.openNew`).
   - Opened then, the new window's Space became current and the app couldn't join its own window's Space (the real Mac, 17:13:00).
-  - Instead a toast in the window it was asked in, at its top right: "Still opening an app. Try New Window again in a moment." (Tirth: "we shouldn't allow that until it all settles … show a toast").
+  - Instead a toast in the window it was asked in, at its top right: "Still opening an app. Try New Window again in a moment."
   - The real Mac, 18:22:13: ⌘N 1.5 s after Margin opened was held with its toast, and TextEdit placed in the first window 0.8 s later. ⌘N at 18:22:33 opened the second window.
 - **Margin's keys go to the window looked at.**
   - Margin's keys (⌘T, ⌘N, the tab keys) went to the window hosting, even when the person was in another Margin window's Space.

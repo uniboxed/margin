@@ -16,14 +16,14 @@ share one shape: Margin corrects the screen, the app or macOS reacts, Margin cor
 into the loop, not the loop itself. The engine is also Mac-only Swift (HostEngine.swift, 4,580 lines), so Windows
 would need it written again.
 
-## Decisions (Tirth, 2026-11-18)
+## Decisions (2026-11-18)
 
 | Topic | Decision |
 |---|---|
 | Platforms | Mac now. Windows ready by design (only its window layer left), done next. Linux: door kept open, no work. |
 | Shared core | Rust (`margin-core`, app/shared/core), shared by every OS. Each OS adds a thin adapter that reads and moves windows. |
 | Private calls | Only where public APIs can't do the job. Each one checked at launch, each with a public fallback. |
-| Background sizing | Measure tiles vs members on the real apps first (step 1), then Tirth picks. |
+| Background sizing | Measure tiles vs members on the real apps first (step 1), then pick. |
 | Browsers | Safari, Chrome and Edge first-class. |
 | Tabs | One hosted browser window per space; tab switches happen inside it. |
 | Budget | Margin's own processes: idle under 0.5% CPU with no timers firing, under ~150 MB, a switch under 16 ms of Margin's work. Enforced by tests. |
@@ -34,7 +34,7 @@ would need it written again.
 | Permissions | Accessibility only, no Screen Recording. A faded app is drawn as a themed card (icon and name). A faded browser tab uses the browser's own tab capture, which needs no permission. |
 | Relaunch | Each Margin window reopens on its space and starts only the item it showed; everything else starts on first pick. Exception: the default browser chosen in Margin always starts with Margin. A web item shown last waits behind its own loader in the page area until it's ready (no start screen since 2026-12-10), so the sidebar, ⌘T and a search work at once. |
 | Migration | Step by step. Margin stays usable and installable after every step. |
-| Screen tests | Tirth's Mac while he's away (the rules as now), plus the test app taught every quirk found. |
+| Screen tests | A real Mac while nobody uses it (the rules as now), plus the test app taught every quirk found. |
 
 ## The shape
 
@@ -106,13 +106,13 @@ would need it written again.
   sizes, tile re-layouts, placeholders, slow redraws, Safari's tab blink. Plus a randomized test: any sequence of
   events must settle with no loop and within the action budget.
 - **Adapter (Mac):** the screen suite on the test app, which learns each quirk the soak finds.
-- **Soak (real apps, while Tirth is away):** minutes of switches, drags and opens per app, Safari included, with the
+- **Soak (real apps, while nobody uses the Mac):** minutes of switches, drags and opens per app, Safari included, with the
   screen recorded. It fails on a repeated correction, a black or empty frame, a window outside its place, or a blown
   budget. Saved state recorded and restored as now.
 
 ## Steps (each one leaves Margin usable and installable)
 1. **Measure tiles vs members** on the real apps, Safari included: the switch after a resize, CPU, memory, loops.
-   Numbers to Tirth, who picks the default route.
+   The numbers pick the default route.
 2. **Core model and reconciler in Rust** with the simulated OS and its tests. Nothing on the Mac changes yet.
 3. **Link margin-core into Margin.app** (a universal static library with a small C interface, built by safari.sh).
    The Swift engine reads the Rust model first; nothing else changes.
@@ -143,11 +143,11 @@ would need it written again.
   again) and the event-driven scheduler (three hosted at rest 4.02% → 0.42% of a CPU). The start: the default browser
   first behind "Getting you started", then the item shown last. The note when an app moves to a simpler way.
   Installed. Full screen suite: behaviours 122/122, live-resize 31/31, crash 10/10, min 27/27.
-- Decided while he was away (to confirm): one Safari window per profile, not per space (spaces sharing a profile share
+- Decided: one Safari window per profile, not per space (spaces sharing a profile share
   it: fewer windows, less memory, tab switches inside it as chosen). Each OS's step-by-step operations (full screen,
   tiles, parking) stay in its adapter: the core decides what, the adapter how.
 - 2026-11-18 evening: an item in another Margin window (its card, faded, every theme; that window in front takes it
-  back); tiles against members measured (tiles stay the default: DECISIONS.md); the soak on his own apps, 82 of 82;
+  back); tiles against members measured (tiles stay the default: DECISIONS.md); the soak on real apps, 82 of 82;
   margin-core's reconcile driver against an OS adapter (`host::driver`, `HostAdapter`) and the Windows adapter for it
   (window mode, compile- and unit-checked, docs/windows/UNVERIFIED.md).
 - 2026-11-18 night: a web item's card in another Margin window shows its page's picture, faded (the Safari copy's

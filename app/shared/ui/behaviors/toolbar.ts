@@ -1,7 +1,7 @@
 // The app's own controls: Margin's bar over the page, where the toolbar is shown and the theme has none of its own there
 // (`vm.window.toolbar`: ui/toolbar-shown.ts). The page content box (including split panes) starts below the bar.
 // A theme can style the bar, but cannot dispatch a screenshot or a Safari command by name.
-// A split shown in Margin's own window with the toolbar on (Tirth, 2026-12-19): each pane has its own toolbar along its
+// A split shown in Margin's own window with the toolbar on (2026-12-19): each pane has its own toolbar along its
 // top rather than one bar over all of them. The live one is the focused pane's and every other pane gets the same bar
 // drawn for its own page (`m-face`), a press on it focusing that pane first and then doing what was pressed. Both are made
 // by the same code (`pageParts`, `localParts`): the keys go with the pointer, and nothing in a bar may change as they do. Each is
@@ -99,7 +99,7 @@ export function paneRooms(tree: SplitNode, safari: (id: string) => boolean): Map
   return out;
 }
 
-/** A site's name too long for the bar cut at its start, its end the part that says whose it is (Arc's; the drawing is the
+/** A site's name too long for the bar cut at its start, its end the part that says whose it is (the drawing is the
  *  bar's CSS: the span right to left, the name in it left to right). */
 function endShown(address: HTMLElement) {
   const span = address.querySelector('span');
@@ -175,7 +175,7 @@ export function installToolbar(rt: Rt) {
     bar.style.setProperty('--m-tab-color', color ?? '');
     bar.style.setProperty('--m-tab-ink', color ? toolbarInk(color, strongInk()) : '');
   }
-  // Back and Forward with nowhere to go: faded and off, as Arc's (`m-nowhere`, render.ts), in the bar, a pane's own bar,
+  // Back and Forward with nowhere to go: faded and off (`m-nowhere`, render.ts), in the bar, a pane's own bar,
   // site controls and the theme's sidebar.
   let historyTab: { id: number, url: string, loading: boolean } | null = null;
   function offWhen(buttons: Iterable<Element>, off: boolean) {
@@ -227,7 +227,7 @@ export function installToolbar(rt: Rt) {
     const at = id == null ? null : endsOf(id, url, loads(id));
     for (const name of ['back', 'forward'] as const) offWhen(el.querySelectorAll(`[data-tool=${name}]`), !!at && !at[name]);
   }
-  // Stop in Reload's place, as Arc's, once a load has gone on for half a second (the drawing's wait is the theme's: a quick
+  // Stop in Reload's place, once a load has gone on for half a second (the drawing's wait is the theme's: a quick
   // load never flashes it). Arcadia's own bar only.
   const loadingSince = new Map<number, number>();
   const STOP_AFTER_MS = 500;
@@ -505,7 +505,7 @@ export function installToolbar(rt: Rt) {
     };
 
     const dispatch = (name: string, arg?: number | string) => { close(); return rt.dispatch(name, arg, 'behavior'); };
-    // The bar's end, as Arc's: Add Split View, or in a split the pane's options and its close. Arcadia's own bar only.
+    // The bar's end: Add Split View, or in a split the pane's options and its close. Arcadia's own bar only.
     const ends = !compact ? [] : paneId != null ? [
       button('Split View Options', 'panes', (el) => { close(); paneMenu(el, paneId); }),
       button('Close Split Pane', 'close', () => dispatch('split.closePane', paneId)),

@@ -95,8 +95,8 @@ impl LoopGuard {
     }
 
     /// One of Margin's own budgeted corrections about to be made (host/model/budget.rs: a re-entry into full screen, a
-    /// look off screen, a cut pane's repair): counted toward the `PER_SECOND` hold as a reaction is (Tirth,
-    /// 2026-11-22: a loop through any of them is held like the others), never toward a host's stop (its budget is its
+    /// look off screen, a cut pane's repair): counted toward the `PER_SECOND` hold as a reaction is (2026-11-22:
+    /// a loop through any of them is held like the others), never toward a host's stop (its budget is its
     /// own). Some(until): held, not made (and not counted).
     pub fn budgeted(&mut self, now: f64) -> Option<f64> {
         if let Some(until) = self.held_until {

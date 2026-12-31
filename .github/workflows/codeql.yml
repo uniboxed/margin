@@ -37,7 +37,7 @@ jobs:
           # Security findings only (the quality suite's style notes, an unused variable, failed a security check over
           # nits), on what ships: docs/ holds design boards and notes; the tests, their tools and the Windows end to end's
           # harness never run in a person's browser or on their Mac (most of what was dismissed before was "used in
-          # tests"). The extension, the apps, the crates, the scripts and the workflows stay scanned. (Tirth, 2026-12-03:
+          # tests"). The extension, the apps, the crates, the scripts and the workflows stay scanned. (2026-12-03:
           # this replaces "tests and tools stay scanned, their findings dismissed one by one"; DECISIONS.md "CodeQL on
           # what ships, security findings only".)
           queries: security-extended

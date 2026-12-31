@@ -61,7 +61,7 @@ the pictures. A theme that draws the store in a part of its own (`own-theme-stor
 
 ## 2. No accounts: an anonymous key per install
 
-Nobody signs up (Tirth, 2026-11-25). The server still has to tell installs apart, for the daily limits and for who may
+Nobody signs up (2026-11-25). The server still has to tell installs apart, for the daily limits and for who may
 update a theme, so each install has a key of its own:
 
 - **The key**: an Ed25519 key pair Margin makes the first time it's needed. Its private half is a file in Margin's own
@@ -78,7 +78,7 @@ update a theme, so each install has a key of its own:
   refuses a time more than 5 minutes away and a signature that doesn't verify.
 - **Uploads and reports.** Only the key that first uploaded a theme can publish updates to it. Each key can
   report a given theme once. Limits also apply per network.
-- **Blocking**: Tirth can block a key from the review page; its uploads are hidden and its requests refused.
+- **Blocking**: the reviewer can block a key from the review page; its uploads are hidden and its requests refused.
 
 ## 3. Upload from inside Margin
 
@@ -93,8 +93,8 @@ update a theme, so each install has a key of its own:
   4. renders screenshots with Browser Rendering (the theme's own template over a fixed sample state, light and dark:
      never a picture the uploader sent);
   5. records a version, in review.
-- **Review**: a key's uploads are reviewed by Tirth (a small admin page behind a secret: screenshots, the cheap checks'
-  notes, approve or reject, block the key) until two of them are approved. After that the key is trusted: its new
+- **Review**: a key's uploads are reviewed by the maintainer (a small admin page behind a secret: screenshots, the cheap
+  checks' notes, approve or reject, block the key) until two of them are approved. After that the key is trusted: its new
   versions publish at once and can still be reported. Reports (`POST /v1/reports`, one per key per theme) hide a theme
   after three, pending review.
 - **The author's name** is the display name typed when sharing (40 characters at most, controls and bidi characters

@@ -7,8 +7,8 @@ on this Mac, four of them, with the rest behind Another Browser….
   app's icon, drawn at 256 px) and the ones that aren't (`others`: id and name), so a person can see that theirs is one
   Margin knows, and a new row of the table needs nothing in the page. How they look there is the page's own decision.
 - **Nine more rows:** Ardia and Cra with their sidebar (spaces, pinned tabs, folders, favorites, open tabs), and bookmarks
-  from Opera GX, ChatGPT Atlas, DuckDuckGo, Chromium, LibreWolf, Waterfox and Floorp. "Cra" is Cra (crabrowser.app), an
-  open-source browser for the Mac with Arc's sidebar.
+  from Opera GX, ChatGPT Atlas, DuckDuckGo, Chromium, LibreWolf, Waterfox and Floorp. Cra
+  (crabrowser.app) is an open-source browser for the Mac.
 - **A row needs proof:** the app's own bundle id, folder and format, from its source, its own documentation or a real
   file. Ardia and Cra: their source, the test sessions in Ardia's, and a file written by Cra's own code. The others: the
   official app's bundle id, and a format already read or (DuckDuckGo, Atlas) a real file.

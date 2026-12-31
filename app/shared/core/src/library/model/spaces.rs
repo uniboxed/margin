@@ -102,7 +102,8 @@ pub fn order_spaces(s: &LibState, ids: &[&str]) -> LibState {
 }
 
 /// M:1135 `updateSpace(state, spaceId, patch)`: its name, emoji and colour each when given as a string that isn't
-/// blank (trimmed), its emoji removed (stored as `""`: M2.10, Arc's space with no icon) when given as null; its theme when given as a theme's id, none when given as null, else as it was; its background
+/// blank (trimmed), its emoji removed (stored as `""`: M2.10, a space with no icon) when given as null; its theme when
+/// given as a theme's id, none when given as null, else as it was; its background
 /// when given as an object (as [`background_of`] reads it: none when that's none), none when given as null, else as it
 /// was. With another theme it has what it had there ([`wear`]): a background given is the new theme's, and so is a
 /// colour, unless it's the one the space has (the space editor sends what it opened with). `painted` as said, else as the

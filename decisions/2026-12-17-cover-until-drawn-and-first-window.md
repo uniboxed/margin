@@ -2,7 +2,7 @@
 
 ## What happened
 
-With the live page on the cover (2026-12-17 "live page on screen cover"), Tirth saw two things on the real Mac (27.3,
+With the live page on the cover (2026-12-17 "live page on screen cover"), two things showed on the real Mac (27.3,
 19:31): an app sometimes still slid in, and an app showed whole first, then inside Margin's page area. The log showed
 four causes.
 

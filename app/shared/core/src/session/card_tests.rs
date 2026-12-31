@@ -698,7 +698,7 @@ fn a_web_addresss_host_as_foundation_says_it() {
     assert_eq!(card_item("p"), "card:p");
 }
 
-// ---- a link from another app while Margin is in front (links.rs `open_link_from`; Tirth, 2026-12-05) ----
+// ---- a link from another app while Margin is in front (links.rs `open_link_from`; 2026-12-05) ----
 
 fn outside_link(s: &Session, world: &World, url: &str, front: &str) -> Vec<Command> {
     let args = json!({ "url": url, "window": null, "front": front, "area": { "x": 0, "y": 33, "width": 1512, "height": 949 } });

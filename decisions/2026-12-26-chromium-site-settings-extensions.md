@@ -1,6 +1,6 @@
 # A site's settings and extensions for Chrome's and Edge's pages (`feat/windowed-trial`, 2026-12-26)
 
-The page toolbar's two buttons answered only for Safari's pages. Tirth: "yes, get those buttons working for chrome and edge properly please". They do the same there now, by the
+The page toolbar's two buttons answered only for Safari's pages. They do the same there now, by the
 browser's own panels and pages: no pictures of a page, and nothing runs once they're closed.
 
 ## How

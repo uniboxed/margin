@@ -1,6 +1,6 @@
 # The copy of the space sliding in has its part's box exactly (`fix/swipe-copy-box`, 2026-12-09)
 
-2026-12-09. Tirth, after #192: swiping to the next space, its Clear button sat nearer the page card than this space's
+2026-12-09. After #192: swiping to the next space, its Clear button sat nearer the page card than this space's
 did, then jumped back as it landed. Behaviors/swipe.ts draws the space coming in as a copy of each moving part. The copy
 was given the part's border-box width and height, but laid out with the part's own `box-sizing`. A part sized by its
 content box, with padding, was drawn wider and taller by that padding:

@@ -63,7 +63,7 @@ fn a_host_revealed_mid_show_takes_its_name_off_the_page_card_and_nothing_else() 
     assert!(named(&acts(&world), "setShowing").is_empty());
 }
 
-// The person's own open of an app Margin hosts, its window parked (Tirth, 2026-12-07; outside.rs `bring_forward`).
+// The person's own open of an app Margin hosts, its window parked (2026-12-07; outside.rs `bring_forward`).
 #[test]
 fn the_persons_own_open_of_a_parked_app_shows_its_item_in_the_window_of_its_space_and_brings_that_window_in_front() {
     let (s, world, lib) = session();

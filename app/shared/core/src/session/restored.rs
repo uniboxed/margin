@@ -1,5 +1,5 @@
 //! The windows a Safari Margin started restored from its last session, closed (the Mac's SafariWaker `sweep` and
-//! `closeRestored` ask it; Tirth, 2026-11-15: they'd come back next time, a full-screen one as its own Space).
+//! `closeRestored` ask it; 2026-11-15: they'd come back next time, a full-screen one as its own Space).
 //!
 //! Safari restores its windows as it starts, before any copy of Margin's extension runs, so a profile's restored windows
 //! are the ones its copy lists at its FIRST link in that run of Safari, and only then. A later link of the same run (the

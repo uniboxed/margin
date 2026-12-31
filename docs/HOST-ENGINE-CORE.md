@@ -4,7 +4,7 @@
 its own, its order of steps in Swift.** The steps below moved the flow of the engine before it. What they put into
 margin-core still drives Windows; the Mac uses the waits (step 1) and the choice of a window, nothing else of it.
 
-Decided by Tirth (2026-11-30): the hosting engine's remaining OS-independent flow moves out of the Mac's
+Decided 2026-11-30: the hosting engine's remaining OS-independent flow moves out of the Mac's
 `HostEngine.swift` into margin-core **before** Windows builds its engine (step 6b-2 of
 docs/HOSTED-WINDOWS-CHROMIUM.md), so both OSes drive one copy.
 

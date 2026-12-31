@@ -1,7 +1,7 @@
 # The next space comes in as one solid window (`feat/arcadia-details`, 2026-12-27)
 
-Tirth, of the slide between two themes as built that morning: "it looks hideous now, cuz what if the size of the content window and all
-is changing too and all when we swipe some of the themes only transition the half part cuze we are keeping the favourutes".
+The slide between two themes as built that morning looked wrong: the page area's size changes with the theme too, and with the
+favorites kept in place some themes slid only half their sidebar.
 
 **What was wrong.** Within one theme the favorites, the bar and the page card stay where they are and the list slides. Between two
 themes they aren't in the same place: there the list slid while all the rest faded from one theme to the other, each part seen twice

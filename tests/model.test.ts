@@ -135,7 +135,7 @@ test('view.sidebar: the new-tab page being shown is the "+ New Tab" row, not a t
   assert.equal(view.isNewTabPage('https://example.com/newtab/newtab.html'), false);
 });
 
-test('view.sidebar: a tab being switched to is highlighted already, the shown one plain (Arc)', () => {
+test('view.sidebar: a tab being switched to is highlighted already, the shown one plain', () => {
   const tabs = [
     tab(1, 'https://mail.com/', { index: 0 }),
     tab(2, 'https://a.com', { index: 1, active: true }),

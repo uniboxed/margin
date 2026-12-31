@@ -1,8 +1,8 @@
 # Single-Space is the route on macOS 27.3 and later (`feat/arcadia-library`, 2026-12-17)
 
 Supersedes [the gated trial](2026-12-16-signed-single-space.md) and
-[the install setting](2026-12-17-install-keeps-single-space.md). Tirth
-chose this. Without the trial, Margin on 27.3 couldn't host a freshly
+[the install setting](2026-12-17-install-keeps-single-space.md).
+Without the trial, Margin on 27.3 couldn't host a freshly
 launched Music in either way it restores, and it left the window outside.
 
 ## Decision

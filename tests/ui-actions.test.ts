@@ -267,7 +267,7 @@ test('menu items, swatches and menus a button opens are checked too', () => {
   assert.equal(ok('editor.color', 'c0'), true);
   assert.equal(ok('editor.color', 'c9'), false);
   assert.equal(ok('menu.open', 'add'), true);
-  assert.equal(ok('menu.open', 'space'), true, 'the space in front\'s menu (Arc\'s ••• beside its name)');
+  assert.equal(ok('menu.open', 'space'), true, 'the space in front\'s menu (the ••• beside its name)');
   assert.equal(ok('menu.open', 'tab'), true, 'the one of the item in front');
   assert.equal(ok('menu.open', 'other'), false);
   assert.equal(ok('folder.rename', 'f1'), true);

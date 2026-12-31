@@ -1,7 +1,7 @@
 # A windowed app beside a full-screen one, its clicks, its place and its colours (`feat/arcadia-library`, 2026-12-22)
 
-Tirth, 2026-12-22, on the build of `2026-12-21-windowed-apps-beneath.md`: HostsMachine added to a split with Calculator
-"turned into a windowed app and also kept sliding the window to home"; the page round a windowed app and its three buttons
+Seen 2026-12-22, on the build of `2026-12-21-windowed-apps-beneath.md`: HostsMachine added to a split with Calculator
+turned into a windowed app and its window kept sliding to the Desktop; the page round a windowed app and its three buttons
 should take the app's colours by themselves, with no recording permission and no click; and a windowed app shouldn't move
 when it's dragged. Supersedes how `2026-12-21-windowed-splits-and-colors.md` puts every pane of such a split on the
 Desktop, and its draggable title bar.
@@ -38,7 +38,7 @@ way goes back as the button is let go (`windowDragged`). Keeping a dragged place
 
 An app that sizes its own window (Calculator's history: 230 pt wide to 450, its left edge kept, some 40 pt every 33 ms) is
 left where that puts it while it still fits the page, and centred again the next time it's shown or the page changes
-(`inPlace`). Tirth's recording that day: its keys cut off as it grew, Margin's hole following by looks 0.1 s and more apart.
+(`inPlace`). A recording that day: its keys cut off as it grew, Margin's hole following by looks 0.1 s and more apart.
 Now
 its frame is read every millisecond while it changes, off the main thread (`followSize`, `HostSystem.changed`), and what
 Margin draws round it is put on the screen at once, in the same frame as the window's own step. The app says it changed up
@@ -70,14 +70,14 @@ macOS without the layers: the system's window colour and material.
 (lighten and darken, blended by the window server). A corner over something else, a sidebar, a toolbar's end, a photo
 scrolled there, is outvoted by the other two. The first build ran each edge on outwards instead. Calculator's history is
 glass, a little different at every point of its edge, so half the page was patches and stripes, and its keys' colours
-streaked across as it opened (Tirth's recording, 2026-12-22). Two spots are on the right, as sidebars are on the left; only
+streaked across as it opened (a recording, 2026-12-22). Two spots are on the right, as sidebars are on the left; only
 one is at the right edge, which an app closing its sidebar has left before Margin is told.
 
 **Its buttons.** Phone has no toolbar of its own colour: its list slides under the buttons. One patch over all three
 couldn't match that. Only the three circles are painted out now, each filled from what lies right above, below, left and
 right of it, blended. Around and between them is the app's own window, see-through as it is.
 
-**Always drawn whole.** Tirth, the same day, on the first build of this: scrolling in Phone, the colours and the cover went
+**Always drawn whole.** The same day, on the first build of this: scrolling in Phone, the colours and the cover went
 away until the pointer was moved to the sidebar. As an app changes, the window server draws only that part of the screen
 again and gives a backdrop only that part to read, so a mesh that draws it elsewhere drew nothing. Seen with a test app and
 the live screen read as a stream (a screenshot has the whole screen drawn and never shows it). None of the layer's own

@@ -1,4 +1,4 @@
-// A space's own light or dark set in Edit Theme Color before any colour is picked (2026-12-08, Tirth: "not able to
+// A space's own light or dark set in Edit Theme Color before any colour is picked (2026-12-08: "not able to
 // edit theme to light/dark mode"), in every built-in theme (in scope), WebKit and Chromium: Light or Dark pressed in
 // the theme's own picker (the kit's example) or Margin's panel (Arcadia) on a space with no
 // background is saved (`renameSpace` with a light or dark alone: the space's appearance, which Margin.app's web view

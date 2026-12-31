@@ -53,7 +53,7 @@ Stand-ins:
   - ticks every 5 s; `drop()` (killed, no close frame), `bye()`, `restart()` (a new port, token and key, then `appUp`), `drawn(windowId, false)`;
   - the data messages: the copy's `data.hello` answered with `data.snapshot` from a fixture when a test seeds one (`shared/data-set.ts dataSetFrom`), else `data.need`; `data.changes` kept for checks. The merge itself is the app's (`tools/app-tests`).
 
-### Evidence (probes, 2026-11-06, in the scratchpad, not committed)
+### Evidence (probes, 2026-11-06, not committed)
 
 - Chromium is Chrome for Testing 153 (`chromium-1243`). Manifest V2 is gone, so the background can't be a page here: it's the service worker.
 - A native messaging host manifest in `<user-data-dir>/NativeMessagingHosts/com.unibox.margin.json` is found by headless Chromium (`--headless=new`). A fixed extension id comes from a `key` added to the test build's manifest (made per run with `crypto.generateKeyPairSync`), so `allowed_origins` is known before launch.

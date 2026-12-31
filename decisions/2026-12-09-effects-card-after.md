@@ -1,6 +1,6 @@
 # The card moves after an effect has taken the old theme apart, not during it (`fix/effects-card-after`, 2026-12-09)
 
-2026-12-09. Tirth: switching to a space of another theme with an effect (cloth and the others), the page card took
+2026-12-09. Switching to a space of another theme with an effect (cloth and the others), the page card took
 its new size first, then the effect went on over the old theme's sidebar at its old size, so the two looked laid over
 and under each other.
 

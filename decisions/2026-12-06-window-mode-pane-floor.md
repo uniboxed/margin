@@ -1,6 +1,6 @@
 # A window-mode app's pane is never narrower than its window (`fix/window-mode-split`, 2026-12-06)
 
-Tirth, 2026-12-06, with a screenshot: "looks like split doesn't work in windowed mode properly". VoiceOver Utility
+Seen 2026-12-06: a split didn't work properly in window mode. VoiceOver Utility
 (window mode: it can't go full screen, a fixed 857×553) was split beside YouTube. Its pane was 665 wide. The window
 was pinned to the pane's left edge with its right side past the pane, and the split's drawing waited out its 1.5 s.
 
@@ -13,7 +13,7 @@ goes past the display's edge or under the pane before it. A window-mode window c
 - it lies over full-screen tiles, never under them, so its rest would draw over the pane beside it;
 - a window-mode window hanging off the display's edge was ruled out on 2026-11-21.
 
-So its pane opening by itself to fit isn't the "never by itself" opening Tirth turned down for tiles. Without it,
+So its pane opening by itself to fit isn't the "never by itself" opening turned down for tiles. Without it,
 nothing would show the whole window.
 
 **Left as before:** a window-mode app whose size wasn't known when it was added (its first open) and whose floor no

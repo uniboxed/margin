@@ -1,6 +1,6 @@
 # A theme's page in the store has that theme's look (`feat/arcadia-details`, 2026-12-28)
 
-Tirth: "when you open each theme, it would show the theme's details page in its own theme".
+A theme's page in the store is drawn in that theme.
 
 - **The whole page is drawn as the theme draws it**: its paper, letters, buttons, its own part for the store where it has one
   (`own-theme-store`). Not a picture and not a second kind of styling: the page is the same Margin part in a root of its own, given the

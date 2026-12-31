@@ -14,7 +14,7 @@
 //! - A target is written as JS holds it: `targetOfItem(k)` and `targetOf(pin.target)` checked again
 //!   ([`checked_target`]), `spaceTarget` as the space has it (a profile of any length, as `createSpace` keeps it).
 //! - A request's `windowId` is the payload's as it came (`p.windowId ?? null`), its numbers through a double as JS's.
-//! - "The first of several equal" (`Object.values(s.keptTabs).find(…)`) is the items' order (Tirth's answer 10);
+//! - "The first of several equal" (`Object.values(s.keptTabs).find(…)`) is the items' order (answer 10);
 //!   `localeCompare` is the caller's sorter (`LocaleCompare`: the system's).
 //! - The ids are the env's first (Swift's 4 a perform), then the core's own letters (`js::Ids`).
 
@@ -860,7 +860,7 @@ fn order_spaces(s: &LibState, cx: &mut Cx) -> Done {
 /// LT:337 `newTab`: the page or app asked for opened in the window's space (or `spaceId`, or a link rule's): a new
 /// item, shown (the hosting opens it).
 ///
-/// The command bar's modifiers (Arc's, docs/ARC-COMMAND-BAR.md step 8; not LT's): `background: true` (⌘⏎), the item
+/// The command bar's modifiers (docs/COMMAND-BAR.md §8; not LT's): `background: true` (⌘⏎), the item
 /// kept behind, not shown and never picked (its last use none: no space's front, no split's partner; it opens when
 /// it's picked, as a tab not open does); `split: true` (⌥⏎), the item into the split of the item in front of its space,
 /// or a new split of the two, as `addToSplit` puts an item there, shown as that split (never alone first), refused as
@@ -1142,7 +1142,7 @@ fn close_item(s: &LibState, k: &Item, after: Option<&str>, cx: &mut Cx) -> Done 
     done(next)
 }
 
-/// ⌘W on a split (`closeTab` with `split: true`, Tirth 2026-12-06: "it only close one of the app of the split view and
+/// ⌘W on a split (`closeTab` with `split: true`, 2026-12-06: "it only close one of the app of the split view and
 /// not the entire tab"): the split is one row of the tab list, so the whole row closes: every pane to the archive (or
 /// forgotten, a pin's or favorite's), the split gone. Asked of the hosting as one close per pane, the one in front
 /// (`k`) first with what comes next ([`picks::after_split_close`]) and `whole` (no window shows the split again), then
@@ -1547,7 +1547,7 @@ fn remove_pin(s: &LibState, pin: &Pin, cx: &mut Cx) -> Done {
     done(order::remove_pin(s, &pin.id))
 }
 
-/// A split's panes out of the pinned area (Tirth, 2026-12-20: a pinned tab put in a split is the split's, as one dropped
+/// A split's panes out of the pinned area (2026-12-20: a pinned tab put in a split is the split's, as one dropped
 /// in the tabs is unpinned): each pane bound to a pin, that pin gone as `unpin` takes it (its item stays, in the split;
 /// a folder it leaves empty stays).
 fn unpin_panes(s: &LibState, panes: &[Str], cx: &mut Cx) -> LibState {
@@ -1618,7 +1618,7 @@ fn reset_pin(s: &LibState, cx: &mut Cx) -> Done {
     Ok((next, json!({ "pin": &*pin.id, "item": item.map(|k| &*k.id) })))
 }
 
-/// `separatePin` (Arc's "Separate From Pinned Tab", Tirth 2026-12-18): a drifted pin's item, where it went, no longer
+/// `separatePin` ("Separate From Pinned Tab", 2026-12-18): a drifted pin's item, where it went, no longer
 /// the pin's: a tab of today's, the newest, shown; the pin closed at its own address, as it was pinned. Refused when the
 /// pin has no item there or its item never left the pin's address (nothing to separate: `resetPin`'s case).
 fn separate_pin(s: &LibState, cx: &mut Cx) -> Done {
@@ -2116,7 +2116,7 @@ fn open_split(s: &LibState, cx: &mut Cx) -> Done {
     Ok((next, json!({ "splitId": &*group.id })))
 }
 
-/// LT:726 `breakOutSplit`: the item out of its split, shown alone. `all` (Arc's Separate All Tabs): every pane out, the
+/// LT:726 `breakOutSplit`: the item out of its split, shown alone. `all` (Separate All Tabs): every pane out, the
 /// split gone.
 fn break_out_split(s: &LibState, cx: &mut Cx) -> Done {
     let group = splits::split_for_value(s, cx.get("tabId"));

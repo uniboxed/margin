@@ -1,7 +1,7 @@
-// Site search in the command bar, as Arc's (docs/ARC-COMMAND-BAR.md, Part 2 "Site search"): typing a site's name or
+// Site search in the command bar (docs/COMMAND-BAR.md §4): typing a site's name or
 // domain offers "Search <site>" with Tab; Tab puts the site's pill in the field, its colour on the bar, and what's
-// typed then is searched on that site. Arc's built-in sites (its `ADK.Engine` table: keyword, search address, brand
-// colour), then the engines Arc offers from Chromium's own list (Google, Bing, DuckDuckGo, Yahoo, Ecosia) and the AI
+// typed then is searched on that site. The sites (keyword, search address, brand colour), then the search
+// engines (Google, Bing, DuckDuckGo, Yahoo, Ecosia) and the AI
 // answers whose address takes a question (Perplexity; ChatGPT, Claude and Grok, asked rather than searched: "Ask ChatGPT"). Each address has `%s` for the
 // encoded query. Pure: the view model and the palette's behaviour use it.
 

@@ -1,6 +1,6 @@
 # A window-mode app's own borders, and the space's background in the page card (`fix/window-mode-borders`, 2026-12-06)
 
-Tirth, 2026-12-06, with a screenshot of VoiceOver Utility in window mode: it showed in a square, dark box, a little off
+Seen 2026-12-06 with VoiceOver Utility in window mode: it showed in a square, dark box, a little off
 centre, and the page area around it was a flat colour where the sidebar has Arcadia's grain.
 
 What it was:
@@ -21,7 +21,7 @@ What's done:
   windows read 0, so nothing changes for them. If the part is off, the holes stay square as before.
 - While the one hole is short of the page area (window mode), the backdrop behind it takes the ground colour
   (`backdrop_ground`), so a see-through margin in the window's bounds is the page's colour rather than a grey box.
-  Behind a full-screen app's glass it stays the system's grey (Tirth, 2026-11-19).
+  Behind a full-screen app's glass it stays the system's grey (2026-11-19).
 - Margin.app tells its page the holes it cuts (`groundHoles`, a numbered layout push the switch's freeze waits for).
   The space's background is cut there in place of the page card (`background.ts` `holes`), so the page card's empty
   parts show the space's background with its grain. A browser's page (no holes said) keeps the page card cut.

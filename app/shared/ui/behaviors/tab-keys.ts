@@ -10,9 +10,8 @@
 // app that isn't running, session/requests.rs `passed_over`: the one the first press asked for is started only if the
 // keys go no further. It counts from the key, so the one rested on doesn't wait twice.)
 //
-// A held key repeats faster than a highlight is drawn (reported 2026-11-08: "when i stop holding it, it still keeps
-// moving"): the presses that come are added up and taken once a frame, one move for where they end, so none wait in
-// line and it stops as the key is let go.
+// A held key repeats faster than a highlight is drawn (2026-11-08: let go, it kept moving): the presses that come are
+// added up and taken once a frame, one move for where they end, so none wait in line and it stops as the key is let go.
 //
 // Anything else in between (a click, another action, a space switch, the page in front closed or changed by something
 // else) ends the run: what was waiting is dropped, and the next press goes from what's in front.

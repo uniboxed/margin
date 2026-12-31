@@ -3,7 +3,7 @@
 // drag layer says what's under the pointer, these say what a drop there
 // does, and which action it runs. Pure: runs in Node.
 //
-// The rules (Arc's):
+// The rules:
 // - a tab, a pin or a folder dropped on another space's chip moves there;
 // - in the tabs: a tab goes before or after the tab under the pointer (the
 //   browser's own order follows); a pin or favorite dropped there is a tab
@@ -208,7 +208,7 @@ export function dropTarget(drag: Drag, over: Over | null, space: SpaceView | nul
       const beforeId = after(space, drag, level, folderId);
       return stays(space, drag, level, beforeId) ? null : { folderId: level, beforeId, row: at, side: 'after' };
     }
-    // Its top edge: before it; the rest: into it (Arc).
+    // Its top edge: before it; the rest: into it.
     if (y < 0.25) return stays(space, drag, level, folderId) ? null : { folderId: level, beforeId: folderId, row: at, side: 'before' };
     return !drag.groupPins && drag.kind === 'pin' && levelIds(space, folderId).includes(String(drag.id)) ? null : { into: folderId };
   }

@@ -119,7 +119,7 @@ header button{font-size:13px}
 header strong{margin-right:auto}
 `;
 
-// Each change is saved as it's made, so the page beside the editor shows it at once (Arc's); Done, Escape and a press on
+// Each change is saved as it's made, so the page beside the editor shows it at once; Done, Escape and a press on
 // the page only close it. Nothing is written before the first change. Revert is the Boost as it was when the editor opened.
 export function installBoosts(rt: Rt) {
   const { doc } = rt;

@@ -1,12 +1,12 @@
 // A split's first open in all five built-in themes, in real engines (Playwright's WebKit and Chromium, headless, every
-// network request refused), as Margin.app's own window draws it (fix/split-first-open-panes, 2026-12-01). Tirth: "When it
-// first loads, it shows one loader with no split view and then loads the split view." A split picked whose windows
-// aren't open yet: Margin.app covers its panes (`panesCover`, margin-core page/cover.rs) instead of the page card's one
-// loader. What the page draws: the split at once (its panes and dividers, no `m-moving` though the window before is one
-// over the whole page), each pane still loading its own loader in the theme's look (its ground the page card loader's,
-// the app's icon, Margin's words), opaque edge to edge inside the pane's corners; the page card never `loading`; the
-// loaders gone pane by pane as Margin.app lets each window through; nothing over the panes once all are in.
-// `npm run test:theme`. PANE_COVER_SHOTS=<folder>: each theme's covered split also saved there as a PNG, to look at.
+// network request refused), as Margin.app's own window draws it (fix/split-first-open-panes, 2026-12-01). A split
+// picked whose windows aren't open yet: Margin.app covers its panes (`panesCover`, margin-core page/cover.rs) instead
+// of the page card's one loader. What the page draws: the split at once (its panes and dividers, no `m-moving` though
+// the window before is one over the whole page), each pane still loading its own loader in the theme's look (its ground
+// the page card loader's, the app's icon, Margin's words), opaque edge to edge inside the pane's corners; the page card
+// never `loading`; the loaders gone pane by pane as Margin.app lets each window through; nothing over the panes once
+// all are in. `npm run test:theme`. PANE_COVER_SHOTS=<folder>: each theme's covered split also saved there as a PNG, to
+// look at.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';

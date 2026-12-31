@@ -1,6 +1,6 @@
 // The quality-of-life features as the page draws them: a muted tab, the toast, the QoL actions and their menus, the
 // hosting muting a tab. What the library does for duplicateTab, unloadTab, muteTab and restoreLastArchive is
-// margin-core's, spec'd by tests/fixtures/library/cases/recorded-arc-qol.json.
+// margin-core's, spec'd by tests/fixtures/library/cases/recorded-row-extras.json.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../extension/state/model.ts';

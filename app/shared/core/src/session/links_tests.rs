@@ -181,7 +181,7 @@ fn the_question_comes_once_the_start_is_over_and_something_of_the_persons_is_sho
     assert!(notes(&acts(&world)).is_empty(), "the start over once");
 }
 
-// ---- the quick window (quick.rs; Tirth, 2026-12-05) ----
+// ---- the quick window (quick.rs; 2026-12-05) ----
 
 fn from_elsewhere(
     s: &Session,
@@ -277,7 +277,7 @@ fn a_link_from_elsewhere_opens_a_quick_window_where_the_person_is_no_item_made()
     assert_eq!(asked(&again, "hostFocusQuick")[0]["quickId"], "quick-1");
     assert!(asked(&again, "hostQuickWindow").is_empty());
     assert_eq!(s.core().quick_windows().len(), 1);
-    // A second one while the first is open: a step right and down, as Little Arc's.
+    // A second one while the first is open: a step right and down.
     let (seen, _) = from_elsewhere(&s, &world, "https://news.example/two", &mut quick_made);
     assert_eq!(
         (asked(&seen, "hostQuickWindow")[0]["left"].clone(), asked(&seen, "hostQuickWindow")[0]["top"].clone()),
@@ -311,7 +311,7 @@ fn a_link_from_elsewhere_with_its_browser_not_linked_is_an_item_as_before() {
 
 #[test]
 fn with_quick_windows_turned_off_a_link_from_elsewhere_is_an_item_as_before() {
-    // (Settings › Browsing's switch, on unless turned off: Arc's "Links from other apps open in Little Arc".)
+    // (Settings › Browsing's switch, on unless turned off.)
     let (s, world, lib) = session();
     linked_home(&lib, &world);
     *world.settings.borrow_mut() = json!({ "quickWindows": false });
@@ -442,7 +442,7 @@ fn asked_payloads(seen: &[Command]) -> Vec<Value> {
     asked(seen, "hostQuickWindow").into_iter().map(|p| Value::Object(p.clone())).collect()
 }
 
-// ---- Margin's own bar over a quick window (quick.rs `quick_bar`; Tirth, 2026-12-05) ----
+// ---- Margin's own bar over a quick window (quick.rs `quick_bar`; 2026-12-05) ----
 
 fn quick_bars(world: &World) -> Vec<Value> {
     named(&acts(world), "push")
@@ -489,7 +489,7 @@ fn a_quick_windows_bar_says_its_profile_host_space_and_the_other_spaces_and_foll
     assert_eq!(others, vec!["work"], "Open in's menu: the other spaces, never its own");
     assert_eq!(bar["spaces"][0]["name"], json!("Work"));
     assert_eq!(bar["background"], Value::Null, "a space with no background");
-    // Its space's own look goes with it (Little Arc's bar is in its space's colours).
+    // Its space's own look goes with it (the bar is in its space's colours).
     lib.put(
         "spaces",
         "home",

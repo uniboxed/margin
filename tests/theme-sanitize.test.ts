@@ -454,46 +454,46 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   const firstStart = ['setup.open', 'import.open'];
   // A space's icon picked, its browser profile, its deleting asked about (2026-12-28).
   const spaceEdits = ['space.icon', 'editor.profile', 'space.setProfile', 'space.askDelete'];
-  // Track 2 M2.1 (Arc QoL): copy URL, duplicate, mute, unload/sleep, reopen last archived (a toast goes by itself: no close).
-  const arcQol = ['tab.ask', 'tab.copyUrl', 'pin.copyUrl', 'tab.duplicate', 'tab.mute', 'tab.unload', 'archive.restoreLast'];
+  // Track 2 M2.1: copy URL, duplicate, mute, unload/sleep, reopen last archived (a toast goes by itself: no close).
+  const rowExtras = ['tab.ask', 'tab.copyUrl', 'pin.copyUrl', 'tab.duplicate', 'tab.mute', 'tab.unload', 'archive.restoreLast'];
   // Track 2 M2.2 (Sticky Pins, Inline Rename, Nested Folders).
-  const arcM22 = ['tab.rename', 'tab.setTitle', 'pin.reset', 'pin.rename', 'pin.setTitle', 'folder.newIn', 'folder.nest'];
+  const names = ['tab.rename', 'tab.setTitle', 'pin.reset', 'pin.rename', 'pin.setTitle', 'folder.newIn', 'folder.nest'];
   // Track 2 M2.3 (Favorites Grid).
-  const arcM23 = ['favorite.open', 'favorite.add', 'favorite.addPin', 'favorite.remove', 'favorite.reset', 'favorite.rename', 'favorite.setTitle', 'favorite.move', 'favorite.copyUrl'];
+  const favorites = ['favorite.open', 'favorite.add', 'favorite.addPin', 'favorite.remove', 'favorite.reset', 'favorite.rename', 'favorite.setTitle', 'favorite.move', 'favorite.copyUrl'];
   // Track 2 M2.4 (Mini Player).
-  const arcM24 = ['media.toggle', 'media.prev', 'media.next', 'media.mute', 'media.focus', 'media.dismiss'];
+  const media = ['media.toggle', 'media.prev', 'media.next', 'media.mute', 'media.focus', 'media.dismiss'];
   // Track 2 M2.5 (The preview card and Quick Tab).
-  const arcM25 = ['preview.close', 'preview.expand', 'preview.copyUrl', 'preview.setSpace', 'preview.back', 'preview.forward', 'quickTab.open'];
+  const previews = ['preview.close', 'preview.expand', 'preview.copyUrl', 'preview.setSpace', 'preview.back', 'preview.forward', 'quickTab.open'];
   // Track 2 M2.6 (Link Rules).
-  const arcM26 = ['linkRules.addHost', 'linkRules.remove', 'linkRules.toggle'];
+  const rules = ['linkRules.addHost', 'linkRules.remove', 'linkRules.toggle'];
   // Track 2 M2.7 (Universal Split View).
-  const arcM27 = ['split.add', 'split.open', 'split.focus', 'split.breakOut', 'split.closePane', 'split.swap', 'split.toggleAxis',
+  const splits = ['split.add', 'split.open', 'split.focus', 'split.breakOut', 'split.closePane', 'split.swap', 'split.toggleAxis',
     // (feat/split, docs/PEEK-SPLIT.md §4: split.add's README name, a pane out with the rest shown, a divider let go.)
     'split.addPane', 'split.remove', 'split.resize'];
   // Track 2 M2.9 (Space backgrounds, docs/SPACE-BACKGROUNDS.md §4, §5b): Edit Theme Color opened, its value saved,
   // a theme's own picker's items.
-  const arcM29 = ['space.editBackground', 'space.setBackground', 'picker.run'];
-  // Track 2 M2.10 (Arc's sidebar, docs/ARC-SIDEBAR.md): Arc's "+" New Split, as Margin.app's ⌃⇧= makes one.
-  const arcM210 = ['activity.media', 'activity.downloads', 'boost.gallery', 'tab.keepOpen', 'tab.markdown', 'tab.preview', 'tab.easel', 'library.filter', 'quickTab.pick', 'boost.open', 'preview.split', 'preview.reload', 'folder.copyLinks', 'folder.easel', 'pins.toggle', 'split.new', 'folder.icon', 'folder.setIcon', 'preview.openIn', 'easel.new', 'easel.open', 'pin.separate', 'split.separate'];
+  const backgrounds = ['space.editBackground', 'space.setBackground', 'picker.run'];
+  // Track 2 M2.10 (docs/SIDEBAR.md): the "+" menu's New Split, as Margin.app's ⌃⇧= makes one.
+  const later = ['activity.media', 'activity.downloads', 'boost.gallery', 'tab.keepOpen', 'tab.markdown', 'tab.preview', 'tab.easel', 'library.filter', 'quickTab.pick', 'boost.open', 'preview.split', 'preview.reload', 'folder.copyLinks', 'folder.easel', 'pins.toggle', 'split.new', 'folder.icon', 'folder.setIcon', 'preview.openIn', 'easel.new', 'easel.open', 'pin.separate', 'split.separate'];
   // The flexible split view (docs/FLEX-SPLIT.md step 2): a sidebar row dropped on the page.
   const flexSplit = ['split.drop', 'split.swapPanes', 'split.arrange'];
-  // M2.10, the ends of the spaces (docs/ARC-SIDEBAR.md): Arc's Library and its Create a Space.
-  const arcEnds = ['library.open', 'library.close', 'library.section', 'library.searchHistory', 'archive.remove', 'archive.clear', 'space.menu', 'space.move', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.color', 'newSpace.profile'];
+  // M2.10, the ends of the spaces (docs/SIDEBAR.md): the Library and Create a Space.
+  const spaceEnds = ['library.open', 'library.close', 'library.section', 'library.searchHistory', 'archive.remove', 'archive.clear', 'space.menu', 'space.move', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.color', 'newSpace.profile'];
   // The theme store, a page of Margin's own (docs/THEME-STORE.md).
   const themeStore = ['themes.open'];
   // A split's pane's site controls, from its menu where its toolbar has no room for their button.
   const narrowPane = ['site.controls'];
   // Ask's panel over the page, the theme's controls and the list of its changes in it (behaviors/ask.ts).
   const askPanel = ['ask.toggle', 'theme.edit', 'theme.changes'];
-  // The command bar's New Window (docs/ARC-COMMAND-BAR.md step 6): a Margin window of its own, as ⌘N.
+  // The command bar's New Window (docs/COMMAND-BAR.md §6): a Margin window of its own, as ⌘N.
   const commandBar = ['window.new'];
-  // Margin's own history (docs/ARC-COMMAND-BAR.md step 7): a history row's ✕, "Delete Suggestion"; View History's list.
+  // Margin's own history (docs/COMMAND-BAR.md §7): a history row's ✕, "Delete Suggestion"; View History's list.
   const history = ['palette.forget', 'activity.history'];
   // The hint beside the command bar's field, clicked: what Tab does.
   const scope = ['palette.scope'];
   // Picture in picture (docs/PICTURE-IN-PICTURE.md): the command bar's, for the item in front.
   const pip = ['pip.open'];
-  // Reload's button while the page loads (Arc's): Stop.
+  // Reload's button while the page loads: Stop.
   const stop = ['nav.stop', 'nav.reloadOrStop'];
   // Margin's own bar over a quick window (ui/quick-bar.ts, docs/LINK-ROUTING.md): its window's buttons, its field, Open
   // in ⟨space⟩ and its menu.
@@ -506,7 +506,7 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   const toolbar = ['toolbar.toggle'];
   // A browser's private window (⇧⌘N, 2026-12-29): its row's two, and what the menus open one with.
   const privates = ['private.new', 'private.show', 'private.close', 'private.tab', 'private.pin', 'private.favorite', 'private.archived', 'private.preview'];
-  assert.deepEqual(Object.keys(ACTIONS).sort(), [...plan, ...toolbar, ...privates, ...undo, ...stop, 'palette.run', ...step2, ...step3, ...step4, ...settingsTab, ...spaceThemes, ...firstStart, ...spaceEdits, ...arcQol, ...arcM22, ...arcM23, ...arcM24, ...arcM25, ...arcM26, ...arcM27, ...arcM29, ...arcM210, ...flexSplit, ...arcEnds, ...themeStore, ...narrowPane, ...askPanel, ...commandBar, ...scope, ...history, ...pip, ...windowButtons, ...quickBar].sort());
+  assert.deepEqual(Object.keys(ACTIONS).sort(), [...plan, ...toolbar, ...privates, ...undo, ...stop, 'palette.run', ...step2, ...step3, ...step4, ...settingsTab, ...spaceThemes, ...firstStart, ...spaceEdits, ...rowExtras, ...names, ...favorites, ...media, ...previews, ...rules, ...splits, ...backgrounds, ...later, ...flexSplit, ...spaceEnds, ...themeStore, ...narrowPane, ...askPanel, ...commandBar, ...scope, ...history, ...pip, ...windowButtons, ...quickBar].sort());
   assert.ok(isAction('tab.activate'));
   assert.equal(isAction('toString'), false);
   assert.equal(isAction('__proto__'), false);

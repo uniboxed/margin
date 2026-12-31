@@ -5,7 +5,7 @@
 // - The field is a hidden wheel: a point's angle round the centre is the hue, its distance from the centre the
 //   lightness (the centre near white, the rim a full colour), in OKLCH. The key colour is the first knob.
 // - The other colours (up to two) follow the key by the wheel's rule: complementary (180°; with three, 120° and 240°)
-//   or analogous (38°; with three, 38° each way). Margin's angles: Arc's own weren't read.
+//   or analogous (38°; with three, 38° each way).
 // - A background read from storage keeps its colours as they are (`free`) until the key moves or the rule or count
 //   changes; then the others follow again. A preset sets the key to its exact colour.
 // - What's saved (`backgroundFrom`) goes through the model's own reading (extension/shared/space-background.ts), so

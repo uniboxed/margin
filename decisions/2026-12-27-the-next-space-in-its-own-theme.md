@@ -1,7 +1,7 @@
 # The next space comes in in its own theme (`feat/arcadia-details`, 2026-12-27)
 
-Tirth: "switching between 2 space with different theme is not as smooth as switching between one arcadia to another arcadia
-theme, i want the same smoothness in every theme regardless of where i am switching".
+Going between two spaces of different themes wasn't as smooth as between two of the same theme. It should be, in every
+theme.
 
 **Its fade is gone the same day** ([the next space is one solid window](2026-12-27-the-next-space-is-one-solid-window.md)): what's
 below about a drawing made ahead, compared with what comes after, holds; how it moves is written there.

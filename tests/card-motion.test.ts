@@ -1,5 +1,5 @@
-// The preview card out of the clicked link and back into it (app/shared/ui/card-motion.ts): Arc's Peek as measured on the
-// real screen (docs/ARC-MOTION.md "The preview card (Arc's Peek)"): its spring, its uniform scale from the widths, its
+// The preview card out of the clicked link and back into it (app/shared/ui/card-motion.ts,
+// docs/SIDEBAR.md "The preview card"): its spring, its uniform scale from the widths, its
 // crop, its fade, as keyframes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,8 +18,8 @@ test('Spring: from 0 at rest toward 1, its overshoot the damping ratio\'s, at re
   for (let t = rest; t < 1.5; t += 0.01) assert.ok(Math.abs(1 - springAt(0.25, 0.9, t)) < 0.001, `at rest from ${rest} s (${t})`);
 });
 
-test('Card motion: Arc\'s Peek spring fits the frames measured on screen (the card\'s width, 60 fps, 2026-12-05)', () => {
-  // (Arc 1.174.3, Shift+click on a 160 × 24 pt link, its card's width each frame as its progress from the link's to
+test('Card motion: the spring fits the frames measured on screen (the card\'s width, 60 fps, 2026-12-05)', () => {
+  // (A Shift+click on a 160 × 24 pt link, its card's width each frame as its progress from the link's to
   // its own; the open started 1471.0 ms into the recording: the fit's.)
   const frames: [number, number][] = [[1491.7, 0.100], [1508.3, 0.261], [1525.0, 0.431], [1541.7, 0.585], [1558.3, 0.710], [1575.0, 0.807],
     [1591.7, 0.879], [1608.3, 0.928], [1625.0, 0.961], [1641.7, 0.982], [1658.3, 0.993], [1675.0, 1.000], [1716.7, 1.005]];

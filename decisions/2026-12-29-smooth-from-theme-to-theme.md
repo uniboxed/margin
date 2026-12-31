@@ -1,13 +1,12 @@
 # Smooth from theme to theme (`feat/arcadia-details`, 2026-12-29)
 
-Tirth: "when i switch between themes it happens so instantly that it looks like it flickering … it all needs to be smooth". Filmed frame by
-frame on his Mac, it wasn't the fade: several things around it changed all at once.
+A switch between themes was so sudden that it looked like a flicker. Filmed frame by
+frame on a real Mac, it wasn't the fade: several things around it changed all at once.
 
 - **What slides or springs is a `cubic-bezier()`, never a `linear()` of many points.** WebKit moves the latter on the page's own thread, frame
   by frame, so a slide stood still for as long as the page was busy drawing the next theme; a bézier the system plays by itself. The nearest one to
-  each spring is worked out (`bezierOf`): 0.3% off Arc's switch on average, 2.4% at most. The color goes with the slide the same way (`playSpace`).
-- **A click to a space of another theme starts from rest** (`themedEasing`, 0.28 s). Arc's own switch is more than half of the way there in its first
-  frame, which with a whole new look after it read as a flash. Within Arcadia it's still exactly Arc's; a theme whose whole window is
+  each spring is worked out (`bezierOf`): 0.3% off the switch's spring on average, 2.4% at most. The color goes with the slide the same way (`playSpace`).
+- **A click to a space of another theme starts from rest** (`themedEasing`, 0.28 s). The switch's own spring is more than half of the way there in its first frame, which with a whole new look after it read as a flash. Within one theme it's still that spring; a theme whose whole window is
   in the space's color can ask for the softer one (`--m-swipe-click: soft`: Liquid Glass). The list is drawn where it starts first and moves
   two frames later, else drawing the space that's coming ate the slide's beginning: 40% of the way was gone in the first frame seen.
 - **Light and dark change under the whole drawing.** The window turned with the click, while the theme before was still in sight: it went white, or dark, in one

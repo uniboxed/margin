@@ -1,4 +1,4 @@
-//! A copy's set imported once, at its link (the TS copy's retirement, step c, with MacPro, 2026-12-02): a copy keeps
+//! A copy's set imported once, at its link (the TS copy's retirement, step c, 2026-12-02): a copy keeps
 //! nothing new; what it already stored is asked of it once, read only (`importSet`, extension/shared/data-set.ts
 //! `importSetFrom`: the five collections the import reads), and imported on its own (library/object.rs `import_set`:
 //! its marker `imports.sets`; a set that's only the extension's untouched defaults imports nothing, marked all the

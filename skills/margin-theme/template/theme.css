@@ -50,7 +50,7 @@
      more than the gutter (0 with "keep the frame" off); the whole gutter in a window (below). */
   --frame-top: min(var(--gutter), 8px);
   /* Right of the card and below it: as much ground showing past its stepped shadow (4 px) as above its lighter top edge
-     (2 px), so 2 px more than above it (Tirth, 2026-12-10: the whole gutter before); 0 with "keep the frame" off. */
+     (2 px), so 2 px more than above it (2026-12-10: the whole gutter before); 0 with "keep the frame" off. */
   --frame: calc(var(--frame-top) + min(var(--frame-top), 2px));
   /* Where the sidebar's toolbar starts: a little higher than the gutter, whatever the card does. */
   --side-top: max(var(--frame-top), 12px);
@@ -300,8 +300,8 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 .chip:focus-visible { box-shadow: inset 0 0 0 2px var(--chip-ink), inset 0 0 0 4px #fff; }
 
 /* The page: the browser's page goes in its box. A hard stepped shadow below and away from the sidebar, a lighter
-   2 px edge above and toward the sidebar (its lift, as Arcadia's card has one all round: Tirth, 2026-12-10; the corner between them left out, a
-   pixel notch) and the ground round it are its shadows, outside the box (`--card`). */
+   2 px edge above and toward the sidebar (its lift, as Arcadia's card has one all round: 2026-12-10; the corner between
+   them left out, a pixel notch) and the ground round it are its shadows, outside the box (`--card`). */
 .page {
   --lift: color-mix(in srgb, var(--shadow) 30%, transparent);
   --card: 0 -2px 0 var(--lift), calc(var(--m-toward-sidebar, -1) * 2px) 0 0 var(--lift),
@@ -385,7 +385,7 @@ m-page-toolbar button:enabled:hover { color: var(--panel); background: var(--pan
 /* The sidebar on the right: in the gap at its left. */
 .my-theme[data-side="right"] .resizer { right: auto; left: -13px; }
 
-/* Swiping between spaces (Margin's m-swipe), with Dia's own feel as Arcadia's (`--m-swipe-feel: dia`: the list at
+/* Swiping between spaces (Margin's m-swipe), with the quick feel, as Arcadia's (`--m-swipe-feel: dia`: the list at
    half the fingers' distance, their choice at the lift, its rubber band, a haptic tick in Margin.app as the nearer space
    changes, a click's or key's switch slid in too): the header and the list move with the fingers; let go, the settle is
    its spring as Margin's `--m-swipe-settle`, from `--m-swipe-from`, its end held (`forwards`). */
@@ -626,7 +626,7 @@ m-page-toolbar button:enabled:hover { color: var(--panel); background: var(--pan
 
 /* The palette: SELECT DESTINATION, a notched panel with a hard shadow. */
 .palette-layer { position: absolute; inset: 0; z-index: 20; }
-/* Its top where Arc's command bar's is, 32.2% of the window's height, growing down (docs/ARC-COMMAND-BAR.md). */
+/* Its top at 32.2% of the window's height, growing down (docs/COMMAND-BAR.md). */
 .palette { --top: 32.2%; position: absolute; left: 50%; top: var(--top); transform: translateX(-50%); width: min(660px, calc(100% - 100px)); max-height: calc(100% - var(--top) - 16px - 36px); box-sizing: content-box; padding: 18px; display: flex; flex-direction: column; background: var(--panel); color: var(--panel-ink); }
 .palette-title { flex-shrink: 0; margin-bottom: 12px; font-family: 'Press Start 2P', monospace; font-size: 7px; line-height: 1; color: var(--panel-muted); }
 .palette-field { flex-shrink: 0; display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px; background: var(--panel); box-shadow: inset 0 0 0 2px var(--line); clip-path: var(--notch); }
@@ -650,7 +650,7 @@ m-page-toolbar button:enabled:hover { color: var(--panel); background: var(--pan
 .palette-row.on .tag { color: var(--panel-ink); }
 .palette-empty { padding: 10px 20px; font-family: 'Press Start 2P', monospace; font-size: 7px; line-height: 1.6; color: var(--panel-muted); }
 .palette-keys { flex-shrink: 0; margin-top: 12px; font-family: 'Press Start 2P', monospace; font-size: 7px; line-height: 1; color: var(--panel-muted); }
-/* A command (Arc's Type-Travel row, Margin's): its icon in a notched well as a site's icon; its title's words, then a
+/* A command of Margin's: its icon in a notched well as a site's icon; its title's words, then a
    capsule for a space (its icon, else a square in its colour) or a folder (a folder glyph); its keys, a notched cap
    each, on the right. Greyed: faded. */
 .palette-row .cmd-icon { flex-shrink: 0; display: grid; place-items: center; width: 20px; height: 20px; margin: 0 0 0 -2px; background: var(--well); clip-path: var(--notch); }
@@ -1045,7 +1045,7 @@ m-page-toolbar button:enabled:hover { color: var(--panel); background: var(--pan
 .my-theme m-pane-loader > m-pane-label::after { content: ""; display: inline-block; width: 7px; height: 12px; margin-left: 6px; vertical-align: -2px; background: var(--green); }
 @media (prefers-reduced-motion: reduce) { .my-theme m-pane-loader > m-pane-spinner { animation: none; transform: scaleX(.5); } }
 
-/* Site search (shared/site-search.ts, as Arc's): the site searched as a notched tag in its brand colour; "Search
+/* Site search (shared/site-search.ts): the site searched as a notched tag in its brand colour; "Search
    <site>" and a Tab key cap while what's typed names one. */
 .site-pill { flex: none; display: inline-flex; align-items: center; height: 24px; padding: 0 10px; background: var(--site); color: var(--site-ink, #fff); clip-path: var(--notch); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .site-hint { flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--panel-muted); white-space: nowrap; }

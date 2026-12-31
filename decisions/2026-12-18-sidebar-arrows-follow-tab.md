@@ -1,10 +1,8 @@
-# Arcadia's sidebar arrows follow the tab shown, as Arc's, and "↓ Clear" sits further right (`feat/arcadia-library`, 2026-12-18)
+# Arcadia's sidebar arrows follow the tab shown, and "↓ Clear" sits further right (`feat/arcadia-library`, 2026-12-18)
 
 ## Asked
 
-Tirth: "can you also move the clear text a bit on the right please … and also you're showing that up and bottom arrow
-on the sidebar when we scroll down and up, arc only shows that when let's say you have an app/tab open on top and you
-scroll down and that tab is not visible anymore yk and vice versa."
+"↓ Clear" a little further right, and the ↑ and ↓ over the list only when the tab open has scrolled out of sight that way.
 
 ## Decided
 
@@ -19,7 +17,7 @@ scroll down and that tab is not visible anymore yk and vice versa."
 - **What a click does:** it brings that row to the middle of the list, smoothly, or at once with reduced motion. Before,
   the arrows showed whenever the list could scroll that way, and a click went to the list's top or bottom.
 - **Their label:** "Scroll to current tab".
-- **"↓ Clear":** its words now end 6 pt in from the rows' right edge (they were 10 pt in, Arc's). Its line still stops
+- **"↓ Clear":** its words now end 6 pt in from the rows' right edge (they were 10 pt in). Its line still stops
   8 pt before the arrow.
 
 ## Checks

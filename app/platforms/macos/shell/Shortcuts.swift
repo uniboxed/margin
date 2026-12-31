@@ -354,7 +354,7 @@ final class AppShortcuts {
         for (combo, _) in KeysCore.combos(answer?["taken"]) { Diagnostics.warn("\(combo) is another app's: Margin can't ask before it quits by it") }
     }
 
-    // ---- a hosted app's own keys that would undo its hosting (Tirth, 2026-11-19) ----
+    // ---- a hosted app's own keys that would undo its hosting (2026-11-19) ----
     // Taken while an app Margin hosts is in front (ShortcutSet.guardsAppKeys), never while Margin itself is (its own menu
     // has them: Close Tab, Close Window, Minimize, Hide) or another app is. Without them, ⌘W in a hosted Safari closed
     // its window and every tab Margin had there (seen 2026-11-19 10:55:40), ⌘M or ⌃⌘F took the window out of Margin's
@@ -369,7 +369,7 @@ final class AppShortcuts {
         for (combo, _) in KeysCore.combos(answer?["taken"]) { Diagnostics.warn("\(combo) is another app's: a hosted app keeps it") }
     }
 
-    // ---- Open in ⟨space⟩ in a quick window (Little Arc's ⌘O, 2026-12-05) ----
+    // ---- Open in ⟨space⟩ in a quick window (⌘O, 2026-12-05) ----
     // Taken only while a quick window of Margin's has the keys (ShortcutSet.guardsQuickKeys): Safari's own ⌘O (Open
     // File…) everywhere else. Run by Shell.quickOpenKey.
     func setQuickKeyGuard(active: Bool) {

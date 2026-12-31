@@ -109,7 +109,7 @@ fn read_back_as_written_and_checked_again() {
     let mut d = draft("github:acme/app#12", Kind::PullRequest, "Adds the bridge, see acme/app#9");
     d.url = Some("https://github.com/acme/app/pull/12".into());
     d.author = Some(person("Maya Chen", Some("maya@acme.com"), Some("mayac")));
-    d.to = vec![person("Tirth Patel", None, Some("tirth"))];
+    d.to = vec![person("Nora Field", None, Some("nora"))];
     d.turn = Some(Turn::Request);
     d.state = Some("open".into());
     d.at = NOW;

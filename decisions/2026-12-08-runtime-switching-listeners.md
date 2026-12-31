@@ -1,10 +1,10 @@
 # A runtime's switching takes its listeners with it (`fix/runtime-switching-listeners`, 2026-12-08)
 
-**What happened.** After `fix/theme-switch-speed-swipes` was installed, Tirth saw Margin at 1.29 GB again. Margin's page
+**What happened.** After `fix/theme-switch-speed-swipes` was installed, Margin was at 1.29 GB again. Margin's page
 process read 1075 MB, and 989 MB of it was WebKit Malloc. Graphics were only 23 MB, so it wasn't the view-transition
-pictures of `decisions/2026-12-08-theme-switch-memory.md`. That afternoon Margin had drawn a new theme 64 times as he
-switched spaces, and the malloc had gone from about 480 MB to 989 MB, about 8 MB per theme drawn. This is the growth
-`decisions/follow-ups.md` had noted the night before, there put down as a few MB per theme drawn.
+pictures of `decisions/2026-12-08-theme-switch-memory.md`. That afternoon Margin had drawn a new theme 64 times as
+spaces were switched, and the malloc had gone from about 480 MB to 989 MB, about 8 MB per theme drawn. This is the
+growth `decisions/follow-ups.md` had noted the night before, there put down as a few MB per theme drawn.
 
 **Cause.** Measured with Margin's real page (`dist/app/overlay.html`), a stand-in for the app and Chromium's heap tools:
 - each theme swap left one more document and about 6,200 DOM nodes alive, with two more event listeners, none of them

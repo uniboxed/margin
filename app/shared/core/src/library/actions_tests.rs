@@ -490,7 +490,7 @@ fn what_three_breaks_showed() {
 
 #[test]
 fn a_pinned_tab_put_in_a_split_is_unpinned() {
-    // (Tirth, 2026-12-20: a pinned tab put in a split is the split's, out of the pinned area; its folder stays.)
+    // (2026-12-20: a pinned tab put in a split is the split's, out of the pinned area; its folder stays.)
     let values = |splits: Value| {
         lib(json!({
             "spaces": { "a": { "order": 0 } }, "windows": { "1": { "spaceId": "a" } }, "splits": splits,
@@ -554,7 +554,7 @@ fn a_pinned_tab_put_in_a_split_is_unpinned() {
 
 #[test]
 fn a_new_tab_behind_or_into_a_split() {
-    // (The command bar's ⌘⏎ and ⌥⏎, Arc's, docs/ARC-COMMAND-BAR.md step 8: not library.ts's, so not in the vectors.)
+    // (The command bar's ⌘⏎ and ⌥⏎, docs/COMMAND-BAR.md §8: not library.ts's, so not in the vectors.)
     let s = lib(json!({
         "spaces": { "a": { "order": 0 } }, "windows": { "1": { "spaceId": "a" } },
         "tabs": {
@@ -709,7 +709,7 @@ fn perform_costs() {
     }
 }
 
-/// What parsing addresses costs (Tirth's answer 11): the actions that match an address, each on a library of `n` items
+/// What parsing addresses costs (answer 11): the actions that match an address, each on a library of `n` items
 /// in two spaces with 200 archived, 50 pins (`…/page/`: a trailing slash, so a match needs the parse), 12 favorites and
 /// 99 link rules (the last the one that matches), parsed and with no URL (JSC's), and one `normalize_url`. Ignored:
 /// `cargo test --release -p margin-core url_costs -- --ignored --nocapture`.

@@ -1,12 +1,12 @@
 # A tab switch's page work made cheaper: per-text answers kept, the hit walk without closures, sharing without copies (`perf/sidebar-update-cost`, 2026-12-08)
 
-**Why.** Tirth tried Margin's pages with the JavaScript JIT off (a local trial, about half their memory). Holding
+**Why.** Margin's pages were tried with the JavaScript JIT off (a local trial, about half their memory). Holding
 ⌘⌥↓ skipped some tab highlights. Each key repeat (about 90 ms apart) sends a tab switch, and the page's work for one
 switch had doubled without the JIT: Margin.app logged 57–62 ms "taking the app's word" per update. A highlight is lost
 when the next switch arrives before the page has drawn the last one.
 
-**Where the time went.** Measured off screen with Margin's page in a WKWebView, the JIT off, and a made-up library the
-size of his (1,302 tabs, 7,520 elements). Each switch had two costs:
+**Where the time went.** Measured off screen with Margin's page in a WKWebView, the JIT off, and a large made-up library
+(1,302 tabs, 7,520 elements). Each switch had two costs:
 - **The update** (`receive` → the view model → the render): about 40 ms. Most of it was building every row's view again
   (each parsing its address with `new URL` and running a pattern over its icon's whole base64), then `share` walking
   every field of every row against the last model.

@@ -7,7 +7,7 @@ fn r(x: f64, y: f64, w: f64, h: f64) -> Rect {
     Rect::new(x, y, w, h)
 }
 
-// His display (15:19): the full-screen area and the page area beside a 260 pt sidebar.
+// A 14-inch MacBook Pro's display: the full-screen area and the page area beside a 260 pt sidebar.
 const AREA: Rect = Rect::new(0.0, 33.0, 1512.0, 949.0);
 const PAGE: Rect = Rect::new(260.0, 41.0, 1244.0, 933.0);
 const DESK: Rect = Rect::new(100.0, 100.0, 1200.0, 800.0);
@@ -474,7 +474,7 @@ fn rows() -> Vec<Row> {
             why: vec![(147914, "quick window")],
         },
         Row {
-            // (Tirth's Mac, 2026-12-05 17:20: the platform's quick set held the hosted full-screen Safari window's
+            // (2026-12-05: the platform's quick set held the hosted full-screen Safari window's
             // toolbar window; read as the person's own, it was put away to the Desktop again and again, and the hosted
             // window kept being found out of Margin's Space.)
             name: "the platform's quick set naming a hosted window's toolbar or the hosted window itself: never the person's",

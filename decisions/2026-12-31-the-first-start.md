@@ -1,6 +1,6 @@
 # The first start goes through the logo's opening, one page at a time, with every browser's own icon (`feat/arcadia-library`, 2026-12-31)
 
-- **Asked for:** the browsers' real icons where Margin asks what to bring, and a first start as good as the best browsers', not words on a plain color.
+- **Asked for:** the browsers' real icons where Margin asks what to bring, and a first start that's more than words on a plain color.
 - **The pages:** Welcome, where your tabs are, what came over, a look, letting pages open, and all set. One thing is asked on each. The dots at the top say how far it is; Back goes one page back, and what was picked stays picked.
 - **The sky.** Welcome shows the logo's round opening with the sun coming up in it. Get Started goes through it, and each page after it stands on another of the logo's skies (`app/shared/ui/start/scene.ts`, the list the Dock icons are made from). It's behind Margin's own page only, never behind a website.
 - **Each page is a window in the theme's own look:** its frame, bar, buttons and type, from the same pieces its other panels have (`app/shared/ui/own-surfaces.ts`). A look picked there changes the page around it at once.

@@ -1,6 +1,6 @@
 # A panel over a short page, in a small pane, and sooner (`feat/windowed-trial`, 2026-12-26)
 
-What [2026-12-26-page-held-under-a-toolbar.md](2026-12-26-page-held-under-a-toolbar.md) had left. Tirth: "fix the remaining things properly as well please".
+What [2026-12-26-page-held-under-a-toolbar.md](2026-12-26-page-held-under-a-toolbar.md) had left.
 
 ## A page with nothing to scroll
 

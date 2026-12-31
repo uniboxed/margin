@@ -78,7 +78,7 @@ extension Runner {
   }
 
   // The pointer resting in copy `n`'s cut pane (its hole: the copy's) for 2 s, from Margin's sidebar as a hand comes:
-  // nothing opens by itself (docs/FLEX-SPLIT.md step 1, Tirth 2026-11-28).
+  // nothing opens by itself (docs/FLEX-SPLIT.md step 1, 2026-11-28).
   func paneRests(_ n: Int) {
     let title = "split rests: the pointer resting in Chameleon \(n)'s cut pane opens nothing by itself"
     guard canPost else { return skip(title, "this suite can't post events (give the terminal Accessibility to run them)") }

@@ -1,12 +1,12 @@
 # A page toolbar for every theme and Developer Mode by site (`feat/page-toolbar`, 2026-12-11)
 
-Tirth chose one toolbar preference for all themes, initially off, and explicit Developer Mode per site.
+One toolbar preference for all themes, initially off, and explicit Developer Mode per site.
 The Mac app keeps `pageToolbar` in Appearance. The site controls in the sidebar and top bar share one menu.
 Developer Mode remembers the exact HTTP(S) hostname in `developerSites`, including subdomains separately.
 It shows the full address without credentials and shortcuts for Web Inspector and the JavaScript Console.
 Leaving that host restores the global choice. Local development addresses follow the same opt-in rule.
 
-The bar lives inside the card, as measured in docs/ARC-SIDEBAR.md. Its 40 points count toward the page's
+The bar lives inside the card, as measured in docs/SIDEBAR.md. Its 40 points count toward the page's
 top inset so a split's panes and the host agree on the available height. The outer border stays with the
 theme. Margin supplies the controls, keyboard handling and actions. A theme can change their appearance.
 There is no toolbar polling or background capture.

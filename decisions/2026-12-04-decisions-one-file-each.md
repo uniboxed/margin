@@ -3,7 +3,7 @@
 - **Why:** every pull request appended its section to the end of `DECISIONS.md`, so with several open at once each merge
   to main made every other one conflict on that file. Each had to merge main again, push, run CI again (about 10 min)
   and turn auto-merge back on, which GitHub drops on a conflict. On 2026-12-03/04 that happened after nearly every merge,
-  with four to six pull requests open (Tirth's go to change it, 2026-12-04).
+  with four to six pull requests open (changed 2026-12-04).
 - **Now:** a decision is its own file in `decisions/`, `YYYY-MM-DD-short-name.md`, its first line the decision with its
   branch and date (`decisions/README.md`). Two pull requests add two files, so they never touch the same lines.
   `DECISIONS.md` is closed as it was: nothing added, nothing removed, so every `DECISIONS.md "<section>"` reference in

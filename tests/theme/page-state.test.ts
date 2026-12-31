@@ -292,7 +292,7 @@ for (const [engineName, engine] of ENGINES) {
   });
 }
 
-// Margin's start screen (Tirth, 2026-11-19; ui/runtime.ts followStartup, HostedSession.swift resumeLast): while
+// Margin's start screen (2026-11-19; ui/runtime.ts followStartup, HostedSession.swift resumeLast): while
 // Margin's default browser gets ready, `<m-startup>` covers the whole window, opaque, above everything (the sidebar
 // can't be pressed), each theme's own loader marks in it with no app's icon and no words; held up, what's wrong is said
 // with Try Again and Continue Without Safari, each the host's to run, the marks standing still; gone once the start is over.

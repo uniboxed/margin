@@ -47,7 +47,7 @@ for (const [name, engine] of ENGINES) {
           await page.addScriptTag({ content: bundle });
           const pkg = themeForPage(dir);
           if (id === 'default') pkg.html = pkg.html.replace(/<template m-part="quick-bar">[\s\S]*?<\/template>/, '');
-          // (Arcadia's menu, and its looks', has Arc's search field: every space, the one it opens in first.)
+          // (Arcadia's menu, and its looks', has a search field: every space, the one it opens in first.)
           const searches = pkg.html.includes('m-input="quick-space"');
           const loaded = await page.evaluate(async (p) => {
             const w = window as any;

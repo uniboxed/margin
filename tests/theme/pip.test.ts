@@ -104,7 +104,7 @@ for (const [name, engine] of ENGINES) {
       assert.ok((await page.evaluate(() => (window as any).frames.length)) - before > 12, 'dragged and glided: the panel moved each frame');
       assert.deepEqual((await state()).rest, { corner: 'tl', tucked: null });
 
-      // Dragged to the middle and let go still: it stays exactly where it was left (Tirth: anywhere, not only the four
+      // Dragged to the middle and let go still: it stays exactly where it was left (anywhere, not only the four
       // corners), and that place is kept for the next one.
       await drag({ x: 100, y: 100 }, { x: 500, y: 300 });
       await settled((b) => b.x === PIP.inset + 500 && b.y === MAIN.top + PIP.inset + 300);
@@ -260,7 +260,7 @@ for (const [name, engine] of ENGINES) {
       assert.deepEqual((await page.evaluate(() => (window as any).performed.splice(0))).map((p: any) => p[0]), ['pip.close']);
       await page.waitForFunction(() => !document.querySelector('m-pip') && (window as any).shownSaid.at(-1) === false, null, { timeout: scaled(2000) });
 
-      // The next one opens where the last one rested, on that display, at its width (Arc's `LastPiPPosition`); one left
+      // The next one opens where the last one rested, on that display, at its width; one left
       // somewhere opens there.
       const reopened = await page.evaluate((screens) => {
         const w = window as any;

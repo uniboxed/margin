@@ -58,6 +58,7 @@
   "tests/theme/own-surfaces.test.ts": 203,
   "tests/theme/page-as-used.test.ts": 187,
   "tests/theme/page-state.test.ts": 27,
+  "tests/theme/page-toolbar.test.ts": 38,
   "tests/theme/pane-cover.test.ts": 8,
   "tests/theme/pane-mask-seam.test.ts": 5,
   "tests/theme/pane-ring.test.ts": 4,
@@ -115,7 +116,6 @@
   "tests/theme/theme-options.test.ts": 150,
   "tests/theme/theme-sheet.test.ts": 39,
   "tests/theme/theme-store.test.ts": 96,
-  "tests/theme/toolbar-arc.test.ts": 38,
   "tests/theme/unpin-below.test.ts": 5,
   "tests/theme/window-buttons.test.ts": 131
 }

@@ -1,6 +1,6 @@
 // The library object through the FFI (data.rs `margin_library_*`, step 4 part 7) with the Mac's sorter: every kind of
-// the shared vectors through library.js's entry with libicucore's collation (the Mac's vectors pin the system one,
-// Tirth's answer after commit 1), the FFI entry the Swift tests' shadow calls, and the object with Swift's callbacks,
+// the shared vectors through library.js's entry with libicucore's collation (the Mac's vectors pin the system one), the
+// FFI entry the Swift tests' shadow calls, and the object with Swift's callbacks,
 // each of which calls back in (the library's reads, the rules' entry, and the session reading the library in place
 // while the library's perform is under way: session.rs `LibraryRef`).
 
@@ -71,7 +71,7 @@ fn the_ffi_entry_is_library_js() {
 
 #[test]
 fn the_ffi_entry_parses_addresses() {
-    // Tirth's answer 11: a link rule routes and `https://a.com` is `https://a.com/` (JavaScriptCore's rules, with no
+    // answer 11: a link rule routes and `https://a.com` is `https://a.com/` (JavaScriptCore's rules, with no
     // URL, did neither: gone at the switch).
     let values = json!({
         "spaces": { "a": { "name": "A", "order": 0 } },

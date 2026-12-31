@@ -2,7 +2,7 @@
 
 ## Asked
 
-Tirth: "are we not showing the same top bottom left right spacing on the tab content view section?"
+The space round the page card wasn't the same on every side.
 
 ## Before
 
@@ -10,11 +10,11 @@ The gaps around the page card weren't the same:
 
 | Side | Gap | Why |
 | --- | --- | --- |
-| Top | 8 pt | Lined up with the top row's buttons (Tirth, earlier on 2026-12-18) |
-| Right | 10 pt | Arc's inset, from `decisions/2026-12-18-arcadia-as-arc.md` |
-| Bottom | 10 pt | Arc's inset, from `decisions/2026-12-18-arcadia-as-arc.md` |
+| Top | 8 pt | Lined up with the top row's buttons (earlier on 2026-12-18) |
+| Right | 10 pt | The inset from `decisions/2026-12-18-arcadia-look.md` |
+| Bottom | 10 pt | The inset from `decisions/2026-12-18-arcadia-look.md` |
 | Left (docked) | 8 pt | The sidebar's own padding (`--pad`), between its rows and the card |
-| Left (hidden) | 10 pt | Arc's inset |
+| Left (hidden) | 10 pt | The same inset |
 
 ## Decided
 
@@ -22,11 +22,11 @@ The gaps around the page card weren't the same:
   - The top stays level with the top buttons.
   - The right and bottom are now as far in as the top.
   - The docked left gap was already 8 pt (`--pad`). With the sidebar hidden, the left is 8 pt as well.
-- **Arc's 10 pt is not followed.** This brings back Tirth's own 8 pt of 2026-11-25.
+- **The 10 pt is gone.** This brings back the 8 pt of 2026-11-25.
 - **Native placement follows the card.** A hosted window's place is the page card's rect as the page reports it
   (`--m-page-*`), so nothing native changes.
 - **Unchanged:**
-  - the card's corner, Arc's 6 pt;
+  - the card's corner, 6 pt;
   - the floating sidebar's panel (5 pt in, 12 pt corner);
   - "↓ Clear"'s 10 pt.
 

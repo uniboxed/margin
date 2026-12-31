@@ -727,7 +727,7 @@ fn the_uis_requests_routed() {
         json!({ "route": "perform", "action": "newTab", "payload": { "windowId": 1, "url": "https://www.google.com/search?client=safari&rls=en&q=a%20b&ie=UTF-8&oe=UTF-8", "title": "a b", "undo": { "window": 1 } } })
     );
     assert_eq!(ui(&s, "search", json!({ "query": " " })), json!({ "route": "none" }));
-    // The command bar's ⌘⏎ and ⌥⏎ (Arc's): the search behind, or into a split, as the library's newTab takes them;
+    // The command bar's ⌘⏎ and ⌥⏎: the search behind, or into a split, as the library's newTab takes them;
     // anything but true said nothing.
     let r = ui(&s, "search", json!({ "windowId": 1, "query": "a", "background": true, "split": "yes" }));
     assert_eq!(r["payload"]["background"], json!(true));
@@ -1036,7 +1036,7 @@ fn new_window_greyed_where_the_platform_has_one_margin_window() {
     assert_ne!(full_page(&s), mac, "a window that can be in full screen: Full Screen, no Full Page");
 }
 
-/// A hosted item's row follows its page, as in Arc: the page's title and address (each `visit`, history kept or not), the
+/// A hosted item's row follows its page: the page's title and address (each `visit`, history kept or not), the
 /// person's own name for it (`customTitle`, its rename) kept over them; never from the person's own window. Chrome's and
 /// Edge's: the item the copy names, of that copy's profile, even before its show is answered (its page can load first).
 #[test]

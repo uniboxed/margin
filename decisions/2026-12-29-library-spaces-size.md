@@ -1,6 +1,6 @@
 # The Library's Spaces is as big as its cards, each in its space's own background (`fix/library-spaces`, 2026-12-29)
 
-- The page of all spaces used to open across the whole window, whatever was in it, as Arc's did. It's now as wide as its
+- The page of all spaces used to open across the whole window, whatever was in it. It's now as wide as its
   cards need (rail, cards, a "+" after the last), up to the window but its old last strip; more cards than that scroll
   sideways with the space on screen in sight. The page beside it stays live and gives way exactly as much. The width is
   counted, not measured: each theme says what a card and what's around the cards take (`--lib-step`, `--lib-rest`), so the

@@ -100,7 +100,7 @@ for (const [name, engine] of ENGINES) {
         // Hosting: the split's panes.
         await ev(() => T.mountRuntime({ width: 1280, height: 800, mode: 'fullscreen', closed: false, appWindow: true, hosted: true, platform: { browser: 'safari', os: 'mac', marginFullscreen: true } }));
         // In the list, the split is one row in its newest pane's place: a tab opened after it is above it, an older
-        // one below (Tirth, 2026-12-06: new tabs were drawn under his splits).
+        // one below (2026-12-06: new tabs were drawn under the splits).
         await ev((t) => T.rtSplit(t), tabs.slice(1, 3));
         await frames(page);
         // (Once its rows have moved to their places, where the list's own top is in view.)
@@ -137,7 +137,7 @@ for (const [name, engine] of ENGINES) {
         } else if ((id as string) === 'dos') assert.deepEqual(p.panes.map((x) => x.lines), [8, 4], 'the focused pane\'s frame double');
         else assert.ok(look(p.panes[0]) !== look(p.panes[1]) && (p.panes[0].ring !== 'none' || p.panes[0].inner !== 'none'), `the focused pane's ring: ${look(p.panes[0])} / ${look(p.panes[1])}`);
         if (arcadiaBuilt(id) && !['beos', 'dos'].includes(id)) {
-          // Arc's: inside the focused pane (an inset ring over its window's edge), in the space's shade (which, and that
+          // Inside the focused pane (an inset ring over its window's edge), in the space's shade (which, and that
           // it's seen on a page, light or dark: tests/theme/pane-ring.test.ts); nothing
           // outside it but the card's shadow every pane has.
           // (A look that owns the split may draw it around the pane, in the gap: as wide. Omarchy's tiles all have a border:
@@ -225,7 +225,7 @@ for (const [name, engine] of ENGINES) {
         assert.ok(near(restored.dividers[0].x, start.x, 1), 'Escape restores the last release');
         assert.ok(!(await ev(() => T.rtSent())).some(([type]) => type === 'resizeSplit'), 'cancelling saves nothing');
 
-        // Arc's least (220, docs/PEEK-SPLIT.md §4): the divider stops there whatever a pane's window needs (its own 500,
+        // The least (220, docs/PEEK-SPLIT.md §4): the divider stops there whatever a pane's window needs (its own 500,
         // Safari's 574: that window is shown cut by Margin.app, §4b), never at the window's minimum.
         await ev((m) => T.rtPaneMin(m), { [String(tabs[0])]: [500, 0] });
         await ev((m) => T.rtAppMin(m), { web: [574, 220] });
@@ -237,12 +237,12 @@ for (const [name, engine] of ENGINES) {
         await page.mouse.up();
         await frames(page);
         p = await ev(() => T.rtPanes());
-        assert.ok(near(p.panes[0].width, 220, 1.5), `stopped at Arc's 220, not at its window's 500: ${p.panes.map((x) => x.width)}`);
+        assert.ok(near(p.panes[0].width, 220, 1.5), `stopped at the least, 220, not at its window's 500: ${p.panes.map((x) => x.width)}`);
         await ev((m) => T.rtPaneMin(m), {});
         await ev((m) => T.rtAppMin(m), {});
         await frames(page);
         // A window-mode pane's floor (docs/PEEK-SPLIT.md §4c: VoiceOver Utility's window can't be made smaller, nor cut):
-        // its pane laid out at it at once, the divider stopping there; gone, Arc's least again.
+        // its pane laid out at it at once, the divider stopping there; gone, the usual least again.
         await ev((m) => T.rtPaneFloors(m), { [String(tabs[0])]: [400, 300] });
         await frames(page);
         p = await ev(() => T.rtPanes());
@@ -263,8 +263,8 @@ for (const [name, engine] of ENGINES) {
         await page.mouse.up();
         await frames(page);
         p = await ev(() => T.rtPanes());
-        assert.ok(near(p.panes[0].width, 220, 1.5), `no floor: Arc's 220 again: ${p.panes.map((x) => x.width)}`);
-        // The snap (Arc's 14 pt): dragged slowly to within it of an even split, even, with one haptic (a slow drag:
+        assert.ok(near(p.panes[0].width, 220, 1.5), `no floor: 220 again: ${p.panes.map((x) => x.width)}`);
+        // The snap (14 pt): dragged slowly to within it of an even split, even, with one haptic (a slow drag:
         // 120 pt/s at most); dragged fast through it, even too, no haptic.
         p = await ev(() => T.rtPanes());
         const even = (q: typeof p) => q.dividers[0].x + (q.panes[1].width - q.panes[0].width) / 2;
@@ -454,7 +454,7 @@ for (const [name, engine] of ENGINES) {
         await ev(() => T.rtPaneOpens(null));
         await itsWidth(room / 2, 'that one gone too');
         await eventually(async () => { assert.ok((await ev(() => T.rtPaneArrows())).every((a) => !a.arrow), 'no arrow after'); });
-        // Live as a divider's dragged (Tirth, 2026-12-20): a pane narrowed past its app's minimum shows its arrow, on its
+        // Live as a divider's dragged (2026-12-20): a pane narrowed past its app's minimum shows its arrow, on its
         // cut edge, while the divider's still held; widened again in the same drag, it's gone before the divider's let go.
         await ev((m) => T.rtPaneMin(m), { [cutId]: [Math.round(room / 2) - 40, 300] });
         p = await ev(() => T.rtPanes());
@@ -474,7 +474,7 @@ for (const [name, engine] of ENGINES) {
         await ev((m) => T.rtPaneMin(m), {});
         await eventually(async () => { assert.ok((await ev(() => T.rtPaneArrows())).every((a) => !a.arrow), 'no arrow where every app fits'); });
 
-        // Another split shown (a switch to its row, Tirth's recording 2026-11-29): its own drawing held back (`m-moving`:
+        // Another split shown (a switch to its row, 2026-11-29): its own drawing held back (`m-moving`:
         // its dividers hidden, taking no pointer) until a window is in each of its panes, never over the windows before.
         await ev(() => T.rtHostedFrames('atPanes'));
         await eventually(async () => { const s = await ev(() => T.rtPanes()); assert.ok(!s.moving && s.dividers.every((d) => d.visibility === 'visible'), `its windows in place: drawn: ${JSON.stringify(s.dividers.map((d) => d.visibility))}`); });
@@ -527,7 +527,7 @@ for (const [name, engine] of ENGINES) {
         loaders = await ev(() => T.rtPaneLoaders());
         assert.deepEqual(loaders.map((l) => [l.loading, l.text]), [[false, null], [false, null]], 'in place: gone');
 
-        // A pane kept whose window didn't open (Margin's launch, Safari slow: Tirth 2026-11-29): its box says so with a
+        // A pane kept whose window didn't open (Margin's launch, Safari slow: 2026-11-29): its box says so with a
         // Try Again that takes the pointer; a new split's drawing waits only for the windows that came; pressed, the pane
         // picked (the split shown again); opening again, its loader over it instead; opened, gone.
         const pk = (await ev(() => T.rtPanes())).panes;
@@ -588,7 +588,7 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(tight.sent, [], 'nothing asked of the library');
         assert.equal(tight.toast, 'Not enough room for another pane');
         // Three Safari panes in a 1264 pt page area (the real screen's, 2026-11-21 13:26:54, refused then by Safari's 574):
-        // added now, each 220 at least by Arc's rule, a window that needs more shown cut (docs/PEEK-SPLIT.md §4b).
+        // added now, each 220 at least, a window that needs more shown cut (docs/PEEK-SPLIT.md §4b).
         await ev((m) => T.rtAppMin(m), { web: [574, 220] });
         const threeSafari = await ev(({ t, w }) => T.rtSplitAdd(t, w), { t: tabs[2], w: 1264 });
         assert.deepEqual(threeSafari.sent, ['addToSplit'], 'three Safari panes in 1264 pt: added (each 220 at least, cut)');
@@ -641,8 +641,8 @@ for (const [name, engine] of ENGINES) {
         assert.equal(p.axis, 'column');
         assert.equal(p.panes.length, 3);
         assert.equal(p.dividers.length, 2);
-        // (By their ratios, each 220 at least, Arc's least height stacked: in this 800 pt window the two quarters are held
-        // at 220 and the half takes the rest.)
+        // (By their ratios, each 220 at least, the least height stacked too: in this 800 pt window the two quarters are
+        // held at 220 and the half takes the rest.)
         assert.ok(near(p.panes[1].height, p.panes[2].height) && p.panes[1].height >= 219 && p.panes[0].height >= p.panes[1].height, `by their ratios, 220 at least: ${p.panes.map((x) => x.height)}`);
         assert.ok(p.panes.every((x) => near(x.left, p.panes[0].left) && near(x.width, p.panes[0].width)), 'one above the other');
         assert.equal(p.dividers[0].cursor, 'row-resize');
@@ -686,7 +686,7 @@ for (const [name, engine] of ENGINES) {
         await frames(page);
         p = await ev(() => T.rtPanes());
         assert.ok(p.dividers.every((dv: { band: boolean, height: number }) => dv.band && dv.height >= 52), 'the bands back');
-        // Room for another stacked pane counts the bands: three floors (Arc's 220) and two plain gaps would fit in 694,
+        // Room for another stacked pane counts the bands: three floors (220) and two plain gaps would fit in 694,
         // not with two 52 pt bands.
         await ev((t) => T.rtSplit(t, { axis: 'vertical' }), tabs.slice(0, 2));
         await frames(page);

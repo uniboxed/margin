@@ -539,7 +539,7 @@ func restoredSweepTests(_ library: Library) {
     }
 }
 
-// The default browser at Margin's launch (HostedSession.prepareBrowser, Tirth 2026-11-16) and a Safari of the person's
+// The default browser at Margin's launch (HostedSession.prepareBrowser, 2026-11-16) and a Safari of the person's
 // (its restart): the real engine on the stand-in window manager. From macOS 27
 // nothing is made ready out of sight: the preparation says so and starts nothing; the first web item opens the browser.
 func preparedBrowserTests(_ library: Library) {
@@ -1384,7 +1384,7 @@ func hostedTests() {
           engine.shown == HostTarget.app("com.apple.TextEdit").id && engine.hosts[safari]?.phase == .parked && r.seen == [editWindow]
           && links.types().filter { $0 == "setWindowState" }.count == setStates && window.loadings.count == loadingsBefore && window.hosted == editWindow, "\(window.loadings)")
 
-    // ---- Settings: its own tab, margin://settings (Tirth, 2026-11-20), drawn by Margin's window ----
+    // ---- Settings: its own tab, margin://settings (2026-11-20), drawn by Margin's window ----
     let textEditHost = HostTarget.app("com.apple.TextEdit").id
     // The UI's open tabs (live): each one's address and whether it's in front.
     func liveTabs() -> [(url: String, active: Bool)] {
@@ -1951,7 +1951,7 @@ func hostedResumeTests() {
     }
     _ = library.perform("removeItem", ["tabId": settingsLast])
 
-    // ---- the start (Tirth, 2026-11-18; 2026-11-24, docs/LINK-RESILIENCE.md §2): only what the item shown last needs is
+    // ---- the start (2026-11-18; 2026-11-24, docs/LINK-RESILIENCE.md §2): only what the item shown last needs is
     // waited for: an app nothing, a web item its profile's preparation, behind "Getting you started" ----
     let notes = library.items().first { $0.value["url"] as? String == "app://com.apple.Notes" }?.id ?? ""
     if notes.isEmpty { check("start: Notes is an item", false) }
@@ -1968,8 +1968,8 @@ func hostedResumeTests() {
               && session.resuming == nil && window.showing == nil && !session.startupShown, "first \(first) all \(window.slowShowings) shown \(String(describing: engine.shown))")
         run { await engine.quitAll() }
     }
-    // (A web item last: held until the browser is ready, behind its own loader (no start screen since 2026-12-10, Tirth: "we
-    // shouldn't show the full screen loader"); past its limit, its loader says Safari is slow, Margin usable meanwhile.)
+    // (A web item last: held until the browser is ready, behind its own loader (no start screen since 2026-12-10); past
+    // its limit, its loader says Safari is slow, Margin usable meanwhile.)
     let lastPage = library.items().first { $0.value["url"] as? String == "https://last.example/" }?.id ?? ""
     if lastPage.isEmpty { check("start: the web page is an item", false) }
     _ = library.perform("activateTab", ["windowId": 1, "tabId": lastPage])
@@ -1995,7 +1995,7 @@ func hostedResumeTests() {
         check("start: a web item last, its browser not ready within its limit: its own loader says Safari is slow; no start screen, Margin usable; the item NOT shown on its own",
               held && window.stuck == nil && engine.shown == nil && !session.startupShown && window.slowShowings == ["Last page"],
               "\(window.copySlows) \(String(describing: engine.shown)) \(window.slowShowings)")
-        // (Tirth, 2026-11-23: held up, it re-checks only on events: no looks, nothing wakes while it's idle.)
+        // (2026-11-23: held up, it re-checks only on events: no looks, nothing wakes while it's idle.)
         var looks = 0
         let sleep = session.sleep
         session.sleep = { looks += 1; await sleep($0) }
@@ -2035,7 +2035,7 @@ func hostedResumeTests() {
         run { await engine.quitAll() }
     }
     _ = library.perform("activateTab", ["windowId": 1, "tabId": notes]) // (Notes the item shown last again, for the tests after)
-    // ---- an item in another Margin window (Tirth, 2026-11-18): its card there, the item back when that window's in front ----
+    // ---- an item in another Margin window (2026-11-18): its card there, the item back when that window's in front ----
     do {
         let (w, engine, session, window, run) = launch()
         window.isFullScreen = true
@@ -2063,7 +2063,7 @@ func hostedResumeTests() {
         run { await engine.quitAll() }
         _ = library.perform("activateTab", ["windowId": 1, "tabId": notes]) // (Notes the item shown last again, for the tests after)
     }
-    // ---- a Margin window closed (its close button): only that window goes, its items stay open (Tirth, 2026-11-20) ----
+    // ---- a Margin window closed (its close button): only that window goes, its items stay open (2026-11-20) ----
     do {
         let (w, engine, session, window, run) = launch()
         window.isFullScreen = true
@@ -2538,7 +2538,7 @@ func hostedKeysFromSettingsTests() {
     shell.shortcuts.set(active: false)
 }
 
-// Another item picked while an app's first open waits for its window (Tirth, 2026-11-20): that one starts at once, the
+// Another item picked while an app's first open waits for its window (2026-11-20): that one starts at once, the
 // first one's pick given up (its app goes on by itself, there for its next pick; its loading bar gone), Margin's window
 // hosting all along (no launcher between them). Picked by the tab keys, an app not
 // running yet is held a moment first: one only passed over is never started.

@@ -80,7 +80,7 @@ final class SafariWaker {
     // Safari's profile names read (the folder grant): every profile may be pressed for again.
     func namesChanged() { misses.removeAll(); pending.removeAll() }
 
-    // Decided by Tirth (2026-11-15): when Safari was started by Margin (no Dock icon), the windows Safari restored from its
+    // Decided 2026-11-15: when Safari was started by Margin (no Dock icon), the windows Safari restored from its
     // last session are closed, so they don't come back next time (a restored full-screen one stood as its own Space in
     // Mission Control). Only in a Safari Margin started; only the windows its profile's copy lists at the first look after
     // its FIRST link in that run of Safari (Safari restores before any copy starts), less Margin's own and the ones opened
@@ -197,7 +197,7 @@ final class SafariWaker {
     private static let extensionLook = 5.0, invitesAfter = 5.5, slowAfter = 10.0
 
     // A profile's copy linked, waking it through Safari's menu if it has no window. Evidence decides, time only paces
-    // (Tirth, 2026-11-17: "time only paces retries and drives feedback"): its link taken the moment it comes (never a
+    // (2026-11-17: "time only paces retries and drives feedback"): its link taken the moment it comes (never a
     // fixed wait first); Safari's menu pressed once Safari's own copies have had their turn (a copy of a window it
     // restored links by itself) and pressed again only while no window came of a press (a Safari still starting does
     // nothing at one), never once one did; given up only on evidence: what it was for isn't wanted any more (`wakeIf`,

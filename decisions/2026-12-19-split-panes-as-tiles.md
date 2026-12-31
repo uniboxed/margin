@@ -1,7 +1,7 @@
 # A split's panes can be full-screen tiles on macOS 27.3, any number, side by side or stacked, one placed at a time (`feat/arcadia-library`, 2026-12-19)
 
 Follows `decisions/2026-12-19-split-pane-toolbars.md`, whose first try at side-by-side tiles lost Margin's own tile.
-Tirth: "there has to be a way to put two fullscreen windows using our current method". On 27.3 a split's panes other
+The question was whether two full-screen windows can be shown side by side. On 27.3 a split's panes other
 than main are window-mode windows (`decisions/2026-12-18-route27-panes.md`), so each shows Safari's toolbar (covered by
 Margin's strip) and stops at the Dock's room (`decisions/2026-12-19-window-mode-dock-clamp.md`).
 

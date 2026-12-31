@@ -1,6 +1,6 @@
 // The ground each built-in theme draws for a space (its colour and texture: what's round the page card and under a
 // docked sidebar), worked out here as the theme's style sheet works it out, for Margin to draw while a space of another
-// theme slides in (Tirth, 2026-12-09: a swipe to a space with another theme went toward the theme on screen's idea of
+// theme slides in (2026-12-09: a swipe to a space with another theme went toward the theme on screen's idea of
 // it, not to that theme's own colour and texture). Margin draws it in its background layer (ui/background.ts `blend`),
 // under the theme on screen, whose ground gives way to it as far as the space has come, as for a space with a background
 // of its own; as the space lands, its theme is drawn with Margin's cover and circle (app/shared/host/overlay.ts).

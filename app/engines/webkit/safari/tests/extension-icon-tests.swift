@@ -62,7 +62,7 @@ func extensionIconTests() {
 
     // The ones turned on, from Safari's own file: each profile's, as their buttons are named, Margin's own left out.
     func states(_ on: [String: Any]) -> Data { try! PropertyListSerialization.data(fromPropertyList: on, format: .binary, options: 0) }
-    let safari = root.appendingPathComponent("Safari", isDirectory: true), server = "A8C3B0E9-7380-47F2-B49C-8AEF2960A155"
+    let safari = root.appendingPathComponent("Safari", isDirectory: true), server = "A1A1A1A1-0000-4000-8000-0000000000A1"
     write(apps.appendingPathComponent("Pale.app/Contents/PlugIns/Pale Extension.appex/Contents/Resources/manifest.json"), Data(#"{"name":"__MSG_appName__","default_locale":"en"}"#.utf8))
     write(apps.appendingPathComponent("Pale.app/Contents/PlugIns/Pale Extension.appex/Contents/Resources/_locales/en/messages.json"), Data(#"{"appname":{"message":"Pale for Safari"}}"#.utf8))
     write(apps.appendingPathComponent("Plain.app/Contents/PlugIns/Plain Extension.appex/Contents/Resources/manifest.json"), Data(#"{"name":"A Plain One"}"#.utf8))

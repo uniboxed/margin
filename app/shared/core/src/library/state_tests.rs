@@ -1,4 +1,4 @@
-// state.rs against library.ts: targetOf (tests/library.test.ts), stateOf's checks, cuts and orders (arc-data.test.ts's
+// state.rs against library.ts: targetOf (tests/library.test.ts), stateOf's checks, cuts and orders (library-data.test.ts's
 // splits, the rest from LT:87-137 read line by line), JS's key order. The generated libraries run against library.ts by
 // the scratch harness are counted in DECISIONS.md; tests/fixtures/library's snapshot vectors take over once commit 0's
 // land. Ties use the stand-in sorter (code points) with ids both orders agree on.
@@ -84,7 +84,7 @@ fn spaces_read_cut_and_ordered() {
     } }));
     assert_eq!(ids(&s.spaces, |x| &x.id), ["a", "b", "c"], "order (not a number: 0), then the ids");
     let a = &s.spaces[0];
-    assert_eq!(js::len16(&a.name), 199, "200 units, the broken half dropped (Tirth's answer 3)");
+    assert_eq!(js::len16(&a.name), 199, "200 units, the broken half dropped (answer 3)");
     assert_eq!(js::len16(&a.emoji), 15);
     assert_eq!((&*a.color, &*a.browser, a.profile.as_deref(), a.theme.as_deref()), ("", "safari", None, None));
     let b = &s.spaces[1];
@@ -140,7 +140,7 @@ fn pins_favorites_rules_folders_archive() {
 
 #[test]
 fn splits_as_read() {
-    // tests/arc-data.test.ts: panes that aren't ids dropped with their ratios, ratios one per pane, normalised.
+    // tests/library-data.test.ts: panes that aren't ids dropped with their ratios, ratios one per pane, normalised.
     let s = state(
         json!({ "splits": { "g": { "spaceId": "a", "panes": ["t-1", 5, "t-2", "t-1"], "ratios": [2, 9, 1, 3] } } }),
     );

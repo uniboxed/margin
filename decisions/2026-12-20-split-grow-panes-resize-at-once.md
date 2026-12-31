@@ -1,6 +1,6 @@
 # A split grown: the panes it had stay seen, take their new rects at once, only the new pane loads (`feat/arcadia-library`, 2026-12-20)
 
-Asked (Tirth): "when i added a tab to split, it loaded all split tabs for some reason, when the other 2 should've just resized right and also it flickered the screen … the flickering and sliding of the window is still not gone."
+A tab added to a split loaded every pane again, though the others only had to change their size. The screen flickered, and the window still slid.
 
 ## What the real Mac showed
 

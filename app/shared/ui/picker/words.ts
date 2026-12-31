@@ -1,4 +1,4 @@
-// Edit Theme Color's words (Margin's, as Arc names the panel) and what its controls say happens: one list for the
+// Edit Theme Color's words and what its controls say happens: one list for the
 // default panel, a theme's part (ui/picker/view.ts) and the controls (ui/picker/controls.ts). Pure.
 import type { PickerState } from './model.ts';
 
@@ -14,7 +14,7 @@ export type PanelEvents = {
   tick?: (kind: TickKind) => void,
 };
 
-/** Its words (Margin's, as Arc names the panel). */
+/** Its words. */
 export const WORDS = Object.freeze({
   title: 'Edit Theme Color',
   auto: 'Automatic appearance', light: 'Light appearance', dark: 'Dark appearance',

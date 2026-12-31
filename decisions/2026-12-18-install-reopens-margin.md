@@ -4,7 +4,7 @@ Follows `decisions/2026-12-18-safari-left-by-an-install.md`.
 
 ## Seen
 
-Tirth asked to check the logs after the installs of 2026-12-18. Three faults:
+The logs after the installs of 2026-12-18 showed three faults:
 
 - **23:30:10, the install.** The installer sent SIGTERM to the running Margin (its window open) and started the new
   build with `--background` (`scripts/app-swap.sh`), so no window opened. Once Safari was gone, IdleQuit quit that

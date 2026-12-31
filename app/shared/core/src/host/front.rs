@@ -3,8 +3,8 @@
 //! (front to back): layer 0, visible, not a hosted window, not Margin's, on Margin's display and reaching outside the page
 //! area. A focused panel or popover above the host can also need the overlay out of its way inside the page.
 //!
-//! Only when all of these hold (2026-11-17, the person's log: Margin let his own other apps' full-screen windows of other
-//! Spaces in front as he swiped, again and again):
+//! Only when all of these hold (2026-11-17: Margin let the person's own other apps' full-screen windows of other Spaces
+//! in front as they swiped, again and again):
 //! - the list is a picture of Margin's Space at rest (the caller's word);
 //! - the window's Space, read in the same look, is Margin's and nothing else (`margin_only`, the caller's read);
 //! - it was seen so at two looks in a row at least `confirm` apart;

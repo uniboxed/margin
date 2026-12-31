@@ -1,4 +1,4 @@
-//! Links from other apps (docs/LINK-ROUTING.md; Tirth's "air traffic control", 2026-11-30): with Margin the Mac's
+//! Links from other apps (docs/LINK-ROUTING.md; 2026-11-30): with Margin the Mac's
 //! default browser, every link clicked in another app reaches Margin, and its Link Rules (the library's `airTraffic`)
 //! decide where it lands, as for a new tab opened in Margin.
 //!
@@ -76,8 +76,8 @@ impl LinkFrom {
     }
 }
 
-/// How a link from another app opens (Tirth, 2026-12-05: "quick window should work when someone clicks on a link from
-/// outside of Margin, but if an app is open inside Margin, we should just show peek instead").
+/// How a link from another app opens (2026-12-05): in a quick window when it's clicked outside Margin, in the preview
+/// card when it comes from an app open inside Margin.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LinkWay {
     /// The preview card over what Margin's window shows: the person is in Margin.

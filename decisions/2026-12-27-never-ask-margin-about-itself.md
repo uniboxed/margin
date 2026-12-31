@@ -1,6 +1,6 @@
 # Accessibility is never asked about Margin itself off the main thread (`feat/arcadia-details`, 2026-12-27)
 
-Margin ended by itself at 16:10 on Tirth's Mac ("it just quit unexpectedly ... that should never happen").
+Margin ended by itself at 16:10 on a real Mac.
 
 **Why.** Before it gives a pane the keys, Margin asks who has them (2026-12-27-focus-follows-the-pointer.md). It asked the system for the
 app in front, from a thread of its own. When that app is Margin, macOS answers inside Margin, on the asking thread. A web view's first such

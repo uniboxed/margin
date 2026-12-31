@@ -1,4 +1,4 @@
-// A closed folder's card, as Arc's: the pointer resting on a folder's row shows its tabs in a small card beside the
+// A closed folder's card: the pointer resting on a folder's row shows its tabs in a small card beside the
 // sidebar, a search field on top. The theme draws it (its `<template m-part="folder-card">`, put in `<m-folder-card>`
 // while `folderCard` is set; a theme with no such slot has no card); Margin opens it, places it (`--m-folder-card-x`,
 // `--m-folder-card-y`: beside the list, its middle at the row's, inside the window) and closes it.

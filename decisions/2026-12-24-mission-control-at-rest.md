@@ -1,7 +1,7 @@
 # Nothing of Margin's jumps in Mission Control, and its name stays over "Desktop 2" there (`feat/windowed-trial`, 2026-12-24)
 
-Tirth, 2026-12-24: "i still see desktop 2 written in the title sometime, i shouldn't see it at all and also there are some jumps
-between the windows when i open missions control vis 3 finger swipe ups sometimes."
+Seen 2026-12-24: the name still said Desktop 2 at times, and windows sometimes jumped as Mission Control opened with a
+three-finger swipe.
 
 ## The jumps
 

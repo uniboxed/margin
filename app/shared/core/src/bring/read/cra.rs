@@ -1,5 +1,5 @@
-//! Cra's sidebar (`sidebar.json`): spaces with their favorites, pinned tabs and folders, and open tabs. It writes the
-//! tree Arc has, in a shape of its own: every thing once in `items`, by its id, with the ids of what's in it.
+//! Cra's sidebar (`sidebar.json`): spaces with their favorites, pinned tabs and folders, and open tabs. One
+//! tree: every thing once in `items`, by its id, with the ids of what's in it.
 
 use std::collections::{HashMap, HashSet};
 
@@ -195,7 +195,7 @@ fn background(theme: Option<&Value>) -> Option<Background> {
     if colors.is_empty() {
         return None;
     }
-    // (Its spelling is Arc's.)
+    // (The file spells it its own way.)
     let wheel = if text(theme.get("wheel")).starts_with("compl") { "complementary" } else { "analogous" };
     background_of(Some(&value!({
         "colors": colors, "wheel": wheel, "intensity": theme.get("intensity"), "amount": theme.get("noise"),

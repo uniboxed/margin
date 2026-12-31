@@ -8,7 +8,7 @@ Four of five spaces had the ✨ a new space gets, on a pale green to pink backgr
   others are still quieter than the one in front, but faded less (to .8 to .9, Arcadia's too, from .6).
 - **A space without an icon has a mark of its own**: the first letters of its name (One UI, IBM Carbon, Nothing OS, shadcn) or a shape in
   its color with a line of the ink round it (the others). It was a number, a gray dot or a pale disc.
-- **Seven spaces are 20 px wide each at 200 px too** (Arc's go to 16). What gives way first, from the sixth space on: the Library's
+- **Seven spaces are 20 px wide each at 200 px too**. What gives way first, from the sixth space on: the Library's
   button, + and the row's ends. More than fit are marks, or the row scrolls, as before; with twenty or more the marks shrink, so
   they stay apart instead of being one gray line (Arcadia's too).
 - **How many tabs are open gives way before the space's name does** (One UI, shadcn).

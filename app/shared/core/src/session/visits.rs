@@ -1,4 +1,4 @@
-//! A page loaded in a tab Margin hosts, for Margin's own history (library/history.rs; docs/ARC-COMMAND-BAR.md Part 3
+//! A page loaded in a tab Margin hosts, for Margin's own history (library/history.rs; docs/COMMAND-BAR.md
 //! step 7): the copy's `visit` push (background/hosted.ts `tabUpdated`, from the tab changes it already hears: a load
 //! done, a same-page address change of a page loaded, a title), `{ itemId, tabId, url, title, load }`. The rules of
 //! what's recorded are here and in history.rs; the copy only says what it saw, for its tabs tagged as items in the
@@ -15,7 +15,7 @@
 //! - the address is one history.rs records (http/https, no user name: never about:, data:, blob:, file:, an
 //!   extension's page).
 //!
-//! The item's row follows its page too (MacPro, 2026-12-02, as in Arc), history kept or not: the address and title it
+//! The item's row follows its page too (2026-12-02), history kept or not: the address and title it
 //! shows now taken by the library's `updateItem`, the person's own name for it (`customTitle`, a rename) kept over them.
 //!
 //! What the visit says: its address, title, the item, and the item's space now. A redirect's hops never reach here:
@@ -113,7 +113,7 @@ impl Core {
             }
             return;
         }
-        // (Its row follows its page, as in Arc: the address and title it shows now (the library's `updateItem`, its
+        // (Its row follows its page: the address and title it shows now (the library's `updateItem`, its
         // rule); the person's own name for it, a rename (`customTitle`), kept over them. History kept or not.)
         let mut page = json!({ "tabId": item, "url": url });
         if let Some(title) = json::string(msg.get("title")).filter(|t| !t.is_empty()) {

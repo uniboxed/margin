@@ -270,7 +270,7 @@ final class Library {
         return outcome
     }
 
-    // ---- the import (decided by Tirth, 2026-11-15) ----
+    // ---- the import (decided 2026-11-15) ----
 
     // Once: every profile's data set the app keeps (`profiles`: the shell's store) into the library, each browser's
     // spaces in the person's order (data/<browser>/browser.json, read only: the slots rule), a forgotten profile's too

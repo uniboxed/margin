@@ -2,7 +2,7 @@
 
 ## What was asked
 
-Tirth: searching "settings" while Settings is open in another space offered that tab, so choosing it always took you to that space. Offer the current space's Settings instead.
+Searching "settings" while Settings is open in another space offered that tab, so choosing it always took you to that space. Offer the current space's Settings instead.
 
 ## Decision
 

@@ -1,8 +1,8 @@
 # The address edits the page in front: Return goes there in the same tab (`fix/command-bar`, 2026-12-28)
 
-Closes what decisions/2026-12-05-command-bar-modifiers.md left open for Tirth. ⌘L opened the command bar with the page's address and
+Closes what decisions/2026-12-05-command-bar-modifiers.md left open. ⌘L opened the command bar with the page's address and
 Return then opened another tab, the old page left behind; a click on the address opened the bar empty, with another tab chosen.
-Arc's ⌘L replaces the page (measured 2026-12-05), as every browser's does, and Settings calls the key "Edit the address".
+Every browser's ⌘L replaces the page, and Settings calls the key "Edit the address".
 
 **What's built:**
 - One way in for ⌘L, a click on the sidebar's address and a click on the page toolbar's (`ui/runtime.ts openAddress`): the bar
@@ -10,7 +10,7 @@ Arc's ⌘L replaces the page (measured 2026-12-05), as every browser's does, and
 - Return on what's typed, a search, a suggestion, a page of the history, a website or an archived page goes there in the tab
   itself (the core's `navigateTab`: the item's address and title at once, then the browser told through `hostNavigate`, as a
   pinned tab's reset is). The tab's own Back brings the page back. The same address again loads it again.
-- ⇧⏎, ⌥⏎ and ⌥⇧⏎ open a new tab in front, ⌘⏎ one behind, ⌥⌘⏎ the preview card (Arc's own table).
+- ⇧⏎, ⌥⏎ and ⌥⇧⏎ open a new tab in front, ⌘⏎ one behind, ⌥⌘⏎ the preview card.
 - Switch to Tab, pins, favorites, apps and commands do what they always do. A pinned tab or favorite may leave its page: Reset
   brings it back.
 - Another tab, as before: over an app, over a page of Margin's own, over a preview card (its page has no tab yet).

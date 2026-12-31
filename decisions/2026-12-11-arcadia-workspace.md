@@ -1,9 +1,8 @@
 # Local Easels, folder icons and quick windows that remember a link (`feat/arcadia-workspace`, 2026-12-11)
 
 The request for Easels supersedes DECISIONS.md “No Easels” (2026-11-27). Keep the board inside Margin so collecting
-a thought, link or sketch needs neither a new account nor a service. The references were the installed Arc and Dia
-apps, the measurements in docs/ARC-SIDEBAR.md and docs/PICTURE-IN-PICTURE.md, and the existing preview and swipe
-studies. The new icons are drawn for Margin.
+a thought, link or sketch needs neither a new account nor a service. The sizes and motion are docs/SIDEBAR.md's and
+docs/PICTURE-IN-PICTURE.md's. The new icons are drawn for Margin.
 
 - **Easels** open from +, the command bar and Arcadia's Library. Margin owns the editor, the keys and the pointer
   while it is open. Each built-in theme has its own treatment. Boards are local to this library and available across

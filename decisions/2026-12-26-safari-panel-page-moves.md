@@ -2,7 +2,7 @@
 
 A site's settings and an extension's button open only from Safari's own toolbar, brought in for as long as the panel is open (2026-12-25-safari-toolbar-for-a-moment.md). It pushes the
 page down by 14 points, or by 52 with several tabs. For a day Margin hid that under pictures of the page, taken again and again so films, glass, games and maps went on in them
-(`32d0b3f6`, `cdce4a7e`). Tirth: "hmm, i didn't really like that workaround". **Taken out**: the page is always the real one, and it moves.
+(`32d0b3f6`, `cdce4a7e`). **Taken out**: the page is always the real one, and it moves.
 
 ## Why
 

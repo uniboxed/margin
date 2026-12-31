@@ -1,4 +1,4 @@
-//! The Mac's sorter for the library's rules (docs/CORE-REFACTOR.md step 4, Tirth's answer after commit 1: the system's):
+//! The Mac's sorter for the library's rules (docs/CORE-REFACTOR.md step 4: the system's):
 //! JavaScript's `localeCompare` as JavaScriptCore runs it, by the same calls. JSC's `Intl.Collator` (WebKit
 //! IntlCollator.cpp) opens libicucore's collator for its default locale, the person's first preferred language
 //! (`CFLocaleCopyPreferredLanguages`), and sets its defaults: tertiary strength (sensitivity "variant"), no case level,
@@ -207,7 +207,7 @@ mod tests {
 
     // js.json's localeCompare cases (JSC's answers on this Mac, en-US: commit 0's): the printable characters' order,
     // every pair's sign, the ids' and the accents' pairs; and what the core's tests used ICU4X for (vectors_tests.rs
-    // `js_json_collation` and js_tests.rs's locale tests before Tirth's answer: the system's sorter).
+    // `js_json_collation` and js_tests.rs's locale tests before the system's sorter).
     #[test]
     fn js_json_collation() {
         let js = js();

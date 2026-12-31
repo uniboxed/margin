@@ -6,8 +6,8 @@ use crate::geometry::{Rect, cg};
 use crate::host::layout::Role;
 use crate::host::layout::Size;
 
-/// A pane's least size, Arc's (its split view's `minimumPaneWidth`, 220 pt, also the least height of stacked panes:
-/// read from Arc 1.174.0's binary, 2026-11-21). A pane's window may be wider: it's shown cut (docs/PEEK-SPLIT.md §4b).
+/// A pane's least size: 220 pt, also the least height of stacked panes (2026-11-21). A pane's window may be wider: it's
+/// shown cut (docs/PEEK-SPLIT.md §4b).
 pub const PANE_LEAST: Size = Size::new(220.0, 220.0);
 
 /// Why a pane didn't come, as `leaveSplit` and the toast say it.
@@ -22,7 +22,7 @@ pub fn is_no_room(why: &str) -> bool {
 
 /// A Chrome or Edge pane stacked below another whose gap above it is short of its band (`None`: none short). Its window's
 /// top band (tabs, address bar) lies above its page in that gap, under Margin's window, so the page draws a band at least
-/// as tall there (`hostBand`); a gap short of it shows the band in the pane above (MacPro, 2026-12-01: never shown).
+/// as tall there (`hostBand`); a gap short of it shows the band in the pane above (2026-12-01: never shown).
 /// `panes`: each pane's rect and whether it's a Chrome or Edge window's; `band`: the band the page draws (page points,
 /// None: none known, every stacked one short). Its gap: from the lowest bottom above it among the panes across from it.
 /// Some((gap, band)) for the first one short (half a point of slack).

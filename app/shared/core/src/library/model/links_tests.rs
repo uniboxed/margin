@@ -106,7 +106,7 @@ fn patterns_as_javascriptcore_normalises_them() {
 
 #[test]
 fn addresses_match_as_the_browsers() {
-    // Tirth's answer 11 (js::RULES_PARSE_URLS): the rules parse addresses, so link rules route as in the browsers'
+    // answer 11 (js::RULES_PARSE_URLS): the rules parse addresses, so link rules route as in the browsers'
     // copies (js.json `url`: Node with a URL), and in Margin.app since the switch. Its JSContext had none before (js.json
     // `jscUrl`): no pattern matched.
     const { assert!(js::RULES_PARSE_URLS) };

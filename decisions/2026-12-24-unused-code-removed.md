@@ -1,7 +1,7 @@
 # The code nothing used any more is gone (`feat/arcadia-library`, 2026-12-24)
 
-Tirth, 2026-12-24: "remove the dead code that we don't use anymore and all as well properly, quickly, but accurately
-please". Most of it was the full-screen design's, left over since every app and page is an ordinary window
+2026-12-24: the code nothing uses any more is removed. Most of it was the full-screen design's, left over since every
+app and page is an ordinary window
 (`2026-12-23-own-desktop.md`). Each part went only once nothing called it, on either system.
 
 - **Private calls:** the four that cleaned up after full-screen Spaces, with `SpaceSweep.swift` and `GroupCalls.swift`.
@@ -13,7 +13,7 @@ please". Most of it was the full-screen design's, left over since every app and 
   Windows (`hostStrip`, `<m-chrome-bar>`) stays, and is all that's left in `behaviors/chrome.ts`.
 - **Small ones:** the "simpler route" notice, the wait for a full-screen toolbar to rest, the Mac's way back for a minimized
   window (the engine brings it back as it opens), and helpers of the extension and the page that only their tests called.
-- **The lab for full-screen tiles** (`tools/hosting-lab/`), at Tirth's word the same day, with what of the core only it
+- **The lab for full-screen tiles** (`tools/hosting-lab/`), the same day, with what of the core only it
   called (`presentation.rs`, `margin_layout_group`) and the tile and reservation maths of `host/layout.rs`. What it
   measured is in the decisions that name it; the lab itself is in git until `b6237127`.
 

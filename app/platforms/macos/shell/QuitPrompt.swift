@@ -1,4 +1,4 @@
-// Margin's own prompt on ⌘Q (asked 2026-11-07, after Arc's: "Are you sure you want to quit? … Always quit, Cancel,
+// Margin's own prompt on ⌘Q (2026-11-07: "Are you sure you want to quit? … Always quit, Cancel,
 // Quit"; for Margin as the app since 2026-11-17: ShellQuit.swift says when it comes up and what each choice does).
 // Shown centred on Margin's window, above whatever is hosted there: a panel above normal and floating windows (a
 // hosted full-screen member, a window-mode app's window, Margin's own window in front of them), joining the Space that's
@@ -164,7 +164,7 @@ final class QuitPrompt: NSPanel {
 }
 
 // The prompt's look: a rounded card (light or dark, as the Mac is), Margin's icon, the question, what quitting closes,
-// the apps listed when there are any, and three buttons (as Arc's). Its height follows the note's lines and the list.
+// the apps listed when there are any, and three buttons. Its height follows the note's lines and the list.
 final class QuitPromptView: NSView {
     var pick: (QuitChoice) -> Void = { _ in }
     private(set) var buttons: [PromptButton] = []

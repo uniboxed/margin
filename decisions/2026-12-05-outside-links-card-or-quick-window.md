@@ -1,21 +1,21 @@
 # An outside link opens in the preview card while the person is in Margin, else in a quick window where they are (`feat/quick-window`, 2026-12-05)
 
-Tirth (2026-12-05): "quick window should work when someone clicks on a link from outside of Margin, but let's say if an
-app is open inside Margin, we should just show peek instead." Design: docs/LINK-ROUTING.md "Where an outside link
+Asked for on 2026-12-05: a link clicked outside Margin opens in the quick window, unless an app is open inside Margin: then
+in the preview card. Design: docs/LINK-ROUTING.md "Where an outside link
 opens"; the rule is margin-core's (session/links.rs `link_way`, session/quick.rs), the Mac's part mechanism only.
 
 - **In Margin** (one of its windows on the active Space, Margin or an app it shows there the one the person was in):
   the preview card over the item shown, its Expand into the space the link's rules choose. Nothing hosted (the
   launcher): a new item, as before.
-- **Elsewhere:** a quick window where the person is, matching Little Arc as measured on this Mac (Arc 1.174.3): an
-  ordinary window (never kept above other apps), on the current Space, focused, 78.4% × 86.3% of the visible area at a
+- **Elsewhere:** a quick window where the person is, an ordinary window (never kept above other apps), on the current
+  Space, focused, 78.4% × 86.3% of the visible area at a
   third of the spare width and 20 pt under the menu bar, each further one 30 right and 25 down.
 - **Its page is a real Safari window of the space's profile** (its logins), made by that profile's copy; only the copy
   knows it (its tagged tab), never one of Margin's hosted windows, so the engine never touches it.
 - **Its chrome is Safari's own toolbar** plus Margin's toolbar button, enabled only there: "Open in ⟨space⟩ (⌘↩)";
   and ⌘↩ in its page. Safari can't hide its toolbar in a window outside Margin's Space, and a window of Margin's laid
-  over it would come apart from it on every raise and move (different processes' windows can't be grouped). Little
-  Arc's ⌘O is Safari's Open File…, so the card's ⌘↩ is used.
+  over it would come apart from it on every raise and move (different processes' windows can't be grouped). ⌘O is
+  Safari's Open File…, so the card's ⌘↩ is used.
 - **Open in Margin** moves its tab into the profile's main window (`tabs.move`, no reload) as a new item of the space,
   shows it in Margin's window and makes Margin active; with no main window of that profile yet, the item opens at its
   address (a load) and the quick window closes.
@@ -27,7 +27,7 @@ opens"; the rule is margin-core's (session/links.rs `link_way`, session/quick.rs
   profile yet, the item opened at its address (a load) and the quick window closed. Margin in front showing an item, a
   link: the preview card over it. Safari 27.2 started the extension's background again as Margin became the active app
   (three asks in four before the fix): asked once more, and the copy keeps its quick windows in the session's storage.
-- **Margin's own bar (Tirth's choice, later on 2026-12-05): built,** after a second round of research he asked for.
+- **Margin's own bar (chosen later on 2026-12-05): built,** after a second round of research.
   First found not reachable (the window server groups no two processes' windows; a bar moved by frame changes comes
   apart in Stage Manager's springs), then reached by following the window's composed transform: every millisecond its
   `SLSGetCatenatedWindowTransform` (read of another app's window, no permission) gates a read of its drawn box, and the
@@ -52,5 +52,5 @@ opens"; the rule is margin-core's (session/links.rs `link_way`, session/quick.rs
 - **Windows' CI (test 59, a link from another app with Margin running):** the platform passes neither `front` nor
   `area`, so its links open as before; the check read the item's popup once as its title came, before it was placed
   (passed at 707 ms on main, failed at about 370 ms here): it now waits for it at its place, as the other links' checks do.
-- **Open for Tirth:** the bar's look in each theme on his screen; the few frames at a spring's start where the bar
+- **Open:** the bar's look in each theme on a real screen; the few frames at a spring's start where the bar
   trails its window (Safari's toolbar can show for a frame or two).

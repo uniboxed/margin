@@ -1,8 +1,7 @@
 # Space transitions: the old theme taken apart, nine ways, chosen in Settings (`feat/space-transitions`, 2026-12-09)
 
-Tirth: "do you think we can do different kind of animations when we switch from one to another space, like one like
-thanos snap like sand transition and other like the prev space skin becomes like a cloth and a hand comes from macos's
-camera plateau and removes the cloth. i need you to make a bunch of creative animation/transitions please"
+Asked for: several playful ways to go from one space to another, such as the old one turning to sand, or pulled away like a
+cloth into the camera at the top of the screen.
 
 - **Where:** a switch to a space with another theme in Margin.app's own window on the Mac, where 2026-12-08's circle
   played (the old theme is a still picture over the page, ThemeCover.swift, the new one drawn live under it). The card
@@ -23,7 +22,7 @@ camera plateau and removes the cloth. i need you to make a bunch of creative ani
   (shatter), a grid mesh moved by its vertex shader (genie) or by a Verlet cloth on the CPU (40 × 27 particles, its folds
   shaded from how much it bunches, a depth buffer for where it overlaps itself). The shaders compile as text when Margin
   first needs them (~50 ms; the page asks for that, `cover` `warm`, as the cover goes up once a style other than the
-  circle is chosen). The effect is cut out at the card as the circle is (Tirth, 2026-12-09: never over the card,
+  circle is chosen). The effect is cut out at the card as the circle is (2026-12-09: never over the card,
   only behind it). Where Metal isn't there, or a style isn't known, the circle; with Reduce motion, none (as before).
 - **Cost:** while one runs (1-2 s): the picture's texture (~24 MB at 1512 × 982) and the layer's two drawables (~24 MB
   each), let go of as it ends; nothing kept between switches but the compiled shaders. Snap draws ~165 k small quads a

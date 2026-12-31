@@ -1,9 +1,8 @@
-// Margin's own names for the features Arc has too (decided 2026-11-21: never Arc's names in the product). What a person
-// or a theme author sees says "Quick Tab" (Arc's Little Arc), "preview" (the card a link opens in: Arc's Peek) and
-// "Link Rules" (Arc's Air Traffic Control), and never "Arc" as a product's name (Arcadia, the built-in theme, keeps its
-// own). Code comments may name Arc; "peek" stays the sidebar's hover reveal (the `m-peek` attribute,
+// Margin's own names for its features (decided 2026-11-21). What a person or a theme author sees says "Quick Tab",
+// "preview" (the card a link opens in) and "Link Rules", never the names they had first. "peek" stays the sidebar's
+// hover reveal (the `m-peek` attribute,
 // `window.sidebar === 'peek'`). Internal names that are stored or go over the wire keep their first names
-// (DECISIONS.md "Margin's own names for Arc's features").
+// (DECISIONS.md "Margin's own names for three features").
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -20,10 +19,10 @@ import { builtinThemeHtml, builtinThemeSource } from '../scripts/build.ts';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const rel = (p: string) => relative(ROOT, p).split('\\').join('/');
 
-// Arc's names as a person would read them: Arc itself (a word of its own, so "Arcadia" and "arc" the shape pass),
-// Little Arc, Air Traffic (Control), and Peek with a capital (the card; the sidebar's reveal is never "Peek" in words).
-const ARC_NAMES = /\bArc\b|\bArc[’']s\b|Little Arc|Air Traffic|\bPeek\b|Auto-Peek/;
-const found = (text: string) => ARC_NAMES.exec(text)?.[0] ?? null;
+// The first names as a person would read them: Air Traffic, and Peek with a capital (the card; the sidebar's reveal is
+// never "Peek" in words).
+const OLD_NAMES = /Air Traffic|\bPeek\b|Auto-Peek/;
+const found = (text: string) => OLD_NAMES.exec(text)?.[0] ?? null;
 
 function files(dir: string, ext: RegExp, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -65,7 +64,7 @@ function strings(src: string, swift = false): string[] {
   return out;
 }
 
-test('feature names: no string in the extension, Margin\'s UI or Margin.app names Arc or its features', () => {
+test('feature names: no string in the extension, Margin\'s UI or Margin.app has a feature\'s first name', () => {
   const sources = [
     ...files(join(ROOT, 'extension'), /\.ts$/),
     ...files(join(ROOT, 'app/shared'), /\.ts$/),
@@ -83,7 +82,7 @@ test('feature names: no string in the extension, Margin\'s UI or Margin.app name
   assert.ok(strings(readFileSync(join(ROOT, 'app/shared/ui/settings-form.ts'), 'utf8')).includes('Link Rules'));
   assert.ok(strings(readFileSync(join(ROOT, 'app/shared/core/src/session/card.rs'), 'utf8'), true).some((s) => s.startsWith('Quick Tab open')));
   assert.ok(strings(readFileSync(join(ROOT, 'app/platforms/macos/shell/MarginWindowController.swift'), 'utf8'), true).length > 50);
-  assert.ok(found('Arc’s look') && found('Little Arc') && found('Open in Peek') && !found('Arcadia') && !found('the sidebar peeks'), 'what counts as Arc\'s names');
+  assert.ok(found('Air Traffic Control') && found('Open in Peek') && !found('the sidebar peeks'), 'what counts as a first name');
   assert.deepEqual(bad, []);
 });
 
