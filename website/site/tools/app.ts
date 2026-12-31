@@ -27,6 +27,10 @@ for (const id of PACKAGE_THEMES) {
   const pkg = themePackage(id), files = Object.fromEntries((JSON.parse(pkg.manifest).fonts ?? []).map((f: { file: string }) => [f.file, pkg.files[f.file]])), text = JSON.stringify({ pkg: { id: pkg.id, manifest: pkg.manifest, html: '', css: '', files }, clean: cleanBuiltin(pkg) });
   writeFileSync(`${out}themes/${id}.json`, text); all += text.length;
 }
+// Its first start (window/#first, for the film of it), and the icon that stands in it.
+mkdirSync(here('../public/window/'), { recursive: true });
+buildSync({ entryPoints: [root + 'app/shared/ui/start/index.ts'], bundle: true, minify: true, target: 'es2022', format: 'iife', legalComments: 'none', logLevel: 'warning', outfile: here('../public/window/start.js') });
+cpSync(root + 'brand/margin-logo/png/margin-icon-256.png', here('../public/window/margin-icon.png'));
 // The pictures of Margin's own Themes page, where that page looks for them: beside the page it's in.
 const shots = here('../public/window/pictures/'); rmSync(shots, { recursive: true, force: true }); cpSync(root + 'app/shared/ui/theme-store/pictures', shots, { recursive: true, filter: (f) => !/\.(ts|md)$/.test(f) });
 console.log(PACKAGE_THEMES.length, 'themes,', Math.round(all / 1048576), 'MB');

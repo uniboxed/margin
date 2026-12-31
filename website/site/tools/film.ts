@@ -31,7 +31,7 @@ async function frames(play: string, phone: boolean) {
     // Whether the next frame can differ from this one.
     w.moving = () => { const was = w.touched; w.touched = 0; return was > 0 || [document, ...w.every.map((r: WeakRef<ShadowRoot>) => r.deref()).filter((r: ShadowRoot) => r?.host.isConnected)].some((r) => r.getAnimations().some((a: Animation) => a.playState !== 'finished' && a.timeline === document.timeline)); };
   });
-  await page.goto('http://margin.test/window/'); await page.waitForSelector('html[data-ready]', { state: 'attached' });
+  await page.goto('http://margin.test/window/' + (play === 'begin' ? '#first' : '')); await page.waitForSelector('html[data-ready]', { state: 'attached' });
   await page.evaluate(async () => { const m = (window as any).margin; await Promise.all(m.SPACES.map((s: any) => m.warm(s.theme))); await document.fonts.ready; }); await page.waitForTimeout(2500); // (the space beside the first is drawn ahead by then, as in the app)
   await holdClock(page); await page.evaluate((p) => (window as any).margin.tour.go(p), play);
   const tick = () => page.evaluate(async (ms) => { const w = window as any; await w.tick(ms); const a = w.margin.app.about; return { moving: w.moving(), rounds: w.margin.tour.rounds, space: w.margin.tour.here(), drawn: a.themeDrawn === w.margin.app.theme && !a.swapsPending }; }, FRAME);
@@ -60,8 +60,8 @@ function make(name: string, width: string) {
   const { strip, cues } = JSON.parse(readFileSync(join(folder, 'strip.json'), 'utf8')) as { strip: { file: string, frames: number }[], cues: object[] }, row = join(folder, 'row'), out = join(site, 'src/films', name);
   rmSync(row, { recursive: true, force: true }); mkdirSync(row); let n = 0; for (const { file, frames } of strip) for (let i = 0; i < frames; i++) linkSync(join(folder, file), join(row, `${String(n++).padStart(5, '0')}.png`));
   const from = ['-y', '-loglevel', 'error', '-framerate', '60', '-i', join(row, '%05d.png'), '-vf', `scale=${width}:-2:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p`, '-an', '-map_metadata', '-1', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'iec61966-2-1', '-movflags', '+faststart'];
-  execFileSync('ffmpeg', [...from, '-c:v', 'libx264', '-preset', 'veryslow', '-crf', '25', '-g', '300', '-bf', '3', '-tune', 'animation', out + '.mp4'], { stdio: 'inherit' });
-  execFileSync('ffmpeg', [...from, '-c:v', 'libsvtav1', '-preset', '4', '-crf', '38', '-g', '300', '-svtav1-params', 'scm=0:tune=0', out + '.av1.mp4'], { stdio: 'inherit' });
+  execFileSync('ffmpeg', [...from, '-c:v', 'libx264', '-preset', 'veryslow', '-crf', '23', '-g', '600', '-bf', '3', '-tune', 'animation', out + '.mp4'], { stdio: 'inherit' });
+  execFileSync('ffmpeg', [...from, '-c:v', 'libsvtav1', '-preset', '4', '-crf', '46', '-g', '600', '-svtav1-params', 'scm=2:tune=0', out + '.av1.mp4'], { stdio: 'inherit' });
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(folder, strip[0].file), '-vf', `scale=${width}:-2:flags=lanczos`, join(folder, 'first.png')]); execFileSync('cwebp', ['-quiet', '-q', '86', '-m', '6', '-metadata', 'none', join(folder, 'first.png'), '-o', out + '.webp']);
   if (name === 'themes') writeFileSync(join(site, 'src/data/film.json'), JSON.stringify({ cues }) + '\n');
   rmSync(row, { recursive: true }); for (const e of ['.mp4', '.av1.mp4', '.webp']) console.log(name + e, Math.round(statSync(out + e).size / 1024), 'KB');

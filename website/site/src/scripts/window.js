@@ -43,8 +43,9 @@ const DID = {
   'window.close': () => say('This window stays: it’s the demo'), 'window.minimize': () => say('This window stays: it’s the demo'), 'window.fullscreen': () => { const e = document.documentElement; document.fullscreenElement ? document.exitFullscreen() : e.requestFullscreen?.().catch(() => {}); },
 };
 let heard = null;
-const began = await first();
-const app = await play({ first: began, lay, card, did: (name, a) => { DID[name]?.(a); heard?.(name, a); } });
+const start = location.hash === '#first' ? await import('./live/start.js') : null, normal = await first(), began = start?.begun(normal) ?? normal;
+const app = await play({ first: normal, lay, card, features: start?.FEATURES, did: (name, a) => { DID[name]?.(a); heard?.(name, a); } });
+if (start) { Object.assign(DID, start.answers(msg => app.send('import', msg))); app.lib.back(began); }
 
 // ---- Links in a page. A click goes there, with Shift it opens in a preview card, with ⌘ in a tab behind.
 const free = e => !app.over(e.clientX, e.clientY);

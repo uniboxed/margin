@@ -6,7 +6,7 @@ Make them again when the interface, a theme in them or a page in them changes. I
 
 ```sh
 npm run build
-for f in hero:themes:1984 split:split:1488 follow:swipe:1488 bar:bar:1488 peek:peek:1488 room:room:1488; do
+for f in hero:themes:1984 split:split:1488 follow:swipe:1488 bar:bar:1488 peek:peek:1488 room:room:1488 begin:begin:1488; do
   IFS=: read play name width <<< "$f"
   node tools/film.ts frames /tmp/film/$name $play && node tools/film.ts make /tmp/film/$name $name $width
 done
