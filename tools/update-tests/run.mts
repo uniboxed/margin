@@ -46,11 +46,18 @@ execFileSync('/usr/bin/security', ['set-keychain-settings', keychain]);
 const maker = signer('maker'), other = signer('other');
 execFileSync('/usr/bin/security', ['set-key-partition-list', '-S', 'apple-tool:,apple:,codesign:', '-s', '-k', 'x', keychain], { stdio: 'ignore' });
 
+/** A property list of true, numbers, texts, lists and groups. */
+const plist = (of: unknown): string => {
+  const as = (v: unknown): string => typeof v === 'boolean' ? `<${v}/>` : typeof v === 'number' ? `<integer>${v}</integer>` : Array.isArray(v) ? `<array>${v.map(as).join('')}</array>`
+    : typeof v === 'object' ? `<dict>${Object.entries(v!).map(([k, x]) => `<key>${k}</key>${as(x)}`).join('')}</dict>` : `<string>${v}</string>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">${as(of)}</plist>\n`;
+};
+
 // ---- a scenario ----
 
 type Line = { what: string, version: string, pid: number, at: string, view?: any, kind?: string, next?: string, line?: string, from?: string | null, to?: string, arguments?: string[] };
 type Say = (req: IncomingMessage, res: ServerResponse) => boolean | void;
-type Made = { version: string, helper?: boolean, by?: string, quit?: number, key?: KeyObject, tag?: string, claims?: string, bytes?: number };
+type Made = { version: string, helper?: boolean, extension?: boolean, by?: string, quit?: number, key?: KeyObject, tag?: string, claims?: string, bytes?: number };
 
 class Scenario {
   readonly name: string;
@@ -87,7 +94,7 @@ class Scenario {
     r.end(body);
   }
   /** An app of that version at `to`, signed (as Margin's: scripts/sparkle.sh). */
-  async build(to: string, { version, by = maker, quit = 0.1, helper }: Made) {
+  async build(to: string, { version, by = maker, quit = 0.1, helper, extension }: Made) {
     const c = join(to, 'Contents');
     mkdirSync(join(c, 'MacOS'), { recursive: true });
     await run('/bin/cp', ['-c', program, join(c, 'MacOS/stand-in')]);
@@ -111,6 +118,23 @@ class Scenario {
       const agent = readFileSync(join(root, 'app/platforms/macos/helper/com.unibox.margin.helper.plist'), 'utf8');
       writeFileSync(join(c, `Library/LaunchAgents/${this.id}.helper.plist`), agent.replaceAll('>com.unibox.margin', `>${this.id}`)
         .replace('<key>RunAtLoad</key>', '<key>EnvironmentVariables</key><dict><key>MARGIN_HELPER_BROWSERS</key><string>none</string></dict>\n\t<key>RunAtLoad</key>'));
+    }
+    if (extension) {
+      const plug = join(c, 'PlugIns/Extension.appex'), plugs = join(plug, 'Contents'), made = join(work, 'appex');
+      mkdirSync(join(plugs, 'MacOS'), { recursive: true });
+      if (!existsSync(made)) {
+        writeFileSync(`${made}.m`, '#import <Foundation/Foundation.h>\n@interface Nothing : NSObject\n@end\n@implementation Nothing\n@end\n');
+        // (macOS only takes an extension that is in the sandbox.)
+        writeFileSync(`${made}.entitlements`, plist({ 'com.apple.security.app-sandbox': true }));
+        await run('/usr/bin/clang', ['-fapplication-extension', '-e', '_NSExtensionMain', '-framework', 'Foundation', `${made}.m`, '-o', made]);
+      }
+      await run('/bin/cp', ['-c', made, join(plugs, 'MacOS/Extension')]);
+      writeFileSync(join(plugs, 'Info.plist'), plist({
+        CFBundleIdentifier: `${this.id}.Extension`, CFBundleExecutable: 'Extension', CFBundleName: 'Extension', CFBundlePackageType: 'XPC!', CFBundleVersion: version, CFBundleShortVersionString: version, LSMinimumSystemVersion: minimum,
+        CFBundleSupportedPlatforms: ['MacOSX'],
+        NSExtension: { NSExtensionPointIdentifier: 'com.apple.quicklook.thumbnail', NSExtensionPrincipalClass: 'Nothing', NSExtensionAttributes: { QLSupportedContentTypes: [`${this.id}.nothing`], QLThumbnailMinimumDimension: 0 } },
+      }));
+      await run('/usr/bin/codesign', ['--force', '--sign', by, '--keychain', keychain, '--timestamp=none', '--entitlements', `${made}.entitlements`, plug]);
     }
     for (const p of [...its, join(at, 'Versions/B/Autoupdate'), join(at, 'Versions/B/Updater.app'), at, to]) await run('/usr/bin/codesign', ['--force', '--sign', by, '--keychain', keychain, '--timestamp=none', p]);
   }
@@ -147,6 +171,11 @@ class Scenario {
     return { there: true, runs: /^\tstate = running$/m.test(said), pid, ended: /^\tlast exit code = (.*)$/m.exec(said)?.[1] ?? '' };
   }
   running() { try { return execFileSync('/usr/bin/pgrep', ['-f', `${this.dir}/.*/MacOS/stand-in`], { encoding: 'utf8' }).split('\n').filter(Boolean).map(Number); } catch { return []; } }
+  /** What macOS has registered of its extension: turned on (`+`) or off (`-`) by the person, the version, and in which app. */
+  extensions() {
+    const said = execFileSync('/usr/bin/pluginkit', ['-mADv', '-i', `${this.id}.Extension`], { encoding: 'utf8' });
+    return said.split('\n').flatMap((l) => { const m = /^([-+!?]?)\s*\S+\(([^)]*)\)\t.*\t(\/.*)\/Contents\/PlugIns\//.exec(l); return m ? [{ turned: m[1], version: m[2], app: m[3] }] : []; });
+  }
   /** The framework's own two programs, which put the new version in place: they run from inside the app (named with /var, not /private/var). */
   updaters(which = '(Autoupdate|Updater)') { try { return execFileSync('/usr/bin/pgrep', ['-f', `${this.dir.replace(/^\/private/, '')}/.*/Sparkle\\.framework/.*/${which}`], { encoding: 'utf8' }).split('\n').filter(Boolean).map(Number); } catch { return []; } }
   updater() { return this.updaters().length > 0; }
@@ -187,7 +216,7 @@ class Scenario {
 
 // ---- the scenarios ----
 
-const before: Record<string, Partial<Made>> = { busy: { quit: 3 }, helper: { helper: true }, race: { quit: 0.2 }, quickrace: { quit: 0.2 }, nightlies: { version: '0.9.0' } };
+const before: Record<string, Partial<Made>> = { busy: { quit: 3 }, helper: { helper: true }, extension: { extension: true }, race: { quit: 0.2 }, quickrace: { quit: 0.2 }, nightlies: { version: '0.9.0' } };
 const all: Record<string, (s: Scenario) => Promise<void>> = {
   // By itself while it's used, said once, in its place after a plain quit, and not started by that.
   async quit(s) {
@@ -455,6 +484,33 @@ const all: Record<string, (s: Scenario) => Promise<void>> = {
     s.check('taken away again', !s.helper().there);
     await s.quits();
   },
+  // An extension in it, as Safari's is in Margin: what the person turned on stays on, and macOS never knows of a second one
+  // (the new version unpacked beside the old, the old one taken out). That is what turns Safari's off.
+  async extension(s) {
+    const seen: string[] = [], look = () => { const now = JSON.stringify(s.extensions()); if (seen.at(-1) !== now) seen.push(now); return s.extensions(); };
+    const one = (version: string) => { const all = look(); return all.length === 1 && all[0].version === version && all[0].turned === '+' && all[0].app === s.app; };
+    try {
+      s.open();
+      await s.until('the extension known', () => look().length === 1);
+      execFileSync('/usr/bin/pluginkit', ['-e', 'use', '-i', `${s.id}.Extension`]);
+      await s.until('turned on', () => one('0.9.0'));
+      s.offer(await s.archive({ version: '0.9.1', extension: true }));
+      s.tell('look');
+      await s.until('"ready"', () => { look(); return s.views().at(-1)?.view.state === 'ready'; });
+      await wait(2000);
+      s.check('a new version waits: still the one, on', one('0.9.0'), look());
+      s.tell('restart');
+      await s.until('the new one', () => { look(); return s.log.some((l) => l.what === 'started' && l.version === '0.9.1'); });
+      await s.until('its extension', () => one('0.9.1')).catch(() => {});
+      await wait(3000);
+      s.check('after the update: the new one’s, still on, and no other', one('0.9.1'), look());
+      s.check('never two of them', seen.every((x) => JSON.parse(x).length <= 1), seen);
+      console.log('     what macOS had registered:', seen.map((x) => x.replaceAll(s.dir, '')).join(' -> '));
+    } finally {
+      await s.quits().catch(() => {});
+      try { execFileSync('/usr/bin/pluginkit', ['-e', 'default', '-i', `${s.id}.Extension`]); execFileSync('/usr/bin/pluginkit', ['-r', join(s.app, 'Contents/PlugIns/Extension.appex')], { stdio: 'ignore' }); } catch { /* unknown to it */ }
+    }
+  },
   // Opened from a disk image: nothing can be put in its place, so it can move.
   async image(s) {
     s.offer(await s.archive({ version: '0.9.1' }));
@@ -479,7 +535,7 @@ const all: Record<string, (s: Scenario) => Promise<void>> = {
   },
 };
 
-const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(all).filter((n) => n !== 'helper');
+const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(all).filter((n) => n !== 'helper' && n !== 'extension');
 const scenarios = names.map((n) => { if (!all[n]) throw Error(`No scenario ${n}: ${Object.keys(all).join(', ')}`); return new Scenario(n); });
 let good = true;
 try {

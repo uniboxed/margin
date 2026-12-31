@@ -28,8 +28,9 @@ supported browser for the comparison. Keep account and private pages out of the 
 
 ## Margin updates itself (2026-12-31)
 
-`npm run test:updates` does it for real with a stand-in (docs/UPDATES.md "Trying it"), and CI runs it. Two things only a real,
-signed and notarized Margin can show, so look at them with the first version that comes after 0.2.0:
+`npm run test:updates` does it for real with a stand-in (docs/UPDATES.md "Trying it"), and CI runs it; `-- helper` and
+`-- extension` by hand. The rest only a real, signed and notarized Margin can show, so look at it with the first version that
+comes after 0.2.0:
 
 - [ ] Restart to Update from Settings › Apps & Startup. Safari's Margin extension is still on (Safari › Settings › Extensions), it links
   within about 10 s, and pages show in Margin's window without a word from macOS about its permission.

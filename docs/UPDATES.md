@@ -93,5 +93,9 @@ identity, a feed and a folder of its own, all gone afterwards. It never touches 
 with the app busy, killed meanwhile and started again meanwhile; both channels; and every refusal: a wrong or missing
 signature, somebody else's certificate, a changed archive, an older version, a download cut off, no room, a newer macOS
 needed, feeds that are gone, unsigned, somebody else's or no feed, no internet, a disk image. One alone:
-`npm run test:updates -- quit`. `helper` runs only by its name, as macOS tells you that a login item was added: the real
-margin-helper after an update, and after an install that made macOS lose it.
+`npm run test:updates -- quit`. Two run only by their names:
+
+- `helper`: the real margin-helper after an update, and after an install that made macOS lose it. macOS tells you that a login
+  item was added.
+- `extension`: an app extension in the stand-in, turned on. macOS knows of that one alone all the way, still turned on, and then of
+  the new version's. (A second one would be what turns Safari's off.) It isn't Safari's own kind: no browser is touched.
