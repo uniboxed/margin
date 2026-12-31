@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { face, pageOf } from '../app/shared/ui/start/faces.ts';
 import type { Here } from '../app/shared/ui/start/messages.ts';
-import { counts, explain, failure } from '../app/shared/ui/start/words.ts';
+import { counts, explain, failure, works } from '../app/shared/ui/start/words.ts';
 import { stepsFor } from '../app/shared/ui/browsers/steps.ts';
 
 test('Set Up follows the library, this visit and what the browser still needs', () => {
@@ -33,6 +33,9 @@ test('counts, failures and the three ways a browser can give its bookmarks', () 
   assert.match(explain({ ...source, way: 'folder' }), /Press Allow/);
   assert.match(explain({ ...source, way: 'browser' }), /gives the permission back/);
   assert.match(explain({ ...source, way: 'none' }), /Export Bookmarks/);
+  assert.match(explain({ ...source, id: 'file', name: 'a bookmarks file', way: 'none' }), /^In your browser, .*Export Bookmarks\. Then choose that file here\.$/);
+  assert.equal(works([]), 'This works with any browser that can save its bookmarks to a file.');
+  assert.match(works(['One', 'Two', 'Three', 'Four', 'Five', 'Six']), /with One, Two, Three, Four, Five and any other browser/);
 });
 
 test('the browser, then the permission, and only then a warning before quitting a browser', () => {

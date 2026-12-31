@@ -22,7 +22,8 @@ const setup = { chosen: 'safari', access: 'off', accessName: 'System & App Prote
   { id: 'safari', name: 'Safari', extension: 'on', installed: true, sites: false },
   { id: 'chrome', name: 'Chrome', installed: true },
 ] };
-const sources = { step: 'sources', rows, busy: false, mark: { is: 'open' }, opensIn: 'safari' };
+const others = [{ id: 'one', name: 'First Other' }, { id: 'two', name: 'Second Other' }];
+const sources = { step: 'sources', rows, others, busy: false, mark: { is: 'open' }, opensIn: 'safari' };
 const found = { step: 'found', from: 'arc', look: 'a', opensIn: 'safari', counts: { spaces: 4, pins: 37, favorites: 12, folders: 6, archive: 28 },
   spaces: ['Work', 'Home', 'Trips', 'Reading'].map((name, i) => ({ key: 's' + i, name, color: '#5533cc', links: i + 2 })), profiles: [], other: 0, left: { notWeb: 3 } };
 const here = { ...found, step: 'here', run: 'run:1-a', found, spaces: ['home'], waits: {} };
@@ -106,6 +107,17 @@ for (const [engine, api] of enginesInScope([['webkit', webkit], ['chromium', chr
       }
       await press('Escape');
       assert.equal(await active(), 'row-chrome', 'back where it was opened');
+      // (A bookmarks file: told where it comes from before a window asks for it.)
+      await key('row-file').press('Enter');
+      assert.equal(await name(), 'Use a bookmarks file');
+      assert.match(await sheet(), /Export Bookmarks[^]*First Other, Second Other and any other browser/);
+      await capture('file');
+      await press('Enter');
+      assert.deepEqual(await last(), ['import.pick', { from: 'file', first: true, file: true }]);
+      await reply({ step: 'stopped' });
+      await press('Escape');
+      assert.equal(await active(), 'row-file');
+      await key('row-chrome').focus();
       await press('ArrowLeft');
       await press('Enter');
       assert.deepEqual(await last(), ['import.first', { from: 'arc' }]);
@@ -255,6 +267,9 @@ for (const [engine, api] of enginesInScope([['webkit', webkit], ['chromium', chr
         assert.equal(await active(), 'row-arc', 'no way through with less motion: it is simply there');
         await reply({ ...sources, rows: [...rows, ...['Other', 'More', 'Another', 'A longer browser name'].map(name => ({ ...rows[1], id: name, name }))] });
         await check('where');
+        await key('row-file').click();
+        await check('file');
+        await key('back').click();
         await key('row-chrome').click();
         await check('folder');
         await reply({ step: 'failed', from: 'chrome', why: 'blocked' });

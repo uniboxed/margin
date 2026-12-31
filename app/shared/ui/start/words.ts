@@ -23,6 +23,7 @@ export function failure(why: Why, name: string) {
 }
 
 export function explain(s: Source) {
+  if (s.id === 'file') return 'In your browser, open its bookmarks and choose Export Bookmarks. Then choose that file here.';
   if (s.way === 'folder') return s.profiles
     ? `Your Mac keeps ${s.name}’s files private. Press Allow in the next window. Margin reads your bookmarks and your profiles’ names there, and nothing else.`
     : `${s.name} keeps its bookmarks private. Press Allow in the next window. Margin reads your bookmarks there and nothing else.`;
@@ -30,6 +31,10 @@ export function explain(s: Source) {
     + '“Read and change your bookmarks”. Margin only reads them, and gives the permission back.';
   return `${s.name} keeps its bookmarks to itself. In ${s.name}, open Bookmark Manager, choose Export Bookmarks, then choose the file here.`;
 }
+
+/** Which other browsers a bookmarks file can come from: a few by name, those Margin knows that aren't on this Mac. */
+export const works = (others: string[]) =>
+  `This works with ${others.length ? others.slice(0, 5).join(', ') + ' and any other browser' : 'any browser'} that can save its bookmarks to a file.`;
 
 export function reason(why: string, name: string, n: number) {
   const words: Record<string, string> = {

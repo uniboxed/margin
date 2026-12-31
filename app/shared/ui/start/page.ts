@@ -10,12 +10,12 @@ import { drawing, glyph } from './drawings.ts';
 import { face, PAGES, pageOf } from './faces.ts';
 import { ALL, LOOKS } from './looks.ts';
 import type { Found, Group, Here, Just, Last, Mark, Push, Source, View, Why } from './messages.ts';
-import { count, counts, explain, failure, reason, things } from './words.ts';
+import { count, counts, explain, failure, reason, things, works } from './words.ts';
 import { opening, scene } from './scene.ts';
 import { STYLE } from './style.ts';
 
 type Kept = {
-  view: View, mark: Mark, rows: Source[], loaded: boolean, just?: Just, older?: boolean, login?: boolean,
+  view: View, mark: Mark, rows: Source[], others?: string[], loaded: boolean, just?: Just, older?: boolean, login?: boolean,
   from?: string, found?: Found, why?: Why, groups?: Group[], choice?: Set<string>, confirm?: Last, again?: boolean,
   busy?: string, since?: number, step?: string, waiting?: string, opens?: string, look?: string,
   focus?: string, scroll?: number, note?: string, done?: boolean, last?: string, retry?: () => void, begun?: boolean, seen?: boolean,
@@ -132,6 +132,7 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
     switch (msg.step) {
       case 'sources':
         k.rows = msg.rows;
+        k.others = msg.others?.map(o => clean(o.name));
         k.loaded = true;
         k.mark = msg.mark ?? k.mark;
         k.login = msg.login;
@@ -248,9 +249,9 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
     if (s.way === 'file') return null;
     const save = s.way === 'none';
     const add = s.way === 'browser' && !s.linked;
-    return div('detail', s.id !== file.id && p(explain(s)), s.way === 'folder' && drawing(doc, make, 'allow', clean(s.name)), div('acts',
+    return div('detail', p(explain(s)), s.id === file.id && p(works(k.others ?? [])), s.way === 'folder' && drawing(doc, make, 'allow', clean(s.name)), div('acts',
       main('pick', save ? 'Use a Bookmarks File…' : add ? `Add Margin to ${s.name}` : 'Bring My Bookmarks…', () => pick(s, save)),
-      first() && btn('without', 'Continue Without Bookmarks', () => empty(s.id)),
+      first() && s.id !== file.id && btn('without', 'Continue Without Bookmarks', () => empty(s.id)),
       !first() && s.last && btn('take-out', 'Take Out…', () => { k.confirm = s.last; drawNow('keep'); })));
   }
   /** One page of Set Up in the look's own window: its bar (the way back, how far this is), what's on it, and its foot. */
@@ -299,7 +300,7 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
     }
     const tiles = h('ul', 'tiles');
     const tile = (s: Source, name: string, note: string) => {
-      const button = btn('row-' + s.id, '', () => { if (s.id !== file.id) return open(s); clear(); pick(file, true); }, 'tile');
+      const button = btn('row-' + s.id, '', () => open(s), 'tile');
       button.append(iconOf(s, 'icon'), h('bdi', '', name), h('small', '', note));
       tiles.append(h('li', '', button));
     };
