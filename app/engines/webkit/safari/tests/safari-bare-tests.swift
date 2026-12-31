@@ -35,6 +35,13 @@ func safariBareTests() {
     check("safari bare: the layout a rebuild goes by keeps its toolbar, never the person's own", left(1).count == 2 && left(1).allSatisfy { $0.contains("Standalone") }
           && [0, 2].allSatisfy { left($0) == ["BrowserToolbarIdentifier-v6", "ProfileCompactTabBarBrowserToolbarIdentifier-v3-A8C3"] }
           && left(nil).isEmpty, "\(left(1)) \(left(0)) \(left(2)) \(left(nil))")
+    // (Which layout is the person's: a menu's mark is Separate's until Safari has looked at it again.)
+    let menu = ["Separate", "Compact", "Vertical"]
+    func layout(_ noted: NSNumber? = nil, _ saved: NSNumber? = nil, marked: String? = "Separate", _ there: [String] = menu) -> String? { SafariBare.layout(noted: noted, saved: saved, marked: marked, there: there) }
+    check("safari bare: the person's layout is the one Safari saved, whatever its menu marks", (0...2).map { layout(nil, NSNumber(value: $0)) } == menu)
+    check("safari bare: ...the one noted, while it's switched away", layout(1, 0) == "Compact" && layout(0, 1, marked: "Compact") == "Separate")
+    check("safari bare: ...the one marked, with none saved, an unknown one, or one its menu doesn't have",
+          layout(marked: "Compact") == "Compact" && layout(nil, 7) == "Separate" && layout(nil, 2, ["Separate", "Compact"]) == "Separate" && layout(marked: nil) == nil)
     check("safari bare: an older version's identifier isn't passed", pairs["-NSToolbar Configuration BrowserToolbarIdentifier-v5"] == nil)
     check("safari bare: a profile id that isn't one is left out", !args.contains { $0.contains("bad id") })
 
