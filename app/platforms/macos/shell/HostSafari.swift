@@ -762,7 +762,7 @@ extension HostEngine {
     // refused while that app is the active one. `window`: its window, not told here before a page or an app was shown. `all`: with
     // every window it has, the one before not enough. False: a page or an app is shown, or it can't be done so.
     func comesBack(_ window: Int, all: Bool = false) -> Bool {
-        let not = quitting ? "Margin quits" : shown.map { "\($0) is shown" } ?? ((all ? sys.allFront(pid: own) : givesFront(to: own, window)) ? nil : "refused")
+        let not = quitting ? "Margin quits" : shown.map { "\($0) is shown" } ?? ((all ? sys.allFront(pid: own) : givesFront(to: own, window)) ? nil : "refused: \(sys.frontRefusal ?? "no window")")
         restack?()
         CATransaction.flush()
         note("a step in another app done: " + (not.map { "Margin not brought in front by the window server (\($0))\(hidden ? ", hidden" : "")" } ?? "Margin in front again\(all ? ", with all its windows" : "")"))

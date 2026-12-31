@@ -248,9 +248,14 @@ nonisolated struct HostPrivate: @unchecked Sendable {
     }
 
     // The app of `pid` made the window server's front process, `window` its window, as a person's click would. True: taken.
-    func setFront(pid: pid_t, window: Int, options: UInt32 = HostPrivate.userGenerated) -> Bool {
-        guard let setFrontProcess, var psn = serialNumber(pid), let n = UInt32(exactly: window) else { return false }
-        return setFrontProcess(&psn, n, options) == 0
+    func setFront(pid: pid_t, window: Int, options: UInt32 = HostPrivate.userGenerated) -> Bool { frontError(pid: pid, window: window, options: options) == nil }
+    // Nil: taken. Else what was in the way, for the log.
+    func frontError(pid: pid_t, window: Int, options: UInt32 = HostPrivate.userGenerated) -> String? {
+        guard let setFrontProcess else { return "no such call" }
+        guard var psn = serialNumber(pid) else { return "no such process" }
+        guard let n = UInt32(exactly: window) else { return "no window of that number" }
+        let code = setFrontProcess(&psn, n, options)
+        return code == 0 ? nil : "error \(code)"
     }
 
     // The app at `url` started with no Dock icon, not activated, hidden, not in Recents, with `arguments`. Only a

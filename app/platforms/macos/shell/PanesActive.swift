@@ -31,9 +31,23 @@ nonisolated final class PaneActivator: @unchecked Sendable {
     // An app made the front one with `window`, then that window its key one, raised by Accessibility between the two: it
     // alone then comes in front, in one step. (With no records the app was in front with no key window at all, and each
     // raise after left the keys where they had been: a probe app of two processes, 2026-12-23.)
-    func becomesFront(pid: pid_t, window: Int) -> Bool { !refused && calls.setFront(pid: pid, window: window) }
+    func becomesFront(pid: pid_t, window: Int) -> Bool { fronts(pid, window, HostPrivate.userGenerated) }
     // All its windows in front, in the order they have, the keys to the one that had them.
-    func allFront(pid: pid_t) -> Bool { !refused && calls.setFront(pid: pid, window: 0, options: HostPrivate.allWindows | HostPrivate.userGenerated) }
+    func allFront(pid: pid_t) -> Bool { fronts(pid, 0, HostPrivate.allWindows | HostPrivate.userGenerated) }
+    private func fronts(_ pid: pid_t, _ window: Int, _ options: UInt32) -> Bool {
+        let why = refused ? "off since a record was refused" : calls.frontError(pid: pid, window: window, options: options)
+        lock.lock()
+        defer { lock.unlock() }
+        inTheWay = why
+        return why == nil
+    }
+    // What was in the way of the last of the two (nil: nothing was), for the log.
+    private var inTheWay: String?
+    var frontRefusal: String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return inTheWay
+    }
     func takesKeys(pid: pid_t, window: Int) {
         _ = send(PaneRecords.makeKey(window: window, down: true), to: pid)
         _ = send(PaneRecords.makeKey(window: window, down: false), to: pid)

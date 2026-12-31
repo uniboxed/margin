@@ -148,6 +148,7 @@ protocol HostSystem: AnyObject {
     // That app the front one, none of its windows moved (a raise is one step then). False: not there, or refused.
     func becomesFront(pid: pid_t, window: Int) -> Bool
     func allFront(pid: pid_t) -> Bool // the app in front with every window it has, in their order
+    var frontRefusal: String? { get } // what was in the way of the last of the two, for the log
     func takesKeys(pid: pid_t, window: Int) // its key window, once it's raised
     func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool // the front app and its key window, every window left where it lies (`from`: its others that may have them)
     var frontsAtOnce: Bool { get } // both are there
@@ -210,6 +211,7 @@ extension HostSystem {
     func frontProcess() -> pid_t? { nil }
     func becomesFront(pid: pid_t, window: Int) -> Bool { false }
     func allFront(pid: pid_t) -> Bool { false }
+    var frontRefusal: String? { nil }
     func takesKeys(pid: pid_t, window: Int) {}
     func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool { false }
     var frontsAtOnce: Bool { false }
@@ -1373,6 +1375,7 @@ final class RealHostSystem: HostSystem {
     func frontProcess() -> pid_t? { activator?.frontProcess() }
     func becomesFront(pid: pid_t, window: Int) -> Bool { activator?.becomesFront(pid: pid, window: window) ?? false }
     func allFront(pid: pid_t) -> Bool { activator?.allFront(pid: pid) ?? false }
+    var frontRefusal: String? { activator.map(\.frontRefusal) ?? "its calls are off" }
     func takesKeys(pid: pid_t, window: Int) { activator?.takesKeys(pid: pid, window: window) }
     func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool { activator?.keysOnly(pid: pid, window: window, from: from) ?? false }
     var frontsAtOnce: Bool { activator?.refused == false }

@@ -28,6 +28,8 @@ extension Shell {
 
     // Margin in front again, looked at until it is: a new person's first step was done, and Safari's settings stayed there over
     // it (a Mac that never had Margin, 2026-12-31). Hidden, or the person gone on to another app meanwhile: left so.
+    // While Safari's settings are on its Extensions the window server takes no such ask from an app without Accessibility
+    // (error -13066, the same app let in front with them closed). Margin opens itself then, as its Dock icon's click does.
     func backToSetUp() {
         hostedSettings?.readBrowserSetup()
         func front() -> pid_t? { NSWorkspace.shared.frontmostApplication?.processIdentifier }
@@ -36,10 +38,20 @@ extension Shell {
             for ask in 0..<4 {
                 guard let self, !NSApp.isHidden, front() == was || ask == 0, front() != own else { return }
                 let window = marginWindows?.front?.window.windowNumber
-                if window.map({ self.host?.comesBack($0, all: ask % 2 == 1) == true }) != true { hosted?.activateMargin() }
-                for _ in 0..<8 where front() != own { try? await Task.sleep(nanoseconds: 50_000_000) }
+                let taken = window.map { self.host?.comesBack($0, all: ask % 2 == 1) == true } == true, opens = !taken && !SafariAX.trusted
+                if opens { opensItself() } else if !taken { hosted?.activateMargin() }
+                for _ in 0..<(opens ? 30 : 8) where front() != own { try? await Task.sleep(nanoseconds: 50_000_000) }
             }
             if front() != own { Diagnostics.warn("browser: a step in another app done, and Margin isn't in front") }
+        }
+    }
+    private func opensItself() {
+        guard !options.harness, !PrivateCalls.inTests else { return }
+        let how = NSWorkspace.OpenConfiguration()
+        how.addsToRecentItems = false
+        Diagnostics.note("browser: a step in another app done: Margin opens itself, as its Dock icon does")
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: how) { _, error in
+            if let error { Diagnostics.warn("browser: Margin couldn't open itself (\((error as NSError).code))") }
         }
     }
 
