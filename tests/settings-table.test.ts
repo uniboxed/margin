@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fieldsIn, moveShortcut, saveField, settingsFields } from '../app/shared/ui/settings-form.ts';
 import { ROWS, rowById, OFTEN } from '../app/shared/ui/settings/table.ts';
+import { resetPatch } from '../app/shared/ui/settings/changes.ts';
 import { MAC_FEATURES, PAGE_BROWSERS } from './support/app-platform.ts';
 
 const shortcuts = JSON.parse(readFileSync(new URL('./fixtures/shortcut-defaults.json', import.meta.url), 'utf8')).mac;
@@ -61,4 +62,38 @@ test('a movable shortcut has one patch for both rows and a menu shortcut cannot 
   assert.equal(move?.patch.appKeys.copyUrl, 'Shift+Meta+KeyT');
   assert.equal(moveShortcut('copyUrl', 'Meta+KeyT', {}, features), null);
   assert.equal(moveShortcut('copyUrl', 'Meta+KeyQ', {}, features), null);
+});
+
+test('the AI page beside Ask: a switch for each thing the Brief may use, and what was turned off before shows so', () => {
+  const page = (settings: object, more = {}) => fieldsIn(settingsFields(settings, { ...features, ...more }, { os: 'mac', browsers: PAGE_BROWSERS }), 'brief').filter(f => !f.isGroup);
+  const parts = ['smartLocal', 'smartMorning', 'smartApps', 'smartCalendar'];
+  const on = (settings: object) => page(settings).filter(f => f.isToggle && f.checked).map(f => f.id);
+  assert.deepEqual(page({}).map(f => f.id), ['smartAsk', 'briefOpen', ...parts]);
+  assert.deepEqual(on({}), ['smartAsk', ...parts], 'none said: on, as the app takes it');
+  for (const id of parts) {
+    const row = page({}).find(f => f.id === id)!;
+    assert.ok(row.note, id);
+    assert.deepEqual(saveField(row, false, {})?.payload, { patch: { [id]: false } });
+    assert.ok(!on({ [id]: false }).includes(id));
+  }
+  // Morning updates write the local Brief: gone with it, and found by a search that says what to turn on first.
+  assert.deepEqual(page({ smartLocal: false }).map(f => f.id), ['smartAsk', 'briefOpen', 'smartLocal', 'smartApps', 'smartCalendar']);
+  const found = byId({ smartLocal: false }, true).smartMorning;
+  assert.ok(found.disabled && /Local Brief/.test(found.note));
+  // All of it off, from when one switch did that: each shows off, and the Brief has nothing to open.
+  assert.deepEqual(on({ smartIntelligence: false }), []);
+  assert.ok(!page({ smartIntelligence: false }).some(f => f.id === 'briefOpen'));
+  // Without Ask the page is the Brief's own (ui/brief-settings.ts): nothing twice.
+  const alone = page({}, { ask: false, briefAi: { backends: [], onDevice: true } }).map(f => f.id);
+  assert.equal(new Set(alone).size, alone.length);
+  // Putting everything back leaves what somebody turned off for their privacy as it is.
+  assert.deepEqual(resetPatch({ smartAsk: false, smartLocal: false, smartMorning: false, smartApps: false, smartCalendar: false, smartIntelligence: false }), {});
+});
+
+test('a theme that can\'t be drawn: the Theme row says why', () => {
+  const row = (status: object) => settingsFields({}, features, { os: 'mac', browsers: PAGE_BROWSERS, status } as any).find(f => f.id === 'themeStore')!;
+  const text = 'Margin couldn’t draw the theme chosen here (its page slot is too small or outside the window), so it’s using Arcadia.';
+  assert.deepEqual([row({ theme: { text, error: true } }).note, row({ theme: { text, error: true } }).error], [text, true]);
+  assert.match(row({}).note, /in this space/);
+  assert.equal(row({}).error, false);
 });

@@ -218,7 +218,7 @@ export function briefFields(briefAi: unknown, smart: SmartState, status: Status,
       make({ id: SMART_APPS, kind: 'toggle', label: 'App activity', checked: smart.apps, help: 'Include the names of apps shown in a space, and when, in your Brief. No window contents are read.' }),
       make({ id: SMART_CALENDAR, kind: 'toggle', label: 'Calendar', checked: smart.calendar, help: 'Show today’s and tomorrow’s events in your Brief. Titles and times stay on this Mac.' }),
     );
-  } else if (!smart.on) return [make({ id: 'smartOff', kind: 'info', label: 'Smart Intelligence is off. Turn it on in Settings › AI to use your Brief.' })];
+  } else if (!smart.on) return [make({ id: 'smartOff', kind: 'info', label: 'Your Brief is off. Turn on what you want in it in Settings › AI.' })];
   const st = briefState(briefAi);
   const line = (id: string, fallback = '') => ({ status: status[id]?.text ?? fallback, error: !!status[id]?.error });
   const out = !st.providers ? [] : [
@@ -236,7 +236,7 @@ export function briefFields(briefAi: unknown, smart: SmartState, status: Status,
     // The Brief page opens from here; its own features (morning, calendar, app activity) have their switches above, so
     // Open Brief stays even with Local Brief off. On the page, the local-Brief rows appear only with it on.
     ...(page && !smart.local ? [] : [make({ id: 'briefPreviewGroup', kind: 'group', label: 'Local Brief' })]),
-    ...(page ? [] : [make({ id: 'briefOpen', kind: 'button', title: 'Your Brief', label: 'Open Brief', status: 'See saved summaries, include app activity and set up morning updates.' })]),
+    ...(page ? [] : [make({ id: 'briefOpen', kind: 'button', title: 'Your Brief', label: 'Open Brief', status: 'What you looked at in this space. Morning updates, app activity and Calendar are there too.' })]),
     ...(smart.local ? [make({ id: 'briefDigest', kind: 'button', title: 'This space’s Brief', label: page && preview ? 'Refresh Brief' : 'Create a Brief',
       status: preview?.digest ? DIGEST_LINES[preview.mode]
         : 'Uses up to 10 pages from this space’s tabs and Margin history over the last 72 hours. '
@@ -430,6 +430,8 @@ function pageControls(page: BriefPage, smart: SmartState, make: Make, preview?: 
   const related = smart.local ? relatedActivity(page, preview) : [];
   const recent = activity?.apps ?? [];
   const saved = activity?.summaries ?? [];
+  // (Nothing saves a summary any more; one from before then is named until it's gone: docs/BRIEF.md "App activity".)
+  const kept = saved.length ? 'Saved summaries and app activity' : 'App activity';
   const cal = page.calendar;
   const visible = cal?.status === 'ready';
   const status = cal?.status === 'pending' ? 'Checking Calendar…'
@@ -465,8 +467,8 @@ function pageControls(page: BriefPage, smart: SmartState, make: Make, preview?: 
     activity?.unreadable ? make({ id: 'briefMemory', kind: 'info', label: 'Couldn’t read saved activity. The original file is unchanged. Using session-only memory until you restart Margin.' })
       : make({ id: 'briefMemory', kind: 'button', label: activity?.storageError ? 'Retry memory update' : activity?.remembered ? 'Keep only until quit' : 'Remember for 7 days',
       status: activity?.storageError ? 'Couldn’t update memory on disk. Older records may remain. Check storage and try again.'
-        : activity?.remembered ? 'Removes the disk copy now. Saved summaries and app activity will clear when you quit.'
-        : 'By default, quitting clears this data. Save current and future summaries and optional app activity on this Mac for up to 7 days. App activity stays enabled across restarts if selected.',
+        : activity?.remembered ? `Removes the disk copy now. ${kept} will clear when you quit.`
+        : `By default, quitting clears this data. ${kept} can stay on this Mac for up to 7 days instead. App activity stays enabled across restarts if selected.`,
       error: activity?.storageError }),
     ...(smart.calendar ? [
       make({ id: 'briefCalendarGroup', kind: 'group', label: 'Calendar' }),

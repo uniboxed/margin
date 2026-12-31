@@ -18,6 +18,7 @@ import { themeActs } from '../theme-store/acts.ts';
 import type { Rt } from '../runtime.ts';
 import { PRIVATE_LOOK } from '../private-window.ts';
 import { macKeysFor, type SettingsField, saveField, saveThemeField, runField, undoOf, browserFixOf, browserStepsOf, sitesSaid, shortcutWrong, moveShortcut, wokeText, forgotText, clearHistoryPrompt, BROWSER_CHOICE, SHORTCUT_FIELDS } from '../settings-form.ts';
+import { SMART_PARTS } from '../settings/facts.ts';
 import { smartState, briefRequest, forgetKeyPrompt, isBriefField, BRIEF_CHOOSE, BRIEF_FORGET, BRIEF_TEST, BRIEF_TAB, sourceButton } from '../brief-settings.ts';
 import * as shortcuts from '../../../../extension/shared/shortcuts.ts';
 import { isAppKey } from '../../../../extension/shared/app-keys.ts';
@@ -154,8 +155,9 @@ export function installSettings(rt: SettingsHost, focusFirst = true) {
     // The active theme's own settings (fields Margin made from its theme.json) save only updateThemeSettings for it.
     const request = f?.fromTheme ? saveThemeField(f, value, rt.themeInfo ?? null) : saveField(f, value, settings);
     if (!request) { sync(); return false; } // back to what's saved
-    if (f?.id === 'smartAsk' && value === true && rt.host.platform?.features?.ask && request.type === 'updateSettings' && !smartState(rt.state?.settings).on) {
-      request.payload.patch.smartIntelligence = true;
+    // (All of it was off, by the one switch this page doesn't draw: only the one turned on comes on, the others stay as they show.)
+    if (f && Object.hasOwn(SMART_PARTS, f.id) && value === true && rt.host.platform?.features?.ask && request.type === 'updateSettings' && !smartState(rt.state?.settings).on) {
+      Object.assign(request.payload.patch, Object.fromEntries(Object.keys(SMART_PARTS).map((id) => [id, id === f.id])), { smartIntelligence: true });
     }
     void Promise.resolve(rt.host.send(request.type, request.payload)).then(answer => {
       if (gone) return;

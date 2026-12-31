@@ -115,3 +115,15 @@ Things to revisit. Remove an item once it's done.
   (decisions/2026-12-29-smooth-from-theme-to-theme.md; seen from Carbon).
 - 2026-12-29: In Chromium (Margin on Windows) the Aero sidebar, open over the page on the left, changes a few pixels of the frame round the page card (`tests/theme/panel-shape.test.ts`, chromium). In WebKit it doesn't.
 - Ask's panel in Chromium's engine (Margin on Windows): in a window made narrow and then wide again it keeps the narrow place and width (`tests/theme/ask-panel.test.ts`, "in a narrow window it takes the width of the page"; WebKit passes). Seen on 2026-12-29, at `21134dc76` too.
+- **After 0.2.0: a setting of the Mac's that Margin never takes out.** `SafariScaling.swift` writes
+  `DebugDisableTiledFullScreenScalingMode` = true for every app of the person's, once (docs/PRIVATE-APIS.md). It was for pages in full
+  screen; since 2026-12-23 Margin places ordinary windows. Check on a real Safari that nothing needs it any more, then stop writing it and
+  take it out once where Margin wrote it (`MarginSafariScalingOffSince` says so).
+- **After 0.2.0: `DevHooks.swift` is in the app people get** (app/engines/webkit/safari/). It answers nothing unless `MarginDevHooks` is set on
+  that Mac, but its first line says it goes before production, with every line marked DEV-HOOK. The on-screen checks need it:
+  build it into a development copy only.
+- **After 0.2.0: Margin quit, it starts again with no window** as soon as Safari's extension asks for it
+  (`SafariWebExtensionHandler.swift` `launchApp`). Meant for a link that's gone, not for a person who quit: a quit by hand should hold until
+  Margin is opened, or Safari is.
+- **After 0.2.0: the half of TESTING.md that's marked "Superseded"** (about 100 sections) into a file of its own, so what to check now is
+  what the file shows.

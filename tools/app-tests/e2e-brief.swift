@@ -246,7 +246,7 @@ func briefScenario() async {
   setting("smartIntelligence", false)
   shell.briefAsked("brief.ai.set", ["tier": "small", "backend": "codex"], window: c.id)
   check("brief: the master switch off leaves a line on the open page and asks for nothing",
-        await waitJS(web, "return document.body.innerText.includes('Smart Intelligence is off') && !document.body.innerText.includes('The fruit stall opens') && !\(control("Show calendar"))")
+        await waitJS(web, "return document.body.innerText.includes('Your Brief is off') && !document.body.innerText.includes('The fruit stall opens') && !\(control("Show calendar"))")
         && (BriefAI(root: root).call(["type": "settings"])["small"] as? JSONObject)?["backend"] as? String == "local" && calls == 5)
   setting("smartIntelligence", true)
   check("brief: ...and on again the page is as it was", await waitJS(web, "return document.body.innerText.includes('The fruit stall opens') && !!\(control("Show calendar"))"))

@@ -21,4 +21,5 @@ teardown clear the effects. No snapshots or additional permissions are involved.
 
 Keyboard sizing, double-click reset, expanding a clipped pane, sidebar drags and the Windows
 host retain their existing paths. The last native placement can still take time when a guest
-is slow. See [the motion audit](../docs/MOTION-AUDIT.md) for the checks and remaining limits.
+is slow. The checks and remaining limits were in the motion audit (`docs/MOTION-AUDIT.md`, outdated
+and taken out on 2026-12-31, still in git's history).

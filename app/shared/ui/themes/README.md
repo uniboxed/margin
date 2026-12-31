@@ -484,8 +484,8 @@ What Margin does with it:
   `~/Library/Application Support/Margin/themes/`), and every profile and
   browser can use them. Each space has its own theme.
 - If Margin can't draw your theme (it's refused, or its page is too small
-  to use), it draws Arcadia and says so; the reason is in Margin's log
-  (`npm run log:app`).
+  to use), it draws Arcadia and says so. Settings › Appearance says why,
+  and so does Margin's log (`npm run log:app`).
 
 ## The template
 
