@@ -7,9 +7,6 @@ and each system carries out, for the session, the library, the links and the pag
 History: approved 2026-11-18 and built, with its progress at the end. Kept for the reasons it gives; what holds today is in
 the note above.
 
-For the proposed changes to Mac window ownership and placement, see
-[Independent window hosting on macOS 27 and later](MACOS-HOSTING-PLAN.md).
-
 ## What we're fixing
 
 The bugs since live resize (blinking parked tiles, the push-out of a window below its minimum size, Weather's loop)
