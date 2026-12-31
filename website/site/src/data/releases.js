@@ -38,7 +38,7 @@ export const RELEASES = [
       ['Know before you start', [
         ['macOS 27 or later', 'for pages and apps inside Margin’s window. On macOS 14 to 26, pages open in your browser’s own window.'],
         !inStore && ['Chrome, Edge and Brave', 'need Developer mode and a folder dragged in, once. The Chrome Web Store still has 0.1.0, which doesn’t work with this version.'],
-        ['Windows', 'is an early preview, not signed and not ready for every day. Firefox comes later.'],
+        ['Only for the Mac.', 'Firefox, Windows and Linux come later.'],
         ['The first Safari page', 'after you open Margin can still take about three seconds.'],
       ].filter(Boolean)],
     ],

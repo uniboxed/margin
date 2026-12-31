@@ -68,6 +68,8 @@ function make(name: string, width: string) {
   execFileSync('ffmpeg', [...from, '-c:v', 'libx264', '-preset', 'veryslow', '-crf', '23', '-g', '600', '-bf', '3', '-tune', 'animation', out + '.mp4'], { stdio: 'inherit' });
   execFileSync('ffmpeg', [...from, '-c:v', 'libsvtav1', '-preset', '4', '-crf', '46', '-g', '600', '-svtav1-params', 'scm=2:tune=0', out + '.av1.mp4'], { stdio: 'inherit' });
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(folder, strip[0].file), '-vf', `scale=${width}:-2:flags=lanczos`, join(folder, 'first.png')]); execFileSync('cwebp', ['-quiet', '-q', '86', '-m', '6', '-metadata', 'none', join(folder, 'first.png'), '-o', out + '.webp']);
+  // (The homepage's first picture: smaller, for a phone on a slow line.)
+  if (name.startsWith('themes')) execFileSync('avifenc', ['-q', '65', '-s', '2', '-y', '444', '--ignore-exif', '--ignore-xmp', '--ignore-icc', join(folder, 'first.png'), out + '.avif'], { stdio: 'ignore' });
   if (name === 'themes') writeFileSync(join(site, 'src/data/film.json'), JSON.stringify({ cues }) + '\n');
   rmSync(row, { recursive: true }); for (const e of ['.mp4', '.av1.mp4', '.webp']) console.log(name + e, Math.round(statSync(out + e).size / 1024), 'KB');
 }

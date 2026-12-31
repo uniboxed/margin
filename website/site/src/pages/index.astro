@@ -13,6 +13,8 @@ import Facts from '../components/Facts.astro';
 import Footer from '../components/Footer.astro';
 import poster from '../films/themes.webp?url';
 import slim from '../films/themes-phone.webp?url';
+import posterSmall from '../films/themes.avif?url';
+import slimSmall from '../films/themes-phone.avif?url';
 import { download, out, repo } from '../data/latest.js';
 const line = 'It’s the one you have, with everything around it changed.';
 ---
@@ -23,7 +25,7 @@ const line = 'It’s the one you have, with everything around it changed.';
     <div class="film">
       <i id="themes"></i><i id="yours"></i><i id="features"></i><i id="make"></i>
       <div class="pin">
-        <div class="win" id="big"><picture><source media="(max-width:760px)" srcset={slim}><img src={poster} width="2480" height="1600" alt="Margin’s window: tabs, pins and spaces in a sidebar in the space’s color, and a page about weekend plans on a card beside it." fetchpriority="low"></picture></div>
+        <div class="win" id="big"><picture><source media="(max-width:760px)" srcset={slimSmall} type="image/avif"><source media="(max-width:760px)" srcset={slim}><source srcset={posterSmall} type="image/avif"><img src={poster} width="2480" height="1600" alt="Margin’s window: tabs, pins and spaces in a sidebar in the space’s color, and a page about weekend plans on a card beside it." fetchpriority="high"></picture></div>
         <div class="enter"><button type="button">Try the window with the keyboard</button></div>
         <Hero line={line} />
         <section class="said"><h2>Margin is the space around your apps.</h2></section>

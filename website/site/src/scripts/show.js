@@ -15,7 +15,9 @@ export function show(box, { still, slim }) {
   if (video) { video.setAttribute('aria-hidden', 'true'); for (const [src, type] of slim ? [[slim1, AV1], [slim2, 'video/mp4']] : [[wide1, AV1], [wide2, 'video/mp4']]) video.append(Object.assign(document.createElement('source'), { src, type })); video.addEventListener('playing', () => video.classList.add('on'), { once: true }); box.append(video); }
   // Where the film is: the space at rest just now, or null on its way to another.
   const resting = () => { const t = video?.currentTime ?? 0; return video?.classList.contains('on') ? cues.find(c => t >= c.from && t <= c.to - .1)?.space ?? null : cues[0].space; };
-  const roll = () => { if (!video || live) return; if (near && !document.hidden && what === 'hero') video.play().catch(() => {}); else video.pause(); };
+  // (On a phone the picture rose into sight from under the edge, and a browser says it's seen only as it's first painted: it's put in once more where it stands.)
+  const seen = async () => { const was = box.querySelector('img'), now = was?.cloneNode(); if (!now) return; seen.done = true; await now.decode().catch(() => {}); was.after(now); await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame); was.remove(); };
+  const roll = async () => { if (!video || live) return; if (near && !document.hidden && what === 'hero') { if (!seen.done) { await seen(); return roll(); } video.play().catch(() => {}); } else video.pause(); };
   const at = () => { if (!video || live) return; if (what === 'hero') return roll(); const c = cues.find(c => 'space:' + c.space === what) ?? cues[0]; video.classList.add('on'); video.currentTime = c.from + .1; roll(); };
 
   // ---- Margin itself.
