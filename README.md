@@ -7,7 +7,7 @@ Safari, Chrome, Edge and Brave. The browser stays yours: its engine, logins, pas
 working as they are. And the interface is yours too: a theme in Margin isn't a color scheme, it's the whole UI around
 the page, and you can pick one, change one or write your own.
 
-> **Status: early.** One person's daily browser so far, on a Mac. Expect rough edges and changes. The newest build is under
+> **Status: early.** Hardly anyone but its maker has used it yet, and that on a Mac. Expect rough edges and changes. The newest build is under
 > [Releases](../../releases/latest).
 
 ## What makes it different

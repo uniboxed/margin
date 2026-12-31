@@ -44,7 +44,7 @@ Margin replaces the browser's tab interface with its own: a sidebar of spaces, p
 - `scripting`: To lay out an open page beside Margin's sidebar when it's installed or updated (tabs that were open before the content script could run), and to check whether a tab is asleep before switching to it.
 - `webNavigation`: To know when a tab moves to a new page, so its row in the sidebar and its layout beside the sidebar follow at once.
 - `search`: The palette's "Search for …" runs the search with the user's own default search engine.
-- `nativeMessaging`: To talk to Margin.app, the companion app on the same Mac that draws Margin's interface around the browser window. Nothing leaves the computer.
+- `nativeMessaging`: To talk to Margin.app, the companion app on the same Mac that draws Margin's interface around the browser window. The two talk on this computer only.
 - Host permission (all sites): Margin's content script lays each page out beside the sidebar, on every site the user visits; that's the extension's purpose. To fit a page, it may fetch that page's own style sheets again, without cookies.
 - New tab page: Margin's new tab is its launcher: a search field, the space's pinned tabs and recently archived tabs.
 
@@ -52,7 +52,7 @@ Margin replaces the browser's tab interface with its own: a sidebar of spaces, p
 
 **Data usage** (Chrome counts data handled on the device too):
 
-- Tick **Web history** (the addresses of open, pinned and archived tabs) and **Website content** (their titles and icons). Both stay on the user's Mac: in the extension's storage and in Margin.app, over native messaging. Nothing is sent to any server.
+- Tick **Web history** (the addresses of open, pinned and archived tabs) and **Website content** (their titles and icons). Both are kept on the user's Mac: in the extension's storage and in Margin.app, over native messaging. None of it comes to us. If the user chooses an AI for Margin's Ask, what they ask it can include site names and shortened tab titles, once they've agreed (PRIVACY.md).
 - Tick all three certifications: not sold or transferred to third parties (outside the approved use cases), not used for purposes unrelated to the single purpose, not used for creditworthiness or lending.
 
 **Privacy policy:** https://github.com/uniboxed/margin/blob/main/PRIVACY.md
