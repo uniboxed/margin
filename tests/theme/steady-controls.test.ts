@@ -36,6 +36,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       const row = page.locator('.address-bar');
       const copy = row.getByRole('button', { name: 'Copy URL' });
       const controls = row.locator('m-site-tools button');
+      // (Option-Tab goes to every control in Safari; Tab alone passes buttons by unless "Keyboard navigation" is on in System Settings.)
+      const next = name === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
       const positions = () => controls.evaluateAll(els => els.map(el => el.getBoundingClientRect().x));
       for (const count of [0, 1, 2]) {
         await page.mouse.move(550, 450);
@@ -49,9 +51,9 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.deepEqual(await positions(), rest);
         await page.mouse.move(550, 450);
         await row.locator('.address').focus();
-        await page.keyboard.press('Tab');
+        await page.keyboard.press(next);
         assert.equal(await copy.evaluate(el => el === document.activeElement), true);
-        await page.keyboard.press('Tab');
+        await page.keyboard.press(next);
         assert.equal(await controls.first().evaluate(el => el === document.activeElement), true);
       }
     } finally { await browser.close(); }
