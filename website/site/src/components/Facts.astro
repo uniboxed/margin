@@ -22,7 +22,7 @@ const online = [
   ['What you share', 'A theme, a site’s style or an Easel, Margin’s boards for links and notes, goes to Margin’s server only when you share it. An Easel is encrypted before it leaves. A problem report opens on GitHub for you to read first.'],
   ['Other people’s themes and styles', 'The theme catalog, and the styles people share for sites, are fetched from Margin’s server when you open them.'],
   ['The sites you’re on', 'In Safari, Margin fetches a site’s icon from that site. When a page plays music or a video and names a cover for it, Margin fetches that picture to show beside the title. Both without cookies.'],
-  updates && ['New versions', 'Every few hours Margin asks Margin’s server whether there’s a newer version. Nothing about you goes with it.'],
+  updates && ['New versions', 'Every few hours Margin asks a small server of ours whether there’s a newer version, and fetches it from GitHub. The question doesn’t say who you are or which Mac you have. As with any website, Cloudflare and GitHub see your IP address. You can turn the download off in Settings.'],
 ].filter(Boolean);
 const soon = [
   !inStore && ['The Chrome Web Store', out ? 'It still has an old version that doesn’t work with this one. For now Chrome, Edge and Brave take Margin’s extension from a folder that comes with the app.' : 'It has an old version that won’t work with 0.2.0. At first Chrome, Edge and Brave will take Margin’s extension from a folder that comes with the app.'],
@@ -55,7 +55,7 @@ const asks = [
       <li><b>Turn on its extension.</b> In Safari you tick Margin under Extensions and allow it on every website. {inStore ? 'In Chrome, Edge and Brave you add it from the Chrome Web Store.' : 'In Chrome, Edge and Brave you turn on Developer mode and drag Margin’s folder onto the extensions page. Margin opens both for you. Leave the folder where it is.'} If your browser is open, Margin asks you to quit it once.</li>
       <li><b>Let it place windows.</b> macOS wants your word before Margin may put pages and apps in its own window. Margin opens the right page of System Settings and says what to press.</li>
       <li><b>Open a page.</b> Press <kbd>⌘T</kbd>, type a site, press Return.</li>
-    </ol>{updates && <p>After that Margin updates itself: it gets each new version in the background and puts it in place when you quit or restart it.</p>}<p>It’s early, so expect rough edges. <a href={steps}>Every step, and why each permission is asked</a>.</p><p><a href={forChrome[1]}>{forChrome[0]}</a></p></>
+    </ol>{updates && <p>From 0.2.0 on, Margin updates itself.</p>}<p>It’s early, so expect rough edges. <a href={steps}>Every step, and why each permission is asked</a>.</p><p><a href={forChrome[1]}>{forChrome[0]}</a></p></>
     : <><p class="big">Version 0.2.0 is the one you see on this page. It isn’t out yet.</p><p>It will be on GitHub, free, signed and notarized for the Mac. The code is public, so you can <a href={repo}>watch it being made</a>.</p></>}</section>
   <section id="soon"><h2>What isn’t there yet.</h2><dl>{soon.map(([t, d]) => <div><dt>{t}</dt><dd>{d}</dd></div>)}</dl></section>
   <section id="questions"><h2>Questions.</h2>{asks.map(([q, a]) => <details name="ask"><summary>{q}</summary><p set:html={a} /></details>)}</section>

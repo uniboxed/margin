@@ -11,12 +11,12 @@ export const since = day;
 /** Always the newest: GitHub sends this address on to it. */
 export const download = repo + '/releases/latest';
 
-// ---- The two switches.
+// ---- The switches.
 /** Whether the Chrome Web Store has a Margin that works with this one. It has 0.1.0, which doesn't: so Chrome, Edge and Brave take the folder that comes
  *  with the app (docs/INSTALL.md). Once Google has approved 0.2.0: true, and the button and the words are the store's. */
 export const inStore = false;
-/** Whether Margin updates itself. Until it does, the site doesn't speak of it. */
-export const updates = false;
+/** Whether the Margin that's out updates itself: from 0.2.0 on (docs/UPDATES.md). Until it's out the site doesn't speak of it. */
+export const updates = out;
 
 export const store = 'https://chromewebstore.google.com/detail/margin/njeebbcmlenfopaecfbphgcfihbdmkec', steps = repo + '/blob/main/docs/INSTALL.md';
 /** For somebody with Chrome, Edge or Brave. */
