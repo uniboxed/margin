@@ -15,9 +15,11 @@ const folders = [...GROUPS.map(g => ({ id: g.id, name: g.name, tabs: g.features.
   <Header home="/" here="/features/" />
   <main class="does">
     <div class="opening"><h1>It’s all in the margin.</h1><p>Your page stays the way it is, and everything else happens around it. Here’s what Margin does, in short films of the real thing.</p></div>
-    <div class="window" data-space="window">
+    <div class="place" data-space="window">
+    <div class="edge" aria-hidden="true"><i class="ring"></i><i class="above"><canvas></canvas></i><i class="below"><canvas></canvas></i></div>
+    <div class="window">
       <nav class="tabs" id="list" aria-label="Features">
-        <a class="home" href="/" aria-label="Margin’s homepage"><img src="/logo/margin-icon.svg" width="26" height="26" alt=""><span>Margin</span></a>
+        <a class="home" href="/" aria-label="Margin’s homepage"><img src="/logo/margin-icon.svg" width="22" height="22" alt=""><span>margin</span></a>
         <i class="lit" aria-hidden="true"></i>
         <ul class="folders">{folders.map(g => <li><p>{g.name}</p><ul>{g.tabs.map(t => <li><a href={'#' + t.id}><Sign name={t.id} />{t.name}</a></li>)}</ul></li>)}<li class="last"><ul><li><a href="#small"><Sign name="small" />The small things</a></li><li><a href="/#themes" class="try"><Sign name="try" />Try it yourself</a></li></ul></li></ul>
       </nav>
@@ -44,6 +46,7 @@ const folders = [...GROUPS.map(g => ({ id: g.id, name: g.name, tabs: g.features.
         </section>
       </div>
       <a class="now" href="#list" hidden><span></span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 7.500 6 3.500l4 4"/></svg></a>
+    </div>
     </div>
   </main>
   <Footer home="/" />

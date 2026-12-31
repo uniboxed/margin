@@ -11,7 +11,7 @@ body:has(.log) header:before{opacity:1;inset:0 0 -14px;background:linear-gradien
 .show{margin-top:72px}.show>h4,.list>h4{font-size:27px;line-height:1.15;font-weight:500;color:#fff;margin:24px 0 0}.show>p{margin-top:8px;max-width:34em;text-wrap:pretty}
 .clip{border-radius:20px;padding:clamp(12px,2.6vw,26px);background:color-mix(in oklab,var(--margin-space) 24%,#10131a);transition:background 1s}.clip img{border-radius:9px;box-shadow:0 0 0 1px #0004,0 18px 44px -14px #000b;background:#1a1d24}.clip video{border-radius:9px}.clip button{margin:clamp(18px,3.4vw,34px)}
 .list{margin-top:84px}.list ul{margin-top:18px}.list li{padding:15px 0;border-top:1px solid var(--line);text-wrap:pretty}.list b{font-weight:500;color:#fff}.notes .all{margin-top:30px}.notes .all a{color:#fff;text-decoration:underline;text-underline-offset:4px}
-body:has(.log) footer{background:linear-gradient(transparent,#07080b 130px);padding-top:170px;max-width:none;padding-inline:max(44px,calc(50vw - 620px))}body:has(.log) footer:before{content:none}
+body:has(.log) footer{background:linear-gradient(transparent,#07080b 130px);padding-top:170px;max-width:none}body:has(.log) footer:before{content:none}
 @media (max-width:900px){
   body:has(.log) #sky{width:100%;height:64vh;mask:linear-gradient(#000 60%,transparent)}body:has(.log) header:before{mask:none;inset:0 0 -18px;background:linear-gradient(#07080b 60%,transparent)}
   .release{display:block}.when{position:relative;height:58vh;padding:0 44px 22px}.when nav{margin-top:14px}.notes,.release+.release .notes{background:linear-gradient(#07080b calc(100% - 110px),transparent);max-width:none;min-height:0;padding:30px 44px 90px;font-size:19px}.show{margin-top:54px}.list{margin-top:62px}
