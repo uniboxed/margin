@@ -74,7 +74,7 @@ every change. [Writing a theme](app/shared/ui/themes/README.md) explains the fil
 |---|---|---|---|
 | Safari | ✓ | — | — |
 | Chrome, Edge, Brave | ✓ | coming soon | coming soon |
-| Firefox | in progress | coming soon | coming soon |
+| Firefox | early | coming soon | coming soon |
 
 Safari only runs on Apple's systems, so there's no Safari to work with on Windows or Linux (— in the table).
 
@@ -100,8 +100,9 @@ Coming from 0.1.0, download the new one by hand once.
 
 [**Every step, and why each permission is asked**](docs/INSTALL.md)
 
-**Firefox on the Mac** works from source for now. Firefox keeps only add-ons signed by Mozilla, and no release has Margin's
-signed one yet ([docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)).
+**Firefox on the Mac is early**: it works, and few people have used it. Open the
+[latest release](https://github.com/uniboxed/margin/releases/latest) in Firefox and press the file that ends in
+**firefox-extension.xpi**, signed by Mozilla. [The steps](docs/INSTALL.md#firefox-early)
 
 ### From source
 
