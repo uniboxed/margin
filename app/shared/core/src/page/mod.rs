@@ -71,10 +71,10 @@ pub enum PageState {
     Loading,
     Shown,
     Elsewhere,
-    /// Its item's app has only minimized windows (Tirth, 2026-12-03): the card says so, with a way to bring it back
+    /// Its item's app has only minimized windows (2026-12-03): the card says so, with a way to bring it back
     /// when its window can be restored (`minimized_restorable`).
     Minimized,
-    /// Its item's app is open outside Margin with a window of the person's (Tirth, 2026-12-07): the card says so, with
+    /// Its item's app is open outside Margin with a window of the person's (2026-12-07): the card says so, with
     /// Open in Margin, which takes that window in (session/outside.rs).
     Outside,
     /// Its item couldn't be shown: the card says so, why in plain words, and the one thing that helps (session/failed.rs).

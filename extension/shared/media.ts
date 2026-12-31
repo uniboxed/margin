@@ -1,7 +1,7 @@
 // The background mini player's one rule (M2.4), shared by the copy (background/media.ts) and the UI
 // (ui/view-model.ts): which of the sources playing is the one the mini player shows.
 //
-// As Arc: only media playing in the background. A source that is the tab (or, later, the app) in front of the
+// Only media playing in the background. A source that is the tab (or, later, the app) in front of the
 // window drawing the mini player is never it: the page itself shows it. Playing ones before paused ones, the newest
 // first. A paused one stays for PAUSE_GRACE_MS after it paused (so Play is still there after a Pause pressed in the
 // mini player), then goes.

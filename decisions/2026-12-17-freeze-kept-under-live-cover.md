@@ -4,7 +4,7 @@ Part of 2026-12-17 "live page on screen cover" is withdrawn.
 
 ## What happened
 
-On the real Mac (27.3, 20:21–20:27), Tirth saw apps slide, or come over Margin, then settle in its page area. This
+On the real Mac (27.3, 20:21–20:27), apps were seen to slide, or come over Margin, then settle in its page area. This
 happened with Freeform, App Store, Music and Warp.
 
 - **The freeze was let go for the cover.** The log says "the freeze let go for the screen's cover, Margin's page live
@@ -35,4 +35,4 @@ A picture on the cover went through a test: a web view added to the cover's view
 
 - **A launch, Open in Margin and a staged launch**: under the cover, the screen is frozen while the window goes in,
   placed in Margin's Space, with covers `[true, false]` and nothing frozen at the end. With the freeze skipped for the
-  live cover (the build Tirth saw), all three fail.
+  live cover (the build above), all three fail.

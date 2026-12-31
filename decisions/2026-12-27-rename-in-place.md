@@ -1,16 +1,14 @@
 # A name is edited where it stands, with nothing round it (`feat/arcadia-details`, 2026-12-27)
 
-The user: renaming a tab "shifts the whole text and creates a blue border"; Arcadia's should be exactly Arc's, the other
-themes' as close to it.
+Renaming a tab moved its whole text and drew a blue border round it.
 
-**What Arc does**, measured in a published picture of a tab being renamed: the name stays at the same point in the same
-letters, with no field and no line. Only the text is marked, 17 pt high on the 36 pt row, in the colour of the folders'
-outline at a third. The row's × is gone.
+**What it should do:** the name stays at the same point in the same letters, with no field and no line. Only the text is
+marked, 17 pt high on the 36 pt row, in the colour of the folders' outline at a third. The row's × is gone.
 
 **So, in every theme:**
 - The runtime's own rules (`ui/render.ts`) take the browser's focus line off a name being edited and mark it in the
   text's colour at a quarter. That holds for themes from outside too.
-- Arcadia marks it as Arc does. A look has its own marking (`--mark`, `--mark-fg`), so that it shows on its rows: Luna's
+- Arcadia marks it as above. A look has its own marking (`--mark`, `--mark-fg`), so that it shows on its rows: Luna's
   and Gray's solid blue, Pixel's reverse video, Metro's accent, a light one on Aqua's and Blocks' solid rows.
 - The × and ••• beside a name go while it's edited, their room the name's; "…" goes too, as text cut off can't be edited.
 - The space's name doesn't move under the pointer either: One UI, Pixel, Carbon, Aqua, Material, Luna and Adwaita made

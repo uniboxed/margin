@@ -95,9 +95,9 @@ enum HostCalls {
         // The front app: SkyLight's four, HIServices' two (the records' layout is the launch check's, `check`).
         var activeProblems: [String] = []
         for name in activeFunctions where sky && resolver.function(name, in: .skyLight) == nil { activeProblems.append("\(name) missing") }
-        let his = resolver.open(.hiServices)
-        if !his { activeProblems.append("HIServices.framework didn't open") }
-        for name in processFunctions where his && resolver.function(name, in: .hiServices) == nil { activeProblems.append("\(name) missing") }
+        let services = resolver.open(.hiServices)
+        if !services { activeProblems.append("HIServices.framework didn't open") }
+        for name in processFunctions where services && resolver.function(name, in: .hiServices) == nil { activeProblems.append("\(name) missing") }
         a.panesActive = a.host && activeProblems.isEmpty
         a.reasons["panes active"] = a.host ? why(activeProblems) : "the host is off"
         return a

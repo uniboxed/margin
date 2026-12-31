@@ -118,8 +118,8 @@ test('hostShow: an item\'s tab gone or in another window: found by its address, 
   assert.deepEqual((await h.show({ windowId: 7, itemId: 't-aaaa', url: 'https://a.example/' })).created, true);
 });
 
-// Several hosted windows per profile (docs/PEEK-SPLIT.md Â§1: a split's panes, the preview card): an item's tab in another of
-// the app's windows is moved where it's shown (its page kept), never made again.
+// Several hosted windows per profile (docs/PEEK-SPLIT.md §1: a split's panes, the preview card): an item's tab in
+// another of the app's windows is moved where it's shown (its page kept), never made again.
 function withMove(f: ReturnType<typeof fakeTabs>) {
   return {
     ...f.api,
@@ -309,7 +309,7 @@ test('windowAround: a pane\'s window made with its item\'s tab in it (full scree
   assert.equal(await k.windowAround('t-cccc', async () => null, false), null);
 });
 
-// The windows the app hosts (docs/HOSTED-WINDOWS-CHROMIUM.md Â§3.2: Chromium's "Margin full screen" leaves them alone).
+// The windows the app hosts (docs/HOSTED-WINDOWS-CHROMIUM.md §3.2: Chromium's "Margin full screen" leaves them alone).
 test('isHosted: a window made for the app, one an item or the card was shown in; none once it closes', async () => {
   const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }, { id: 2, windowId: 5, url: NEW_TAB, active: true }]);
   const h = createHostedTabs(() => f.api);
@@ -962,7 +962,7 @@ test('the card\'s tab retagged where it is (Expand\'s fallback): the item\'s, it
   assert.deepEqual(f.calls, [], 'no blank made in the card\'s popup (it would land in the person\'s window)');
 });
 
-// A popup's tab back in a normal window as Margin quits (MacPro, 2026-12-01: never closed with its page): into one of the
+// A popup's tab back in a normal window as Margin quits (2026-12-01: never closed with its page): into one of the
 // person's own normal windows of the profile (never one of Margin's), or one made around it, not focused.
 test('popupOut: a popup\'s tab moved into a normal window of the person\'s, or one made around it; never into Margin\'s', async () => {
   const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }, { id: 2, windowId: 70, url: 'https://own.example/', active: true }]);
@@ -1327,9 +1327,9 @@ test('history: a load done in a hosted item\'s tab is said (`visit`), at the add
   h.tabUpdated(100, { status: 'complete' }, tab({}));
   assert.deepEqual(said, [[9, { type: 'visit', itemId: 't-aaaa', tabId: 100, url: 'https://a.example/next', title: 'Next', load: true }]]);
   // Its title as it comes; the same title again: nothing.
-  h.tabUpdated(100, { title: 'Next â€” A' }, tab({ title: 'Next â€” A' }));
-  h.tabUpdated(100, { title: 'Next â€” A' }, tab({ title: 'Next â€” A' }));
-  assert.deepEqual(said.slice(1), [[9, { type: 'visit', itemId: 't-aaaa', tabId: 100, url: 'https://a.example/next', title: 'Next â€” A', load: false }]]);
+  h.tabUpdated(100, { title: 'Next — A' }, tab({ title: 'Next — A' }));
+  h.tabUpdated(100, { title: 'Next — A' }, tab({ title: 'Next — A' }));
+  assert.deepEqual(said.slice(1), [[9, { type: 'visit', itemId: 't-aaaa', tabId: 100, url: 'https://a.example/next', title: 'Next — A', load: false }]]);
   // A site's own address change of a page loaded (no load of the browser's): a load again.
   h.tabUpdated(100, { url: 'https://a.example/app#/inbox' }, tab({ url: 'https://a.example/app#/inbox', title: 'Inbox' }));
   assert.deepEqual(said.at(-1), [9, { type: 'visit', itemId: 't-aaaa', tabId: 100, url: 'https://a.example/app#/inbox', title: 'Inbox', load: true }]);

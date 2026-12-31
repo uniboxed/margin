@@ -1,7 +1,7 @@
 # ⌘W shows what comes next without the 50 ms look, and Safari closes the tab after (`perf/close-shows-next-at-once`, 2026-12-06)
 
-Tirth, 2026-12-06: "when you do cmd+w, it should close the tab instantly with no delays… show the previously visited
-tab instantly". His ⌘W closes at 16:06 each closed a Safari tab and went back to a Reminders + Music split. The closed
+Asked for on 2026-12-06: ⌘W closes the tab at once and shows the one visited before it at once. The ⌘W closes in the log
+at 16:06 each closed a Safari tab and went back to a Reminders + Music split. The closed
 tab stayed on screen (the pick's hold, `session/screen.rs`) for 170–225 ms:
 
 - ~65 ms before any window moved: the split's show waits for Margin's page to lay the split out (`pane_rects`), and
@@ -22,4 +22,4 @@ tab stayed on screen (the pick's hold, `session/screen.rs`) for 170–225 ms:
    (background/hosted.ts `close`), so a parked window isn't closed with it. Other closes (`close`) are as before.
 
 **Not yet:** the windows' part, each pane's app brought in front one after the other (Music's 56 ms). Bringing the
-focused one's app in front while the others move in is the next lever, measured first on Tirth's screen with this in.
+focused one's app in front while the others move in is the next lever, measured first on a real screen with this in.

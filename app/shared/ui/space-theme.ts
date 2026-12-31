@@ -1,4 +1,4 @@
-// A space's theme (2026-11-20, Tirth: a theme per space; chosen as it's made, the theme of the space it was made from
+// A space's theme (2026-11-20: a theme per space; chosen as it's made, the theme of the space it was made from
 // by default; changed in the theme store, ui/theme-store/). A space keeps a theme's
 // id (state/model.ts `theme`); none (spaces from before) is the profile's settings.theme. One that isn't there is drawn
 // with the profile's, else Arcadia: never an error, the space's choice kept. (An added theme removed in Margin: its

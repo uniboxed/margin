@@ -1,6 +1,6 @@
 # A refused full-screen ask is asked again with its app really in front and its Desktop current (`fix/full-screen-ask-again`, 2026-12-07)
 
-Tirth, 2026-12-07: Notes, already open outside Margin, taken in with Open in Margin, came up in window mode, though it
+Seen 2026-12-07: Notes, already open outside Margin, taken in with Open in Margin, came up in window mode, though it
 can go full screen. If it can go full screen, it should open in full screen.
 
 **What happened (the real Mac, 22:33).** Notes' window (pid 17284, a normal window on its Desktop) was brought into

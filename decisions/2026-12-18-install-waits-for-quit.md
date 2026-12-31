@@ -23,7 +23,7 @@ left them, but by a kill, with whatever the quit hadn't finished left to recover
   - It says so: "Margin.app is still quitting (its quit beat is fresh): waiting for it", then "Margin.app quit in N s".
 - **Not chosen:**
   - **A longer fixed wait.** It would slow every install where Margin really is stuck.
-  - **Keeping the person's apps through an install** (the new Margin taking them over). Tirth: not needed.
+  - **Keeping the person's apps through an install** (the new Margin taking them over): not needed.
 - **Also to do:** a faster quit with many group members, as a change of its own in the engine's quit
   (`returnGroupAtOnce`: each member is moved out one at a time today).
 

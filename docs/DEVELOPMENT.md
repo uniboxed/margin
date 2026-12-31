@@ -6,27 +6,31 @@ The developer's guide: installing a development build, building for Safari, the 
 
 > **Margin 2 (`PLAN.md`):** Margin.app draws Margin's UI (the sidebar, the palette, menus, notices) in its own window, with apps and pages as ordinary windows over its page area (`docs/WINDOWED-HOSTING.md`), and pages draw none of it. The extension keeps the tabs and their state, puts tabs to sleep and links to the app. The list below and "Known limitations" describe the first prototype's in-page UI; what's built now is in `PLAN.md` §10 and `DECISIONS.md` (the "Margin 2" entries).
 
-- **Hover-reveal sidebar** on every website. Move the cursor to the left edge and the sidebar slides in as a floating card over the page. With **Keep open**, it docks: the page sits beside it in its own box, as in a narrower window, inside an Arc-style frame.
+- **Hover-reveal sidebar** on every website. Move the cursor to the left edge and the sidebar slides in as a floating
+  card over the page. With **Keep open**, it docks: the page sits beside it in its own box, as in a narrower window,
+  inside a frame.
 - **Spaces** (emoji chips) that filter the sidebar to that space's tabs, separately in each window. Create, rename, recolor, and delete them inline, and drag tabs onto a chip to move them.
 - **Pinned items** per space. A pin focuses its open tab, or reopens the page.
 - **Command palette** (default ⌥K): fuzzy search across tabs in every space, pins, and the archive, plus actions and "Open URL / Search for …".
-- **Page-load indicator:** an Arc-style dark pill, centered at the top of the page, while a page loads.
+- **Page-load indicator:** a dark pill, centered at the top of the page, while a page loads.
 - **Resizable:** drag the sidebar's right edge (160–500 px); double-click it to reset.
 - **Keyboard navigation:** ⌃⌘↓ / ⌃⌘↑ next/previous tab (every row of the sidebar, top to bottom: favorites, pins and their folders' own, then the tabs, wrapping; one that isn't open is opened, in a run of presses only the last) and ⌃⌘→ / ⌃⌘← next/previous space (the sidebar peeks open so you can see where you landed), in both browsers. These are extension shortcuts, so the browser handles them even when the page doesn't have focus. In Safari, ⌥⌘↓ / ⌥⌘↑ also switch tabs while a page has focus (Settings shortcuts, changeable there). ⌥⌘ can't be an extension shortcut: in Safari it didn't respond, and Chrome refuses it.
 - **Custom new-tab page:** search/URL field, the space's pins as tiles, recently archived tabs, and settings.
 - **Auto-archive:** tabs left idle for 12 hours (configurable) close into a restorable archive.
 
-No accounts, no sync, no analytics, CDNs, or favicon services. The only requests Margin makes are for the icon of each site you visit, fetched once from that site without cookies, because Safari doesn't give extensions favicons.
+No accounts, no analytics, CDNs, or favicon services. In Safari, which gives extensions no favicons, Margin fetches each site's icon once from that site without cookies; everything else that goes online is in [PRIVACY.md](../PRIVACY.md).
 
-## Closest to Arc: optional Safari feature flags
+## Optional Safari feature flags
 
-Margin works without these, and checks for each feature before using it. Turned on, they bring it closer to Arc:
+Margin works without these, and checks for each feature before using it. Turned on, they make it smoother:
 
 | Safari → Settings → Feature Flags | What it changes in Margin |
 |---|---|
 | **Threaded Time-based Animations** | Smoother sidebar and badge animations on busy pages (animations run off the page's main thread). Nothing changes in Margin's code. |
 
-Leave the others alone, especially Security and Privacy: they're experimental and can break sites. **CSS corner-shape property** in particular: Safari's current (experimental) version draws Arc-style squircle corners as squares, so Margin doesn't use it yet; it has no effect on Margin either way.
+Leave the others alone, especially Security and Privacy: they're experimental and can break sites. **CSS corner-shape
+property** in particular: Safari's current (experimental) version draws squircle corners as squares, so Margin doesn't
+use it yet; it has no effect on Margin either way.
 
 Already used where your Safari has them (no flag needed): the Navigation API (swipe only where there's history; a loading pill for in-page navigations of apps that use it), the top layer (the palette and right-click menu stay above a site's own popovers), and switch toggles in Settings.
 
@@ -61,14 +65,14 @@ The team comes from Xcode → Settings → Accounts (add your Apple ID once; a f
 
 ## Install for development (temporary extension, no Xcode)
 
-The fastest loop: Safari loads `dist/webkit/` straight from the repo (committed, so no Node needed on the Mac). There's no Xcode build and no "Allow unsigned extensions" toggle.
+The fastest loop: Safari loads `dist/webkit/` straight from the repo (run `npm run build` first: it isn't committed). There's no Xcode build and no "Allow unsigned extensions" toggle.
 
 1. Safari → Settings → Advanced → enable **Show features for web developers**.
 2. **Develop → Add Temporary Extension…** → choose this repo's `dist/webkit/` folder.
 3. Safari → Settings → Extensions → Margin → website access **Always Allow on Every Website**.
 4. Safari → Settings → General → **New tabs open with** → **Margin**.
 
-**After `git pull`:** reload Margin from Safari → Settings → Extensions (or remove it and add the folder again), then reload open pages. After editing files yourself, run `npm run build` first. A temporary extension doesn't survive quitting Safari, so add it again after a relaunch.
+**After `git pull`:** run `npm run build`, then reload Margin from Safari → Settings → Extensions (or remove it and add the folder again), then reload open pages. After editing files yourself, run `npm run build` first. A temporary extension doesn't survive quitting Safari, so add it again after a relaunch.
 
 A temporary extension can't link to Margin.app (the link needs the packaged extension handler), so it draws no sidebar: use `npm run safari` for Margin 2.
 

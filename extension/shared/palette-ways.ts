@@ -1,5 +1,5 @@
-// How a row of the command bar opens with the modifier keys held as it's taken (⏎, or a click), Arc's (seen on Arc
-// 1.174.3's command bar, 2026-12-05: docs/ARC-COMMAND-BAR.md, "Step 8"). One copy of the rule: the palette's keys and
+// How a row of the command bar opens with the modifier keys held as it's taken (⏎, or a click: docs/COMMAND-BAR.md §8).
+// One copy of the rule: the palette's keys and
 // clicks (ui/behaviors/palette.ts, ui/runtime.ts) ask it, ui/actions.ts makes each way's request.
 //
 // | Keys (the Mac)  | Way          | What opens                                                                       |
@@ -7,7 +7,7 @@
 // | ⏎, ⇧⏎           | `plain`      | as it always does (⇧ changes nothing: Margin's bar always opens a new tab)       |
 // | ⌥⏎, ⌥⇧⏎         | `split`      | in a split with the page in front (an open tab: moved in; in a split: a pane more) |
 // | ⌘⏎              | `background` | in a new tab behind, the bar staying open with what's typed                       |
-// | ⌥⌘⏎             | `card`       | in the preview card (Arc's Little Arc: Margin's Quick Tab, at the page)          |
+// | ⌥⌘⏎             | `card`       | in the preview card (Quick Tab, at the page)                                      |
 // | ⇧⌘⏎             | `private`    | in a private window (as ⇧⌘N is one; the Mac's only: session/private.rs)          |
 // | ⌥⇧⌘⏎, ⌃…        | `none`       | nothing (⌃⏎ is the text field's menu there)                                      |
 //
@@ -15,7 +15,7 @@
 // and ⌥⇧⏎ keep the page and open a new tab in front (`tab`); ⌘⏎ and ⌥⌘⏎ are as above. (A row of a tab, pin, favorite or
 // command does what it always does.)
 //
-// Elsewhere Ctrl is ⌘ (and the Windows key, ⌃'s place on the Mac, does nothing), as Arc's Windows keys are.
+// Elsewhere Ctrl is ⌘ (and the Windows key, ⌃'s place on the Mac, does nothing).
 export type PaletteWay = 'plain' | 'tab' | 'background' | 'split' | 'card' | 'private' | 'none';
 
 export type HeldKeys = { metaKey?: boolean, ctrlKey?: boolean, altKey?: boolean, shiftKey?: boolean };

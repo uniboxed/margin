@@ -2,16 +2,15 @@
 
 ## What was seen
 
-Tirth's screen recording, 2026-12-20 16:57:57, a split of four Safari panes (Margin's own Safari: no toolbar), Settings
+A screen recording, 2026-12-20 16:57:57, a split of four Safari panes (Margin's own Safari: no toolbar), Settings
 in another space:
 
 1. **⌘P in a pane** (16:58:05): Print's panel came up 0.4 s after the key, taller than its short pane, and Margin's
    divider and pane lines were drawn across its lower part. The log said "no sheet within 1000 ms ... nothing covered":
    the print key's run looked for Safari raising its window or putting its toolbar down, and a toolbar-less tile does
    neither; and `sheet_rect` took no box taller than 0.9 of its window, as Print's is over a short pane.
-2. **⌘S in a pane**: the chrome look found the sheet and drew the backdrop over the whole page area (Tirth's design of
-   2026-11-30, made for Safari's toolbar coming down) and lifted Margin's window: every other pane hidden, only the
-   saving one's sheet seen.
+2. **⌘S in a pane**: the chrome look found the sheet and drew the backdrop over the whole page area (designed 2026-11-30
+   for Safari's toolbar coming down) and lifted Margin's window: every other pane hidden, only the saving one's sheet seen.
 3. **Back to the split from Settings**: 560-630 ms each time, the page area's loader ("Opening …") 120 ms in, then the
    panes' windows one by one. A single tab's switch takes 59-71 ms. No pick hold applies when nothing is hosted (Settings
    in front), so the split took the usual loader grace; the page re-lays out from Settings to the split (~330 ms) before
@@ -41,9 +40,9 @@ in another space:
   with the split next), holds the screen as a pick with something hosted does (`PickHold::Hold`, session/screen.rs):
   frozen at the pick, let go once Margin's page has drawn the split with every pane's window in, so the panes appear
   together. A quiet cover (each pane in its page's colour) was tried first: with no page colour known yet it showed the
-  page area white for ~220 ms, so it is kept only past the hold's cap (`HOLD_CHAIN_MAX`, `PickHold::Quiet`). On Tirth's
-  Mac (install of 2026-12-20): Settings to the split in 218-224 ms (was 560-630 ms), the freeze let go 41-49 ms after the
-  show, no white or loader between.
+  page area white for ~220 ms, so it is kept only past the hold's cap (`HOLD_CHAIN_MAX`, `PickHold::Quiet`). On a real
+  Mac (install of 2026-12-20): Settings to the split in 218-224 ms (was 560-630 ms), the freeze let go 41-49 ms after
+  the show, no white or loader between.
 - **In a follow, a split's holes are where its windows are** (core page `set_frames` read in the follow, as one window's
   `set_follow_frame` since 2026-12-10): each hole is its window's bounds within its pane's rect; the gap at a growing
   pane's edge is the ground's colour for a moment. Margin's window reads the panes' bounds at each placing in a follow,

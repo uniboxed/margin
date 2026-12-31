@@ -11,17 +11,17 @@ func safariBareTests() {
             "TB Is Shown": true, "TB Display Mode": 2, "TB Size Mode": 1, "TB Item Identifiers": items,
         ] as [String: Any],
         "NSToolbar Configuration BrowserToolbarIdentifier-v5": ["TB Is Shown": true] as [String: Any], // an older version's: not passed
-        "NSToolbar Configuration ProfileCompactTabBarBrowserToolbarIdentifier-v3-A8C3B0E9-7380-47F2-B49C-8AEF2960A155": [
+        "NSToolbar Configuration ProfileCompactTabBarBrowserToolbarIdentifier-v3-A1A1A1A1-0000-4000-8000-0000000000A1": [
             "TB Is Shown": true, "TB Saved": Date(),  // a date: left out
         ] as [String: Any],
         "TabBarStyle": 1,
     ]
-    let args = SafariBare.arguments(saved: saved, profiles: ["DefaultProfile", "A8C3B0E9-7380-47F2-B49C-8AEF2960A155", "bad id; rm"])
+    let args = SafariBare.arguments(saved: saved, profiles: ["DefaultProfile", "A1A1A1A1-0000-4000-8000-0000000000A1", "bad id; rm"])
     var pairs: [String: String] = [:]
     for i in stride(from: 0, to: args.count - 1, by: 2) { pairs[args[i]] = args[i + 1] }
     check("safari bare: pairs only", args.count % 2 == 0 && pairs.count * 2 == args.count, "\(args.count)")
     check("safari bare: every identifier of 27.3's but the lent layout's, the default profile's and the other profile's, none of private browsing's",
-          pairs.count == 4 && !pairs.keys.contains { $0.contains("PrivateBrowsing") } && (SafariBare.identifiers + SafariBare.profileIdentifiers("A8C3B0E9-7380-47F2-B49C-8AEF2960A155"))
+          pairs.count == 4 && !pairs.keys.contains { $0.contains("PrivateBrowsing") } && (SafariBare.identifiers + SafariBare.profileIdentifiers("A1A1A1A1-0000-4000-8000-0000000000A1"))
               .allSatisfy { (pairs["-NSToolbar Configuration " + $0] == nil) == $0.contains("Standalone") },
           "\(pairs.keys.sorted())")
     // (Compact is this person's layout, 1: Separate's toolbar is left as it is, for what opens only from a toolbar. With
@@ -49,7 +49,7 @@ func safariBareTests() {
     check("safari bare: its other settings kept", (compact?["TB Display Mode"] as? String) == "2" && (compact?["TB Size Mode"] as? String) == "1")
     let none = read("BrowserVerticalTabBarToolbarIdentifier-v2")
     check("safari bare: none saved: hidden alone", none?.count == 1 && (none?["TB Is Shown"] as? String) == "0", "\(none ?? [:])")
-    let profile = read("ProfileCompactTabBarBrowserToolbarIdentifier-v3-A8C3B0E9-7380-47F2-B49C-8AEF2960A155")
+    let profile = read("ProfileCompactTabBarBrowserToolbarIdentifier-v3-A1A1A1A1-0000-4000-8000-0000000000A1")
     check("safari bare: a value it can't write (a date) left out, the rest kept", profile?.count == 1 && (profile?["TB Is Shown"] as? String) == "0", "\(profile ?? [:])")
 
     // (Quotes, backslashes and control characters escaped.)
@@ -143,7 +143,7 @@ func safariBareTests() {
         check("safari bare: a defaults suite for the marker's tests", false)
     }
     check("safari bare: the identifiers an argument list pins",
-          SafariBare.pinnedIdentifiers(arguments: ["-NSMenuEnableMenuBarAgent", "NO"] + args) == SafariBare.pinnedIdentifiers(profiles: ["A8C3B0E9-7380-47F2-B49C-8AEF2960A155"]).filter { !$0.contains("Standalone") }
+          SafariBare.pinnedIdentifiers(arguments: ["-NSMenuEnableMenuBarAgent", "NO"] + args) == SafariBare.pinnedIdentifiers(profiles: ["A1A1A1A1-0000-4000-8000-0000000000A1"]).filter { !$0.contains("Standalone") }
           && SafariBare.pinnedIdentifiers(arguments: ["-NSToolbar Configuration bad id", "{}"]).isEmpty,
           "\(SafariBare.pinnedIdentifiers(arguments: args))")
     check("safari bare: nothing repaired under the tests", SafariBare.repair(ids: ["BrowserToolbarIdentifier-v6"], final: true).isEmpty

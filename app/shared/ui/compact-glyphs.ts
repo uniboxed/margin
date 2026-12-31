@@ -41,7 +41,7 @@ const sound = line(speaker + 'M15.6 9a5 5 0 0 1 0 6M19 6.2a9 9 0 0 1 0 11.6', 1.
 
 export const toolGlyphs = {
   sidebar, boost: line(boost.d, 1.5), easel, markdown, more, pin, permissions: settings,
-  // (The page toolbar's, drawn at 18 pt: docs/ARC-SIDEBAR.md "The page toolbar".)
+  // (The page toolbar's, drawn at 18 pt: docs/SIDEBAR.md "The page toolbar".)
   back: line('M19.85 12H4.15M10.4 5.75 4.15 12l6.25 6.25', 1.9),
   forward: line('M4.15 12h15.7M13.6 5.75 19.85 12l-6.25 6.25', 1.9),
   reload: line('M19.45 13.81A7.45 7.45 0 1 1 13.79 6.57M11.72 2.72l3.91 3.95-3.91 3.95', 1.85),

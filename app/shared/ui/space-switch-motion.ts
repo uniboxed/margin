@@ -1,4 +1,4 @@
-// A switch to a space with another theme, in Margin.app's own window (Tirth, 2026-12-08; it replaces 2026-11-20's
+// A switch to a space with another theme, in Margin.app's own window (2026-12-08; it replaces 2026-11-20's
 // "no animation"): the page card (`<m-page>`) goes from the old theme's place, size, corners, border and shadow to the
 // new one's, the hosted window following it live each frame, while the rest of the window turns into the new theme in a
 // circle growing from the card's centre.
@@ -43,7 +43,7 @@ export type MotionLayout = {
   insets: Edges, radius: number, radii: number[], outer: Edges & { radius: number }, container: { width: number, height: number },
 };
 
-/** The card's spring (docs/ARC-MOTION.md's form: response, damping): critically damped, no overshoot past the new card
+/** The card's spring (docs/SIDEBAR.md "Motion": response, damping): critically damped, no overshoot past the new card
  *  (the hosted window is never asked to be bigger than it), at rest in `CARD_MS`. */
 export const CARD_SPRING = { response: 0.16, damping: 1 } as const;
 export const CARD_MS = Math.round(springRest(CARD_SPRING.response, CARD_SPRING.damping) * 1000);
@@ -170,7 +170,7 @@ export function mixShadows(a: readonly Shadow[], b: readonly Shadow[], t: number
 // In between, at whole points: the hosted window that moves with the card is placed at whole points only (the window
 // server's), so the card, its cut and its window take each point together. Before, the card moved by fractions of a
 // point and the window a whole point at a time, a frame or more apart: in the spring's slow end the page in it jumped a
-// point or two against the card's edge (2026-12-11, Tirth: "a pixel or 2 shifting with some other colour"). At either
+// point or two against the card's edge (2026-12-11: "a pixel or 2 shifting with some other colour"). At either
 // end, as it is.
 const snap = (a: number, b: number, t: number) => (t <= 0 ? a : t >= 1 ? b : Math.round(lerp(a, b, t)));
 
@@ -181,7 +181,7 @@ export function mixLook(a: CardLook, b: CardLook, t: number): CardLook {
   const box = t <= 0 ? { ...a.box } : t >= 1 ? { ...b.box } : { left, top, width: right - left, height: bottom - top };
   // (A side one of them draws no border on (none, or 0 wide): its colour is the other's, faded in or out, never the
   // colour its own style reads (`currentColor`, a theme's text colour: Arcadia's white came in as a hairline on the new
-  // corner over the card before, and stayed until the frame went, 2026-12-11, Tirth). Neither draws one: clear.)
+  // corner over the card before, and stayed until the frame went, 2026-12-11). Neither draws one: clear.)
   const colors = a.colors.map((ca, i): Rgba | null => {
     const cb = b.colors[i];
     const wa = (a.border[i] ?? 0) > 0, wb = (b.border[i] ?? 0) > 0;
@@ -289,7 +289,7 @@ export function revealCircle(from: Box, to: Box, viewport: { width: number, heig
 /** Where the old picture is cut out when the card doesn't move (the circle alone: Margin's own page in the card, a split,
  *  a window not shown yet): the part of the page card both themes draw it in, its corners the rounder of the two at
  *  each (the hole never past either card: under it the new theme's card only, the circle and the old theme's look
- *  outside it, never over the card; Tirth, 2026-12-09). Null: the cards don't overlap (the circle over everything). */
+ *  outside it, never over the card; 2026-12-09). Null: the cards don't overlap (the circle over everything). */
 export function sharedCard(a: Box & { radii?: number[] }, b: Box & { radii?: number[] }): (Box & { radii: number[] }) | null {
   const left = Math.max(a.left, b.left), top = Math.max(a.top, b.top);
   const right = Math.min(a.left + a.width, b.left + b.width), bottom = Math.min(a.top + a.height, b.top + b.height);
@@ -390,8 +390,8 @@ export function quietCard(el: HTMLElement, look: CardLook): () => void {
  *  the card or beside an element it's in (to the theme's root, `cardHosts`), positioned (absolute or fixed), inside its box (each edge at most `FOLLOW_INSET` in from the card's), at
  *  least half its size. Each frame of the motion (`move`), one is laid out at the card in between, its own insets from
  *  the card kept, as a hosted window is resized with the card. At the end (`undo`) it's as the theme draws it again
- *  (the card's own box by then: nothing moves). Before (2026-12-09, Tirth's recording, Settings shown, another
- *  theme to Arcadia and back), they were drawn at the new card from the start, under a picture cut at the card in between.
+ *  (the card's own box by then: nothing moves). Before (2026-12-09, Settings shown, another theme to Arcadia and back),
+ *  they were drawn at the new card from the start, under a picture cut at the card in between.
  *  The new card's part past the old one stayed hidden until the picture had gone (Settings' left edge cut off); the
  *  other way, the old card's page showed beside the new one. The card itself isn't moved: its box is the page's place,
  *  which the app is told each frame. The card's other siblings (the sidebar, the card itself with its fill shadow) are
@@ -451,7 +451,7 @@ export function followCard(card: HTMLElement, look: CardLook, previousBar?: Retu
     // (The card itself: its fill (a shadow past its edges) cleared, what's in its own rounded shape kept. Not its
     // square box: a theme's ground is that fill (every built-in theme's, `0 0 0 100vmax`), drawn in the box's corners
     // outside its rounded ones too, and those stood inside the card in between as the new card's corners, over the
-    // page, until the card had moved (2026-12-11, Tirth: Arcadia to Liquid Glass, "border radius coming through").)
+    // page, until the card had moved (2026-12-11: Arcadia to Liquid Glass, "border radius coming through").)
     if (el === card) { clear(look.radii); continue; }
     const cs = win.getComputedStyle(el);
     const off = [r.left - c.left, r.top - c.top, c.left + c.width - r.right, c.top + c.height - r.bottom];
@@ -466,7 +466,7 @@ export function followCard(card: HTMLElement, look: CardLook, previousBar?: Retu
   // What each element the card is in draws itself in its ::before and ::after: a theme's ground over its whole window,
   // cut out at its own new card only (Pixel's dots, Liquid Glass's lights). Cleared from the card in between as
   // its other parts are (render.ts CARD_CUT_CSS: the clip path each is given, in its own box), or it's drawn over what's
-  // in the card while the card is elsewhere than the new one (Tirth, 2026-12-10: Material to Pixel, Pixel's dots over the
+  // in the card while the card is elsewhere than the new one (2026-12-10: Material to Pixel, Pixel's dots over the
   // left of the page before the card had moved).
   // (Each element the card is in, to the root: its own, set on it, so none takes an outer one's.)
   const hostsHad = hosts.map((host) => ({ host, attr: host.hasAttribute('style'), moving: host.hasAttribute('m-card-moving'), vars: (['before', 'after'] as const).map((p) => [`--m-card-cut-${p}`, host.style.getPropertyValue(`--m-card-cut-${p}`), host.style.getPropertyPriority(`--m-card-cut-${p}`)] as const) }));
@@ -508,7 +508,7 @@ export function followCard(card: HTMLElement, look: CardLook, previousBar?: Retu
         const bottom = f.at[3] + ((r.top + r.height) - (box.top + box.height - ob));
         // (Its corners the card in between's, less its inset at each: they change as the card does, never the new
         // theme's from the start. Before, Material's 16 px from the first frame in a card still Pixel's square one: what
-        // was between the two corners was nothing, black, until the card had moved (Tirth, 2026-12-10).)
+        // was between the two corners was nothing, black, until the card had moved (2026-12-10).)
         const corner = [Math.max(ol, ot), Math.max(or, ot), Math.max(or, ob), Math.max(ol, ob)].map((inset, i) => round2(Math.max(0, (radii[i] ?? 0) - Math.max(0, inset))));
         const key = `${round2(left)} ${round2(top)} ${round2(right)} ${round2(bottom)} ${corner.join(' ')}`;
         if (key === f.last) continue;
@@ -879,7 +879,7 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover
       // own, until the effect is under way (about half the picture come apart), then moves to its new size, its move
       // over before the effect ends, the effect cut around it as it goes. Moved at once, it took its new size before
       // the picture had visibly begun to go, which then went on around the old sidebar; moved once it had all gone, the
-      // new theme was shown around a card not yet in its place: 2026-12-09, Tirth.)
+      // new theme was shown around a card not yet in its place: 2026-12-09.)
       const style = cover!.pick?.() ?? 'circle';
       const grown = cover!.reveal(c, revealDuration(style, fadeMs()), style).catch(() => false);
       if (end) {

@@ -257,7 +257,7 @@ fn searching_by_the_bars_rule_with_the_history_prior() {
     h.seen(&load("https://www.google.com/search?q=git", "git - Google Search"), NOW - HOUR);
     h.seen(&load("https://git-scm.com/book", ""), NOW - 2.0 * DAY);
     h.seen(&load("https://news.example/", "News"), NOW);
-    // (Its domain's first label typed: Arc's exact domain boost.)
+    // (Its domain's first label typed: the exact domain boost.)
     let exact = h.search("github", NOW, &none(), &Learned::default(), ANSWER);
     let w = &ranking::WEIGHTS;
     let m6 = 160.0 + 2.0 * 6.0 - 0.01 * 6.0;

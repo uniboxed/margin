@@ -4,12 +4,12 @@
 // and Chromium, headless, every network request refused). And the slide itself (Margin.app's own window, a theme per
 // space): from Arcadia to a space of Pixel, Margin's layer draws Pixel's ground under Arcadia's, which
 // gives way to it; landed, it stays till that theme is drawn; another space asked for, it goes.
-// (Tirth, 2026-12-09: the slide to a space of another theme went toward the theme on screen's idea of the space, not to
+// (2026-12-09: the slide to a space of another theme went toward the theme on screen's idea of the space, not to
 // the other theme's own colour and texture.) From Arcadia to a space of each other built-in theme and back, with no background
-// or a light or dark alone (no colour, no picture: it slid in from Pixel to Material as nothing changing, Tirth,
-// 2026-12-09), that theme's ground in that light or dark. And each theme drawn anew on a space with a background (a
+// or a light or dark alone (no colour, no picture: it slid in from Pixel to Material as nothing changing, 2026-12-09),
+// that theme's ground in that light or dark. And each theme drawn anew on a space with a background (a
 // theme swap) starts no transition: its first look is already the background's, nothing fades in from a look without it
-// (Tirth, 2026-12-09: "the background is solid first and sometimes after picks up the texture").
+// (2026-12-09: "the background is solid first and sometimes after picks up the texture").
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';

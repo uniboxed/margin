@@ -64,7 +64,7 @@ fn ids_stable_for_the_same_events() {
     let make = || {
         let mut a = ev("github:acme/app#12", Kind::PullRequest, "x");
         a.author = Some(person("Maya Chen", Some("maya@acme.com"), Some("mayac")));
-        a.to = vec![person("Tirth Patel", None, Some("tirth"))];
+        a.to = vec![person("Nora Field", None, Some("nora"))];
         let mut b = ev("slack:C1/1.1", Kind::Message, "y");
         b.author = Some(person("Maya Chen", None, Some("U9")));
         vec![a, b]
@@ -74,7 +74,7 @@ fn ids_stable_for_the_same_events() {
     let p2 = People::of_events(&two);
     let ids = |p: &People| p.all().map(|x| x.id.clone()).collect::<Vec<_>>();
     assert_eq!(ids(&p1), ids(&p2));
-    assert_eq!(p1.len(), 2, "Maya once (by full name), Tirth once");
+    assert_eq!(p1.len(), 2, "Maya once (by full name), Nora once");
     assert!(ids(&p1).iter().all(|id| id.starts_with("p:") && id.len() == 14));
     assert_eq!(name_key("  Maya   CHEN. "), Some("maya chen".into()));
     assert_eq!(name_key("Maya"), None);

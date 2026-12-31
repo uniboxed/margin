@@ -68,7 +68,7 @@ pub struct Win {
     pub app_window: bool,
 }
 
-/// What the Mac's accessibility gives (MacPro, 2026-11-30): its top-level unowned windows with a caption or the app
+/// What the Mac's accessibility gives (2026-11-30): its top-level unowned windows with a caption or the app
 /// window style, visible or minimized, each with whether it's minimized, front to back (`windows` as read), Margin's
 /// hosted ones left out; the frontmost of them (`main`), and the one in front of everything if it's one of them
 /// (`focused`).

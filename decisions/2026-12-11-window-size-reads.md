@@ -1,9 +1,8 @@
 # A window's outer size read once, kept till it resizes: the page never waits on Margin.app at each drawing (`perf/window-size-reads`, 2026-12-11)
 
-Tirth (2026-12-11), once back-to-back swipes took every time: the sidebar's swipe still doesn't feel native, as Arc's
-and Dia's do.
+2026-12-11, once back-to-back swipes took every time: the sidebar's swipe still didn't feel native.
 
-**What timing the page showed (simulated swipes on his Mac, each of the page's drawings, the app's messages and the
+**What timing the page showed (simulated swipes on a real Mac, each of the page's drawings, the app's messages and the
 page's frames timed):**
 - **The page stalled 51-286 ms after each space switch, three to six times a run of four swipes,** as the swipe settled
   and the next one began.

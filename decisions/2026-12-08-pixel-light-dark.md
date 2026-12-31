@@ -1,8 +1,8 @@
 # Pixel is a light and a dark look, calm: "Paper arcade" and "Quiet night" (`feat/pixel-light-dark`, 2026-12-08)
 
-Tirth picked two new looks for the built-in Pixel theme from the prototype canvas: `PixelPaper` ("Paper arcade") as its
-light look and `PixelNight` ("Quiet night") as its dark one. Until now Pixel was dark only. He described the old one as
-"ugly, big letters, not smooth": Press Start 2P and Pixelify Sans at sizes that cut tab titles off early, a "WORLD 1-1
+Two new looks for the built-in Pixel theme were picked from the prototypes: `PixelPaper` ("Paper arcade") as its
+light look and `PixelNight` ("Quiet night") as its dark one. Until now Pixel was dark only. The old one's letters were
+too big and not smooth: Press Start 2P and Pixelify Sans at sizes that cut tab titles off early, a "WORLD 1-1
 PERSON… ×200" header, a big bordered panel round the sidebar, and few transitions.
 
 What Pixel is now (`app/shared/ui/themes/pixel/`):

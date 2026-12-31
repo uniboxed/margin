@@ -130,7 +130,7 @@ for (const [name, engine] of ENGINES) {
       await reported('#0d1010');
       await page.evaluate(() => { document.querySelector('header')!.style.background = '#116980'; });
       await reported('#116980');
-      // (The corner as it's drawn before the colour a site names, as Arc: a dark header under a light theme-color is dark.)
+      // (The corner as it's drawn before the colour a site names: a dark header under a light theme-color is dark.)
       await page.evaluate(() => { document.head.insertAdjacentHTML('beforeend', '<meta name="theme-color" content="#ffffff">'); });
       assert.equal(await read(), '#116980');
       await page.evaluate(() => {

@@ -1,5 +1,5 @@
-// The ends of the spaces, as Arc's (docs/ARC-SIDEBAR.md "The ends of the spaces"): its Library before the first space
-// and its Create a Space after the last. A swipe reaches them (ui/behaviors/swipe.ts, for a theme that asks:
+// The ends of the spaces (docs/SIDEBAR.md "The ends of the spaces"): the Library before the first space
+// and Create a Space after the last. A swipe reaches them (ui/behaviors/swipe.ts, for a theme that asks:
 // `--m-swipe-ends: arc`); this keeps what they show.
 //
 // The Library (`library.open`, `library.close`, `library.section`; its search field `m-input="library-search"`): open
@@ -11,7 +11,7 @@
 //
 // Create a Space (`newSpace.open`, `newSpace.cancel`, `newSpace.create`, `newSpace.color`, `newSpace.theme`; its fields
 // `m-input="new-space-name"` and `m-input="new-space-emoji"`; its profile from the `profile` menu): nothing is made
-// until Create Space, as Arc. It opens in one of the eight colours (the page is drawn in it, and the space gets it);
+// until Create Space. It opens in one of the eight colours (the page is drawn in it, and the space gets it);
 // `newSpace.color` picks another. Create Space asks for the space with its name, icon, colour and profile (the host's
 // createSpace: shown in the window as it's made; no icon given, none: the dot the page showed); `newSpace.theme`, for a
 // theme with a button for it, does the same, then opens Edit Theme Color for it once it's there. Enter creates, Escape

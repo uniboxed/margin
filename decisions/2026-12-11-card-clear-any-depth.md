@@ -1,6 +1,6 @@
 # A theme switch clears the new theme from the moving card at any depth (`fix/card-clear-nested`, 2026-12-11)
 
-Tirth (2026-12-11), after the card-corner fix (#228): would themes need fixes one by one? Not if people can make their
+2026-12-11, after the card-corner fix (#228): would themes need fixes one by one? Not if people can make their
 own.
 
 **What it was:** while the card moves at a switch to a space of another theme, the new theme is cleared from the card

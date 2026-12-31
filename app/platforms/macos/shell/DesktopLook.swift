@@ -331,7 +331,7 @@ final class DesktopLook {
 
     // It keeps its place: macOS moves a window as what it keeps clear for the Dock and the menu bar changes (this one down
     // across the page as the Dock went, 2026-12-23); put back in the same moment.
-    // Black, as beside the camera in any app's own full screen, till the menu bar comes down (Tirth, 2026-12-24; Margin's ground
+    // Black, as beside the camera in any app's own full screen, till the menu bar comes down (2026-12-24; Margin's ground
     // went on up to the display's top before). The menu bar, out of sight under it, throws its shadow past it (6 points, seen on
     // 27.3): over the window's first points the window's own ground lies, as the page says it is there (`show`,
     // ui/top-ground.ts), fading out.

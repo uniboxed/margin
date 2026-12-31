@@ -15,19 +15,19 @@
 import type { View } from './render.ts';
 import type { ViewModel } from './view-model.ts';
 
-/** How long the rows take to slide: not too slow, not too fast (Tirth). */
+/** How long the rows take to slide: not too slow, not too fast. */
 export const MOTION_MS = 200;
 /** A standard ease-out: quick to start, settling into place. */
 export const MOTION_EASING = 'cubic-bezier(0.2, 0, 0, 1)';
 /**
- * Arc's rows, for a theme that asks for them (`--m-rows-feel: arc` on its root: Arcadia; M2.10, docs/ARC-SIDEBAR.md
- * "Motion", measured frame by frame in Arc 1.174.2 folding and unfolding a folder of three): rows making room for new
+ * Rows that fold and unfold on their own two curves, for a theme that asks for them (`--m-rows-feel: arc` on its root:
+ * Arcadia; M2.10, docs/SIDEBAR.md "Motion"): rows making room for new
  * ones slide on its opening curve (each frame within 0.31 pt RMS), rows closing up on its closing curve (0.27 pt); the
  * new rows come out from under the row above them (clipped at its edge as they slide down with the rest), not faded in;
  * a tab or a pin closed stays where it was a moment, fading under the rows closing up over it (a folder's rows folding
- * go at once: in Arc they're covered, not faded).
+ * go at once: covered, not faded).
  */
-export const ARC_ROWS = Object.freeze({
+export const FOLD_ROWS = Object.freeze({
   open: Object.freeze({ duration: 210, easing: 'cubic-bezier(0.5, 0.8, 0.75, 1)' }),
   close: Object.freeze({ duration: 250, easing: 'cubic-bezier(0.25, 0, 0.25, 1)' }),
 });
@@ -76,7 +76,8 @@ export function createRowMotion(view: View, win: Window & typeof globalThis, { s
   // 2026-11-21. Rows change at a click, a close or an open: never per frame.)
   const reduced = () => win.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
   let before: Map<Element, Box> | null = null;
-  // Arc's: the rows closed (a tab's, a pin's), copied as they were drawn, to fade where they were (`ghosts`).
+  // With the folding feel: the rows closed (a tab's, a pin's), copied as they were drawn, to fade where they were
+  // (`ghosts`).
   let leaving: { copy: Element, parent: Element, left: number, top: number, width: number, height: number }[] = [];
   const keyOf = (el: Element) => {
     const v = view.subjectOf?.(el) as { kind?: string, id?: unknown, isFolder?: boolean } | null;
@@ -151,7 +152,8 @@ export function createRowMotion(view: View, win: Window & typeof globalThis, { s
   const play = (el: Element, frames: Keyframe | Keyframe[], timing: { duration: number, easing: string } = { duration, easing: MOTION_EASING }) => {
     let a: Animation;
     // One keyframe: from there to the row's own value (a theme's transform or opacity), whatever it is; or a row's own
-    // keyframes (Arc's new rows). (`offset: 0`: a lone keyframe without one is the animation's end (Web Animations), so
+    // keyframes (the folding feel's new rows). (`offset: 0`: a lone keyframe without one is the animation's end (Web
+    // Animations), so
     // the rows went to their places at once, slid back to where they'd been and jumped again, and a new row faded out:
     // traced frame by frame in both engines, 2026-12-02.)
     // (Its end held (`fill: 'forwards'`, the row's own value there) and taken away once it's finished: one that just
@@ -162,8 +164,8 @@ export function createRowMotion(view: View, win: Window & typeof globalThis, { s
     a.onfinish = () => a.cancel();
     a.oncancel = () => running.delete(a);
   };
-  // The theme's feel for its rows, asked at each change (`--m-rows-feel` on its root): Arc's, or Margin's own.
-  const arcRows = () => {
+  // The theme's feel for its rows, asked at each change (`--m-rows-feel` on its root): the folding one, or the plain one.
+  const foldRows = () => {
     const root = view.rootElement?.();
     return !!root && win.getComputedStyle(root).getPropertyValue('--m-rows-feel').trim() === 'arc';
   };
@@ -178,7 +180,7 @@ export function createRowMotion(view: View, win: Window & typeof globalThis, { s
       // last change stopped at once, so the rows are at their own places, never sliding on toward old ones.)
       if (reduced() || view.doc.hidden || skip()) { for (const a of [...running]) a.cancel(); unpainted = null; return false; }
       before = new Map();
-      if (arcRows() && prev && next) copyLeaving(prev, next);
+      if (foldRows() && prev && next) copyLeaving(prev, next);
       if (unpainted) {
         // (A row drawn by the last change only, never on screen: new here too.)
         const rows = view.rowElements();
@@ -234,11 +236,11 @@ export function createRowMotion(view: View, win: Window & typeof globalThis, { s
         if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
         moves.push([el, dx, dy]);
       }
-      const arc = arcRows();
-      // (Arc's: new rows given room, its opening curve; only rows closing up, its closing curve. The new rows' own: where
-      // they come out, under the edge of the block's room: how far the rows after them went down, else the block's
-      // height and the gap after it.)
-      const timing = arc ? (fresh.length ? ARC_ROWS.open : ARC_ROWS.close) : { duration, easing: MOTION_EASING };
+      const arc = foldRows();
+      // (The folding feel: new rows given room, its opening curve; only rows closing up, its closing curve. The new
+      // rows' own: where they come out, under the edge of the block's room: how far the rows after them went down, else
+      // the block's height and the gap after it.)
+      const timing = arc ? (fresh.length ? FOLD_ROWS.open : FOLD_ROWS.close) : { duration, easing: MOTION_EASING };
       let reveal: { top: number, room: number, boxes: Map<Element, Box> } | null = null;
       if (arc && fresh.length) {
         const boxes = new Map(fresh.map((el): [Element, Box] => [el, boxOf(el)]));

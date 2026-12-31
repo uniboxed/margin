@@ -20,7 +20,7 @@ const script = harnessScript();
 type Lefts = { row: number, icon: number, title: number };
 // Measured on the base tree (93722290), the same in both engines (the example's folder glyph: 30 in WebKit, 29.75 in Chromium).
 const BASE: Record<string, { loosePin: Lefts, folder: Lefts, folderPin: Lefts, step: number }> = {
-  // (Arc's, measured: docs/ARC-SIDEBAR.md.)
+  // (docs/SIDEBAR.md.)
   arcadia: { loosePin: { row: 8, icon: 18, title: 43 }, folder: { row: 8, icon: 16.5, title: 43 }, folderPin: { row: 24, icon: 34, title: 59 }, step: 16 },
   'my-theme': { loosePin: { row: 16, icon: 34, title: 59 }, folder: { row: 16, icon: 23.5, title: 41 }, folderPin: { row: 22, icon: 40, title: 65 }, step: 14 },
 };

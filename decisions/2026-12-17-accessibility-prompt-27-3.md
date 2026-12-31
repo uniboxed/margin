@@ -1,7 +1,7 @@
 # Accessibility on macOS 27.3 can't be asked for (`feat/arcadia-library`, 2026-12-17)
 
-Tirth removed an override that had given Margin Accessibility on 27.3.
-After that, neither the prompt nor adding Margin by hand worked for him.
+An override that had given Margin Accessibility on 27.3 was removed.
+After that, neither the prompt nor adding Margin by hand worked.
 
 ## What 27.3 does
 

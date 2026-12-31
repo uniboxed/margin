@@ -1,7 +1,7 @@
 # A Safari window's slow full screen happens out of sight, under a picture of Margin's screen (`fix/slow-full-screen-out-of-sight`, 2026-12-10)
 
-**Seen:** Tirth: Safari "opens a small window on the macOS desktop", "opens in another macOS window and shifts back to
-Margin". Reproduced on screen. A new window of a Safari profile opens in Margin's Space as a normal window. HostEngine
+**Seen:** Safari opened a small window on the macOS Desktop, then the screen shifted back to Margin. Reproduced on
+screen. A new window of a Safari profile opens in Margin's Space as a normal window. HostEngine
 moves it onto the Desktop for its full-screen ask, and the copy's focused `setWindowState` makes macOS show that Desktop.
 The freeze hides it only ~1.7 s (its watchdog). The first window of a second profile always took the slow path (no new
 Space within 1.5 s, asked again with Safari activated at 4 s), with no load at all: 2.5 s of the Desktop and the small

@@ -4,8 +4,8 @@ Follows `decisions/2026-12-19-card-window-route27.md`.
 
 ## Seen
 
-Tirth: "i clicked on a link and it opened preview but it couldn't open so it opened safari outside", and "are we
-opening every link in a preview"? The log, 2026-12-18 23:43:32 to 23:43:54: three plain clicks on Google results in
+A link clicked opened the preview card, which couldn't open, so Safari opened outside Margin. The log, 2026-12-18
+23:43:32 to 23:43:54: three plain clicks on Google results in
 the pinned tab "jkkj - Google Search" (`t-erbx0zbsco`, `pinnedBy`).
 - Each was answered "shown", and the card failed (the window fault of `2026-12-19-card-window-route27.md`).
 - The screen was left on Safari's full-screen Space.
@@ -14,10 +14,7 @@ the pinned tab "jkkj - Google Search" (`t-erbx0zbsco`, `pinnedBy`).
 
 ## Which links open a card (unchanged)
 
-The same as Arc. Arc's help: a link from a pinned tab or Favorite to a new site opens in Peek instead of a new tab,
-and Peek can be turned off ([Peek: Preview Sites From Pinned
-Tabs](https://resources.arc.net/hc/en-us/articles/19335302900887-Peek-Preview-Sites-From-Pinned-Tabs)). In Margin
-(`extension/content/peek.ts`, `extension/shared/peek.ts` `shouldAutoPeek`), a card opens for:
+In Margin (`extension/content/peek.ts`, `extension/shared/peek.ts` `shouldAutoPeek`), a card opens for:
 - a plain click from a pinned tab or Favorite, on a link to another site (not the same site, not a sign-in flow), the
   setting `autoPeekPins` on;
 - a Shift-click on any link of a page Margin shows.

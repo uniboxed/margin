@@ -2,10 +2,10 @@
 
 **Since 2026-12-23 an app or a page is an ordinary window over Margin's page area, on a Desktop Margin makes for itself:
 `docs/WINDOWED-HOSTING.md`.** Still holds: what Margin is, its own library and items, the palette, apps started with no Dock
-icon, Safari driven by the extension, Tirth's decisions. History: how a window got into the page area (full screen, the
+icon, Safari driven by the extension, the decisions. History: how a window got into the page area (full screen, the
 freeze, reserved edges, Spaces and the switch between them).
 
-Asked by Tirth on 2026-11-15: Margin stops being a layer drawn over Safari's
+Asked for on 2026-11-15: Margin stops being a layer drawn over Safari's
 windows and becomes the app people open. It owns their spaces. Its page area
 shows Safari, with no Safari toolbar, no Safari Dock icon and nothing of
 Safari in Mission Control, and any other app the same way, found from the
@@ -52,8 +52,8 @@ Margin.app (a regular app: its Dock icon, its menu bar, Mission Control shows "M
 | Its window sized to any rect by the edge reservation | proven (STP no-Dock: 248,41 1256×933 in < 1 s) | same |
 | Margin's frame in each hosted app's Space, direct switch 5–20 ms | proven in the kit | kit margin5 |
 | Margin's own menu bar on top-edge hover; app's buttons never shown | proven in the kit (TestPane), hand-tested | `no-dock-margin-menubar` |
-| **Real Safari started with no Dock icon (hosted launch arguments): Margin's extension links** (both profiles, 12 s), its windows restored, still no Dock icon; quit and reopened normally after | **proven 2026-11-15** (Tirth away, his OK) | `safari-host/real1.log` |
-| **Margin as the app, on screen (2026-11-15):** an app (the kit's TestPane) and a Safari web item (Safari not running: started by Margin with no Dock icon) hosted beside Margin's sidebar tile, exactly in the page area, Safari's toolbar out of sight, Mission Control one Space for Margin; quit gives everything back | **proven** (Tirth away) | `/tmp/margin-toolbar-test/hosted/check1.swift`, `check3.swift` |
+| **Real Safari started with no Dock icon (hosted launch arguments): Margin's extension links** (both profiles, 12 s), its windows restored, still no Dock icon; quit and reopened normally after | **proven 2026-11-15** | `safari-host/real1.log` |
+| **Margin as the app, on screen (2026-11-15):** an app (the kit's TestPane) and a Safari web item (Safari not running: started by Margin with no Dock icon) hosted beside Margin's sidebar tile, exactly in the page area, Safari's toolbar out of sight, Mission Control one Space for Margin; quit gives everything back | **proven** | `/tmp/margin-toolbar-test/hosted/check1.swift`, `check3.swift` |
 | Several apps side by side in one full-screen Space | proven by numbers (3 apps) | `floating-pane-windowed` |
 | Windowed Margin (hosted full-screen window as a desktop member) | proven for real apps, Stage Manager needs work | same |
 
@@ -64,9 +64,8 @@ Margin.app (a regular app: its Dock icon, its menu bar, Mission Control shows "M
    `-NSMenuEnableMenuBarAgent NO -AutoShowToolbarInFullScreen YES` and Safari's
    own sidebar hidden, the page fills the page area (1256×933 reported by the
    page), the toolbar window rests above it (y −11) and nothing of it shows.
-   `AutoShowToolbarInFullScreen` = 1 means the toolbar hides (Tirth's Safari
-   has 1; STP had 0, which is "always show" and gave the band). A Safari
-   already open the normal way gets no launch arguments: its own setting
+   `AutoShowToolbarInFullScreen` = 1 means the toolbar hides (the Mac's Safari has 1; STP had 0, which is "always show"
+   and gave the band). A Safari already open the normal way gets no launch arguments: its own setting
    decides, and its own menu bar slides out at the top edge. Margin leaves
    it alone: a page's card says it's open outside Margin, with Quit Safari,
    and Margin's own is started once it has quit (margin-core
@@ -104,10 +103,10 @@ Margin.app (a regular app: its Dock icon, its menu bar, Mission Control shows "M
    bridged moves are gone. A launch is assigned Margin's Space (process
    placement) and placed in window mode or in the single full-screen Space's
    group (`decisions/2026-12-18-remove-route-before-27.md`).
-3. **Safari already running** (decided by Tirth, 2026-11-15): Margin never
+3. **Safari already running** (decided 2026-11-15): Margin never
    restarts it. If Safari is open the normal way, Margin opens its own new
    window in it, and Safari's Dock icon stays; Mission Control must still show
-   only the windows he opened, never Margin's. When Safari isn't running,
+   only the windows the person opened, never Margin's. When Safari isn't running,
    Margin starts it with no Dock icon. So hiding Margin's hosted windows from
    Mission Control (item 2) is needed for a regular Safari too.
 4. **Opening an app from outside** (Dock, Finder, a link) promotes the hosted
@@ -123,21 +122,20 @@ Margin.app (a regular app: its Dock icon, its menu bar, Mission Control shows "M
    Safari can be put there by Margin's extension (`windows.update`), untested
    from a no-Dock Safari.
 
-## Decided by Tirth (2026-11-15)
+## Decided 2026-11-15
 
 - Safari already open: a new window in it, never a restart (item 3).
 - Today's spaces, pins, folders and saved tabs are imported on first run.
 - Build now; Mission Control hiding is researched in parallel and must be
   solved before this ships.
-- The real-Safari test (quit his Safari, start it with no Dock icon from a
-  test, check the extension links) only while he's away; Safari reopened
+- The real-Safari test (quit the person's Safari, start it with no Dock icon from a test, check the extension links)
+  only when the Mac is free for it; Safari reopened
   normally after.
 
 ## Phases (each ends green, on a branch, nothing merged without the gate)
 
 0. **Research runs** (kit, off main): items 1, 2, 5 above, and the extension
-   link from a no-Dock Safari (real Safari, with Tirth's OK, since it means
-   quitting his Safari).
+   link from a no-Dock Safari (real Safari, asked for first, since it means quitting the person's own).
 1. **Spaces owned by the app.** The edit rules of `extension/state/model.ts`
    for spaces, pins, folders and tabs run in the app (same TypeScript, in a
    JavaScriptCore context, so there is one copy of the rules; since
@@ -166,7 +164,7 @@ Margin.app (a regular app: its Dock icon, its menu bar, Mission Control shows "M
    palette picks as items; Margin's window full screen and the sidebar's tile while hosting. On-screen checks pending.
 6. **Removal.** The overlay-over-Safari path, the page box (removed 2026-11-16, for every browser: `DECISIONS.md` "Hosted only"), the edge stop,
    the handoff covers: removed once 1–5 hold up in daily use.
-   *Done 2026-11-16 (decided by Tirth: hosted only; DECISIONS.md "Hosted only: the overlay over Safari removed"):*
+   *Done 2026-11-16 (decided: hosted only; DECISIONS.md "Hosted only: the overlay over Safari removed"):*
    Margin.app's side (`refactor/hosted-only-app`): the `MarginHosted` option is gone and hosting is the only mode;
    the overlays and everything that placed them, the handoff, parking, covers, the slot, the edge stop and the
    startup splash removed. The extension's page box goes in its own change.

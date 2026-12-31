@@ -197,9 +197,9 @@ test('split view, UI: the pane beside a pane toward a side, by their boxes (a ke
   assert.equal(paneToward(tall, 0, 'right'), 2);
 });
 
-test('split view, UI: a divider moves the two panes beside it, each stopping at its floor (Arc\'s 220), snapping even within 14', () => {
-  // Each kid's floor as given (a pane's least: Margin's core's, the state's `splitLimits`, ui/picks.ts; Arc's 220),
-  // whatever the pane's window needs: a window wider than its pane is shown cut (docs/PEEK-SPLIT.md §4b).
+test('split view, UI: a divider moves the two panes beside it, each stopping at its floor (220), snapping even within 14', () => {
+  // Each kid's floor as given (a pane's least: Margin's core's, the state's `splitLimits`, ui/picks.ts; 220), whatever
+  // the pane's window needs: a window wider than its pane is shown cut (docs/PEEK-SPLIT.md §4b).
   assert.equal(appKeyOf('app://com.apple.Notes'), 'com.apple.Notes');
   assert.equal(appKeyOf('https://a.example/x'), 'web');
   const r = dragRatios([600, 600], [220, 220], 0, -100);
@@ -209,7 +209,7 @@ test('split view, UI: a divider moves the two panes beside it, each stopping at 
   assert.deepEqual(dragRatios([400, 400, 400], [220, 220, 220], 1, 100).map((v) => Math.round(v * 1200)), [400, 500, 300], 'only the two beside it');
   assert.deepEqual(dragRatios([800, 400], [800, 220], 0, -400, SNAP).map((v) => Math.round(v * 1200)), [800, 400], 'a floor past the middle holds too (it slid to it, over its own window)');
   assert.deepEqual(dragRatios([600, 600], [900, 700], 0, -400).map((v) => Math.round(v * 1200)), [600, 600], 'no room for both: neither past the middle');
-  // The snap (Arc's 14 pt): within it of an even split of the two beside the divider, even; past it, where the pointer is.
+  // The snap (14 pt): within it of an even split of the two beside the divider, even; past it, where the pointer is.
   assert.equal(SNAP, 14);
   assert.equal(SNAP_HAPTIC_SPEED, 120);
   assert.deepEqual(dragRatios([500, 700], [220, 220], 0, 90, SNAP).map((v) => Math.round(v * 1200)), [600, 600], '590 is within 14 of 600: even');

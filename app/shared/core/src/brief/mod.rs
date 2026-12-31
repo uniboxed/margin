@@ -1,7 +1,6 @@
 //! The Brief (docs/BRIEF.md): each morning, what happened across the person's work, grouped into the efforts it
-//! belongs to, ranked, every story with the messages and people behind it. Dia's Brief is the reference (its pipeline
-//! and page, read from its app; nothing of Dia's is copied); Margin's rules are its own and live here, in code, so
-//! both OSes share them and a model can't bend them.
+//! belongs to, ranked, every story with the messages and people behind it. The rules live here, in code, so both OSes
+//! share them and a model can't bend them.
 //!
 //! - [`ai`]: provider requests and checked answers.
 //! - [`local`]: on-demand tab groups and a recap of this space’s recent activity.

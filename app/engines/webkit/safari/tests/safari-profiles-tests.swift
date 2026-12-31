@@ -48,7 +48,7 @@ func safariProfilesTests() {
     // ---- which of Margin's entries (a real Mac's named profiles: the removed unsigned build beside the signed one) ----
     let ext = SafariProfiles.marginExtension
     let day = { (d: Int) in Date(timeIntervalSinceReferenceDate: 783_000_000 + Double(d) * 86_400) }
-    let idA = "5068E0E4-81AA-4EC4-A74A-BB4DA5A64A41", idB = FakeSafari.personalCopy
+    let idA = "50505050-0000-4000-8000-0000000000A1", idB = FakeSafari.personalCopy
     let sA = "s-" + idA.lowercased(), sB = personal
     let removedUnsigned: [String: Any] = ["Enabled": false, "AddedDate": day(0), "RemovedDate": day(6), "ProfileIdentifier": idA]
     let liveTeam: [String: Any] = ["Enabled": true, "AddedDate": day(5), "ProfileIdentifier": idB]
@@ -77,7 +77,7 @@ func safariProfilesTests() {
     check("entries: an enabled one over a newer one turned off", SafariProfiles.entries(offNewer, extensionId: ext, team: nil).chosen == sA)
     check("entries: another bundle id that starts the same is never Margin's", SafariProfiles.entries(["\(ext)Other (X)": liveTeam, "\(ext)2 (VSNN5UW99X)": liveTeam], extensionId: ext, team: "VSNN5UW99X").count == 0)
     // Through the files, as a real Mac has them: both named profiles with the removed unsigned entry.
-    let idA2 = "BE3F2B99-F245-4869-B8C3-25B40B7A3316", idB2 = "4282EA5B-775B-400D-BE65-CB1B668E7367"
+    let idA2 = "BEBEBEBE-0000-4000-8000-0000000000A2", idB2 = "42424242-0000-4000-8000-0000000000B2"
     safari.extensions(FakeSafari.personalServer, realEntries.merging(["com.example.other.Extension (ZZZZZ99999)": ["Enabled": true, "ProfileIdentifier": "99999999-9999-4999-8999-999999999999"]]) { a, _ in a })
     safari.extensions(FakeSafari.testServer, ["\(ext) (UNSIGNED)": ["Enabled": false, "AddedDate": day(0), "RemovedDate": day(6), "ProfileIdentifier": idA2],
                                               "\(ext) (VSNN5UW99X)": ["Enabled": true, "AddedDate": day(5), "ProfileIdentifier": idB2]])
@@ -256,7 +256,7 @@ func safariProfilesTests() {
     check("names: and saved", BrowserProfiles(browser: "safari", root: root).name(test) == "Test")
 
     // ---- a signing change: the same Safari profile under a new id ----
-    let oldId = "s-5068e0e4-81aa-4ec4-a74a-bb4da5a64a41", newId = personal
+    let oldId = "s-50505050-0000-4000-8000-0000000000a1", newId = personal
     let cp = BrowserProfiles(browser: "safari", root: nil)
     cp.refresh(spaces: ["s-default": ["w"], oldId: ["a1", "a2"]], linked: ["s-default", oldId])
     let readBefore = [SafariProfile(serverId: "DefaultProfile", uuid: "DefaultProfile", name: "Work", symbol: "", margin: "s-default"),

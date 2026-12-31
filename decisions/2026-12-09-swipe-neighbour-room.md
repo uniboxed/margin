@@ -1,6 +1,6 @@
 # The space sliding in is one whole slot away (`fix/swipe-neighbour-room`, 2026-12-09)
 
-2026-12-09. Follows 2026-12-09-swipe-whole-slot.md. Tirth, after it: swiping, the space coming in sat right against
+2026-12-09. Follows 2026-12-09-swipe-whole-slot.md. Swiping, the space coming in sat right against
 this one. Its "10 tabs" ran into this one's name, and the two Clear buttons touched. Behaviors/swipe.ts put the
 neighbour's copy one swiping-part width away: Neubrutalism 256 px, Pixel 252 px. In those two themes that part is
 exactly as wide as its rows, which left no room between the spaces. Until #191 the cut at the part's edges hid it.

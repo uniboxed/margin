@@ -32,7 +32,7 @@ export function installScroll(rt: Rt) {
 
   let watched: HTMLElement | null = null;
   let up: HTMLButtonElement | null = null, down: HTMLButtonElement | null = null;
-  // Arcadia's arrows, Arc's: one shows only while the row shown (the tab, pin, split or New Tab open now) has
+  // Arcadia's arrows: one shows only while the row shown (the tab, pin, split or New Tab open now) has
   // scrolled wholly out of the list, on its side (↑ above, ↓ below); a click brings that row back to the list's middle.
   // None for a row not drawn (in a closed folder) or a list too short to have them.
   // (Nor for one that has left, moved to another space say: its copy fades where it was, ui/row-motion.ts.)
@@ -54,7 +54,7 @@ export function installScroll(rt: Rt) {
     if (up.hidden !== hideUp) show(up, !hideUp);
     if (down.hidden !== hideDown) show(down, !hideDown);
   }
-  // (`m-list-more` on the theme's root: rows go on under the bottom bar, which has its edge then, as Arc's. Those of the list sliding
+  // (`m-list-more` on the theme's root: rows go on under the bottom bar, which has its edge then. Those of the list sliding
   // in, once it has most of the sidebar.)
   let coming: Element | null = null;
   function edge() {
@@ -118,7 +118,7 @@ export function installScroll(rt: Rt) {
     if (keeps()) void rt.host.send('setSidebarScroll', { top, ...where() });
   }
 
-  // The list's own scroller, a theme's (`m-scroller="tabs"`, Arcadia's Arc's thin knob, docs in themes/README.md): its
+  // The list's own scroller, a theme's (`m-scroller="tabs"`, Arcadia's thin knob, docs in themes/README.md): its
   // knob's place and length as `--m-scroller-top` and `--m-scroller-size` (px, within the list's box), the scroller
   // marked `m-scrolling` from a scroll of the person's until SHOWN_MS after the last; at once no longer as the pointer
   // comes onto the sidebar's resize edge (`m-resize`): the last one wins, the scroller or the edge.

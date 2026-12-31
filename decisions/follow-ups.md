@@ -3,9 +3,17 @@
 Things to revisit. Remove an item once it's done.
 
 - **Archive/palette E2E is intermittent.** On 2026-11-10, `archive.test.ts`'s palette restore sometimes failed waiting for the dashboard in front or its highlighted row. The startup work changed no extension or browser-harness code; isolated runs also failed, then an isolated run and a full 149-test run passed unchanged. Not fixed by the startup work; investigate the remaining restore/close ordering (see the startup decision in DECISIONS.md).
-- **Squircle corners, once Safari draws them.** Safari's "CSS corner-shape property" flag (Testable) made Margin's squircles draw as squares, so they were removed. When a shipping Safari has corner-shape on by default (stable in WebKit's development version already) and it draws correctly, re-add `border-radius: 11px; corner-shape: squircle` for the page card (fitted to Arc: error 0.34 vs 3.06 for the 6.25px circle) and ×1.75 radii elsewhere. Gate it on that Safari, not on `@supports`. The removed code is in commit "feat(ui): use squircles, navigation api, top layer and switches where supported"; see "Squircles removed" in DECISIONS.md.
-- **Trackpad gestures are a first version to improve later** (the note: "we will improvise it more later"): pull-to-refresh, swipe back/forward and pinch-zoom feel and thresholds (`extension/shared/pull.ts`, `extension/shared/gestures.ts`).
-- **Picture in picture** (docs/PICTURE-IN-PICTURE.md "Left"): Tirth took the hand checks as done (2026-12-06: the pinch with another app in front, the three-finger swipe away and back, the two-finger move). Still open: Arc's two-finger and slow-drag rest and its tuck measured on screen; Arc's drag tilt; Chrome and Edge; Windows' presence facts; a site turned off after a close.
+- **Squircle corners, once Safari draws them.** Safari's "CSS corner-shape property" flag (Testable) made Margin's
+  squircles draw as squares, so they were removed. When a shipping Safari has corner-shape on by default (stable in
+  WebKit's development version already) and it draws correctly, re-add `border-radius: 11px; corner-shape: squircle` for
+  the page card (closer to the corner wanted than the 6.25px circle) and ×1.75 radii elsewhere. Gate it on that Safari,
+  not on `@supports`. The removed code is in commit "feat(ui): use squircles, navigation api, top layer and switches
+  where supported"; see "Squircles removed" in DECISIONS.md.
+- **Trackpad gestures are a first version to improve later**: pull-to-refresh, swipe back/forward and pinch-zoom feel
+  and thresholds (`extension/shared/pull.ts`, `extension/shared/gestures.ts`).
+- **Picture in picture** (docs/PICTURE-IN-PICTURE.md "Left"): the hand checks are done (2026-12-06: the pinch with
+  another app in front, the three-finger swipe away and back, the two-finger move). Still open: a tilt while it's
+  dragged; Chrome and Edge; Windows' presence facts; a site turned off after a close.
 - **The quick window's open ends (`feat/quick-window`, 2026-12-05).** Built: Margin's own bar over it, kept on its window by the follower (docs/LINK-ROUTING.md "Margin's bar over the quick window: built"); which Desktop it's on, and what's in front as it closes, are settled since 2026-12-23 (decisions/2026-12-23-links-and-small-windows.md). Still to check or decide: a spring's first frames where the bar trails its window; the copy's `quickClosed` lost when its background starts again at that moment (the core's record is kept, at most 16); Windows' Chrome and Edge (no `front` nor `area` passed yet).
 - **A Safari window ask given up right after its profile linked** (2026-12-05 17:18:50,
   decisions/2026-12-05-safari-on-the-members-route.md): "not made (given up (no longer wanted))" 80 ms after the
@@ -22,7 +30,7 @@ Things to revisit. Remove an item once it's done.
   the first page still waits ~3 s for Safari to start and its extension to link, most of it Safari's own checks of
   every installed extension's code signature (1.8 s with a 500 MB one installed) and its extension background starting
   at background priority. Starting Safari before Margin's window, keeping it running between Margin runs, asking people
-  to turn extensions off and a picture of the page in its place were each ruled out (Tirth, 2026-12-10); Safari's
+  to turn extensions off and a picture of the page in its place were each ruled out (2026-12-10); Safari's
   no-restore launch flags measured no gain. What's left: a way into Safari's start that none of those need.
 - **Chrome and Edge on the Mac:** the list in TESTING.md, "Chrome and Edge hosted on the Mac", hasn't been gone through; panels, splits, toolbars and links
   were seen in real runs.
@@ -92,7 +100,7 @@ Things to revisit. Remove an item once it's done.
   before a release, and before Margin is advertised with them.
 - **A closed folder's card** (decisions/2026-12-27-a-folders-card.md): a pin with no tab open shows its site, not when it was last used
   (the library keeps no such time).
-- **A split among the pinned tabs, or in a folder** (Arc's; decisions/2026-12-27-a-splits-row-as-arcs.md): the library's record has the
+- **A split among the pinned tabs, or in a folder** (decisions/2026-12-27-a-splits-row.md): the library's record has the
   fields (`pinned`, `folderId`, `pos`), nothing sets or draws them yet.
 - **Small things left of a switch between spaces** (seen frame by frame, decisions/2026-12-27-the-next-space-in-its-own-theme.md): from
   Settings to an app, "Opening …" is white for two frames before the app fades in (within one theme too); from an empty space with no

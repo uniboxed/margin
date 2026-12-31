@@ -143,7 +143,7 @@
       ]
     },
     {
-      "about": "edges: addresses as the browsers parse them (Tirth's answer 11; Margin.app's JavaScriptCore had no URL): a trailing slash and a fragment make no other address; a link rule routes",
+      "about": "edges: addresses as the browsers parse them (answer 11; Margin.app's JavaScriptCore had no URL): a trailing slash and a fragment make no other address; a link rule routes",
       "values": {
         "spaces": {"a":{"name":"A","emoji":"","color":"","order":0,"browser":"safari","profile":null},"b":{"name":"B","emoji":"","color":"","order":1,"browser":"safari","profile":null}},
         "pins": {"p-1":{"spaceId":"a","url":"https://a.com","title":"A","folderId":null,"pos":0,"target":{"kind":"web","browser":"safari","profile":null}}},

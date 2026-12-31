@@ -1,4 +1,4 @@
-// A double-click on an empty part of the sidebar opens the command palette, as Arc's does (docs/SIDEBAR-PRESS.md;
+// A double-click on an empty part of the sidebar opens the command palette (docs/SIDEBAR-PRESS.md;
 // app/shared/ui/empty.ts, app/shared/ui/behaviors/empty.ts), in every built-in theme, in real engines (Playwright's
 // WebKit and Chromium, headless, every network request refused), real mouse input: Margin.app's own window hosting an
 // app (the sidebar docked, the page card shown), the Work space (a few rows: room below them).
@@ -109,7 +109,7 @@ for (const [name, engine] of ENGINES) for (const [id, dir] of themesInScope(THEM
         const column = Math.abs(chips[0].x - chips[1].x) < Math.abs(chips[0].y - chips[1].y);
         const [a, b] = chips.slice().sort((p, q) => column ? p.top - q.top : p.left - q.left);
         assert.ok(column ? a.left < b.right && b.left < a.right : a.top < b.bottom && b.top < a.bottom, 'in one line');
-        // (Between them: a gap, the bar's; or, where the chips touch or overlap (Arcadia's, as Arc's slots: 2 pt over
+        // (Between them: a gap, the bar's; or, where the chips touch or overlap (Arcadia's slots: 2 pt over
         // each other), where they meet: a chip. Neither is ever empty.)
         const gap = column ? { x: (a.x + b.x) / 2, y: (a.bottom + b.top) / 2 } : { x: (a.right + b.left) / 2, y: (a.y + b.y) / 2 };
         await dbl(gap.x, gap.y);

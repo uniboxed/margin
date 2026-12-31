@@ -1,4 +1,4 @@
-// Margin's own history in the command bar (docs/ARC-COMMAND-BAR.md Part 3 step 7, margin-core library/history.rs), in
+// Margin's own history in the command bar (docs/COMMAND-BAR.md §7, margin-core library/history.rs), in
 // every built-in theme, in Playwright's WebKit and Chromium (headless), light and dark: what's typed is asked of the
 // host (Margin.app's core answers with its best pages: here, the state's `history` set by hand); a history row draws
 // its title, its address after it and "History"; its ✕ ("Delete Suggestion") shows on the selected or hovered row only,

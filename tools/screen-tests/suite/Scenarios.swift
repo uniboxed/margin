@@ -32,7 +32,7 @@ enum Expect: Equatable {
   case running(Target, Bool)          // still running, still Margin's (no termination seen by NSWorkspace)
   case said(Int, String)              // the copy's own log says it (its switch reached it)
   case givenBack([String])            // after Margin's quit: those that weren't running quit, the others with a normal window
-  // Its window closed (by itself, as the person's ⌘W would) and no other came: Margin closed its item (Tirth, 2026-11-17):
+  // Its window closed (by itself, as the person's ⌘W would) and no other came: Margin closed its item (2026-11-17):
   // the page card empty, nothing of it on screen in a user Space, no reopen asked of it after its close.
   case itemClosed(Int)
   var text: String {

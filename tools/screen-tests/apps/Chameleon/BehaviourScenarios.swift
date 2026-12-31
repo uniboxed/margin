@@ -100,7 +100,7 @@ let behaviourScenarios: [BehaviourScenario] = [
   BehaviourScenario(name: "restore-fullscreen", title: "restores its window in full screen, in a Space the Dock made as it launched (Maps)", switches: ["restore": "1:fullscreen"], prime: true),
   BehaviourScenario(name: "restore-both", title: "restores 3 windows, one in full screen (Safari's 15:19)", switches: ["restore": "3:both"], prime: true),
   BehaviourScenario(name: "restore-code", title: "makes 2 windows and asks both into full screen as it launches", switches: ["restore": "2:fullscreen:code"]),
-  // (Its window closed as the person's ⌘W would close it: its item closes, its window never reopened (Tirth, 2026-11-17).)
+  // (Its window closed as the person's ⌘W would close it: its item closes, its window never reopened (2026-11-17).)
   BehaviourScenario(name: "windowless", title: "closes its own window 8 s after it's shown and runs on with none (Maps); its item closes", switches: ["windowless": "close:8"],
                     then: [.wait(10, "its window closed by itself")], end: .itemClosed(recheck: 10)),
   BehaviourScenario(name: "autoTerminate-attempt", title: "parked, attempts termination after 5 s and runs on (UIKit's, Maps)", switches: ["autoTerminate": "attempt:5"], then: parkAndBack),

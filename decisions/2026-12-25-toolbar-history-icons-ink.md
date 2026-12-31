@@ -1,6 +1,6 @@
-# Back and Forward fade with nowhere to go, extensions have their icons, and the ink is Arc's (`feat/windowed-trial`, 2026-12-25)
+# Back and Forward fade with nowhere to go, extensions have their icons, and the ink is one of two (`feat/windowed-trial`, 2026-12-25)
 
-Tirth, of the three things the toolbar still did differently from Arc (2026-12-25-toolbar-as-arc.md): "can you fix all of that properly as well".
+The three things 2026-12-25-toolbar-laid-out-again.md left.
 
 ## Back and Forward
 
@@ -41,6 +41,6 @@ Tirth, of the three things the toolbar still did differently from Arc (2026-12-2
 
 ## The ink
 
-- Black at 60% or white at 85% on every colour, as Arc's, whichever reads better there. This ends "contrast stays at least 4.5:1": on middle
+- Black at 60% or white at 85% on every colour, whichever reads better there. This ends "contrast stays at least 4.5:1": on middle
   colours it's as low as about 3:1. The Mac's Increase Contrast setting brings the 4.5:1 back.
-- Which of the two Arc takes on a middle colour isn't known (no picture of one): ours is the more readable.
+- On a middle colour it's the more readable of the two.

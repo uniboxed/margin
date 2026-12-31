@@ -1,9 +1,9 @@
 # A swipe's frames measure nothing, a space's colours set without a style sheet: less of the page's work as a swipe moves and settles (`perf/swipe-frame-work`, 2026-12-11)
 
-Tirth (2026-12-11), after the window-size reads (decisions/2026-12-11-window-size-reads.md): it feels better; any
+2026-12-11, after the window-size reads (decisions/2026-12-11-window-size-reads.md): it feels better; any
 further improvement welcome. The next lead was the 13-24 ms the page spent switching space as a swipe settled.
 
-**What timing the page showed (simulated swipes on his Mac):**
+**What timing the page showed (simulated swipes on a real Mac):**
 - **Every frame of a swipe laid the whole page out.** The swipe's frame sets its offset and the incoming space's colour
   (styles on the swipe's part and the theme's root); the overlay's change watcher took that as a change and measured
   the page slot (`measureNow`, 2-4 ms, about 40 times a swipe) and queued the hit areas. Nothing measured moves in a swipe:

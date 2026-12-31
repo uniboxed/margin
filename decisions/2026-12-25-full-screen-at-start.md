@@ -1,6 +1,6 @@
 # An app that goes into a full screen by itself as it starts comes up in its place all the same (`feat/windowed-trial`, 2026-12-25)
 
-Tirth opened Apple TV: it came up outside Margin, its welcome sheet lay over Margin, and it didn't look right. Apple TV asks for a
+Apple TV, opened in Margin, came up outside it, its welcome sheet lay over Margin, and it didn't look right. Apple TV asks for a
 full screen itself as it makes its window and puts a sheet on it. Margin's log and a stand-in app that does the same gave the rest.
 
 - **Why it took so long.** A window with a sheet on it can't leave its full screen: macOS answers that it did, and nothing happens. Margin

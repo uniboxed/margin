@@ -1,6 +1,6 @@
 // The picture that lies under a theme made of glass (Liquid Glass): long folds of silk in the space's own colour and two
 // neighbours of it, one over the other. Glass shows itself by what it bends, so something with edges has to lie under it: over
-// one soft colour the system's glass is a white film (Tirth, 2026-12-28; docs/LIQUID-GLASS.md).
+// one soft colour the system's glass is a white film (2026-12-28; docs/LIQUID-GLASS.md).
 //
 // A space whose colours were picked in Edit Theme Color has its folds in those, their texture over them; a picture stays the
 // picture. Drawn by us, from a few numbers, no picture of anyone's: each fold is a wave across the window, lit along its upper edge,

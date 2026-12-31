@@ -70,7 +70,7 @@ pub enum AppCommand {
     FocusAddress,
     TogglePin,
     ReopenArchived,
-    /// Quick Tab (its key's name kept from when it was "Little Arc").
+    /// Quick Tab (its key's name kept from its first name, as it's stored).
     LittleArc,
     AddSplit,
     Space1,
@@ -904,7 +904,7 @@ pub fn guards_app_keys(f: Front, quitting: bool) -> bool {
     !quitting && f.pid != Some(f.own) && hosted_active(f)
 }
 
-/// Open in ⟨space⟩'s key in a quick window (Little Arc's ⌘O; session/quick.rs): held only while a quick window of
+/// Open in ⟨space⟩'s key in a quick window (⌘O; session/quick.rs): held only while a quick window of
 /// Margin's is the front app's window ([`guards_quick_keys`]), so Safari's own ⌘O (Open File…) is its own everywhere else.
 pub const QUICK_KEY: &str = "Meta+KeyO";
 
@@ -992,11 +992,11 @@ impl AppKey {
 pub const QUIT_KEYS: [(&str, bool); 2] = [("Meta+KeyQ", false), ("Alt+Meta+KeyQ", true)];
 
 /// Windows' quit guard: Alt+F4 (a window's own Close there) asks Margin's quit first while Margin or an app it hosts
-/// is in front, as ⌘Q does on the Mac (Tirth, 2026-11-30): never the hosted app's window alone, never Margin's tab.
+/// is in front, as ⌘Q does on the Mac (2026-11-30): never the hosted app's window alone, never Margin's tab.
 pub const WINDOWS_QUIT_KEYS: [(&str, bool); 1] = [("Alt+F4", false)];
 
 /// A hosted app's own key as Margin holds it on an OS (None: not held there). The Mac: each of [`AppKey`]'s. Windows
-/// (Tirth, 2026-12-01): only what would take the window out of Margin, Ctrl+F4 (a window's or document's own close),
+/// (2026-12-01): only what would take the window out of Margin, Ctrl+F4 (a window's or document's own close),
 /// as Margin's Close Tab; Ctrl+W stays the app's own close of a tab or document, which never takes its window out of
 /// Margin, unlike ⌘W on the Mac; Alt+F4 is the quit guard's. No Safari window there.
 pub fn app_key_combo(key: AppKey, os: Os) -> Option<Combo> {
@@ -2159,7 +2159,7 @@ mod tests {
 
     #[test]
     fn on_windows_the_hosted_apps_keys_margin_holds_are_only_ctrl_f4_its_close_tab() {
-        // (Tirth, 2026-12-01: Ctrl+W there is the app's own close of a tab or document, never out of Margin; only what
+        // (2026-12-01: Ctrl+W there is the app's own close of a tab or document, never out of Margin; only what
         // would take the window out of Margin is held, Ctrl+F4 here, Alt+F4 by the quit guard.)
         assert_eq!(app_key_combo(AppKey::CloseTab, Os::Windows), Combo::parse("Ctrl+F4"));
         assert!(
@@ -2181,8 +2181,8 @@ mod tests {
 
     #[test]
     fn open_in_is_margins_only_while_a_quick_window_has_the_keys() {
-        // (Little Arc's ⌘O, Open in ⟨space⟩: Margin's only while a quick window of its is the front app's window;
-        // anywhere else ⌘O is the app's own, Safari's Open File… included. Tirth, 2026-12-05.)
+        // (⌘O, Open in ⟨space⟩: Margin's only while a quick window of its is the front app's window;
+        // anywhere else ⌘O is the app's own, Safari's Open File… included. 2026-12-05.)
         assert!(guards_quick_keys(true, false));
         assert!(!guards_quick_keys(false, false), "another window or app in front: the app's own");
         assert!(!guards_quick_keys(true, true), "Margin quitting: let go");
@@ -2200,7 +2200,7 @@ mod tests {
 
     #[test]
     fn the_quit_guard_by_the_oss_own_keys() {
-        // (Windows: Alt+F4 asks Margin's quit first, as ⌘Q does on the Mac: Tirth, 2026-11-30.)
+        // (Windows: Alt+F4 asks Margin's quit first, as ⌘Q does on the Mac: 2026-11-30.)
         assert_eq!(quit_keys(Os::Windows), &[("Alt+F4", false)]);
         assert_eq!(quit_keys(Os::MacOs), &QUIT_KEYS[..], "the Mac's unchanged");
         let mut fake = FakeRegistrar::default();
@@ -2410,7 +2410,7 @@ mod tests {
 
     #[test]
     fn a_rebind_keeps_the_keys_it_still_holds_and_a_held_keys_repeat() {
-        // (Tirth, 2026-11-25: holding ⌥⌘↓ stopped as the run went from a Safari tab to an app. The keys Margin holds
+        // (2026-11-25: holding ⌥⌘↓ stopped as the run went from a Safari tab to an app. The keys Margin holds
         // change with the app in front, a browser's ⌘L and ⌘D or not: each such rebind let go of every key and took
         // them again, which ended the held key's repeat and let go of the very key being held. Now a rebind lets go
         // only of the keys it drops and takes only those it adds; a key kept keeps its id, held throughout.)

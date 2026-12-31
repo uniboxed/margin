@@ -1,6 +1,6 @@
 # Safari's windows found again by their pages after a copy's background starts again (`fix/safari-window-ids-relink`, 2026-12-04)
 
-Issue #124. Tirth: "please fix it".
+Issue #124.
 
 - **What happened** (real Mac, 2026-12-04, Safari 27.2): Safari gives every window a new id when a copy's background
   starts again, which Safari 27.2 does by itself. One Margin session saw 573/571 → 699/697 → 125/106 → 505/508. Margin

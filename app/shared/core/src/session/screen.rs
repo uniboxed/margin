@@ -2,7 +2,7 @@
 //! 2026-12-01). A pick draws its row in front at once (`library_request`), and the page lays out what it picked (a
 //! split's panes, one item's page area) from that moment; the windows only move when its show reaches the engine,
 //! after the queue, the copy's tab and the page's own layout. Between the two, the new layout was drawn over the old
-//! windows and holes (Tirth's recording, 2026-12-01: the sidebar on split C, the page area still split B). So:
+//! windows and holes (2026-12-01: the sidebar on split C, the page area still split B). So:
 //!
 //! - **Held** (`PickHold::Hold`): a pick that changes the page area's layout (into, out of, or between splits), every
 //!   window it needs there already, takes a hold of the screen before its row is drawn in front (the engine's
@@ -15,8 +15,8 @@
 //!   seen in the new layout; gone once a show in that window ends that's still the pick.
 //! - **Its panes covered** (`PickHold::Panes`, fix/split-first-open-panes, 2026-12-01): a pick of a split (two panes or
 //!   more it can host) with a window to open or launch, hosting or not (the launcher, Margin's own page: a first open
-//!   after launch), never the page area's one loader over it (Tirth: "it shows one loader with no split view and then
-//!   loads the split view"): the split drawn at once, each pane its own loader (its name and icon, the theme's look),
+//!   after launch), never the page area's one loader over it (one loader with no split, then the split): the split
+//!   drawn at once, each pane its own loader (its name and icon, the theme's look),
 //!   each pane's window let through once it's in place (core page/cover.rs: the windows of the layout before never, the
 //!   loader gone only after its hole is open). A Safari pane whose window is made now keeps its loader until the show's
 //!   end (its tab is shown after its layout). Where something is hosted, the screen is held a moment
@@ -42,9 +42,9 @@
 //!   a pane of the split laid out) is a change of the page area by itself, so held when every window the next item
 //!   needs is hosted (the hide and the next show come out as one change), covered by the page area's loader at once
 //!   otherwise; nothing when the next is no hosted item (Margin's own page, none: the hole closed at the hide is what's
-//!   seen, then the page's own). A Safari page closed alone keeps its window: one item for another, as a pick's. Tirth's screen, 2026-12-01
-//!   01:49:35: Calculator closed, the next a split of hosted windows, its boxes drawn see-through over Calculator for
-//!   100 ms, then the loader, then the split.
+//!   seen, then the page's own). A Safari page closed alone keeps its window: one item for another, as a pick's. Seen
+//!   on 2026-12-01: Calculator closed, the next a split of hosted windows, its boxes drawn see-through over Calculator
+//!   for 100 ms, then the loader, then the split.
 
 use super::engine_op::EngineOp;
 use std::collections::BTreeSet;
@@ -680,7 +680,7 @@ mod tests {
 
     #[test]
     fn a_split_with_a_window_to_open_covers_its_panes_hosting_or_not() {
-        // (Tirth, 2026-12-01: "it shows one loader with no split view and then loads the split view".)
+        // (2026-12-01: "it shows one loader with no split view and then loads the split view".)
         let split = PickFacts { several_after: true, split_shows: true, all_hosted: false, ..facts() };
         assert_eq!(pick_hold(&split), PickHold::Panes, "split → split");
         assert_eq!(pick_hold(&PickFacts { several_before: false, ..split }), PickHold::Panes, "single → split");

@@ -1,13 +1,12 @@
 # An app switch shows its window at once, its app brought in front alongside (`perf/switch-front-alongside`, 2026-12-06)
 
-The log of Tirth's 2026-12-06 session (pid 17123) timed every app switch (HostEngine `switchIn`, a parked member shown
+The log of a 2026-12-06 session timed every app switch (HostEngine `switchIn`, a parked member shown
 again) at 70-250 ms. Most of it was one step, "its app in front first": 54-242 ms of waiting for the app to answer
 AXFrontmost and for AppKit's activation. That wait has been there since 2026-11-20. It kept the window from ever being
-seen drawn as inactive (his "focus flicker" then): the new app was made active while the old window still covered it.
+seen drawn as inactive (a "focus flicker" then): the new app was made active while the old window still covered it.
 
-Asked whether to show the window at once and let the activation run alongside, at the cost of the window looking
-inactive for that moment and keys still going to the app before, he said: "yes please do this properly without causing
-any issues or errors. make no mistakes. it should look smooth and consistant please".
+Showing the window at once and letting the activation run alongside costs a moment in which the window looks inactive
+and keys still go to the app before. That was accepted for the faster switch.
 
 **Decided:**
 

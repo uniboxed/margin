@@ -1,8 +1,8 @@
 # A split's pane the Library's slide pushes off the display keeps a point on it (`fix/slide-pane-off-screen`, 2026-12-06)
 
-Tirth, 2026-12-06: "some crashes happened". Nothing crashed: no crash report, and Margin, Safari, Reminders and Music
+Reported as crashes, 2026-12-06. Nothing crashed: no crash report, and Margin, Safari, Reminders and Music
 kept running. Margin's log showed what looked like crashes. Reminders and Music were split, Music the right pane. The
-Library opened over the hosted page: Arc's slide moves the page area right and keeps its width. That pushed Music's
+Library opened over the hosted page: the slide moves the page area right and keeps its width. That pushed Music's
 pane to x 1730, wholly past the 1512-wide display.
 
 A full-screen window's tile in Margin's Space needs at least a point on the display (margin-core `host::layout::tile`).

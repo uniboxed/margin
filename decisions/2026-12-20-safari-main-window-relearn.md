@@ -1,6 +1,6 @@
 # A Safari window its pages can't find again is found by elimination when every window of its copy is Margin's, the engine's asks by an old id go to the new one, and a main window lost for good is made again (`feat/arcadia-library`, 2026-12-20)
 
-Seen on the real screen (Tirth's logs, 2026-12-20). A split of three Safari tabs was shown: main held the first pane, pane1 and pane2 the others. After each restart of Safari's extension background (Safari gives every window a new id then), the core's relearn found pane1 and pane2 again by their pages. It never found main:
+Seen on the real screen (2026-12-20). A split of three Safari tabs was shown: main held the first pane, pane1 and pane2 the others. After each restart of Safari's extension background (Safari gives every window a new id then), the core's relearn found pane1 and pane2 again by their pages. It never found main:
 
 ```
 hosted: Safari window of s-default's main: its id 176 gone (its copy started again), not found among its copy's windows: left as it was

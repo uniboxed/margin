@@ -1,7 +1,6 @@
 # A split's panes go smaller than their apps do (`feat/windowed-trial`, 2026-12-24)
 
-Tirth, 2026-12-24: "apps should be able to resize past their minimume size upto margin's minimum size both ways vertically and
-horizontally without any issues". With apps as ordinary windows a pane had stopped at its app's own least size
+Decided 2026-12-24: a pane can be made smaller than its app's own least size, down to Margin's, in both directions. With apps as ordinary windows a pane had stopped at its app's own least size
 (`2026-12-06-window-mode-pane-floor.md`), since a window larger than its pane would lie over the next one.
 
 **Decided:** every pane goes down to Margin's 220 points both ways. The window keeps its app's least size and lies from its pane's

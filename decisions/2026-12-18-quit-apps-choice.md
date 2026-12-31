@@ -1,10 +1,9 @@
 # Margin's quit lets the person choose which apps quit, in the prompt and in Settings (`feat/arcadia-library`, 2026-12-18)
 
 Supersedes the counts-only rule of `DECISIONS.md` "Margin's quit prompt" (2026-11-17: "never a title, an address or an
-app's name") for apps, at Tirth's request: "we should just ask whether they want the apps to be handed over to you and
-not quit them or quit them all at once and we should maybe also give them a list of apps that will be quit from there
-they can unselect/select apps as well … we might also have to give this in settings cuz if the quit prompt is not
-showing". Tabs are still only counted: never a tab's title or address.
+app's name") for apps: the prompt asks whether the apps are quit or handed back to the person, with a list of them to pick
+from, and Settings has the same choice for when the prompt isn't shown. Tabs are still only counted: never a tab's title
+or address.
 
 ## What the person sees
 

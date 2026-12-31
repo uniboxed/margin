@@ -1,4 +1,4 @@
-//! Margin's own browsing history (docs/ARC-COMMAND-BAR.md Part 3 step 7; decided with Tirth, 2026-12-01): the pages
+//! Margin's own browsing history (docs/COMMAND-BAR.md §7; decided 2026-12-01): the pages
 //! visited in the tabs Margin hosts, from the moment Margin is used. Never Safari's (that would take Full Disk Access
 //! or a pick of its folder), never imported: Margin's own.
 //!

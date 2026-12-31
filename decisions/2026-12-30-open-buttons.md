@@ -1,7 +1,7 @@
 # What's open shows on its button, and the button closes it (`feat/arcadia-library`, 2026-12-30)
 
-Tirth: "when I select something and it opens a menu and I select it again it should disappear", "it only opens the menu but
-doesn't highlight that the menu is open", "selects, hovers, unselecting … small things are not good in any UI".
+A second press on a button that opened a menu should close it, a button whose menu is open should look so, and every theme should
+draw the pointer over a thing, a press and a choice.
 
 - **A button that opens something keeps the look it has under the pointer while it's open, and closes it pressed again**: the
   space's, "+", tab's, pane's, profile's and card's menus, the command bar (from the address or a Search or New Tab button), the

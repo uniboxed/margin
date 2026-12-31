@@ -1,7 +1,7 @@
 # A press in Margin's sidebar, and its double-click (design, 2026-11-24)
 
 Two changes, one design: a press on Margin's own UI never takes the keyboard from the hosted app (GitHub #29), and a
-double-click on an empty part of the sidebar opens the command palette, as Arc's does. Built on `feat/sidebar-press`
+double-click on an empty part of the sidebar opens the command palette. Built on `feat/sidebar-press`
 off `refactor/hosted-only` (e5650a99). File and line references are to that commit.
 
 ## What happens today
@@ -145,7 +145,7 @@ A theme with no `m-swipe` column has only its lists' empty room (`m-scroll`, `m-
   and the gap between chips), a drag region's, the resize handle's, the mini player's, the decoration beside the
   space's name, the frame's, a field's don't; one click of the two on a row doesn't; nothing while a menu is open;
   `m-empty="never"` honoured, any other value refused by the sanitizer.
-- Screen suite (run by Tirth): k1 tightened back to "the pane's window never resigned key"; k2, a double-click on an
+- Screen suite: k1 tightened back to "the pane's window never resigned key"; k2, a double-click on an
   empty spot opens the palette with the pane still the front app; k3, a double-click in the pane's content doesn't.
 
 ## Delivered afresh, never as the window server's record (2026-11-24, after the first screen run)

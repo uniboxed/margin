@@ -2,7 +2,7 @@
 
 ## Why
 
-Tirth asked: "are we not opening safari in the background when we open margin and an app is opening?" We weren't.
+Safari wasn't started in the background when Margin opened with an app.
 Margin's launch preparation (core `prepare_browser`, 2026-11-16) makes Safari's window ready out of sight: it parks the
 window in a private Space. That route was removed for macOS 27 (`2026-12-18-remove-route-before-27.md`). Since then,
 every start said "browser not prepared: the early full screen isn't available" and started nothing.

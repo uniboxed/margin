@@ -1,5 +1,4 @@
-// A hosted app's window never leaves the place Margin gave it (asked for by the person, 2026-12-23: "i
-// shouldn't be able to drag the apps at all").
+// A hosted app's window never leaves the place Margin gave it (2026-12-23): an app shown can't be dragged at all.
 //
 // A window is only ever moved by the pull after a press, never by the press. So the press tap (PaneClickTap.swift) lets
 // every press in a hosted window go on at once, as it came, and minds the pull. What a pull is meant for:
@@ -165,8 +164,9 @@ nonisolated struct StayPut {
         let x = min(p.x - window.minX, window.maxX - p.x), y = min(p.y - window.minY, window.maxY - p.y)
         return edges && min(x, y) < 4 || max(x, y) < 11
     }
-    // Whether it draws with a web engine of its own (Chromium's data file in one of its frameworks: Electron's apps, Chrome,
-    // ChatGPT, Arc). Asked what lies at a press, such an app makes its whole page readable to Accessibility from then on.
+    // Whether it draws with a web engine of its own (Chromium's data file in one of its frameworks: Electron's apps,
+    // Chrome, ChatGPT). Asked what lies at a press, such an app makes its whole page readable to Accessibility from
+    // then on.
     static func isWeb(_ app: URL?) -> Bool {
         guard let folder = app?.appending(path: "Contents/Frameworks"), let all = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return false }
         return all.contains { $0.hasSuffix(".framework") && FileManager.default.fileExists(atPath: folder.path + "/" + $0 + "/Resources/icudtl.dat") }

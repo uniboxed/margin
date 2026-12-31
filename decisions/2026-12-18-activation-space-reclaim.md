@@ -4,7 +4,7 @@ Follows `decisions/2026-12-17-dock-tile-admission.md` and `decisions/2026-12-07-
 
 ## What went wrong
 
-Tirth opened a batch of apps on the real Mac, 2026-12-18 10:17–10:20, and the same happened again in a test at
+A batch of apps was opened on the real Mac, 2026-12-18 10:17–10:20, and the same happened again in a test at
 10:29:
 - **Music, GitHub Desktop and Cursor** didn't open on the first click. The screen went to another Space, and the
   second click worked.

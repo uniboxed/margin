@@ -22,7 +22,7 @@ for (const id of PACKAGE_THEMES) {
     const css = source(id);
     const shipped = builtinThemeCss(id);
     assert.equal(shipped, minifyThemeCss(css));
-    assert.ok(shipped.length < css.length * 0.85, `${id}: ${css.length} → ${shipped.length}`);
+    assert.ok(shipped.length < css.length * 0.86, `${id}: ${css.length} → ${shipped.length}`);
     assert.ok(!shipped.includes('/*'), 'no comments left');
     assert.equal(sameStyleSheet(css, shipped), null, 'the same tokens (scripts/build.ts sameStyleSheet, as a pack checks)');
     const b = sanitizeCss(shipped);

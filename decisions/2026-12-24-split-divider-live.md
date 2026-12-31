@@ -1,6 +1,6 @@
 # A split's divider moves its windows live (`feat/windowed-trial`, 2026-12-24)
 
-Supersedes [2026-12-21-split-resize-preview.md](2026-12-21-split-resize-preview.md): Tirth asked for it, smooth and without
+Supersedes [2026-12-21-split-resize-preview.md](2026-12-21-split-resize-preview.md): the divider moves the panes live, smooth and without
 flickers. The preview (its guide, outlines, dimmed panes and "Release to resize") is gone, on the page and in Margin.app. A
 divider goes the way the sidebar's edge does: `split.resizing` on, every frame's layout to the engine, off.
 

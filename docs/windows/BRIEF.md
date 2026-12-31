@@ -77,12 +77,9 @@ the Mac either). Replaced: margin.exe's own relay mode (`relay.rs`, the pipe's 4
 
 ## What was asked
 
-> "let's do it in rust then. i would like you to create the architecture ready for all OS and write app for windows
-> for now. i will do the testing later. we will still focus on macos after that but i want to get started and get
-> windows upto the speed where macos is right now please … without causing any issues or errors or without losing any
-> features or anything please"
-
-Then: do it in its own worktree and session, so macOS work goes on in the main checkout.
+In Rust: an architecture ready for every OS, and the app for Windows first, brought up to where macOS is, with nothing
+broken or lost on the way. Testing on a real PC comes later. In its own worktree, so macOS work goes on in the main
+checkout.
 
 ## Decisions so far (2026-11-09)
 
@@ -224,7 +221,7 @@ first. The rules below are the 2026-11-09 ones; where they say otherwise about t
 
 - `CLAUDE.md` and SPEC.md's Working rules apply: Conventional Commits, subject line only, no attribution of any kind;
   no assistant or tool names in branches, commits or PRs; commit with
-  the author name and address that `.mailmap` maps every commit to (`git -c user.name=… -c user.email=…`).
+  the author name and address the repo's commits have (`git -c user.name=… -c user.email=…`).
 - Work on `feat/windows-shell`, in its own worktree (`margin-windows`, beside the main checkout). Never touch `app/platforms/macos/shell/`,
   `app/platforms/macos/startup/`, `xcode/` or the Safari build; never run `npm run safari` from here.
 - A change to shared code (`extension/`, `app/shared/host/`) must keep the macOS bundles identical, or differ only by

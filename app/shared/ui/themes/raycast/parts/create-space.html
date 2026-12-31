@@ -1,6 +1,6 @@
-    <!-- Arc's Create a Space (a pull past the last space, or "+" New Space): drawn in the space's place, in the colour the
+    <!-- Create a Space (a pull past the last space, or "+" New Space): drawn in the space's place, in the colour the
          new space will get; nothing is made until Create Space. A swipe toward the previous space takes it away
-         (data-swipe-pane: the part that moves while it's there). Its measures are Arc's (docs/ARC-SIDEBAR.md). -->
+         (data-swipe-pane: the part that moves while it's there). Its measures: docs/SIDEBAR.md. -->
     <m-if test="newSpace">
       <section class="new-space" data-swipe-pane aria-label="Create a Space">
         <div class="ns-art" aria-hidden="true"><span class="ns-card">🌴</span><span class="ns-card">💻</span><span class="ns-card">📚</span></div>
@@ -30,7 +30,7 @@
       </section>
     </m-if>
 
-    <!-- Arc's pull past the last space: a light along the sidebar's right edge and a "+" that turns white once letting go
+    <!-- The pull past the last space: a light along the sidebar's right edge and a "+" that turns white once letting go
          makes a space (Margin's m-pull, --m-pull, --m-pull-progress, m-pull-armed, m-pull-leaving). -->
     <div class="pull-new" aria-hidden="true">
       <span class="pull-glow"></span>

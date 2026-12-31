@@ -1,7 +1,7 @@
 // Margin's quit prompt (margin-core session/quit.rs: when it asks, what each choice does, what it says; the Mac's
 // QuitPrompt.swift draws its own, which may move onto this page later): the page of its own small window, centred on
 // Margin's window above whatever is hosted there. The question, the note the app sends (QuitSummary::note: numbers
-// and Margin's own words only), and three choices, as Arc's: Always quit, Cancel (Escape), Quit (Enter). The app's
+// and Margin's own words only), and three choices: Always quit, Cancel (Escape), Quit (Enter). The app's
 // side says `left` when the prompt loses the keys or the front; the page never does. OS-neutral.
 import { pickBridge, type Post } from './overlay-bridge.ts';
 import { lookFrom, ownVars, type OwnLook } from './own-tokens.ts';

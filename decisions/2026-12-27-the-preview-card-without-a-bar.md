@@ -1,9 +1,9 @@
-# The preview card has no bar in Arcadia, as Arc's Peek (`feat/arcadia-details`, 2026-12-27)
+# The preview card has no bar in Arcadia (`feat/arcadia-details`, 2026-12-27)
 
-Tirth: "you don't have a bunch of other stuff properly not looking or behaving like arc either like [...] preview". Ours was a dialog: a 52 pt
-bar with six controls over a page 8% in from the sides, black over the page behind. Arc's Peek is the page alone.
+It was a dialog: a 52 pt bar with six controls over a page 8% in from the sides, black over the page behind. It should be
+the page alone.
 
-**Decided** (measured on Arc's own help pages about Peek):
+**Decided:**
 
 - **The card** is the page, 10 pt from the page card's top and bottom, 81% as wide, corners of 8, over the page's toolbar too. Beside its
   upper right corner three round buttons, 34 pt and 43 apart: Close, Open in the space, Open in Split View. The page behind is under 70% of
@@ -20,6 +20,6 @@ bar with six controls over a page 8% in from the sides, black over the page behi
 was answered, and dropped. Such a word now waits for its tab, as a page's colour already did (`route.rs` `early_visit`).
 
 **Not done:** a dark page's card turns to the panel's light colour as it closes: the card's own colour isn't known to the page that draws
-it (follow-ups.md). Arc's small badge of the card's site on its tab.
+it (follow-ups.md). A small badge of the card's site on its tab.
 
 Tests: tests/theme/peek-card.test.ts ("without a bar"), page/tests.rs, windowed-engine-tests.swift.

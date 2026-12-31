@@ -1,7 +1,7 @@
 # A theme switch never shows the new card's corners over the page (`fix/card-corners`, 2026-12-11)
 
-Tirth (2026-12-11, a screen recording, Arcadia to Liquid Glass): "there is still border radius coming through in
-liquid glass and god knows how many themes". He asked for it fixed generically, once.
+A screen recording (2026-12-11, Arcadia to Liquid Glass) showed the old card's corners still coming through.
+It's fixed once, for every theme.
 
 **What the screen showed (full-resolution captures, Safari's window bounds polled alongside):** for the first ~0.5 s
 of the card's motion, while the card was still at the old card's place (the hosted window there too, at 252 pt), a

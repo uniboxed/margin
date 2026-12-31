@@ -10,12 +10,12 @@ Margin.app showed one hosted window per Margin window. The preview card, Quick T
 rect of its own, in one page area. This is the plan they're built from. Track 2's UI pieces (feat/arc-suite, M2.5 and
 M2.7) are kept where they fit; their missing native half is this.
 
-## Tirth's decisions (2026-11-21)
+## Decisions (2026-11-21)
 
 | Topic | Decision |
 |---|---|
 | Preview motion | Quick and light: the backdrop dims and the card fades and scales in, about 150 ms, compositor only; closing reverses it. Reduce Motion: a fade. |
-| Out of the link (2026-12-05) | "The same animation in peek as Arc has": a card a page's click opens grows out of the clicked link and closes back into it, on Arc's measured spring (docs/ARC-MOTION.md); the 150 ms fade and scale stays for the rest (Quick Tab, a card shown again, Expand). |
+| Out of the link (2026-12-05) | A card a page's click opens grows out of the clicked link and closes back into it, on a spring (docs/SIDEBAR.md "The preview card"); the 150 ms fade and scale stays for the rest (Quick Tab, a card shown again, Expand). |
 | Quick Tab | A quick card from ⌥⌘N over the current space, on the preview's machinery: an address or search first, then the page; Expand into the space, or close. No default-browser change. |
 | Split view | 2–4 panes, any mix of Safari tabs and hosted Mac apps, side by side or stacked, resized live by their dividers. Each Safari pane is a Safari window of its own in the space's profile. |
 | Mini player | Safari tabs now; hosted apps later (MediaRemote is closed to other apps since macOS 15.4). |
@@ -28,8 +28,8 @@ M2.7) are kept where they fit; their missing native half is this.
   above the rest).
 - **Focused host:** the visible host with the keys: the card while it's open, else the pane last clicked, else main.
   Today's `shown` becomes this.
-- Names (2026-11-21: never Arc's in the product): the card is the **preview card** (Arc's Peek), the card with an
-  address field first **Quick Tab** (Arc's Little Arc). Themes see `vm.preview`, the `preview.*` and `quickTab.open`
+- Names (2026-11-21): the card is the **preview card**, the card with an address field first **Quick Tab**. Themes see
+  `vm.preview`, the `preview.*` and `quickTab.open`
   actions, the `<m-preview>` slot, the `preview` part and `<m-preview-page>`. "Peek" stays the sidebar's hover reveal
   (`m-peek` attribute, `window.sidebar === 'peek'`). Native code calls the card `card`; the wire names between the
   copy, the page and the app keep their first names (`peekOpen`, `peekAnswer`, `peek.*` performs, the `peek` push,
@@ -107,7 +107,7 @@ Expand.
   clear and its window is in the hole. Open: dim to its level and the card from 0.96 scale and 0 opacity, 150 ms,
   transform and opacity only; the window revealed at the end (it's under the card's loader until it's in place).
   Close: the reverse, then the window parked. Reduce Motion: opacity only.
-- **Out of the clicked link** (2026-12-05, Arc's Peek as measured: docs/ARC-MOTION.md): the page's click sends the
+- **Out of the clicked link** (2026-12-05, docs/SIDEBAR.md "The preview card"): the page's click sends the
   link's box in its visible viewport (content/peek.ts `linkBox`, checked by the copy and again by margin-core); the core
   places it in the window that showed the page (main's page area, a pane's or the card's own rect; the viewport at its
   window's bottom, the part outside cut: card.rs `link_box`) and pushes it with the card (`peek.from`, the page area's
@@ -125,7 +125,7 @@ Expand.
   a link (Quick Tab, a card shown again with its opener), hidden with its opener, Expand, Reduce Motion, or a theme with
   no `m-preview-card`: the 150 ms motion above.
 - **On the real screen** (2026-12-05, Liquid Glass, a 160 × 24 pt link, warm card window, recorded at 60 fps): the card
-  out of the link to its place in about 175 ms, its overshoot (8 px at 2x) settled by about 300 ms, as Arc's; the page
+  out of the link to its place in about 175 ms, its overshoot (8 px at 2x) settled by about 300 ms; the page
   shown whole in one frame 350-470 ms after the click's card began (the window placed under the card's cover, never
   beside it); the close held 4-5 frames over the window, the page never seen, then into the link in about 100 ms.
 - **Inside:** links stay in the card. A new tab in the card window becomes the card's page. Esc in the page (not
@@ -154,9 +154,9 @@ keeps Safari's toolbar down). Then it's the preview card: Expand puts it in the 
   going back to a split soon finds its pages as they were (margin-core session/events.rs `sweep_pane_windows`).
 - **Rects:** when the shown item is in a split, Margin's renderer puts `<m-pane>` boxes (one per pane, flex by the
   ratios) and `<m-divider>`s between them inside `<m-page>`; themes style the gap, the divider and the focused pane.
-  The overlay measures each `m-pane` and sends the rects with the page's. Least size: Arc's, 220 pt each (its split
-  view's `minimumPaneWidth`, its least height stacked too; read from Arc 1.174.0's binary, 2026-11-21), whatever the
-  pane's window needs: a divider stops there (and snaps to an even split within 14 pt, Arc's, with the alignment
+  The overlay measures each `m-pane` and sends the rects with the page's. Least size: 220 pt each (its least height
+  stacked too; 2026-11-21), whatever the
+  pane's window needs: a divider stops there (and snaps to an even split within 14 pt, with the alignment
   haptic on a slow drag), a pane that can't have 220 isn't added, nor an axis toggled that wouldn't fit (a toast says
   so; Margin.app checks again before any window moves). A pane narrower than its window can be is shown cut (§4b).
   A pane just added that still finds no room leaves the split at once (a toast), the rest laid out again. One that was
@@ -164,7 +164,7 @@ keeps Safari's toolbar down). Then it's the preview card: Expand puts it in the 
   edge, each with its part of what there is (`floorCss`), one with no room for its window as below, and it's whole again in a
   larger one ([decision](../decisions/2026-12-29-small-windows.md)). Just added means by the request that shows the split
   (`showSplit`): one shown by an item of it, as after an undo, was whole. A pane whose
-  window didn't open (Safari slow at a launch, its app not starting) stays in the split (Tirth, 2026-11-29): its box
+  window didn't open (Safari slow at a launch, its app not starting) stays in the split (2026-11-29): its box
   says so, why, and the one thing that helps (Try Again, Quit Chrome…: `paneUnopened`, `<m-pane-unopened>`,
   `ui/page-card.ts`), the other panes keep their rects, and it's tried again whenever the split is shown. A new pane comes in beside the panes shown, which keep their rects until it's in
   place, then all are laid out at once.
@@ -185,7 +185,7 @@ keeps Safari's toolbar down). Then it's the preview card: Expand puts it in the 
 - **Leaving:** picking an item outside the split parks the other panes' windows; the split stays for next time.
 - **Sidebar drag:** every pane follows live.
 
-## 4b. A cut pane (Tirth, 2026-11-21: "allow them in there but show however much can fit", arrows to see the rest)
+## 4b. A cut pane (2026-11-21: "allow them in there but show however much can fit", arrows to see the rest)
 
 - **Its window** stays at its own minimum (its tile's, as read now: a tile narrower than its window's minimum makes
   macOS take the window out of its tile) along the short side, the rest of it past its pane; Margin's hole stays the
@@ -193,7 +193,7 @@ keeps Safari's toolbar down). Then it's the preview card: Expand puts it in the 
   at the pane's end; not asked, **away from the other panes**: a pane at the page area's end puts the rest past it, any
   other before it. So a pane at either edge lies under no other pane (its rest past the display's edge, or under
   Margin's window: the sidebar, the frame), and a pane between two lies under the one before it only (a chain).
-- **Past the display's edge** (2026-11-22, Tirth: move it to the screen's edge properly rather than over the pane
+- **Past the display's edge** (2026-11-22: move it to the screen's edge properly rather than over the pane
   beside it): macOS keeps a full-screen window's tile past the display's edge and draws it clipped there: an 800 wide
   tile 388 past the right edge, 300 past the left, 400 past the bottom and 300 past the top, each held 1.5-2.5 s with
   Margin paused, no eject. AppKit takes a window out of its tile only when it can't take the tile's **size**
@@ -240,7 +240,7 @@ keeps Safari's toolbar down). Then it's the preview card: Expand puts it in the 
 - Not seen yet: a second display beside this one (a tile past the edge should stay clipped to its own display: tiles
   are drawn per display, `TileLimitedClipping` on every tile; check before saying so).
 
-## 4c. A window-mode pane's floor (2026-12-06, Tirth: "split doesn't work in windowed mode properly")
+## 4c. A window-mode pane's floor (2026-12-06: "split doesn't work in windowed mode properly")
 
 A window-mode app (one that can't go full screen: VoiceOver Utility, Calculator, System Information) is centred in its
 pane as it's centred in the page area. It isn't cut as a tile is (§4b) while its floor holds: a window-mode window lies
@@ -282,9 +282,9 @@ out its 1.5 s for windows that couldn't be in place.
 1. Foundation (§1), with tests proving one-host behaviour unchanged and two visible hosts held at their rects.
 2. The preview card and Quick Tab (§2, §3), the extension's click safety first.
 3. Split view (§4).
-4. On the real screen with real Safari (Tirth's one-time permission, 2026-11-21): card open/close/expand, splits of
+4. On the real screen with real Safari (2026-11-21): card open/close/expand, splits of
    2–4 with tabs and apps, divider drags, sidebar drags, switches in and out, ⌘W, Esc, keys after a sidebar click.
-   Then the gate and the screen suite before he's asked to install.
+   Then the gate and the screen suite before it's installed.
 
 ## Tests
 

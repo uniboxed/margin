@@ -1,4 +1,4 @@
-//! An item whose app has only minimized windows (Tirth, 2026-12-03): not a failed open. Its Margin window's page card
+//! An item whose app has only minimized windows (2026-12-03): not a failed open. Its Margin window's page card
 //! says so (`PageState::Minimized`), with a click to bring it back when the engine says its window can be restored
 //! (`restorable`); that click (`minimized.restore`) asks the engine to restore it (`restore`) and shows the item again.
 //! The card goes as soon as the window shows anything, or closes.

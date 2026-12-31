@@ -258,7 +258,7 @@ async function pressButton(words: string) {
     for (const type of ['mousePressed', 'mouseReleased']) await s.call('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
   } finally { s.close(); }
 }
-// The minimized card drawn in each built-in theme (Tirth, 2026-12-03): the theme's words ("… is minimized.") seen,
+// The minimized card drawn in each built-in theme (2026-12-03): the theme's words ("… is minimized.") seen,
 // nothing over them (the launcher drew over every theme's card before 2026-12-03), and Margin's Show it here on top,
 // under them; both inside Margin's window; a picture of each kept in the run's folder (`--keep`) for a look by eye. The
 // theme in use before is used again after (Arcadia where none was ever chosen: never the last one looked at).
@@ -934,7 +934,7 @@ async function apps() {
     }, 20);
     hostedUnder(wa); hostedUnder(wb);
   });
-  // (Tirth, 2026-12-06: Ctrl+W on a split closes all of it, decisions/2026-12-06-close-whole-split.md; a pane alone is
+  // (2026-12-06: Ctrl+W on a split closes all of it, decisions/2026-12-06-close-whole-split.md; a pane alone is
   // closed from its row.)
   await check('Ctrl+W in Margin\'s page with a split in front: its Close Tab closes the whole split, both its apps gone', async () => {
     const a = await appItem('a');
@@ -980,7 +980,7 @@ async function apps() {
     await send('closeTab', { tabId: item.id });
     await until('TWO gone (its process ended)', () => !running('two'), 20);
   });
-  await check("an app whose only window opens minimized: its card says so with Show it here (Tirth, 2026-12-03), its window left minimized, its app never quit; Show it here: the same window restored and hosted", async () => {
+  await check("an app whose only window opens minimized: its card says so with Show it here (2026-12-03), its window left minimized, its app never quit; Show it here: the same window restored and hosted", async () => {
     await openApp('minimized');
     const first = await until('its minimized window', () => { const w = testApp('minimized'); return w?.minimized ? w : undefined; }, 10);
     // (Watched until the card is up: never restored or hosted meanwhile; the open ends at its window wait, 12 s.)
@@ -1658,7 +1658,8 @@ async function edge() {
 
 // (Margin starting Edge itself isn't checked here: Edge disables an unpacked copy loaded from the command line at its
 // profile's next start (disable reason 1 << 24 in its Secure Preferences, seen 2026-12-04), so only a profile's first
-// start, the run's own, can load the test's copy. docs/windows/UNVERIFIED.md says what's left for Tirth's own Edge.)
+// start, the run's own, can load the test's copy. docs/windows/UNVERIFIED.md says what's left to try in a person's own
+// Edge.)
 const titled = (title: string) => windows('--title', title)[0];
 
 async function chromiumHosting() {

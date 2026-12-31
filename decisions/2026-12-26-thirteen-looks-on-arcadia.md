@@ -1,13 +1,13 @@
 # Thirteen new themes, each a look on Arcadia's window (`feat/ui-choices`, 2026-12-26)
 
-Tirth picked them from pictures: Blocks, Crowd, Fluent, Adwaita, Carbon, shadcn, One UI, Dots, Metro, Aqua, Aero, Luna and Gray. Asked for:
+Picked from drafts: Blocks, Crowd, Fluent, Adwaita, Carbon, shadcn, One UI, Dots, Metro, Aqua, Aero, Luna and Gray. Asked for:
 they work with every setting, are as smooth as Arcadia, and follow the project.
 
 - **A look, not a package of its own.** A theme written whole is a copy of Arcadia's template and rules to keep up by hand (Material was
   one), and thirteen would each miss the next fix. A look is a style sheet laid over Arcadia's, with its own icons and fonts; the build
   puts the package together (`scripts/build.ts`, `app/shared/ui/themes/README.md` "Margin's looks"). Nothing new runs in the window: the
   same HTML, the same motion, the same checks and caps.
-- **Icons of its own for each** (Tirth, seeing the first build: the same icons in every theme isn't right). A hundred a theme, from open
+- **Icons of its own for each** (in the first build every theme had the same icons, which isn't right). A hundred a theme, from open
   icon sets or drawn for it, no drawing in two of them (`tests/looks.test.ts`). Sources and licences are in each `icons/`.
 - **Light and dark from one sheet,** following the Mac as Arcadia does, and a space's own background, in all of them.
 - **A bar across the window** in nine. Only while the sidebar is docked: hidden, out over the page, or with the toolbar over the page on,
@@ -19,10 +19,10 @@ they work with every setting, are as smooth as Arcadia, and follow the project.
 - **As quick as Arcadia, measured in Safari's engine** (a switch, a swipe, a split, the page's work and the drawing). Three things each made
   a space's switch about twice as long and are out: `letter-spacing` on the lists' words, `:has()` on the sidebar that counts rows (the
   view model counts, `space.crowd`), and a custom property set on every row (it's on the title now, in the looks that use it).
-- **The older themes** (Tirth: they felt slower in a swipe): inside one theme they're as quick as Arcadia or quicker. One real cost: the
+- **The older themes** (they felt slower in a swipe): inside one theme they're as quick as Arcadia or quicker. One real cost: the
   dots of Neubrutalism and Pixel were cut out by a mask over the whole window, drawn again in each frame; a `clip-path` gives the same
   pixels and Neubrutalism's drawing in a swipe is about 40% less. A swipe onto a space with another theme still waits for the fingers, then
-  draws that theme (`2026-12-11-swipe-like-dia.md`): as it was.
+  draws that theme (`2026-12-11-swipe-ends-at-once.md`): as it was.
 - **Tests:** `tests/theme/looks.test.ts` holds all thirteen in both engines; the tests that loop over the themes take a look by name
   (`MARGIN_TEST_THEMES`), so CI's time doesn't grow by thirteen times. All of them were run once for all thirteen in both engines.
 

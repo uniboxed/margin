@@ -1,6 +1,6 @@
 # Safari reflows live while a sidebar drag narrows it: checked on the real Mac, issue #33 closed with no change (`docs/live-reflow-checked`, 2026-12-05)
 
-Issue #33 (Safari's page drawn smaller while a drag of the sidebar's edge narrows it). Tirth: "let's work on 33 properly".
+Issue #33 (Safari's page drawn smaller while a drag of the sidebar's edge narrows it).
 
 - **Why nothing was built:** the cause was found and fixed the day after the issue was written (DECISIONS.md "Safari laid
   out live while a drag narrows it", 2026-11-27). Safari puts a full-screen window's web view in WebKit's layout mode 4

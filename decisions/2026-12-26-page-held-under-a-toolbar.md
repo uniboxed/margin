@@ -1,8 +1,7 @@
 # What's on a page stays in its place while an extension's panel is open (`feat/windowed-trial`, 2026-12-26)
 
 An extension's panel, and in Safari a site's settings, open only from the browser's own toolbar, so that comes in for as long as the panel is open and the page starts lower: up to 55 points in
-Chrome and Edge, 14 or 52 in Safari. Tirth: "research more about the extension panel and very deep on how to get rid of that while keeping the cpu/ram as low as possible and no screenshots
-hacks". **The page is scrolled by just as much in the same frame**, and back afterwards: only its top edge goes under, as beneath a bar that comes in over it.
+Chrome and Edge, 14 or 52 in Safari. It should go without a picture of the page standing in, and with no more CPU or memory. **The page is scrolled by just as much in the same frame**, and back afterwards: only its top edge goes under, as beneath a bar that comes in over it.
 
 ## Why not the box itself
 

@@ -1,8 +1,7 @@
 # A leftover's exit tried again when the screen is taken from it, each tile exited in turn, under the freeze when there's no cover (`feat/arcadia-library`, 2026-12-18)
 
 Follows `decisions/2026-12-18-leftover-space-exit.md`. A leftover full-screen Space (16373, holding Discord's and Slack's
-placeholder tiles, left by test installs) stayed through three launches of Margin, from 11:50 to 12:11. Tirth: "yes look
-into the leftover empty space too".
+placeholder tiles, left by test installs) stayed through three launches of Margin, from 11:50 to 12:11.
 
 ## What was found (real Mac, 27.3 26C62)
 

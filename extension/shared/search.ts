@@ -76,7 +76,7 @@ function searchEngineOf(url: string) {
   }
 }
 
-// What a page of an engine's search results was searched for (as Arc's sidebar names such a tab: "margin", not
+// What a page of an engine's search results was searched for (the sidebar names such a tab by it: "margin", not
 // "margin - Google Search"): its query's words, trimmed (Yahoo's `p`, the others' `q`); null on any other page, and
 // on a results page with no words.
 // (Each address's query worked out once: shared/per-text.ts.)
@@ -164,7 +164,7 @@ export type PaletteItem = {
   /** a row's emoji (a space's, an action's); `search`: the typed text as a search (the go row) */
   emoji?: string, search?: boolean,
   /**
-   * As Arc's command bar shows a row (docs/ARC-COMMAND-BAR.md): `detail`, what follows its title (" — weather.com": a
+   * How the command bar shows a row (docs/COMMAND-BAR.md): `detail`, what follows its title (" — weather.com": a
    * past page's address; none on a tab, a pin, a search); `completion`, the text the field completes what's typed to
    * while it's the selected row (a site's domain, a suggestion's words, an app's name; none: no completion).
    * `subtitle` stays what the typed words are matched against (a page's whole address).
@@ -242,7 +242,7 @@ function paletteItems(state: State, ctx: { windowId: number | null; tabId: numbe
   const spaceOf = (id: string | undefined) => state.spaces.find((s) => s.id === id);
   const items: Ranked[] = [];
   // (Settings open in another space: not offered, which would take you there; the Settings command opens this space's
-  // (Tirth, 2026-12-18).)
+  // (2026-12-18).)
   const settingsElsewhere = (url: string | undefined, space: string | undefined) => isSettingsPage(url) && space !== spaceId;
 
   // Margin's tabs: the open ones, then those that aren't (state/model.ts keptTabs: chosen, one opens in this window).
@@ -287,7 +287,7 @@ function paletteItems(state: State, ctx: { windowId: number | null; tabId: numbe
       subtitle: r.url,
       url: r.url,
       favIconUrl: V.iconFor(state, r),
-      // (Arc's: "Switch to Tab" in this space, the space's name in another.)
+      // ("Switch to Tab" in this space, the space's name in another.)
       badge: here ? SWITCH_TO_TAB : space?.name ?? '',
       spaceColor: space?.color ?? '',
       key,
@@ -377,7 +377,7 @@ export type CoreCommand = {
   closes?: boolean,
 };
 export type CommandsSaid = { item: string | null, row: number | null, list: CoreCommand[] };
-/** The Actions scope (Arc's `typeTravel` scoped search): the palette's `site` when only commands are searched. */
+/** The Actions scope: the palette's `site` when only commands are searched. */
 export const ACTIONS_SCOPE = 'actions';
 // A row's id: an action's argument (ui/actions.ts ID_TEXT).
 const COMMAND_ID = /^[A-Za-z0-9_:-]{1,60}$/;
@@ -505,7 +505,7 @@ function suggestionsFor(state: State, q: string): string[] {
 // weren't offered before it: drawn below the rows already shown (`PALETTE_FOLD`), never above them, so nothing jumps.
 export type HistoryRow = { url: string, title: string, key: string, visits: number, last: number, searchPage: boolean };
 export type HistoryAnswer = { query: string, rows: HistoryRow[], fresh: string[] };
-/** A history row's words on its right, as Arc's (its row says where it's from). */
+/** A history row's words on its right (its row says where it's from). */
 export const HISTORY_BADGE = 'History';
 /** The rows above the fold: the most a theme shows without scrolling (Liquid Glass: eight). A history row that comes
  * late never goes above one of them. */
@@ -604,9 +604,9 @@ function historyItems(state: State, ctx: OpensCtx, offered: Set<string>): Ranked
   return out;
 }
 
-// What a tab's row says on its right in its own space (Arc's), its space's name in another.
+// What a tab's row says on its right in its own space, its space's name in another.
 export const SWITCH_TO_TAB = 'Switch to Tab';
-// A page's address as Arc's rows show it: no scheme, no www., no trailing slash ("youtube.com/watch?v=…").
+// A page's address as the rows show it: no scheme, no www., no trailing slash ("youtube.com/watch?v=…").
 function humanUrl(url: string | undefined) {
   if (!url || !/^https?:/i.test(url)) return '';
   return url.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '');
@@ -615,9 +615,9 @@ function humanUrl(url: string | undefined) {
 function siteOf(url: string | undefined) {
   try { return url && /^https?:/i.test(url) ? new URL(url).hostname.replace(/^www\./i, '') : ''; } catch { return ''; }
 }
-// A row as Arc's command bar shows it (docs/ARC-COMMAND-BAR.md Part 1): a tab's, a pin's or a search's title alone; a
+// A row as the command bar shows it (docs/COMMAND-BAR.md §1): a tab's, a pin's or a search's title alone; a
 // past page's with its address after it; each its completion for the field. (The ranking's row left behind.)
-function asArc(item: PaletteItem): PaletteItem {
+function asRow(item: PaletteItem): PaletteItem {
   const { rank: _rank, ...row } = item as Ranked;
   switch (row.kind) {
     case 'tab': case 'pin': return { ...row, detail: '', completion: siteOf(row.url) };
@@ -639,7 +639,7 @@ function byKey(items: Ranked[]) {
 }
 
 // Ranked palette results for `query`, in the order the core's rule gives (shared/ranking.ts, margin-core
-// library/ranking.rs: one flat list as Arc's: a command typed in full, the top hit, the typed text's own row (Open… or
+// library/ranking.rs: one flat list: a command typed in full, the top hit, the typed text's own row (Open… or
 // Search for…), the engine's suggestions, the person's tabs, pins, apps and commands by score, then archived pages),
 // with what the core learned of past picks (the state's `learned`). With nothing typed, the person's tabs and pins (no
 // commands: the Actions scope lists them). In the Actions scope (`ctx.site` ACTIONS_SCOPE): commands only, all of
@@ -658,7 +658,7 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40): 
       const matches = appAddresses(apps, q);
       if (!matches) return [];
       return matches.rows.slice(0, limit).map(({ app, address }) => ({
-        ...asArc(appItem(app)), detail: address, completion: address, requiresChoice: matches.requiresChoice,
+        ...asRow(appItem(app)), detail: address, completion: address, requiresChoice: matches.requiresChoice,
       }));
     }
     if (/^margin:\/\/newtab\/?$/i.test(q)) return [{
@@ -669,7 +669,7 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40): 
     if (!page || (page === 'start' && !ctx.importing)) return [];
     const local = { start: ['import-browser', 'Set Up', 'import.open'], settings: ['settings', 'Settings', 'settings.open'], themes: ['settings-themes', 'Themes', 'themes.open'], newspace: ['new-space', 'New Space', 'newSpace.open'] }[page]!;
     const command = local[0];
-    const rows = commandItems(state, ctx).filter(c => c.command === command).map(asArc);
+    const rows = commandItems(state, ctx).filter(c => c.command === command).map(asRow);
     if (rows.length || commandsOf(state)) return rows;
     // The host may still be preparing its command list.
     return [{
@@ -689,15 +689,15 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40): 
     const found = byKey(all);
     // (All of them with nothing typed, however many the core has: the scope is their list.)
     return rankCandidates({ query: q, now, scope: 'actions', learned, candidates: all.map((i) => i.rank) })
-      .slice(0, q ? limit : all.length).map((r) => asArc(found.get(r.key)!));
+      .slice(0, q ? limit : all.length).map((r) => asRow(found.get(r.key)!));
   }
-  // Searching a site (Arc's site search, shared/site-search.ts): one row, what's typed searched there; none before.
+  // Searching a site (shared/site-search.ts): one row, what's typed searched there; none before.
   const site = siteById(ctx.site);
   if (site) {
     const url = siteUrl(site, q);
     if (!url) return [];
     const action = opens(ctx, { url });
-    return [asArc({ id: 'site-go', kind: 'go', title: q, subtitle: '', emoji: '⌕', search: true, action })];
+    return [asRow({ id: 'site-go', kind: 'go', title: q, subtitle: '', emoji: '⌕', search: true, action })];
   }
   const commands = q ? commandItems(state, ctx) : [];
   const all = paletteItems(state, ctx);
@@ -711,7 +711,7 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40): 
   const go: PaletteItem | null = target ? {
     id: 'go',
     kind: 'go',
-    // (Arc's: what's typed, as it's typed: a search's words, an address.)
+    // (What's typed, as it's typed: a search's words, an address.)
     title: q,
     badge: '',
     subtitle: '',
@@ -786,7 +786,7 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40): 
     id: `suggest:k${i}`, kind: 'suggestion', title: of.slice(5), subtitle: '', emoji: '⌕', search: true, key: GO_KEY, action: opens(ctx, { query: of.slice(5) }),
   } : undefined)).filter((r) => !!r);
   return [...kept, ...out.filter((r) => !kept.includes(r))].slice(0, limit).map(item => {
-    const row = asArc(item);
+    const row = asRow(item);
     if (website?.existing === item && (row.kind === 'tab' || row.kind === 'pin') && row.title !== row.completion) row.detail = row.completion;
     if (row.kind === 'app' && apps) {
       const address = appAddress(apps, row.action.arg.bundleId);

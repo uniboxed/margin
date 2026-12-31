@@ -1,6 +1,7 @@
 # While a space background shows, a split's gaps and its panes' inner corners show that background, not a flat colour (`feat/arcadia-library`, 2026-12-20)
 
-Asked (Tirth): the gaps between a split's windows should show the space's own colour and texture, as the frame does. They looked like a solid colour, and the corners behind the stacked pane's toolbar looked square.
+Asked: the gaps between a split's windows should show the space's own colour and texture, as the frame does. They looked
+like a solid colour, and the corners behind the stacked pane's toolbar looked square.
 
 Found: the corners were already round. Two things painted a flat colour over the grained background layer:
 - each theme's divider colour (Arcadia's `var(--frame)`, which is `--m-bg` under a background; Neubrutalism's and Pixel's `--m-bg`);

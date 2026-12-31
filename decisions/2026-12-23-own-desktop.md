@@ -1,8 +1,7 @@
 # Margin opens on a Desktop of its own, and every app and page in it is an ordinary window (`feat/arcadia-library`, 2026-12-23)
 
-Tirth, 2026-12-22 and 23: "why don't we use windowed mode for both then?", "can't we add another desktop to screen when we
-open margin adn show margin on top and how windowed apps inside tab content view?", and, after trying it as an app of its
-own, "please keep working on improving, fixing and merging this to margin's branch". It should look like full screen, work
+Decided 2026-12-22 and 23, after trying it as an app of its own: Margin adds a Desktop as it opens and shows itself
+there, with apps as ordinary windows in its page area. It should look like full screen, work
 with any setting (Stage Manager stays on, the Dock isn't set to hide), and be built on public functions, private ones only
 as polish. The Accessibility permission stays: nothing found replaces it for every app.
 

@@ -45,7 +45,7 @@ export const SPACE_COLOR_NAMES = Object.freeze(['Purple', 'Blue', 'Green', 'Yell
 export type MenuItem = { id: string, label: string, separator: boolean, danger: boolean, confirm: boolean, action: string | null, arg?: any,
   /** The one that's so now, of several to choose from. */
   chosen?: boolean,
-  /** Drawn, doing nothing (a feature Margin doesn't have yet: Arc's "+"); `hint` says so. */
+  /** Drawn, doing nothing (a feature Margin doesn't have yet, in "+"); `hint` says so. */
   inert?: boolean, hint?: string, group?: string,
   /** Its key, shown at its right (`⌘T`); its glyph's name, for a theme that draws one (`space`, `folder`, `boost`, `split`, `tab`). */
   keys?: string, icon?: string,
@@ -63,7 +63,8 @@ export function profilesOf(space: unknown, features: Record<string, any> | null 
   const has = (id: unknown): id is string => list.some((p) => p.id === id);
   return { list, id: [picked, sp?.profile, known?.fallback?.[browser]].find(has) ?? list[0]?.id ?? '' };
 }
-/** `look`: the theme's way of drawing it (`arc`: Arc's "+" menu, the theme's `--m-add-menu`; ui/behaviors/menus.ts). */
+/** `look`: the theme's way of drawing it (`arc`: the "+" menu as a popover with icons and keys, the theme's
+ * `--m-add-menu`; ui/behaviors/menus.ts). */
 export type MenuTarget = { kind: 'addOn' | 'tab' | 'pin' | 'favorite' | 'folder' | 'preview' | 'space' | 'add' | 'profile' | 'pane' | 'archived' | 'private', id?: string | number | null, look?: string | null, group?: string, /** The profile picked so far (`profile`'s menu). */ profile?: string | null, selection?: Selection, /** The theme draws Create a Space (`newSpace`): New Space opens it, nothing made yet. */ creates?: boolean, /** Its name is on screen (false: not, so there's nothing to rename in place). */ named?: boolean, /** A pane's bar with no room for the site controls' button. */ controls?: boolean };
 
 /**
@@ -365,9 +366,9 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       if (!sp) return [];
       item('Edit Space…', 'space.edit', sp.id);
       item('Rename Space', 'space.rename', sp.id);
-      // (No Icon there too: Arc's space with none, a dot in the switcher; ui/behaviors/icon-picker.ts.)
+      // (No Icon there too: a space with none, a dot in the switcher; ui/behaviors/icon-picker.ts.)
       item('Change Icon…', 'space.icon', sp.id);
-      // Its background (M2.9: ui/behaviors/background-picker.ts), as Arc names it.
+      // Its background (M2.9: ui/behaviors/background-picker.ts).
       item(features?.themeChanges ? 'Space Color…' : 'Edit Theme Color…', 'space.editBackground', sp.id);
       if (features?.themeChanges && sp.id === space?.id) {
         item('Edit Theme…', 'theme.edit');
@@ -392,10 +393,10 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       break;
     }
     case 'add':
-      // Arc's "+" (M2.10, docs/ARC-SIDEBAR.md: its popover, read from Arc), for a theme that asks for it: its order, its
+      // The "+" as a popover (M2.10, docs/SIDEBAR.md), for a theme that asks for it: its order, its
       // glyphs and keys; New Split where the host can make one (Margin.app's ⌃⇧=), New Tab.
       if (target.look === 'arc') {
-        // (New Space: Arc's Create a Space, nothing made until its Create Space: ui/behaviors/ends.ts.)
+        // (New Space: Create a Space, nothing made until its Create Space: ui/behaviors/ends.ts.)
         item('New Space', 'newSpace.open', undefined, { icon: 'space' });
         item('New Folder', 'folder.new', undefined, { icon: 'folder' });
         separator();
@@ -421,7 +422,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       item('Settings…', 'settings.open');
       break;
     case 'pane': {
-      // A pane's Split View Options (its toolbar's button, behaviors/toolbar.ts), as Arc's: what its tab's own menu has for
+      // A pane's Split View Options (its toolbar's button, behaviors/toolbar.ts): what its tab's own menu has for
       // a split, and Close.
       const tabId = target.id;
       const split = splitOf(tabId);

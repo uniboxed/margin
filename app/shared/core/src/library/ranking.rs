@@ -1,5 +1,5 @@
-//! The command bar's ranking (docs/ARC-COMMAND-BAR.md Part 2 §2, Part 3 step 6): one flat list ranked as Arc's ASE2
-//! ranks it, a weighted sum of features and boosts per row, with what was picked for a query learned. The rule and its
+//! The command bar's ranking (docs/COMMAND-BAR.md §6): one flat list ranked by a weighted sum of features and boosts
+//! per row, with what was picked for a query learned. The rule and its
 //! weights, one copy: this file. The page ranks on every keystroke (extension/shared/ranking.ts, with no call to the
 //! core between keys), so it carries the same rule in TypeScript; the two are held together by shared vectors
 //! (tests/fixtures/ranking.json: this file's [`WEIGHTS`] and its answers for every case, written by the Rust tests and
@@ -24,23 +24,23 @@
 //!   Tab; letters anywhere made "print" offer Picture in Picture); apps only by a word's start of their name; history rows by a
 //!   word's start, or from three letters inside a word, never by letters in order (thousands of pages: scattered
 //!   letters would match most of them).
-//! - `prior` (Arc's archetype prior, the space): an open tab of this space, of another; a tab not open (kept); a pin;
+//! - `prior` (by the row's kind and space): an open tab of this space, of another; a tab not open (kept); a pin;
 //!   a page of Margin's own history (`HISTORY`: library/history.rs); an archived page 0; an app 0; a command, a greyed
 //!   one `COMMAND_OFF` lower.
-//! - `recency` (Arc's `lastNavigated`): `RECENCY × day / (day + age)` of its last use (no use: 0).
-//! - `often` (Arc's `frequencyEver`, `typeTravelUsage`): `OFTEN × f`, f the core's (0 to 1) of how often it was picked.
-//! - `visits` (Arc's `frequencyEver` for a history row; Chromium's visit count): `VISITS × n / (n + 3)`, n the page's
+//! - `recency`: `RECENCY × day / (day + age)` of its last use (no use: 0).
+//! - `often`: `OFTEN × f`, f the core's (0 to 1) of how often it was picked.
+//! - `visits` (a history row's): `VISITS × n / (n + 3)`, n the page's
 //!   visits Margin kept (history.rs); its `recency` is its last visit's.
-//! - `domain` (Arc's `exactBaseDomain`): what's typed is its site's domain, or the domain's first label (a tab, pin,
+//! - `domain`: what's typed is its site's domain, or the domain's first label (a tab, pin,
 //!   archived or history page).
 //! - `app`: an app's name typed in full (`APP_EXACT`), or from its start (`APP_PREFIX`).
-//! - `learned` (Arc's `queriesToSelectedArchetypes`): `LEARN × max(w × rel)` over the picks of this row: w the core's
+//! - `learned`: `LEARN × max(w × rel)` over the picks of this row: w the core's
 //!   weight of the pick now (decayed, the last pick for its query first), rel 1 for the same text typed,
 //!   `LEARN_MORE` when typed further than then, `LEARN_LESS` when typed less.
-//! - `current` (Arc's `derankCurrentItemURL`): the tab in front lowered; `searchPage`: a page of search results lowered.
+//! - `current`: the tab in front lowered; `searchPage`: a page of search results lowered.
 //!
-//! **Order**: a command typed in full by its own name (Arc's exact hot word, held to its title or a name of several
-//! words: `own_name`; "memory" or "search", words it's also known by, and a space's or folder's name alone, are
+//! **Order**: a command typed in full by its own name (its title or a name of several words: `own_name`; "memory" or
+//! "search", words it's also known by, and a space's or folder's name alone, are
 //! searched, the command right below) first of all; then the top hit (the best row, when it's a clear match or learned
 //! for this text: `LEARN_TOP`; never a command that closes something, which only its words in full put first: "cl" and
 //! Return closed a tab; nor the tab in front, which Return wouldn't change); then the typed text's own row (Open… or
@@ -55,8 +55,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value, json};
 
-/// The weights (Arc's are a remote configuration, not in its binary: these are Margin's, chosen so the rows keep the
-/// order step 5's tests set and the boosts land where Arc's do).
+/// The weights, chosen so the rows keep the order the tests set.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Weights {
     /// A typed word found in the address, against the title.
@@ -153,7 +152,7 @@ impl Weights {
     }
 }
 
-/// A row's kind (Arc's archetype).
+/// A row's kind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Tab,

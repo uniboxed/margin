@@ -24,8 +24,8 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
         await page.route('**/*', (route) => route.abort());
         await page.setContent('<!doctype html><html><body></body></html>');
         await page.addScriptTag({ content: script });
-        // (The switch itself, drawn at once: with motion allowed, Arcadia slides a clicked space in first, as Arc's does,
-        // and lands through this same switch: tests/theme/arcadia.test.ts.)
+        // (The switch itself, drawn at once: with motion allowed, Arcadia slides a clicked space in first, and lands
+        // through this same switch: tests/theme/arcadia.test.ts.)
         await page.emulateMedia({ reducedMotion: 'reduce' });
         assert.equal((await page.evaluate(([pkg, name]) => T.loadBuiltin(pkg, name), [themeForPage(dir), id] as const)).ok, true);
         await page.evaluate(() => T.mountRuntime({ staysOnScreen: true, replies: { setSpace: {} } }));
@@ -94,7 +94,7 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
     });
   }
 
-  test(`a click's switch between two spaces of one theme: Arc's own pace, from rest where a theme asks for it: ${engineName}`, { skip: absent(engine) }, async () => {
+  test(`a click's switch between two spaces of one theme: Arcadia at once, from rest where a theme asks for it: ${engineName}`, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {
       for (const [id, how] of [['arcadia', (_: number) => switchEasing()], ['liquid-glass', themedEasing]] as const) {
@@ -112,7 +112,7 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
           for (const from = performance.now(); !sliding() && performance.now() - from < 2000;) await new Promise(requestAnimationFrame);
           return { atOnce, beside, timing: el.style.getPropertyValue('--m-swipe-settle'), width: Math.abs(parseFloat(el.style.getPropertyValue('--m-swipe-offset'))) };
         });
-        // (Arc's at once; from rest, once the space that comes in is painted beside this one.)
+        // (Arcadia's at once; from rest, once the space that comes in is painted beside this one.)
         assert.deepEqual([settle.atOnce, settle.beside], [id === 'arcadia', true], id);
         const { duration, points } = how(settle.width);
         assert.equal(settle.timing, `${duration}ms ${bezierOf(points)}`, id);

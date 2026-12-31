@@ -5,7 +5,7 @@
 // 7% margins at least 420×320 under a bar), covered while it loads and clear once it's in place, never the pointer's
 // then; the bar's buttons sending their requests; the open and close in 150 ms (transform and opacity; a fade with
 // Reduce Motion); Quick Tab's field taking an address or a search; light and dark. And out of the clicked link and
-// back into it (ui/card-motion.ts, Arc's Peek): the card's box played from the link's to its place, the whole page area
+// back into it (ui/card-motion.ts): the card's box played from the link's to its place, the whole page area
 // dimmed meanwhile, the app told once it's over; its close held until the app took the window away, then into the
 // link. `npm run test:theme`.
 import { test } from 'node:test';
@@ -452,8 +452,8 @@ for (const [name, engine] of ENGINES) {
   }
 }
 
-// Where the app draws over the card's own title bar (`bareCards`: Margin.app on the Mac), Arcadia's card is Arc's Peek: no
-// bar, its three round buttons beside it, over the page's own toolbar too, and the sidebar's address and buttons its page's.
+// Where the app draws over the card's own title bar (`bareCards`: Margin.app on the Mac), Arcadia's card has no bar,
+// its three round buttons beside it, over the page's own toolbar too, and the sidebar's address and buttons its page's.
 for (const [name, engine] of ENGINES) {
   for (const [id, dir] of themesInScope([['arcadia', ARCADIA]] as const)) {
     for (const toolbar of [true, false]) {

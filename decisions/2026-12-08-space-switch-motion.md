@@ -1,9 +1,9 @@
 # A switch to a space with another theme moves the page card and shows the new theme in a circle (`feat/space-theme-transition`, 2026-12-08)
 
-Tirth, 2026-12-08: when moving to a space whose theme is different, the tab content window should first take the new
+Asked for on 2026-12-08: when moving to a space whose theme is different, the tab content window should first take the new
 space's place and look over a short time: its size, its border, its shadow, its corners. Meanwhile the rest of the window
 should change to the new space's design in a circle that grows over the old one. It has to be smooth, cheap on memory
-and work, and must not cause new problems. He chose two things: the hosted app is resized every frame as the card moves
+and work, and must not cause new problems. Two things were chosen: the hosted app is resized every frame as the card moves
 (not once at the end), and the circle grows from the card's centre.
 
 This replaces "A space's theme: no animation, Safari at its size first" (DECISIONS.md, 2026-11-20) when there's motion.

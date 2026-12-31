@@ -14,9 +14,8 @@ reconciler, the observed model, the kinds and the behaviour framework below are 
 describes the removed primitives (the early path, bridged moves, private Spaces, "Live resize: tiles in Margin's Space"
 and "Anchors"), it is the history of that route.
 
-Asked by Tirth on 2026-11-17, after a day of app-by-app fixes: "if we keep having these issues with every
-app, this is not going to work. We have to address each issue properly and generically, and create a better
-framework to address these issues."
+Asked for on 2026-11-17, after a day of app-by-app fixes: one framework that answers each kind of trouble once, for
+every app.
 
 This document is the contract for two pieces built against it:
 
@@ -171,9 +170,9 @@ world and the suite, and the suite fails without the fix.**
 
 ## A smoke run on the person's own apps
 
-Some behaviours will only ever show with real apps. With Tirth's OK (not given yet), a separate, opt-in run
-hosts a fixed list of his apps while he's away, after recording each app's saved window state
-(`defaults read <id>`) and puts it back after. Until he says yes, only Chameleon is used.
+Some behaviours will only ever show with real apps. A separate, opt-in run (not made yet) would host a fixed list of the
+person's apps, recording each app's saved window
+state first (`defaults read <id>`) and putting it back after. Until then only Chameleon is used.
 
 ## Stages (each ends green: gate + the real-screen suite)
 
@@ -214,7 +213,7 @@ read as the suite reads it). DECISIONS.md, "The hosting core, stage 3", has the 
 - **Off screen in Margin's Space:** `bringForward` is for a window-mode window, and for a member once its show's late
   watch is over (its app ordered it out: ordersOut after, in Margin's Space off screen for good, 19:08); within the late
   watch the member's `backOnScreen` tries the same rungs before it places the window again; never a Space made current or a
-  window moved for it (his 14:05 session: each was a jump), so no "re-add" rung. A full-screen member off screen in
+  window moved for it (the session of 14:05: each was a jump), so no "re-add" rung. A full-screen member off screen in
   place within the late watch is still placed again (`backOnScreen`) if the rungs don't bring it. Fallback: parked, nothing shown, the item kept, the show said failed.
   *Why it was off screen* (the run of 17:32, macOS's own log): every app Margin starts is started hidden
   (LaunchServices' hide option, `hideAfter=1`); its window, ordered in while it was hidden, comes on screen only once its
@@ -267,7 +266,7 @@ read as the suite reads it). DECISIONS.md, "The hosting core, stage 3", has the 
   never brought back; listed again by Accessibility (created, read): not closed.
 - **Its window closed while shown** (the person's ⌘W or close button, or its app's own close): another main window of
   its app's within `goneGrace` (1 s) is adopted, else its item closes (`closeItem`: the row's page goes, its app left
-  running), as before stage 3. Never a window reopened for it (Tirth, 2026-11-17). `reopen` (a Dock-icon click,
+  running), as before stage 3. Never a window reopened for it (2026-11-17). `reopen` (a Dock-icon click,
   `kAEReopenApplication` straight to its process, never through LaunchServices, which would give it a Dock icon) stays
   only for an item shown whose app runs with no window (Maps windowless at its show; a window gone while parked, at
   its next show, behind the loader). Its answer is logged: delivered and answered, not answered in time, refused
@@ -299,8 +298,8 @@ normal windows). A hold that starts while a correction of Margin's is under way 
 
 **After the run of 20:20** (DECISIONS.md, "the real-screen run of 20:20"):
 
-- **A Safari profile's link is waited for on evidence, not times** (Tirth: "time only paces retries and drives feedback;
-  evidence decides"). `HostedSession.safariLinked`: the link is taken the moment it comes; Safari's own copies have their
+- **A Safari profile's link is waited for on evidence, not times** (time only paces retries and drives feedback;
+  evidence decides). `HostedSession.safariLinked`: the link is taken the moment it comes; Safari's own copies have their
   turn first (a copy of a window it restored links by itself); Safari's menu is pressed for the item's profile once one
   copy has linked and it isn't that profile's (or after `firstCopiesPace` with none), and pressed again only while no
   window came of a press (the engine's `wokenWindows`, which also parks a woken window out of sight at once: the poll is
@@ -333,7 +332,7 @@ Not in scope here: the sidebar click's brief key flicker. (Live resize and the p
 (Removed on 2026-12-18 with the route before macOS 27, its "Anchors" with it: `decisions/2026-12-18-remove-route-before-27.md`. Every
 hosted window is an ordinary one since 2026-12-23, framed by Accessibility: `decisions/2026-12-23-own-desktop.md`. Kept here as that route's history, through "Not proven" below.)
 
-Asked by Tirth on 2026-11-17, after the kit's second round (`/tmp/margin-toolbar-test/live-resize/opt4/FINDINGS.md`):
+Asked for on 2026-11-17, after the kit's second round (`/tmp/margin-toolbar-test/live-resize/opt4/FINDINGS.md`):
 the shown app follows a drag of the sidebar's edge live, every frame, "properly without causing any issues or errors
 and without reducing efficiency or performance", on the privileged route (the window manager's bridged operations,
 which Margin already uses for every move and destroy). Until now a hosted full-screen window was a plain member of
@@ -440,7 +439,7 @@ Parked window-mode windows are re-placed when shown, as before (Accessibility ca
 
 ### A window's minimum size (2026-11-18)
 
-**The bug (Tirth's real use, 09:08):** a fast drag of the sidebar's edge with Weather shown sent Weather's window out of
+**The bug (in real use, 09:08):** a fast drag of the sidebar's edge with Weather shown sent Weather's window out of
 Margin's Space into a full-screen Space of its own, three times; each time Margin brought it back by leaving and
 entering full screen again (2-3 s, the loader).
 

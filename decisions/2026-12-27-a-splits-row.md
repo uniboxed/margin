@@ -1,9 +1,9 @@
-# A split's row in the sidebar looks and works as Arc's (`feat/arcadia-details`, 2026-12-27)
+# A split's row in the sidebar is one row, each part a tab (`feat/arcadia-details`, 2026-12-27)
 
-Tirth: "the split ui on the sidebar tab is not the same as arc. i want it to look and functions the same as arc please". The row had
-a swap button at its end, its parts were as wide as their names, and it couldn't be dragged or right-clicked as one.
+The row had a swap button at its end, its parts were as wide as their names, and it couldn't be dragged or right-clicked
+as one.
 
-**Decided** (measures: docs/ARC-SIDEBAR.md "The split's row"):
+**Decided** (measures: docs/SIDEBAR.md "The split's row"):
 
 - **The row** is a tab's, in front the tab's pill with a box for each pane, all alike. The swap button is gone from it in Arcadia: Swap Panes
   is in the menu, a pane is moved by dragging it on the page.
@@ -17,4 +17,4 @@ a swap button at its end, its parts were as wide as their names, and it couldn't
 - **The four themes with a row of their own** (Liquid Glass, Material, Neubrutalism, Pixel) keep their look and their swap button, and get
   the dragging, the menu and ⌥.
 
-**Not done:** a split among the pinned tabs or in a folder. Arc has it; here a split is of today's tabs only (follow-ups.md).
+**Not done:** a split among the pinned tabs or in a folder. For now a split is of today's tabs only (follow-ups.md).

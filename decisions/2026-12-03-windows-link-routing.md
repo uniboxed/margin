@@ -1,8 +1,7 @@
 # Windows: links from other apps through Margin, Margin a browser Windows can choose (`feat/windows-link-routing`, 2026-12-03)
 
 Parity with the Mac's link routing (docs/LINK-ROUTING.md): the rules are margin-core's (session/links.rs: `openLink`,
-`linkHere`, the one question, links kept until a window opens); Windows adds the mechanism (MacPro's review, with its
-changes):
+`linkHere`, the one question, links kept until a window opens); Windows adds the mechanism:
 
 - **Registered at every start, for this user:** the `MarginURL` class (`"<margin.exe>" --link %1`), Margin under
   `Clients\StartMenuInternet` with its capabilities (http and https only: HTML files stay the person's browser's) and

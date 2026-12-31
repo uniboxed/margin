@@ -425,8 +425,8 @@ pub fn classify(windows: &[Window], app: &AppFacts, placement: &Placement) -> BT
         // (A quick window: the person's, made by Margin's link and left on their Desktop with Margin's bar on it. Made
         // its app's main to bring it in front, it was read as the hosted window's replacement and adopted into the
         // page area: the real Mac, 2026-12-05. Only a window that could be one: never one Margin hosts, a toolbar strip,
-        // a tiny or a woken one, whatever the platform's set says (Tirth's Mac, 17:20: it held a hosted window's
-        // toolbar, put away to the Desktop again and again).)
+        // a tiny or a woken one, whatever the platform's set says (it held a hosted window's toolbar, put away to the
+        // Desktop again and again).)
         if app.quick.contains(&w.number) && !app.hosted.contains(&w.number) {
             out.insert(w.number, verdict(WindowKind::Own, "a quick window of Margin's (never hosted)"));
             continue;

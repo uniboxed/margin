@@ -286,7 +286,7 @@ fn a_pane_whose_window_didnt_open_stays_in_the_split_its_box_says_so_tried_again
 
 #[test]
 fn a_layout_given_up_for_the_item_picked_since_says_nothing_and_keeps_nothing() {
-    // (Tirth, 2026-11-30: an app of a split waits to start while ⌥⌘ are held, host/keys.rs; another item picked meanwhile,
+    // (2026-11-30: an app of a split waits to start while ⌥⌘ are held, host/keys.rs; another item picked meanwhile,
     // the engine gives its open up: never "couldn't open" in its box, no layout kept, that item's show lays out.)
     let (s, world, lib) = session();
     split_world(&s, &world, &lib);
@@ -974,8 +974,8 @@ fn an_edge_split_lays_out_each_pane_as_its_items_own_window_a_switch_window_move
     assert!(!kinds(&seen).contains(&"ask hostShow".to_string()), "never a tab switched: {:?}", kinds(&seen));
 }
 
-// Stacked Chrome or Edge panes: refused until the page draws Chromium's band between them (MacPro: no build ever shows
-// a pane's band), before anything moves; the item alone instead.
+// Stacked Chrome or Edge panes: refused until the page draws Chromium's band between them (no build ever shows a pane's
+// band), before anything moves; the item alone instead.
 #[test]
 fn a_stacked_edge_split_is_refused_before_anything_moves() {
     let (s, world, _lib) = edge_split_world(true);
@@ -1266,8 +1266,8 @@ fn a_row_dropped_beside_the_page_seen_keeps_that_page_in_its_window_the_new_pane
     assert_eq!(mains, ["main"], "the page seen's window as main: {mains:?}");
 }
 
-// A split grown by a pane dropped on its left (Tirth, 2026-12-20: "it loaded all split tabs for some reason, when the
-// other 2 should've just resized"): the panes it had keep their windows (main, `#pane1`), the new one gets the next
+// A split grown by a pane dropped on its left (2026-12-20: every pane loaded again, where the other two should only have
+// resized): the panes it had keep their windows (main, `#pane1`), the new one gets the next
 // (`#pane2`), never `#pane1` with the page that was there moved into a new window; the cover keeps both seen, each
 // with its host named, and holds only the new pane.
 #[test]

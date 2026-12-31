@@ -1,4 +1,4 @@
-// Margin's own history in the command bar (docs/ARC-COMMAND-BAR.md Part 3 step 7; margin-core library/history.rs):
+// Margin's own history in the command bar (docs/COMMAND-BAR.md §7; margin-core library/history.rs):
 // the page never holds the history, it asks the core for what's typed (ui/host-app.ts `searchHistory`) and ranks the
 // answer with its other rows by the core's rule (shared/ranking.ts); its rows ("History", the page's address, its ✕);
 // the bar's own rows (an open tab, a pin, a favourite, an archived page) beat a history row of the same page; a late

@@ -155,7 +155,7 @@ export function installBackgroundPicker(rt: Rt, { feedback, materials }: {
     // (Asked from a menu: where it was; from a theme's button: beside it; else near the window's top left.)
     const box = info?.element?.getBoundingClientRect?.();
     const point = info?.point ?? (box ? { x: box.right + 8, y: box.top } : { x: 24, y: 56 });
-    // (A space not shown: its background isn't drawn here, so it's switched to first, as Arc does, and opened then.)
+    // (A space not shown: its background isn't drawn here, so it's switched to first, and opened then.)
     if (rt.vm?.space?.id !== spaceId) {
       void hold(false);
       waiting.set(rt.host, { spaceId, point, until: Date.now() + 3000 });

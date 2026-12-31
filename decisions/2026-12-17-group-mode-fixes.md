@@ -2,8 +2,8 @@
 
 Follows [the per-app tile and native document routes are gone](2026-12-17-remove-tile-and-document-routes.md).
 Putting back the checks those routes had turned up six differences in
-group mode. All six were present before the routes were removed. Tirth
-approved fixing five of them. The sixth, a windowed shell placing a
+group mode. All six were present before the routes were removed. Five
+of them are fixed. The sixth, a windowed shell placing a
 parked full-screen member, stays open; the shipped app keeps Margin in
 full screen, so only the harness reaches it.
 

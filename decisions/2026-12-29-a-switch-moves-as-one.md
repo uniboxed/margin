@@ -1,6 +1,6 @@
 # A switch between spaces moves as one (`fix/switch-motion`, 2026-12-29)
 
-Tirth: the tab list has to move right when the space changes, in every theme. Filmed frame by frame in all 31 (`tests/theme/film-switch.ts`),
+The tab list has to move right when the space changes, in every theme. Filmed frame by frame in all 31 (`tests/theme/film-switch.ts`),
 what slid was mostly fine; what was wrong was around it, all of it at the landing.
 
 - **What belongs to the space slides, what belongs to the window stays and turns half way.** The icon is marked and the row in front lit from

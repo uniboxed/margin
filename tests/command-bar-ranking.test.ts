@@ -1,4 +1,4 @@
-// The command bar's ranking (docs/ARC-COMMAND-BAR.md step 6): the page's ranker (extension/shared/ranking.ts) is
+// The command bar's ranking (docs/COMMAND-BAR.md §6): the page's ranker (extension/shared/ranking.ts) is
 // margin-core's rule (library/ranking.rs). The core writes and checks tests/fixtures/ranking.json (its weights and its
 // answer for every case); here every case runs through the TypeScript and must come out the same: the same rows, in
 // the same order, with the same scores, and the same weights. So the two can't drift: either changed alone fails.

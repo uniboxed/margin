@@ -217,7 +217,7 @@ The handoff's lab tool (`tools/handoff-lab/`) was removed with the handoff on 20
 1. Read both launch lines (below, "What to watch"): every part `ok`, the counts as above.
 2. **A missing call or a changed encoding**: write it down here, and find whether the call's arguments changed before changing its declaration. The launch check knows functions and keys by name only; row 59's classes and WebKit's selectors are checked where they're used.
 3. **The calls without a launch line** (rows 59-65): open Margin once and look at its Desktop (made right after the person's, with its name in Mission Control), the Dock, two apps side by side with Stage Manager on, and the colours painted over an app's buttons.
-4. Anything on the real screen (an app hosted, Safari hosted) only with Tirth's OK: one dry run first, and stop at the first failure.
+4. Anything on the real screen (an app hosted, Safari hosted) only when asked for: one dry run first, and stop at the first failure.
 
 ## What to watch
 

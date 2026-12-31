@@ -69,7 +69,7 @@
           <!-- The tab list as drawn: today's tabs newest first, each split one row in its newest tab's place. -->
           <m-for each="space.rows" as="t">
             <m-if test="t.isSplit">
-              <!-- A split, one row (Arc's): its panes side by side, each its own part: a press shows it, its × closes it (with ⌥
+              <!-- A split, one row: its panes side by side, each its own part: a press shows it, its × closes it (with ⌥
                    held, takes it out of the split); a press with ⌥ held separates them all. -->
               <div class="split-row" data-split-id="{{t.id}}" m-class:active="{{t.active}}" m-drag="split">
                 <m-for each="t.panes" as="pane">

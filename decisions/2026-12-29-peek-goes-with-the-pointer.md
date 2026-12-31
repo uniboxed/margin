@@ -27,8 +27,8 @@ when the last word of the pointer was a wrong one, or none came. Found, each wit
   Not with a button held (a selection, a scroll bar), nor as it's let go there; and put away with the pointer in the zone, not before that has left
   it. The very edge itself is the way round: come to since, or still pushed against 0.3 s after, it brings the sidebar out.
 - **Brought out by its key**, it stays until the key again, Escape, or a press on the page. Once the pointer has been on it, it goes with the pointer
-  like any other, and the key and Escape still take it back. (Arc's key docks its sidebar, which Margin's Keep open does; for one that floats over
-  the page there's nothing to copy, and a second way of staying out that the pointer can't end is what this was about.)
+  like any other, and the key and Escape still take it back. (Keep open is what docks it; a second way of staying out that the pointer can't end is what this was
+  about.)
 - **A space of another theme** takes it over as it was: out while the pointer is on it, no frame without it. The next theme's window is drawn ahead,
   the sidebar still hidden then: nothing in that drawing moves by itself any more (it slid in, half seen, over the one there), and the sidebar
   before goes over the last third of the change, under the next one (what of it was beside a narrower one stood there to the last frame).

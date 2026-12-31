@@ -1,9 +1,9 @@
 {
-  "about": "tests/arc-data.test.ts's calls of library.ts, as the test made them (npm run library:vectors).",
+  "about": "tests/library-data.test.ts's calls of library.ts, as the test made them (npm run library:vectors).",
   "from": "recorded",
   "cases": [
     {
-      "about": "arc-data.test.ts: arc data: library: an item moved to another space closes into the archive (closeTab checks the pin of its own space)",
+      "about": "library-data.test.ts: library data: library: an item moved to another space closes into the archive (closeTab checks the pin of its own space)",
       "values": {
         "spaces": {"a":{"name":"A","order":0,"browser":"safari","profile":null},"b":{"name":"B","order":1,"browser":"safari","profile":"work"}},
         "pins": {},
@@ -25,7 +25,7 @@
       ]
     },
     {
-      "about": "arc-data.test.ts: arc data: library: closing a sticky pin's item keeps the pin, not open, nothing archived; the pin opens fresh again",
+      "about": "library-data.test.ts: library data: library: closing a sticky pin's item keeps the pin, not open, nothing archived; the pin opens fresh again",
       "values": {
         "spaces": {"a":{"name":"A","order":0,"browser":"safari","profile":null},"b":{"name":"B","order":1,"browser":"safari","profile":"work"}},
         "pins": {},
@@ -48,7 +48,7 @@
       ]
     },
     {
-      "about": "arc-data.test.ts: arc data: library: pinTab keeps the item as the new pin's tab (pinnedBy): not in Today, the pin open and active, its address shown",
+      "about": "library-data.test.ts: library data: library: pinTab keeps the item as the new pin's tab (pinnedBy): not in Today, the pin open and active, its address shown",
       "values": {
         "spaces": {"a":{"name":"A","order":0,"browser":"safari","profile":null},"b":{"name":"B","order":1,"browser":"safari","profile":"work"}},
         "pins": {},
@@ -73,7 +73,7 @@
       ]
     },
     {
-      "about": "arc-data.test.ts: arc data: library: a pinned item's close isn't archived (the pin stays, not open); unpinned, the item is Today's again",
+      "about": "library-data.test.ts: library data: library: a pinned item's close isn't archived (the pin stays, not open); unpinned, the item is Today's again",
       "values": {
         "spaces": {"a":{"name":"A","order":0,"browser":"safari","profile":null},"b":{"name":"B","order":1,"browser":"safari","profile":"work"}},
         "pins": {},
@@ -96,7 +96,7 @@
       ]
     },
     {
-      "about": "arc-data.test.ts: arc data: openPin by address skips a tab or item another pin or a favorite has (model, view, library)",
+      "about": "library-data.test.ts: library data: openPin by address skips a tab or item another pin or a favorite has (model, view, library)",
       "values": {
         "spaces": {"a":{"name":"A","order":0,"browser":"safari","profile":null},"b":{"name":"B","order":1,"browser":"safari","profile":"work"}},
         "pins": {},
@@ -120,7 +120,7 @@
       ]
     },
     {
-      "about": "arc-data.test.ts: arc data: library addFavorite takes its scope from the app's favoritesScope and the window's space profile, never the page's scope; 12 per scope",
+      "about": "library-data.test.ts: library data: library addFavorite takes its scope from the app's favoritesScope and the window's space profile, never the page's scope; 12 per scope",
       "values": {
         "spaces": {"a":{"name":"A","order":0,"browser":"safari","profile":null},"b":{"name":"B","order":1,"browser":"safari","profile":"work"}},
         "pins": {},
@@ -157,7 +157,7 @@
       ]
     },
     {
-      "about": "arc-data.test.ts: arc data: a favorite is a web page or a Mac app only (no extension page, about:, new-tab or Margin page)",
+      "about": "library-data.test.ts: library data: a favorite is a web page or a Mac app only (no extension page, about:, new-tab or Margin page)",
       "values": {
         "spaces": {"a":{"name":"A","order":0,"browser":"safari","profile":null},"b":{"name":"B","order":1,"browser":"safari","profile":"work"}},
         "pins": {},
@@ -178,7 +178,7 @@
       ]
     },
     {
-      "about": "arc-data.test.ts: arc data: library splits: ratios read to match the panes, panes of items gone leave as any action is done",
+      "about": "library-data.test.ts: library data: library splits: ratios read to match the panes, panes of items gone leave as any action is done",
       "values": {
         "spaces": {"a":{"name":"A","order":0,"browser":"safari","profile":null},"b":{"name":"B","order":1,"browser":"safari","profile":"work"}},
         "pins": {},
@@ -201,7 +201,7 @@
       ]
     },
     {
-      "about": "arc-data.test.ts: arc data: library splits: ratios read to match the panes, panes of items gone leave as any action is done #2",
+      "about": "library-data.test.ts: library data: library splits: ratios read to match the panes, panes of items gone leave as any action is done #2",
       "values": {
         "spaces": {"a":{"name":"A"}},
         "splits": {"g":{"spaceId":"a","panes":["t-1",5,"t-2","t-1"],"ratios":[2,9,1,3]}}
@@ -211,7 +211,7 @@
       ]
     },
     {
-      "about": "arc-data.test.ts: arc data: library splits: ratios read to match the panes, panes of items gone leave as any action is done #3",
+      "about": "library-data.test.ts: library data: library splits: ratios read to match the panes, panes of items gone leave as any action is done #3",
       "values": {
         "spaces": {"a":{"name":"A"}},
         "splits": {"g":{"spaceId":"a","panes":["t-1",7],"ratios":[1,1]}}
@@ -221,7 +221,7 @@
       ]
     },
     {
-      "about": "arc-data.test.ts: arc data: linkRules.remove and linkRules.toggle: checked, sent, done by the library; the tab menu removes the rule routing it",
+      "about": "library-data.test.ts: library data: linkRules.remove and linkRules.toggle: checked, sent, done by the library; the tab menu removes the rule routing it",
       "values": {
         "spaces": {"a":{"name":"A","order":0,"browser":"safari","profile":null},"b":{"name":"B","order":1,"browser":"safari","profile":"work"}},
         "pins": {},

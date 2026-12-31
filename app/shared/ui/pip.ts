@@ -8,7 +8,7 @@
 // window server's), each display's visible frame (below the menu bar, clear of the Dock) its area. The page fills the
 // panel; `moveTo` asks the app to put the panel at a box, every frame of a drag or a glide.
 //
-// What the person can do with it (Arc's picture in picture as the model: the numbers in pip-motion.ts):
+// What the person can do with it (the numbers in pip-motion.ts):
 // - **Move it**: drag it anywhere, to another display too (the app says the press, its moves and its release: `drag`;
 //   or two fingers on it, the trackpad's scroll). Two fingers: it stays where they leave it. A drag let go: it stays
 //   where it's left; thrown (let go fast), it glides on the spring to the corner of its display nearest where the throw
@@ -19,7 +19,7 @@
 //   left somewhere, about the fingers, and stays there.
 // - **Its place kept** (`place`, `keep`: the app keeps it): the next one opens where the last rested, at its width.
 // - **Its buttons** (shown while the pointer is over it, or while it's paused): Back to Tab, close, play or pause,
-//   10 s back and on, mute, and the scrubber with the time; laid out for its size (Arc's size classes).
+//   10 s back and on, mute, and the scrubber with the time; laid out for its size (in size classes).
 // - A double-click: back to the tab.
 // Reduce Motion: no glide (placed at once), no fade.
 import {
@@ -55,7 +55,7 @@ type Env = {
   reducedMotion?: () => boolean,
 };
 
-// Its look: Arc's (a black video with a 20% white hairline, rounded; its buttons on glass), its buttons shown where the
+// Its look: a black video with a 20% white hairline, rounded, its buttons on glass, shown where the
 // app says the pointer is (`m-hover`: never WebKit's :hover, which sticks in a panel that's never key), with macOS's own glass
 // where the web view has the system's materials (`-apple-visual-effect`, Margin.app turns its system appearance on for
 // this page), a plain dark fill where not.

@@ -1,8 +1,7 @@
 # Another window is another Desktop: ⌘N and ⇧⌘N open Margin over the whole display on one of its own (`feat/arcadia-library`, 2026-12-30)
 
-Tirth, of the small window ⌘N opened: "when i said a new window on cmd+n and cmd+shift+n, i meant a new desktop window like we
-have for fullscreen margin right now, not just create a small floating window on top of current desktop window and overlay
-fullscreen it".
+⌘N opened a small window over the current Desktop. ⌘N and ⌘⇧N should each open Margin on a Desktop of its own, as the first
+window is.
 
 Supersedes `2026-12-30-new-window-seen.md`, and in `2026-12-30-private-margin-windows.md` how that window opens ("small over the
 one in use"). Changes `2026-12-25-several-margin-windows.md`: two windows lie on one Desktop only where macOS gives no other.

@@ -1016,7 +1016,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
     // (What the UI opens as the palette's key does, a double-click on the sidebar's empty part: timed and logged as the
     // key's own, ui/behaviors/empty.ts.)
     openPalette: (options, by) => openPaletteTimed(options, by),
-    // (Arc's "+" New Split (M2.10): as ⌃⇧= makes one.)
+    // (The "+" menu's New Split (M2.10): as ⌃⇧= makes one.)
     addSplit: () => addSplitPane(),
     // (A space's background drawn, changed or gone: the colours around the page's corners told again.)
     onGround: () => measureNow(),
@@ -1063,12 +1063,12 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   return true;
 }
 
-// Another theme from the app while one is drawn (2026-11-20, Tirth: a theme per space; chosen in the theme store). A space
+// Another theme from the app while one is drawn (2026-11-20: a theme per space; chosen in the theme store). A space
 // switched to in Margin.app's window: its theme comes in over the page, drawn ahead (`comesIn`, ui/next-space.ts), and the
 // page's own is drawn under it (`swapUnder`). Else (the theme of the space shown changed; Margin for Windows; the page not on
 // screen; a theme that can't be read ahead):
 // drawn once a space swipe has landed (the space is asked for at the lift, its settle still sliding in the
-// theme it started in), then with its motion (Tirth, 2026-12-08; before, 2026-11-20: none), ui/space-switch-motion.ts:
+// theme it started in), then with its motion (2026-12-08; before, 2026-11-20: none), ui/space-switch-motion.ts:
 // - hosting one window or none (`movingSwap`): the page card goes from the old theme's place, size, corners, border and
 //   shadow to the new one's, the hosted window following it each frame (the sidebar drag's live follow), a page of
 //   Margin's own in it laid out with it (space-switch-motion.ts `followCard`), while the rest of the window turns into
@@ -1114,8 +1114,8 @@ let fingersSaidAt = 0;
 let touchedAt = -Infinity;
 // After a swipe's lift: its momentum still coming (`momentum` till `momentumEnd`), or the fingers down again
 // (`mayBegin`, before they move): the next swipe of a run through several spaces may begin. A theme drawn then took the
-// page 100-280 ms as that swipe began, and was given up for it (2026-12-11, Tirth: it "gets stuck when I swipe multiple
-// spaces"; Dia has no theme to draw). Held for only while a swipe's space is the one shown (`swipedTo`).
+// page 100-280 ms as that swipe began, and was given up for it (2026-12-11: it got stuck when several spaces were
+// swiped through). Held for only while a swipe's space is the one shown (`swipedTo`).
 let momentumOn = false;
 let fingersResting = false;
 // The last space a swipe asked for or switched to (ui/behaviors/swipe.ts tells it: `m-swipe-switch`), and when.
@@ -1131,7 +1131,7 @@ document.addEventListener('m-swipe-switch', (e) => {
 });
 /** The space shown in this window now (as the sidebar draws it). */
 const shownSpace = () => { const id = runtime?.vm?.space?.id; return typeof id === 'string' ? id : null; };
-/** The space shown is the one a swipe went to, SWIPE_WAIT_MS ago at most (its swap is a swipe's: Dia's fade). */
+/** The space shown is the one a swipe went to, SWIPE_WAIT_MS ago at most (its swap is a swipe's). */
 function swiped(): boolean {
   return !!swipedTo && performance.now() - swipedTo.at < SWIPE_WAIT_MS && shownSpace() === swipedTo.spaceId;
 }
@@ -1139,7 +1139,7 @@ function swiped(): boolean {
 // of a run touches down within it (0.1-0.3 s after the lift; its settle is 0.25-0.4 s); a hard flick's momentum (1-2 s)
 // doesn't keep its space's theme, and its transition, from coming. Fingers down again hold it however long, as said
 // (`mayBegin`: the next swipe comes). (0.7 s before, restarted as the swipe landed: the transition came ~0.4 s after
-// it landed; Tirth, 2026-12-11: "don't delay too much".)
+// it landed; 2026-12-11: "don't delay too much".)
 const MOMENTUM_HOLD_MS = 320;
 /** A run of swipes may go on: after a swipe, its momentum (MOMENTUM_HOLD_MS from its lift at most) or the fingers resting
  *  again, said SWIPE_WAIT_MS ago at most. */
@@ -1301,9 +1301,9 @@ let coverWarm = false;
 const transitionChosen = () => (host?.getState()?.settings as { spaceTransition?: unknown } | undefined)?.spaceTransition;
 // The transition for the next reveal, chosen once (counted, and kept as the last for Shuffle's next).
 let picked: string | null = null;
-// A swap to the theme of a space a swipe landed on takes the transition chosen too, as a click's does (Tirth,
-// 2026-12-11: "play chosen transition in single and multiple swipe"; for a day it was Dia's 0.2 s fade instead,
-// decisions/2026-12-11-swipe-transition.md). A run of swipes stays smooth by what's held: the theme drawn once the run
+// A swap to the theme of a space a swipe landed on takes the transition chosen too, as a click's does (2026-12-11,
+// decisions/2026-12-11-swipe-transition.md; for
+// a day it was a 0.2 s fade instead). A run of swipes stays smooth by what's held: the theme drawn once the run
 // has ended (`swipeLanded`), only the last space's, and a swipe begun during its motion ends that motion at once.
 function chooseTransition() {
   const style = pickTransition(transitionChosen(), lastTransition);
@@ -1378,7 +1378,7 @@ function motionWanted(): boolean {
 }
 async function swapTheme(pkg: any): Promise<unknown> {
   // Only the last theme the app sent is drawn, from the one on screen: swiped on through several spaces before the
-  // first's landed, each one's theme came meanwhile (2026-12-08, Tirth: from the first space's theme to the one stopped
+  // first's landed, each one's theme came meanwhile (2026-12-08: from the first space's theme to the one stopped
   // at, never through each between). Already drawn, the very same package (back to a space with the theme on screen):
   // nothing to draw, nothing moves.
   if (pkg !== pendingTheme) return skipped(pkg, 'superseded');
@@ -1388,8 +1388,8 @@ async function swapTheme(pkg: any): Promise<unknown> {
   // Drawn once no swipe is coming: its slide landed and the fingers lifted. A swipe begun before its theme is drawn
   // (the picture up, the new theme about to be drawn in its place): given way to, the swap tried again once it has
   // landed (`DEFERRED`). Drawing a theme takes the page 100–280 ms and makes a new sidebar: a swipe under way then was
-  // frozen, then lost with the sidebar it was in, and the next ones went on under the theme's picture (2026-12-09,
-  // Tirth: swiping fast back and forth, it slowed down and stopped between spaces).
+  // frozen, then lost with the sidebar it was in, and the next ones went on under the theme's picture (2026-12-09:
+  // swiping fast back and forth, it slowed down and stopped between spaces).
   for (;;) {
     const out = await swapOnce(pkg);
     if (out !== DEFERRED) return out;
@@ -1432,7 +1432,7 @@ async function swapLanded(pkg: any): Promise<unknown> {
   // (One hosted window, or none (a page of Margin's own in the card, Settings', the launcher's, the loader), the page
   // drawn whole: the card moves, what's in it laid out with it each frame. Before, a page of Margin's own took the
   // circle alone, the new one drawn at its card from the start: its part past the old card hidden until the picture
-  // had gone, 2026-12-09, Tirth. A split's panes, or a card's window too: the circle alone.)
+  // had gone, 2026-12-09. A split's panes, or a card's window too: the circle alone.)
   // (No window of an app's there, one of Margin's own pages or nothing: nothing shows through the card, so the theme before
   // goes as one picture, the page in it too. Its card kept out of that, the page was the new theme's in one frame while
   // the sidebar alone went over into it: a flicker as a theme was chosen in the theme store, 2026-12-28.)
@@ -1548,7 +1548,7 @@ async function heldSwap(pkg: any, circle: boolean) {
             const viewport = { width: innerWidth, height: innerHeight };
             const centre = { left: viewport.width / 2, top: viewport.height / 2, width: 0, height: 0 };
             // (The old picture cut out where both themes draw the card: the circle grows around the card, never over it,
-            // as when the card moves. Before, the circle went over the card too: 2026-12-09, Tirth.)
+            // as when the card moves. Before, the circle went over the card too: 2026-12-09.)
             const hole = before && to && !ownCard() ? sharedCard(before, to) : null;
             if (hole) appCover.cut(hole);
             const style = appCover.pick!();
@@ -2218,7 +2218,7 @@ let hasKeys = false;
 // when it's gone (one check per turn, only then).
 let keysWatch: MutationObserver | null = null;
 let keysCheck = false;
-// (A menu or prompt of Margin's open takes the keys too, as a field does (Tirth, 2026-11-20): its ↑/↓, Return and Escape
+// (A menu or prompt of Margin's open takes the keys too, as a field does (2026-11-20): its ↑/↓, Return and Escape
 // are Margin's while it's up, and the app doesn't hand them back to the hosted app at the press that opened it, which
 // made the page lose its focus and the menu close as it came. The hosted app stays the front app throughout: Margin's
 // panel takes the keys without making Margin active. Closed: the keys back to the app.)

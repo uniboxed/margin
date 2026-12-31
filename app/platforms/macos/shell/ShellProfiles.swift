@@ -94,7 +94,7 @@ extension Shell {
         } }
     }
 
-    // The profiles' names for Margin's pages (M2.10: a space's tooltip shows its profile, as Arc's does): each browser's
+    // The profiles' names for Margin's pages (M2.10: a space's tooltip shows its profile): each browser's
     // known profiles by id, named as Margin names them (Safari's own names when it can read them; else "Default",
     // "Profile N", BrowserProfiles), and the profile a space with none of its own opens in.
     func profilesJSON() -> String {

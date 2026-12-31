@@ -1,5 +1,5 @@
 {
- "about": "The JavaScript the library's rules rely on (docs/CORE-REFACTOR.md step 4, part 1), as JavaScriptCore answers it on this Mac in a bare JSContext (Margin.app's library.js), recorded by npm run library:vectors (tests/library-vectors/js-cases.js). Units: UTF-16 code units (a cut can leave half a pair; the core drops it, Tirth's answer 3). Numbers JSON can't hold: \"-0\", \"NaN\", \"Infinity\", \"-Infinity\". The groups under url: the browsers' answers (Node with its URL, Tirth's answer 11); under jscUrl, JavaScriptCore's (a bare JSContext has no URL: the address as given, no pattern matching).",
+ "about": "The JavaScript the library's rules rely on (docs/CORE-REFACTOR.md step 4, part 1), as JavaScriptCore answers it on this Mac in a bare JSContext (Margin.app's library.js), recorded by npm run library:vectors (tests/library-vectors/js-cases.js). Units: UTF-16 code units (a cut can leave half a pair; the core drops it, answer 3). Numbers JSON can't hold: \"-0\", \"NaN\", \"Infinity\", \"-Infinity\". The groups under url: the browsers' answers (Node with its URL, answer 11); under jscUrl, JavaScriptCore's (a bare JSContext has no URL: the address as given, no pattern matching).",
  "locale": "en-US",
  "cases": {
   "trimmed": [

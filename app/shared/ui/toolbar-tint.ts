@@ -1,6 +1,6 @@
 import { contrast, hexToRgb, over, rgbToHex } from './color.ts';
 
-// The bar's ink, Arc's: black at 60% on a light bar, white at 85% on a dark one, whichever of the two reads better there.
+// The bar's ink: black at 60% on a light bar, white at 85% on a dark one, whichever of the two reads better there.
 // `strong` (the Mac's Increase Contrast): as much more of it as 4.5:1 takes.
 const BLACK = { r: 0, g: 0, b: 0 }, WHITE = { r: 1, g: 1, b: 1 };
 export function toolbarInk(color: string, strong = false) {

@@ -43,12 +43,12 @@ the page, and you can pick one, change one or write your own.
 
 | Theme | Its look |
 |---|---|
-| **Arcadia** (the default) | a gray frame around the page as a rounded card, space chips, pins and tabs, a dark command bar; inspired by Arc |
+| **Arcadia** (the default) | a gray frame around the page as a rounded card, space chips, pins and tabs, a dark command bar |
 | **Liquid Glass** | macOS's own glass: a floating glass sidebar, glass capsules and a glass command bar over a soft ground in the space's color (the system's real glass in Margin.app on macOS 26 and later, translucent fills elsewhere) |
-| **Material** | Android's: every color worked out from the space's, tabs as a grouped list, big round shapes |
+| **Material** | after Android's: every color worked out from the space's, tabs as a grouped list, big round shapes |
 | **8-Bit** | an 8-bit game, calm, light and dark: a dotted paper or night ground, notched corners, pixel type and a coin per space |
-| **Windows 95, XP, 7, 11 and Phone** | Microsoft's, one after the other: bevels and a taskbar, the blue task pane, glass, soft layers, tiles |
-| **Macintosh, Mac OS 9, Mac OS X** | Apple's from 1984, 1999 and the first years of the Dock |
+| **Windows 95, XP, 7, 11 and Phone** | after Microsoft's, from 1995 on: bevels and a taskbar, the blue task pane, glass, soft layers, tiles |
+| **Macintosh, Mac OS 9, Mac OS X** | after Apple's of 1984, 1999 and the first years of the Dock |
 | **Ubuntu, GNOME, KDE Plasma, Omarchy** | four Linux desktops: a dock at the side, a header bar, a floating panel, tiles and a bar run from the keyboard |
 | **MS-DOS, BeOS, NeXTSTEP** | two panels of text and a command line, yellow tabs and a Deskbar, black title bars and a dock of tiles |
 | **shadcn, One UI, IBM Carbon** | the looks of design systems: hairlines, big round cards over a taskbar, ruled tables under a black header |
@@ -56,7 +56,8 @@ the page, and you can pick one, change one or write your own.
 | **Linear, Vercel, Raycast** | a mark for every tab's state, black and white on a grid of thin lines, the whole sidebar as one command bar |
 | **Airbnb, Duolingo, Teenage Engineering** | small 3D icons and a round search, thick buttons that sink, a pocket machine with one orange knob |
 
-A theme is named after what it's like. Those names belong to their owners, who have nothing to do with Margin.
+The themes are Margin's own drawings, in the style of the things they're named after. Those names belong to their
+owners, and Margin isn't connected with them.
 
 All of them are in the theme store inside Margin (a space's menu › Change Theme…), with pictures and each one's options.
 
@@ -159,6 +160,7 @@ elsewhere.
 
 Margin is free software: you can use, study, share and change it under the
 [GNU General Public License, version 3 or later](LICENSE). Anything built from Margin and shared with others must be
-shared under the same license, with its source. The built-in themes' fonts are under the SIL Open Font License, each
-beside its font. The [offline website directory](app/shared/core/websites/NOTICE.txt) uses Google's Chrome UX Report
-(CC BY 4.0) and the Majestic Million by Majestic 12 (CC BY 3.0).
+shared under the same license, with its source. The built-in themes' fonts, and the open icon sets a few of them use,
+keep their own licenses, each beside its files. The
+[offline website directory](app/shared/core/websites/NOTICE.txt) uses Google's Chrome UX Report (CC BY 4.0) and the
+Majestic Million by Majestic 12 (CC BY 3.0).

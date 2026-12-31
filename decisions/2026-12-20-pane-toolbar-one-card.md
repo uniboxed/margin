@@ -1,6 +1,6 @@
 # With the toolbar on, each split pane and its bar are one card: the focus ring, edge and shadow go round both (`feat/arcadia-library`, 2026-12-20)
 
-Asked (Tirth): the focused pane's colour should run round its toolbar and page as one section, not stop beneath the toolbar, and every split window should have the same shadow and border.
+Asked: the focused pane's colour should run round its toolbar and page as one section, not stop beneath the toolbar, and every split window should have the same shadow and border.
 
 ## What was wrong (the real Mac, Arcadia, toolbar on, a tab split in three)
 

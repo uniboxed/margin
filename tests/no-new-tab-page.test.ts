@@ -1,4 +1,4 @@
-// No new-tab page of Margin's in Margin.app's own window (2026-11-27, Tirth: Arc's palette over the page): its page area
+// No new-tab page of Margin's in Margin.app's own window (2026-11-27: the palette over the page): its page area
 // with nothing hosted is the card with nothing in it (no field, pins or archive), its Settings page as before; the
 // palette's Archive opens the Library at its Archive there, the launcher's elsewhere.
 import { test } from 'node:test';

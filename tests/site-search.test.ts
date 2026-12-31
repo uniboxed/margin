@@ -1,4 +1,4 @@
-// Site search in the command bar, as Arc's (docs/ARC-COMMAND-BAR.md step 4): what's typed naming a site offers
+// Site search in the command bar (docs/COMMAND-BAR.md §4): what's typed naming a site offers
 // "Search <site>" (Tab); with a site chosen, the bar has one row, what's typed searched on that site.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,7 +30,7 @@ test('siteFor: the start of a site\'s domain or name, two characters or more, on
   assert.equal(siteFor('googlem')?.id, 'maps', 'its name, spaces left out');
   assert.equal(siteFor('  spot ')?.id, 'spotify', 'trimmed');
   assert.equal(siteFor('go')?.id, 'google', 'the first in the table');
-  // The engines and AI answers Arc offers besides its own table.
+  // The search engines and AI answers, after the sites.
   assert.deepEqual(['bin', 'duck', 'yah', 'eco', 'perp', 'chat', 'ChatGPT', 'cl', 'claude.ai', 'gr'].map((t) => siteFor(t)?.id), ['bing', 'duckduckgo', 'yahoo', 'ecosia', 'perplexity', 'chatgpt', 'chatgpt', 'claude', 'claude', 'grok']);
   assert.equal(siteFor('ca')?.id, 'calendar', '"ca" still Calendar');
   for (const none of ['gemini', 'copilot', 'meta']) assert.equal(siteFor(none), null, `${none}: no question in its address`);

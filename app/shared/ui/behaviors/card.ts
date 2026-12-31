@@ -11,7 +11,7 @@
 // `preview.closing` (going: its open reversed, then gone after CARD_MOTION_MS) and `preview.morphing` (on its way out of
 // the clicked link or back into it: its window isn't in place, so the theme dims the whole page area, no hole).
 //
-// Out of the link and back (ui/card-motion.ts, Arc's Peek as measured): a page's click says where its link is (the
+// Out of the link and back (ui/card-motion.ts): a page's click says where its link is (the
 // `peek` push's `from`, the page area's points, with `growing` while the app waits to put the card's window in place).
 // The theme's card box (the element with `m-preview-card`) is played from the link to its place as one Web Animation;
 // then the app is told (`peek.grown`) and puts the window in place under the card's cover, which clears once it's there
@@ -27,7 +27,7 @@
 // - Quick Tab (⌥⌘N, `quickTab.open`): the card with Margin's own field (`m-input="preview"`) and no page yet. Return
 //   takes what's typed as the palette does (shared/search.ts resolveInput: an address, else a search) and asks the app
 //   for the card at it (`peek.go`); Escape closes it. A host with no card (no Margin.app): a new tab at it.
-// - A palette row taken with ⌥⌘⏎ (`openAt`, Arc's Little Arc from its command bar): the card at its page or search, the
+// - A palette row taken with ⌥⌘⏎ (`openAt`): the card at its page or search, the
 //   same way, with no field first.
 // - Escape anywhere in Margin's UI while the card is open (no menu, palette or field of another kind in the way)
 //   closes it; ⌘↩ expands it.
@@ -35,7 +35,7 @@ import type { Rt } from '../runtime.ts';
 import { isBrowserPage, isLocalAddress, NOT_OURS, resolveInput } from '../../../../extension/shared/search.ts';
 import { cardKeyframes, openProgress, type Box } from '../card-motion.ts';
 
-/** The card's open and close: about 150 ms (Tirth, 2026-11-21), transform and opacity only. */
+/** The card's open and close: about 150 ms (2026-11-21), transform and opacity only. */
 export const CARD_MOTION_MS = 150;
 /** A close into the link waits this long at most for the app to take the card's window away (a safety net: the app
  *  parks it in about 50 ms). */
@@ -291,7 +291,7 @@ export function installCard(rt: Rt) {
 
   /**
    * A page or a search opened straight in the card, as Quick Tab's Return opens one without its field first: a palette
-   * row taken with ⌥⌘⏎ (Arc's: its Little Arc at the row's page). A host with no card (no Margin.app): a new tab at it.
+   * row taken with ⌥⌘⏎. A host with no card (no Margin.app): a new tab at it.
    */
   function openAt(target: { url?: unknown, query?: unknown } | null | undefined) {
     const url = typeof target?.url === 'string' && /^https?:\/\//i.test(target.url) ? target.url : null;

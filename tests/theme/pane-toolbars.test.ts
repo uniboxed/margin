@@ -1,11 +1,10 @@
-// A split's panes each with their own toolbar (behaviors/toolbar.ts; Tirth, 2026-12-19: "if the toolbar is on, every
-// split window should have its own toolbar on top; if the toolbar is off, whichever is in focus should be shown" in the
-// sidebar), in
+// A split's panes each with their own toolbar (behaviors/toolbar.ts; 2026-12-19: with the toolbar on, every pane has
+// its own on top; with it off, the focused pane's is shown in the sidebar), in
 // Arcadia (the compact bar) and Material (the full one), in real engines (Playwright's WebKit and Chromium):
 // - the toolbar on: one bar over each pane's column, from the page area's top down past Margin's strip over Safari's
 //   toolbar (Margin.app's covered route), the focused pane's the live one, the others' (`m-face`) their own pages';
 //   a press on one focuses its pane, then does what was pressed;
-// - the toolbar off (Tirth: "we are showing it on the sidebar"): no bar over the panes, the sidebar's address and site
+// - the toolbar off (it's shown in the sidebar): no bar over the panes, the sidebar's address and site
 //   controls the focused pane's, following the focus;
 // - stacked: the lower pane's over the band above it (the band's title and grip gone, the pointer through to the
 //   divider but on a button).

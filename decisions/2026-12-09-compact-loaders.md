@@ -1,6 +1,6 @@
 # Neubrutalism and Pixel load pages with a compact loader on the card's top edge, the space above the card shrunk (`feat/compact-loaders`, 2026-12-09)
 
-Tirth approved two prototypes (boards "Neubrutalism A · Hazard edge" and "Pixel C · Runner"): the page-loading bar no
+Two prototypes were approved (boards "Neubrutalism A · Hazard edge" and "Pixel C · Runner"): the page-loading bar no
 longer needs a strip of the frame above the page card, so the card goes up and pages get the height.
 
 - **Neubrutalism, "Hazard edge":** while the tab in front loads, a 180 px stretch of the card's 2 px top border, centred
