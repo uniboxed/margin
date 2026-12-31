@@ -179,3 +179,12 @@ fn only_the_bookmarks_are_asked_for() {
     assert!(ROWS.starts_with("SELECT") && ROWS.contains("FROM moz_bookmarks b LEFT JOIN moz_places p ON p.id = b.fk"));
     assert!(!ROWS.contains("historyvisits") && !ROWS.contains(';'));
 }
+
+#[test]
+fn a_profile_whose_file_couldnt_be_read_is_one_part_left() {
+    let files = [given(ONE, &usual()), bytes(TWO, Vec::new()), bytes("profiles.ini", INI.into())];
+    let plan = read(&files).expect("the other profile");
+    sound(&plan);
+    assert_eq!((plan.spaces.len(), plan.left.n(LeftWhy::Unreadable)), (1, 1));
+    assert_eq!(read(&files[1..]), Err(Why::Broken));
+}

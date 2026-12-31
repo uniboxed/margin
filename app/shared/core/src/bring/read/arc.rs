@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::{Map, Value, json as value};
 
-use super::{Given, Take, Wanted, When, at, hex, json, text};
+use super::{Given, Take, Wanted, When, at, hex, json, text, whole};
 use crate::bring::plan::{LeftWhy, Link, Maker, Plan, PlanRule, PlanSpace, Profile, Rows, clean, emoji};
 use crate::bring::{Why, marks};
 use crate::library::js;
@@ -29,26 +29,9 @@ pub(super) const WANTED: &[Wanted] = &[
 const FROM_2001: f64 = 978_307_200.0;
 
 pub(super) fn read(app: &str, files: &[Given]) -> Result<Plan, Why> {
-    // The file, else the newest of its dated copies that reads.
-    let mut sidebars: Vec<&Given> = at(files, SIDEBAR).into_iter().map(|(_, f)| f).collect();
-    let mut copies: Vec<&Given> = at(files, COPIES).into_iter().map(|(_, f)| f).collect();
-    copies.sort_by(|a, b| b.at.total_cmp(&a.at).then_with(|| b.path.cmp(&a.path)));
-    sidebars.extend(copies);
-    let mut why = Why::WrongFolder;
-    let mut root = Value::Null;
-    for f in sidebars {
-        let read = json(f).and_then(|v| if window(&v).is_some() { Ok(v) } else { Err(Why::Unknown) });
-        match read {
-            Ok(v) => {
-                root = v;
-                break;
-            }
-            // (What the file itself said counts, not its copies.)
-            Err(e) if why == Why::WrongFolder => why = e,
-            Err(_) => {}
-        }
-    }
-    let window = window(&root).ok_or(why)?;
+    // (The file, else the newest of its dated copies that reads.)
+    let root = whole(files, SIDEBAR, &[COPIES], |v| window(v).is_some())?;
+    let window = window(&root).ok_or(Why::Unknown)?;
 
     let mut maker = Maker::new();
     let mut plan = Plan::new(app);

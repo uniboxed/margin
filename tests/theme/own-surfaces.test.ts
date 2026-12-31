@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import type { Harness } from './harness.ts';
-import { closeOwn, mountOwn, openOwn, OWN_VIEWS, ownPage, readOwn, type OwnView } from './own-page.ts';
+import { closeOwn, mountOwn, ON_OWN_PAGE, openOwn, OWN_VIEWS, ownPage, readOwn, type OwnView } from './own-page.ts';
 import { harnessScript, themeDir, themeForPage, themesInScope } from './package.ts';
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 
@@ -27,7 +27,7 @@ for (const [engineName, engine] of ENGINES) {
         const { page, errors } = await ownPage(browser, script);
         const controls = new Map<OwnView, Set<string>>(), wrong: string[] = [];
         for (const store of [false, true]) {
-          const views = VIEWS.filter((v) => ['store', 'store-theme', 'try-bar'].includes(v) === store);
+          const views = VIEWS.filter((v) => ON_OWN_PAGE.includes(v) === store);
           await mountOwn(page, id, { shown: views[0] });
           for (const view of views) {
             const box = await openOwn(page, view);

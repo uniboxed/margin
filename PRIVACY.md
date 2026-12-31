@@ -171,7 +171,13 @@ reporter's network to count reports from distinct networks.
 
 ## Permissions
 
-Margin asks for access to every website because it lays each page out beside its interface, as you browse. It
+**Placing windows on a Mac.** macOS asks you to let Margin control other apps' windows. It's called Accessibility, or
+System & App Protection Override from macOS 27.3. Margin uses it to put your browser's windows and your apps inside its
+own window, to press their buttons for you, and to see which window is in front. What Margin sees this way is used at
+once and stays on your Mac. We don't collect it and it isn't sent to anyone. Window titles and
+text read this way stay out of Margin's logs.
+
+**Every website.** Margin asks for access to every website because it lays each page out beside its interface, as you browse. It
 reads only what it needs to do that and to show your tabs, and it changes nothing on a page beyond its layout.
 
 ## Questions

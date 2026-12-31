@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::{Value, json as value};
 
-use super::{Given, Take, Wanted, When, at, hex, lz4, text};
+use super::{Given, Take, Wanted, When, at, hex, list, lz4, text};
 use crate::bring::plan::{LeftWhy, Maker, Plan, PlanSpace, Rows, clean, digest, emoji};
 use crate::bring::{Why, marks};
 use crate::library::js;
@@ -49,10 +49,6 @@ pub(super) fn read(app: &str, files: &[Given]) -> Result<Plan, Why> {
         }
     }
     if read { Ok(maker.finish(plan)) } else { Err(why.unwrap_or(Why::WrongFolder)) }
-}
-
-fn list<'a>(v: &'a Value, key: &str) -> &'a [Value] {
-    v.get(key).and_then(Value::as_array).map_or(&[], Vec::as_slice)
 }
 
 fn is(v: &Value, key: &str) -> bool {

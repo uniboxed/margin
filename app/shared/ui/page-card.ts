@@ -2,6 +2,7 @@
 // (margin-core session/minimized.rs), its app or browser is open outside Margin (outside.rs), or it couldn't be shown
 // (failed.rs). The core says which and why (`why`, a code of failed.rs's); the words and the button are here, the same for
 // the page's card (runtime.ts) and for a split's pane's box (behaviors/split.ts), in every theme. Pure: no DOM.
+import { ACCESS_PROMISE } from './browsers/needs.ts';
 import type { PageBrowser } from './platform.ts';
 
 /** What the button does (runtime.ts `runCard`): the item asked for again, its window brought back or taken in, its browser asked to quit or shown, Settings › Browser, what macOS has in the way opened, or a private window's row taken away or one opened outside Margin. */
@@ -57,7 +58,7 @@ export function pageCard({ state, name, browser = null, why, restorable = false,
   const b = browser?.name ?? '';
   switch (code) {
     case 'accessibility':
-    case 'protection': return card('Margin needs your permission to show your apps and pages.', 'In System Settings, allow Margin to place windows for every app.', 'Open System Settings', 'fix');
+    case 'protection': return card('Margin needs your permission to show your apps and pages.', `In System Settings, allow Margin to place windows for every app. ${ACCESS_PROMISE}`, 'Open System Settings', 'fix');
     case 'off':
       if (browser?.tabbed) return card(`Margin is turned off in ${b}.`, `Turn it on in ${b}’s Extensions settings, and this page opens.`, `Turn On in ${b}…`, 'fix');
       return card(`Margin is turned off in ${b || 'your browser'}.`, 'Turn it on there to see its pages here.', `Set Up ${b || 'Browser'}…`, 'setup');

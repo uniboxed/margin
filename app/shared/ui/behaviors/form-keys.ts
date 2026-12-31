@@ -15,7 +15,7 @@ export function formKeys(rt: Rt, form: {
   const { view, container, doc } = rt;
   const colors = () => view.actionElements(form.color).filter((el) => el.getAttribute('role') === 'radio' && el.getClientRects().length) as HTMLElement[];
   /** Something over it has the keys, or the sidebar it's in is away. */
-  const covered = () => !!rt.ui.menu || !!rt.ui.prompt || rt.ui.palette.open || rt.behaviors.iconPicker.shown || rt.behaviors.backgroundPicker.busy()
+  const covered = () => !!rt.ui.menu || !!rt.ui.prompt || rt.ui.palette.open || rt.behaviors.iconPicker.shown || rt.behaviors.appIcon.shown || rt.behaviors.backgroundPicker.busy()
     || rt.vm?.window.sidebar === 'hidden' || !view.input(form.fields[0])?.getClientRects().length;
   const nothing = (el: EventTarget | null) => el === doc.body || el === doc.documentElement;
 

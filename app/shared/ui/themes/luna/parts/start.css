@@ -1,4 +1,3 @@
-/* Set Up has its heading on the dialog face, outside the blue caption bar. */
 @layer margin-start {
-  .ui-title { flex: 1 1 auto; overflow: visible; white-space: normal; color: var(--x-legend); font: 700 22px/1.25 var(--caption-font); }
+  h1 { color: var(--x-legend); font: 700 26px/1.25 var(--caption-font); }
 }

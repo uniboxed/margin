@@ -53,7 +53,7 @@ export const BROWSER_NEEDS: readonly Need[] = Object.freeze([
   },
   {
     id: 'sites', applies: (b) => b.sites != null, ok: (b) => b.sites === true,
-    step: () => 'Allow Margin on every website', how: () => 'Choose Margin, then Edit Websites, and allow it on every website.',
+    step: () => 'Allow Margin on every website', how: () => 'Choose Margin, then Edit Websites, and allow it on every website. Margin uses it to list your tabs, and keeps them on your Mac.',
     fix: { action: 'extensions', label: 'Open {short}’s Extensions' },
   },
   {
@@ -98,6 +98,10 @@ export function browserList(setup: unknown): BrowserFacts[] {
 
 export type Step = { id: string, title: string, how: string, button: string, action: string, browser: string, done: boolean };
 
+/** What Margin does with what it sees through macOS's permission to place windows, said wherever it's asked for (Set Up,
+ *  Settings, a page waiting for it; StepCard.swift beside System Settings has the same words; PRIVACY.md "Permissions"). */
+export const ACCESS_PROMISE = 'What Margin sees this way stays on your Mac. We don’t collect it, and it isn’t sent to anyone.';
+
 // Older hosts name the pane in "access". They don't send the separate name or show a card there.
 export function accessStep(access: string, name?: string): Step {
   const old = access === 'accessibility' || access === 'protection';
@@ -106,7 +110,7 @@ export function accessStep(access: string, name?: string): Step {
     : access === 'some' ? 'macOS lets Margin place only some apps. Take Margin out with −, add it again, and choose “Override System Protections”.'
     : access === 'again' ? 'macOS needs Margin to open once more. You’ll be back right here.'
     : 'Margin puts your browser’s windows and your apps inside its own window, and presses their buttons for you.' + (name ? ` macOS calls that “${name}”.` : '');
-  return { id: 'access', title: old ? 'Let Margin show your apps and pages' : 'Let Margin place windows', how,
+  return { id: 'access', title: old ? 'Let Margin show your apps and pages' : 'Let Margin place windows', how: access === 'on' || access === 'again' ? how : `${how} ${ACCESS_PROMISE}`,
     button: access === 'again' ? 'Open Margin Again' : 'Open System Settings',
     browser: 'margin', action: access === 'again' ? 'again' : 'access', done: access === 'on' };
 }

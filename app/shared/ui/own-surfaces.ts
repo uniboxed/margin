@@ -80,6 +80,7 @@ export const OWN_SURFACES = Object.freeze({
   'icon-picker': surface('The icons a space or a folder can have', 'panel', '.panel', {
     window: ['.panel'], bar: ['.top'], field: ['input'], button: ['.none'], heading: ['h3'], list: ['.list'], tool: ['.icon'], tabs: ['.groups'], tab: ['.groups button'], note: ['.say'], foot: ['.groups'],
   }),
+  'app-icon': surface('Margin’s own icon in the Dock (Settings › Appearance)', 'panel', '.panel', { window: ['.panel'], bar: ['header'], title: ['header>b'], list: ['.icons'] }),
   'library-panels': surface('Easels, Link Routing and Boosts in the Library', 'panel', ':host', {
     select: ['select'], button: ['footer button', 'form button'], main: ['form button'],
     list: ['main'], row: ['.item', 'section'], tool: ['section button:not([role=switch])'], switch: ['[role=switch]'], note: ['small', 'output', 'main>p'], foot: ['footer'],
@@ -112,8 +113,8 @@ export const OWN_SURFACES = Object.freeze({
   }),
   // (Its talk, controls and rows come with what fills it, ui/ask/ and ui/theme-edit/.)
   start: surface('Set Up and importing from another browser', 'panel', '.start', {
-    window: ['.start'], title: ['h1'], heading: ['h2'], list: ['.list'], row: ['.row'], card: ['.look'],
-    check: ['input'], select: ['select'], button: ['.button'], main: ['.main'], link: ['.link'], note: ['.note'], foot: ['footer'],
+    window: ['.sheet'], bar: ['.bar'], title: ['.bar>b'], heading: ['h2'], tool: ['button.back'], list: ['.list'], row: ['.row'], card: ['.look', '.tile'],
+    check: ['input'], select: ['select'], button: ['.button'], main: ['.main'], link: ['.link'], note: ['.note'], foot: ['.foot'],
   }),
   ask: surface('Ask, the theme’s controls and its list of changes, over the page', 'panel', '.panel', {
     window: ['.panel:not(.embedded)'], bar: ['.head'], title: ['.title'], close: ['.close'], tool: ['.tool:not(.close)'],

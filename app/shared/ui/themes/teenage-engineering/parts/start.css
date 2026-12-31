@@ -1,6 +1,6 @@
 @layer margin-start {
   .ui-window { background: var(--k-page); color: var(--k-fg); font: 400 14px/1.45 var(--k-font); }
-  .ui-title { font-weight: 300; }
-  .ui-button, .ui-list, .ui-select, .ui-card img { border-radius: 0; }
+  h1 { font-weight: 300; }
+  .ui-button, .ui-list, .ui-select, .ui-card img:not(.icon) { border-radius: 0; }
   .ui-list { border-color: var(--k-line); }
 }

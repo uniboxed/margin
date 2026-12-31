@@ -1,6 +1,7 @@
 // The window, Settings search, the command bar and the build's facts read this same list.
 // Browser and shortcut choices come from the host. Their labels and ids don't depend on the current library.
 import { DEFAULT_BROWSER } from '../platform.ts';
+import { APP_ICON, APP_ICONS } from '../app-icons.ts';
 import { SEARCH_WITH } from '../../../../extension/shared/search.ts';
 
 export const PAGES = [
@@ -25,6 +26,8 @@ export const ROWS: readonly Row[] = [
   { id: 'spaceColor', at: 'appearance', name: 'Color and picture', kind: 'button', button: 'Space Color…', note: 'Behind this space.',
     find: 'colour background wallpaper gradient photo behind the sidebar image tint accent' },
   { id: 'themeEdit', at: 'appearance', name: 'Colors, letters and tabs', kind: 'button', button: 'Edit Theme…', feature: 'themeChanges', find: 'customize theme options' },
+  { id: 'appIcon', at: 'appearance', name: 'App icon', kind: 'choice', comes: APP_ICON, feature: 'appDock', values: APP_ICONS.map((i) => [i.id, i.name] as const),
+    find: 'logo dock icon margin sky change different picture' },
   { id: 'sidebarSide', at: 'appearance', group: 'Window', name: 'Sidebar', kind: 'choice', often: 5,
     comes: 'left', values: [['left', 'Left'], ['right', 'Right']], find: 'position side bar move other side vertical horizontal panel tabs on top move tabs to the right' },
   { id: 'pageToolbar', at: 'appearance', group: 'Window', name: 'Show toolbar', kind: 'toggle', feature: 'pageToolbar', comes: false,
@@ -52,7 +55,7 @@ export const ROWS: readonly Row[] = [
     note: 'A link to another site opens over the page. The pinned tab stays.', find: 'peek popup pop up overlay card favorites' },
   { id: 'favoritesScope', at: 'tabs', name: 'Same favorites in every space', kind: 'toggle', comes: true,
     note: 'Turn it off for separate favorites in each browser profile.', when: 'manyProfiles', otherwise: 'Your spaces use one browser profile, so they share them already.',
-    sets: { on: { favoritesScope: 'global' }, off: { favoritesScope: 'profile' } }, find: 'share bookmarks profile icons different everywhere' },
+    sets: { on: { favoritesScope: 'global' }, off: { favoritesScope: 'profile' } }, find: 'share bookmarks profile different everywhere' },
   { id: 'autoPip', at: 'tabs', group: 'Pages', name: 'Keep a playing video in a small window', kind: 'toggle', feature: 'pip', comes: true,
     note: 'When you go to another tab.', find: 'picture in picture pip mini player floating corner youtube' },
   { id: 'pullToRefresh', at: 'tabs', group: 'Pages', name: 'Pull down to reload', kind: 'toggle', feature: 'blockGestures', comes: true,

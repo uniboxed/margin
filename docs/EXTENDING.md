@@ -36,7 +36,7 @@ A second WebKit browser is a new row with `Pages::Windows`, or `Pages::Tabs` if 
 
 ## Add a browser to bring things from
 
-1. Its row in `app/engines/browsers/src/sources.rs`: how it's read is one word (`Way`), what its files are another (`Format`). Its `id` begins the ids of everything that came from it, so it never changes afterwards. No reader yet: `Way::Saved`, a bookmarks file only.
+1. Its row in `app/engines/browsers/src/sources.rs`: how it's read is one word (`Way`), what its files are another (`Format`). Its `id` begins the ids of everything that came from it, so it never changes afterwards. No reader yet: `Way::Saved`, a bookmarks file only. Its bundle id, folder and format come from its source, its own documentation or a real file, never a guess: a browser without proof gets no row, and a bookmarks file works for it. The page hears of it by itself, on this Mac or not (`rows` and `others`).
 2. Files of another kind than the formats there: a `Format` more, a reader in `app/shared/core/src/bring/read/` (bytes in, a `Plan` out, no file opened) and its line in `READERS` (`read/mod.rs`), with tests from made-up files, never a person's. Leaving a reader out is taking its line away.
 
 ## Add an ability to a browser

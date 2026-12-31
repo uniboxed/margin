@@ -12,6 +12,7 @@ import { PAGES, ROWS, rowById, type Page } from './settings/table.ts';
 import { browserRows, privateLook } from './browsers/list.ts';
 import { PRIVATE_LOOK } from './private-window.ts';
 import { conditions, valueOf } from './settings/facts.ts';
+import { appIconOf } from './app-icons.ts';
 import { SWIPE_FEEDBACK, swipeFeedbackSetting } from './swipe-feedback.ts';
 import { SIDES, ownChoice, sidebarSide, themeSides } from './sidebar-side.ts';
 import { madeThemes, wornId } from './theme-names.ts';
@@ -456,8 +457,10 @@ function windowFields(s: any, f: any, ui: SettingsContext, keys: SettingsField[]
   if (access && !s.browserSetup?.older) add(access, 'browsing');
   for (const r of ROWS) {
     const { id, kind, at, name } = r;
-    if (r.feature && !f[r.feature] || !mac && ['trackpadTicks', 'autoPip', 'pageToolbar', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'newTabHint', 'hideAppsFromDock'].includes(id)) continue;
+    if (r.feature && !f[r.feature] || !mac && ['trackpadTicks', 'autoPip', 'pageToolbar', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'newTabHint', 'hideAppsFromDock', 'appIcon'].includes(id)) continue;
     if (id === 'importBrowser' && !f.importing) continue;
+    // (A press opens the pictures: ui/behaviors/app-icon.ts.)
+    if (id === 'appIcon') { add(field({ id, kind: 'button', title: name, label: 'Change Icon…', help: `${appIconOf(s.appIcon).name}, in the Dock while Margin is open.` }), at); continue; }
     if (id === 'webBrowser' || id === 'privateBrowser') {
       const row = browser.find(b => b.id === id);
       if (row) {

@@ -1,5 +1,6 @@
 // What Margin says where a page or an app should be (app/shared/ui/page-card.ts): for every why the core gives
 // (margin-core session/failed.rs), words a person understands and at most one button, whose action does something.
+import { ACCESS_PROMISE } from '../app/shared/ui/browsers/needs.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -42,6 +43,7 @@ test('the cards: what happened, what to do, and the one button', () => {
   assert.deepEqual(all(failed(null, null, '')), ['Couldn’t open it', 'Try Again', 'retry']);
   assert.deepEqual(all(failed('accessibility')), ['Margin needs your permission to show your apps and pages.', 'Open System Settings', 'fix']);
   assert.match(failed('protection').detail, /every app/, 'allow Margin to place windows');
+  assert.ok(failed('protection').detail.endsWith(ACCESS_PROMISE), 'and what becomes of what it sees');
   assert.deepEqual(all(failed('off', safari, 'Docs')), ['Margin is turned off in Safari.', 'Turn On in Safari…', 'fix']);
   // (Not known to be off, it may be all the same: where that's looked at is said, and one press away.)
   const silent = failed('silent', safari, 'Docs');

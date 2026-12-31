@@ -1,4 +1,4 @@
 /* Set Up uses the same page heading as Settings. */
 @layer margin-start {
-  .ui-title { font: 600 28px/36px var(--k-font); }
+  h1 { font: 600 28px/36px var(--k-font); }
 }

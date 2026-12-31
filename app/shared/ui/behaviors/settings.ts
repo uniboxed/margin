@@ -27,6 +27,7 @@ const NAMES: Set<string | undefined> = new Set(['setting-number', 'setting-toggl
 const wellColor = (v: string) => (/^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : /^#[0-9a-f]{3}$/i.test(v) ? `#${[...v.slice(1)].map((c) => c + c).join('')}`.toLowerCase() : '#000000');
 
 type SettingsHost = Pick<Rt, 'view' | 'container' | 'doc' | 'host' | 'listen' | 'ui' | 'state' | 'setUi' | 'dispatch' | 'themeInfo' | 'toolbarShown'> & {
+  readonly behaviors?: Rt['behaviors'], // (none while another space's theme slides in: ui/settings-switch.ts)
   readonly vm: { space: { id: string }, launcher?: { settingsPage?: boolean, brief?: unknown } | null, settingsForm: NonNullable<Rt['vm']>['settingsForm'], settingsTab?: NonNullable<Rt['vm']>['settingsTab'] } | null,
 };
 
@@ -586,6 +587,7 @@ export function installSettings(rt: SettingsHost, focusFirst = true) {
         void rt.host.send('updateSettings', { patch: move.patch });
         return true;
       }
+      if (id === 'appIcon' && f) return rt.behaviors?.appIcon.show() ?? false;
       if (id === 'spaceColor' && f) return rt.dispatch('space.editBackground', rt.vm?.space.id, 'behavior') !== false;
       if (id === 'linkRulesOpen' && f) return rt.dispatch('library.section', 'routing', 'behavior') !== false;
       if (id === 'importBrowser' && f) return rt.dispatch('import.open', undefined, 'behavior') !== false;

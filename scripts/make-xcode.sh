@@ -89,8 +89,8 @@ perl -pi -e 's/(<document [^>]*?) initialViewController="[^"]+"/$1/' "$SB"
   || { echo "make-xcode.sh: Main.storyboard's window didn't come out as expected (has the converter's storyboard changed?)" >&2; exit 1; }
 cp app/engines/webkit/safari/handler/SafariWebExtensionHandler.swift "$APP_DIR/Margin Extension/SafariWebExtensionHandler.swift"
 perl -pi -e 's/(MACOSX_DEPLOYMENT_TARGET"?(?: = |: "))(?:1[0-3]|[0-9])(?:\.\d+)?\b/${1}14.0/' "$PROJECT"
-# Margin's icon (brand/margin-logo/macos/AppIcon.appiconset: every size Finder and the Dock ask for, the flat drawing at
-# 32 px and below) over the one the converter makes from the extension's largest icon.
+# Margin's icon (brand/margin-logo/macos/AppIcon.appiconset: every size Finder and the Dock ask for, `npm run icons`)
+# over the one the converter makes from the extension's largest icon.
 ICONSET="$APP_DIR/Margin/Assets.xcassets/AppIcon.appiconset"
 [ -d "$ICONSET" ] || { echo "make-xcode.sh: the converter made no AppIcon.appiconset (has its project changed?)" >&2; exit 1; }
 rm -rf "$ICONSET"
