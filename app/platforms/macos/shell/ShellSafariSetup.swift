@@ -9,7 +9,9 @@ extension Shell {
     // Its Extensions, for whatever Margin still needs there.
     func safariExtensions() {
         let sites = Self.allSites(UserDefaults.standard.dictionary(forKey: Self.allSitesKey) as? [String: Bool] ?? [:], in: pageChoice["profile"] as? String)
-        let on = links.values.contains { $0.connection.isUp && $0.connection.hello.browser == "safari" } || safariExtensionOn == true
+        // (A copy of its linked is on, whatever macOS says.)
+        func isOn() -> Bool { safariExtensionOn == true || links.values.contains { $0.connection.isUp && $0.connection.hello.browser == "safari" } }
+        let on = isOn()
         cardFixes?.fix("off")
         guard !on || !sites else { return }
         var asked = 0.0
@@ -20,14 +22,25 @@ extension Shell {
                 asked = now
                 CardFixes.safariExtension { [weak self] in self?.safariExtensionOn = $0 }
             }
-            return self.safariExtensionOn == true && Self.allSites(UserDefaults.standard.dictionary(forKey: Self.allSitesKey) as? [String: Bool] ?? [:], in: self.pageChoice["profile"] as? String)
+            return isOn() && Self.allSites(UserDefaults.standard.dictionary(forKey: Self.allSitesKey) as? [String: Bool] ?? [:], in: self.pageChoice["profile"] as? String)
         }, done: { [weak self] in self?.backToSetUp() })
     }
 
+    // Margin in front again, looked at until it is: a new person's first step was done, and Safari's settings stayed there over
+    // it (a Mac that never had Margin, 2026-12-31). Hidden, or the person gone on to another app meanwhile: left so.
     func backToSetUp() {
         hostedSettings?.readBrowserSetup()
-        guard let window = marginWindows?.front?.window.windowNumber, host?.comesBack(window) == true else { hosted?.activateMargin(); return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in if NSWorkspace.shared.frontmostApplication != .current { self?.hosted?.activateMargin() } }
+        func front() -> pid_t? { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+        let own = ProcessInfo.processInfo.processIdentifier, was = front()
+        Task { [weak self] in
+            for ask in 0..<4 {
+                guard let self, !NSApp.isHidden, front() == was || ask == 0, front() != own else { return }
+                let window = marginWindows?.front?.window.windowNumber
+                if window.map({ self.host?.comesBack($0, all: ask % 2 == 1) == true }) != true { hosted?.activateMargin() }
+                for _ in 0..<8 where front() != own { try? await Task.sleep(nanoseconds: 50_000_000) }
+            }
+            if front() != own { Diagnostics.warn("browser: a step in another app done, and Margin isn't in front") }
+        }
     }
 
     // One of the settings that suit Margin (`Wish`): set in Safari's settings, in front for as long as that takes. Not set (no

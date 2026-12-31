@@ -668,6 +668,10 @@ private func ownSafari() {
         let before = w.front == pid
         let back = r.engine.comesBack(FakeHostWorld.marginWindow)
         check("a step done in another app: Margin in front again", before && back && r.front == "Margin", "\(before) \(back) \(r.front)")
+        let other = w.personOpens("test.Other")
+        r.waits(1)
+        let all = w.front == other && r.engine.comesBack(FakeHostWorld.marginWindow, all: true)
+        check("a step done in another app: ...with all its windows, where the one wasn't enough", all && r.front == "Margin", r.front)
         r.open("page")
         check("a step done in another app: a page shown: left to the usual way", !r.engine.comesBack(FakeHostWorld.marginWindow) && r.front == "Safari", r.front)
     }
