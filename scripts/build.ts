@@ -16,6 +16,7 @@ import { commandGlyphs, menuGlyphs, toolGlyphs } from '../app/shared/ui/compact-
 import { BOARD_ICONS } from '../app/shared/ui/easel-style.ts';
 import { markName } from '../app/shared/ui/look-marks.ts';
 import { ownMistakes } from '../app/shared/ui/own-surfaces.ts';
+import { APP_ICONS, appIconPicture } from '../app/shared/ui/app-icons.ts';
 import { cleanTheme } from '../app/shared/ui/theme-loader.ts';
 import { ARCADIA_LOOKS, BLANK, BLANK_SHAPES, ICON_SETS, PACKAGE_THEMES, type Look } from '../app/shared/ui/themes/packages.ts';
 import { themeRecipes } from './theme-recipes.ts';
@@ -197,7 +198,7 @@ export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile
   bundleScript(out, 'overlay', 'host', profile);
   cpSync(fileURLToPath(new URL('app/shared/core/websites/NOTICE.txt', root)), `${out}/website-notice.txt`);
   cpSync(fileURLToPath(new URL('app/shared/host/overlay.html', root)), `${out}/overlay.html`);
-  // Ask's panel, read by the page when it's first opened.
+  // Margin's icon, for Set Up; the ones to choose from beside the theme store's pictures (below).
   cpSync(fileURLToPath(new URL('brand/margin-logo/png/margin-icon-256.png', root)), `${out}/margin-icon.png`);
   bundleScript(out, 'start', 'ui/start', profile, 'index');
   bundleScript(out, 'ask', 'ui/ask', profile, 'index');
@@ -223,6 +224,8 @@ export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile
   // The theme store's pictures of them (scripts/theme-pictures.ts), in a folder of their own: the app reads each from
   // the disk when it's shown (never held in memory as the page's own files may be). Only the app has the store.
   cpSync(fileURLToPath(new URL('app/shared/ui/theme-store/pictures/', root)), `${out}/${PICTURES_DIR}`, { recursive: true, filter: (src) => !src.endsWith('/.DS_Store') });
+  // Margin's own icons (ui/app-icons.ts), for Settings and the Dock (AppIcon.swift).
+  for (const { id } of APP_ICONS) cpSync(fileURLToPath(new URL(`brand/margin-logo/choices/${id}.webp`, root)), `${out}/${appIconPicture(id)}`);
   return out;
 }
 

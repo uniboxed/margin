@@ -490,6 +490,19 @@ func marginWindowTests() {
           (read?["settings"] as? NSDictionary)?.isEqual(to: settings) == true && (read?["favicons"] as? JSONObject)?.isEmpty == true, text)
     let madeBefore = source.textsMade
     check("hosted source: …kept while nothing it reads changed", source.drawnText() == text && source.textsMade == madeBefore)
+    // Margin's icon in the Dock (AppIcon.swift): the picture of the one chosen, none for Margin's own or a name that isn't one.
+    let iconRoot = FileManager.default.temporaryDirectory.appendingPathComponent("margin-app-icon-\(getpid())", isDirectory: true)
+    try? FileManager.default.createDirectory(at: iconRoot.appendingPathComponent("pictures"), withIntermediateDirectories: true)
+    let noon = iconRoot.appendingPathComponent("pictures/app-icon-noon.webp")
+    try? FileManager.default.copyItem(at: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../../brand/margin-logo/choices/noon.webp").standardized, to: noon)
+    check("app icon: the one chosen, at its full size", AppIcon.picture("noon", root: iconRoot)?.representations.first?.pixelsWide == 512)
+    check("app icon: Margin's own for none, for itself, for one there's no picture of, and for no name",
+          AppIcon.picture(nil, root: iconRoot) == nil && AppIcon.picture("dawn", root: iconRoot) == nil && AppIcon.picture("gone", root: iconRoot) == nil
+          && AppIcon.picture("../pictures/app-icon-noon", root: iconRoot) == nil && AppIcon.picture(3, root: iconRoot) == nil)
+    source.perform("updateSettings", ["patch": [AppIcon.key: "noon"], "windowId": 3])
+    check("app icon: kept with Margin's settings", settingsLibrary.liveValues("settings")[AppIcon.key] as? String == "noon")
+    source.perform("updateSettings", ["patch": [AppIcon.key: NSNull()], "windowId": 3])
+    try? FileManager.default.removeItem(at: iconRoot)
     // Margin as macOS's default browser (docs/LINK-ROUTING.md): as macOS says it, in every draw; the switch asks macOS
     // and is never kept; the question's answer is (`defaultBrowserAsked`).
     var macDefault: Bool? = false

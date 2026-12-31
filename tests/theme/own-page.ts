@@ -11,7 +11,7 @@ import { scaled } from '../support/wait.ts';
 declare const T: Harness;
 declare const __rt: HarnessRt;
 
-const HOSTS = '[data-library-content],[data-activity],[data-boosts],[data-easels],[data-theme-store],[data-theme-try],margin-background-picker,margin-icon-picker';
+const HOSTS = '[data-library-content],[data-activity],[data-boosts],[data-easels],[data-theme-store],[data-theme-try],margin-background-picker,margin-icon-picker,margin-app-icon';
 const SITE = 'https://www.example.org/reading/a-long-address-that-goes-on';
 
 /** A window to open them in: what the app answers for each played here. */
@@ -39,7 +39,7 @@ export async function ownPage(browser: Browser, script: string, { width = 1180, 
  *  window is over it (`shown`: what's to be opened). `says`: the theme is one of somebody's own, the theme kit's example
  *  imported, with these rules more, and no colour picker of its own. */
 export async function mountOwn(page: Page, id: string, { toolbar = true, settings = {} as Record<string, unknown>, shown = null as OwnView | null, says = null as string | null } = {}) {
-  const hosted = !shown || !STORE.includes(shown);
+  const hosted = !shown || !ON_OWN_PAGE.includes(shown);
   const own = themeForPage();
   const loaded = says == null ? await page.evaluate(([pkg, name]) => T.loadBuiltin(pkg, name), [themeForPage(themeDir(id)), id] as const)
     : await page.evaluate((pkg) => T.loadPackage(pkg), { ...own, html: own.html.replace(/<m-picker\b[^>]*>\s*<\/m-picker>/, ''), css: own.css + says });
@@ -47,7 +47,7 @@ export async function mountOwn(page: Page, id: string, { toolbar = true, setting
   await page.evaluate(([theme, url, given, toolbar, hosted]) => {
     const now = Date.now();
     T.mountRuntime({ container: 'document', width: innerWidth, height: innerHeight, mode: 'windowed', hosted, appWindow: true, pictures: true,
-      platform: { browser: 'safari', os: 'mac', app: true, features: { spaceThemes: true, importThemes: true, newSplit: true } },
+      platform: { browser: 'safari', os: 'mac', app: true, features: { spaceThemes: true, importThemes: true, newSplit: true, appDock: true, appSearch: true } },
       settings: { theme, sidebarPinnedOpen: true, pageToolbar: toolbar, ...given },
       replies: {
         pageTool: [{ id: 'one', name: 'Reader', icon: null }, { id: 'two', name: 'A blocker with a long name', icon: null }],
@@ -70,12 +70,13 @@ export async function mountOwn(page: Page, id: string, { toolbar = true, setting
 
 /** Each surface as it's opened: `[its name in the table, what it's called here]`. */
 export const OWN_VIEWS = {
-  'site-panel': 'site-panel', 'site-developer': 'site-panel', extensions: 'site-panel', picker: 'picker', icons: 'icon-picker',
+  'site-panel': 'site-panel', 'site-developer': 'site-panel', extensions: 'site-panel', picker: 'picker', icons: 'icon-picker', 'app-icon': 'app-icon',
   routing: 'library-panels', 'library-easels': 'library-panels', 'library-boosts': 'library-panels', downloads: 'activity', media: 'activity',
   easel: 'easels', boost: 'boosts', store: 'theme-store', 'store-theme': 'theme-store', 'try-bar': 'try-bar', tooltip: 'tooltips',
 } as const satisfies Record<string, OwnName>;
 export type OwnView = keyof typeof OWN_VIEWS;
-const STORE: readonly OwnView[] = ['store', 'store-theme', 'try-bar'];
+/** The ones on a page of Margin's own: no other app's window under them. */
+export const ON_OWN_PAGE: readonly OwnView[] = ['store', 'store-theme', 'try-bar', 'app-icon'];
 
 /** Opens one of them; the locator of its box. */
 export async function openOwn(page: Page, view: OwnView) {
@@ -109,6 +110,13 @@ export async function openOwn(page: Page, view: OwnView) {
       await panel.waitFor();
       return panel;
     }
+    case 'app-icon': {
+      await page.evaluate(() => T.rtSetUi({ settingsPage: true, settingsCategory: 'appearance' } as never));
+      await page.locator('.settings-form').getByRole('button', { name: 'Change Icon…' }).click();
+      const panel = page.locator('margin-app-icon .panel');
+      await panel.waitFor();
+      return panel;
+    }
     case 'routing': return section('routing', 'section');
     case 'library-easels': return section('easels', '.item');
     case 'library-boosts': return section('boosts', '.item');
@@ -117,7 +125,7 @@ export async function openOwn(page: Page, view: OwnView) {
     case 'easel': await go('easel.new'); await page.locator('[data-easels] main').waitFor(); return page.locator('[data-easels] main');
     case 'boost': await go('boost.open'); await page.locator('[data-boosts] main').waitFor(); return page.locator('[data-boosts] main');
     case 'store': case 'store-theme': case 'try-bar': {
-      await page.evaluate(() => { T.rtSetUi({ themesPage: true } as never); });
+      await page.evaluate(() => { T.rtSetUi({ themesPage: true, settingsPage: false } as never); });
       const store = page.locator('[data-theme-store] .store');
       // (Still at a theme's own page, from the one before: back to the list.)
       if (await store.locator('.head h1').isVisible()) await store.locator('.crumb').click();

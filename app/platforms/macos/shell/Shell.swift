@@ -97,6 +97,7 @@ final class Shell: ExtensionLinkDelegate {
     var marginWindows: MarginWindows? // made the first time one is opened
     var ownAhead: OwnDesktop? // its own Desktop, asked for before they're made (ShellHosted.swift `asksDesktop`)
     var hostedSettings: DataSetWindowSource? // the settings Margin's windows draw and change (ShellHostedGlue makeHostedSource)
+    var appIconShown = AppIcon.own // Margin's icon in the Dock now (AppIcon.swift)
     var cardFixes: CardFixes? // what macOS has in the way of a page, from its card (CardFixes.swift)
     var browserStages = [String: String]()
     var browserSetupBegun = Set<String>()

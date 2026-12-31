@@ -290,7 +290,9 @@ extension Shell {
         profiles.onKeys = { [weak self] in
             self?.hostedKeysChanged()
             self?.smartSettingsChanged()
+            self?.showAppIcon()
         }
+        showAppIcon()
         // (Margin as macOS's default browser: Settings › Browsing's switch, the core's one question: LINK-ROUTING.md.)
         if !options.harness { profiles.defaultBrowser = .system; profiles.windowLogin = !trial }
         // (Settings › Browser: the browser web pages open in, and what each needs, read from their files: ShellBrowsers.swift.)

@@ -1672,6 +1672,7 @@ The one table is `ui/own-surfaces.ts`, and `tests/own-surfaces.test.ts` holds th
 | `page-cards` | what stands in the page's place: Margin starting, a window to bring back, a slow browser, a pane that didn't open | block |
 | `picker` | Edit Theme Color, unless you draw it (`background-picker`, above) | block, arrangement |
 | `icon-picker` | the icons a space or a folder can have (Change Icon…) | block |
+| `app-icon` | Margin's own icon in the Dock (Settings › Appearance › App icon) | block |
 | `library-panels` | Easels, Link Routing and Boosts in the Library | block, arrangement |
 | `activity` | Media, Downloads and the pages visited (View History) | block |
 | `add-ons` | the person’s add-ons, in the sidebar’s `.downloads-slot` beside the files coming in | block |

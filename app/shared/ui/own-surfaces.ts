@@ -80,6 +80,7 @@ export const OWN_SURFACES = Object.freeze({
   'icon-picker': surface('The icons a space or a folder can have', 'panel', '.panel', {
     window: ['.panel'], bar: ['.top'], field: ['input'], button: ['.none'], heading: ['h3'], list: ['.list'], tool: ['.icon'], tabs: ['.groups'], tab: ['.groups button'], note: ['.say'], foot: ['.groups'],
   }),
+  'app-icon': surface('Margin’s own icon in the Dock (Settings › Appearance)', 'panel', '.panel', { window: ['.panel'], bar: ['header'], title: ['header>b'], list: ['.icons'] }),
   'library-panels': surface('Easels, Link Routing and Boosts in the Library', 'panel', ':host', {
     select: ['select'], button: ['footer button', 'form button'], main: ['form button'],
     list: ['main'], row: ['.item', 'section'], tool: ['section button:not([role=switch])'], switch: ['[role=switch]'], note: ['small', 'output', 'main>p'], foot: ['footer'],
