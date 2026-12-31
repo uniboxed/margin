@@ -146,7 +146,9 @@ class Scenario {
     return { there: true, runs: /^\tstate = running$/m.test(said), pid, ended: /^\tlast exit code = (.*)$/m.exec(said)?.[1] ?? '' };
   }
   running() { try { return execFileSync('/usr/bin/pgrep', ['-f', `${this.dir}/.*/MacOS/stand-in`], { encoding: 'utf8' }).split('\n').filter(Boolean).map(Number); } catch { return []; } }
-  updater() { try { return execFileSync('/usr/bin/pgrep', ['-f', `${this.id}/org.sparkle-project.Sparkle`], { encoding: 'utf8' }).trim() !== ''; } catch { return false; } }
+  /** The framework's own two programs, which put the new version in place: they run from inside the app (named with /var, not /private/var). */
+  updaters(which = '(Autoupdate|Updater)') { try { return execFileSync('/usr/bin/pgrep', ['-f', `${this.dir.replace(/^\/private/, '')}/.*/Sparkle\\.framework/.*/${which}`], { encoding: 'utf8' }).split('\n').filter(Boolean).map(Number); } catch { return []; } }
+  updater() { return this.updaters().length > 0; }
   /** Quit, and all of the update's work over. */
   async quits() {
     this.tell('quit');
@@ -169,11 +171,12 @@ class Scenario {
       await this.build(this.app, { version: '0.9.0', ...before[this.name] });
       await does(this);
     } catch (e) { this.check((e as Error).message, false, this.log.slice(-12).map((l) => l.line ?? (l.view ? `${l.view.state}${l.view.why ? `/${l.view.why}` : ''}` : l.what)).join(' | ')); }
+    if (this.outcome.some((o) => o.startsWith('FAIL'))) this.outcome.push(`     ${this.name}, what its app said: ${this.log.map((l) => `${l.version} ${l.line ?? (l.view ? l.view.state : l.what)}`).join(' | ')}`);
     for (const pid of this.running()) try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ }
     this.server.closeAllConnections();
     this.server.close();
     console.log([...this.outcome, `     ${this.name}: ${((Date.now() - began) / 1000).toFixed(1)} s`].join('\n'));
-    return this.outcome.every((o) => o.startsWith('ok'));
+    return !this.outcome.some((o) => o.startsWith('FAIL'));
   }
   clean() {
     try { execFileSync('/usr/bin/defaults', ['delete', this.id], { stdio: 'ignore' }); } catch { /* none kept */ }
@@ -183,7 +186,7 @@ class Scenario {
 
 // ---- the scenarios ----
 
-const before: Record<string, Partial<Made>> = { busy: { quit: 3 }, helper: { helper: true }, race: { quit: 0.2 }, nightlies: { version: '0.9.0' } };
+const before: Record<string, Partial<Made>> = { busy: { quit: 3 }, helper: { helper: true }, race: { quit: 0.2 }, quickrace: { quit: 0.2 }, nightlies: { version: '0.9.0' } };
 const all: Record<string, (s: Scenario) => Promise<void>> = {
   // By itself while it's used, said once, in its place after a plain quit, and not started by that.
   async quit(s) {
@@ -234,7 +237,30 @@ const all: Record<string, (s: Scenario) => Promise<void>> = {
     await s.quits();
   },
   // Started again right as it's being replaced (a browser's copy, the helper, the person): one of the new, never the old one.
+  // The updater is held still meanwhile: the two change places in a few milliseconds, too soon to meet it.
   async race(s) {
+    s.offer(await s.archive({ version: '0.9.1' }));
+    s.open();
+    await s.state('ready');
+    const updater = s.updaters('Autoupdate');
+    s.check('the updater is there, waiting for the quit', updater.length === 1);
+    const old = () => s.log.filter((l) => l.what === 'started' && l.version === '0.9.0').length, before = old();
+    for (const pid of updater) process.kill(pid, 'SIGSTOP');
+    try {
+      s.tell('quit');
+      await s.until('its end', () => s.running().length === 0);
+      s.open();
+      await s.until('the old one, started again', () => s.log.some((l) => l.what === 'waits'));
+      await wait(1500);
+      s.check('it waits, with nothing of it started', s.running().length === 1 && old() === before && s.version() === '0.9.0', s.log.map((l) => l.what));
+    } finally { for (const pid of updater) process.kill(pid, 'SIGCONT'); }
+    await s.until('the new one', () => s.log.some((l) => l.what === 'started' && l.version === '0.9.1'));
+    await s.until('only it', () => s.running().length === 1 && !s.updater());
+    s.check('the new one runs, alone', s.version() === '0.9.1' && s.verifies() && old() === before, s.log.map((l) => l.what));
+    await s.quits();
+  },
+  // The same with nobody held: whichever comes first, it ends the same.
+  async quickrace(s) {
     s.offer(await s.archive({ version: '0.9.1' }));
     s.open();
     await s.state('ready');

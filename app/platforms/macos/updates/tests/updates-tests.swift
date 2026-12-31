@@ -137,6 +137,10 @@ private func updateSwaps() {
     check("swap: ...no updater at work: goes on at once", !waits(replacedAt: 99, overAt: 0) && steps == 0)
     check("swap: ...it's over without one: goes on", !waits(replacedAt: 99, overAt: 5) && steps == 5)
     check("swap: ...never for longer than it may", !waits(replacedAt: .max, overAt: .max) && steps <= Int(UpdateSwap.most / 0.05) + 1, "\(steps)")
+    let app = "/Applications/Margin.app", tool = "Sparkle.framework/Versions/B/Autoupdate"
+    check("swap: the updater runs from inside the app it replaces", UpdateSwap.isUpdater("\(app)/Contents/Frameworks/\(tool)", of: app, bundle: "com.unibox.margin"))
+    check("swap: ...and from the caches once they changed places", UpdateSwap.isUpdater("/Users/a/Library/Caches/com.unibox.margin/org.sparkle-project.Sparkle/Installation/x/y/Margin.app/Contents/Frameworks/\(tool)", of: app, bundle: "com.unibox.margin"))
+    check("swap: ...not another app's, nor another program", !UpdateSwap.isUpdater("/Applications/Other.app/Contents/Frameworks/\(tool)", of: app, bundle: "com.unibox.margin") && !UpdateSwap.isUpdater("\(app)/Contents/MacOS/Margin", of: app, bundle: "com.unibox.margin"))
     check("swap: no updater of Margin's runs in the tests", !UpdateSwap.updaterRuns(for: "com.unibox.margin.nobody"))
 }
 

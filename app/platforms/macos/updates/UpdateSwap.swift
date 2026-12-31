@@ -56,17 +56,23 @@ enum UpdateSwap {
         exit(0)
     }
 
-    // Sparkle's tool runs from its own copy in this app's caches.
-    nonisolated static func updaterRuns(for bundle: String) -> Bool {
+    // Sparkle's installer is started from inside the app it replaces. The two change places in one step, so from then on
+    // the same program is in its folder in this app's caches, with the old version.
+    nonisolated static func isUpdater(_ running: String, of app: String, bundle: String) -> Bool {
+        running.hasSuffix("/Autoupdate") && (running.hasPrefix("\(app)/Contents/Frameworks/Sparkle.framework/") || running.contains("/\(bundle)/org.sparkle-project.Sparkle/"))
+    }
+
+    nonisolated static func updaterRuns(for bundle: String, at app: URL = Bundle.main.bundleURL) -> Bool {
         let room = proc_listallpids(nil, 0)
         guard room > 0 else { return false }
         var pids = [pid_t](repeating: 0, count: Int(room) + 64)
         let count = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
         var path = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+        // (The system names a program by its real path: /private/var, not /var.)
+        let whole = realpath(app.path, nil).map { real in defer { free(real) }; return String(cString: real) } ?? app.path
         return pids.prefix(Int(max(0, count))).contains { pid in
             guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return false }
-            let running = String(cString: path)
-            return running.hasSuffix("/Autoupdate") && running.contains("/\(bundle)/org.sparkle-project.Sparkle/")
+            return isUpdater(String(cString: path), of: whole, bundle: bundle)
         }
     }
 }
