@@ -167,13 +167,14 @@ for (const [name, engine] of enginesInScope([['webkit', webkit]] as const)) {
           await page.emulateMedia({ reducedMotion: 'no-preference' });
           await s.mount({ library: { full: true, archive: true } });
           const at = await s.at('library.open');
+          // (Open and at rest: a slide begins a moment after what asks for it, so "nothing slides" alone is true before it too.)
+          const opened = () => page.waitForFunction(() => !!(window as any).__rt.runtime.ui.library?.open && !document.querySelector('[m-library-swipe]'), undefined, { polling: 'raf' });
           await s.run('library.open');
-          await page.waitForFunction(() => !document.querySelector('[m-library-swipe]'));
+          await opened();
           await s.run('library.close');
           await page.waitForFunction(([x, y]) => (window as any).__rt.runtime.view.actionAt(document.elementFromPoint(x, y))?.name === 'library.open', at, { polling: 'raf' });
           await page.mouse.click(...at);
-          await page.waitForFunction(() => !document.querySelector('[m-library-swipe]'));
-          assert.ok(await library(page), 'asked back as it goes');
+          await opened().catch(() => assert.fail('asked back as it goes'));
           await page.evaluate(() => (window as any).__rt.runtime.openPalette({ newTab: true }));
           await still(page);
           const entry = await page.evaluate(() => { const { view } = (window as any).__rt.runtime, e = view.actionElements('library.open').find((e: Element) => { const r = e.getBoundingClientRect(); return e.matches('.start-place') && r.width > 4 && r.height > 4; }); const r = e?.getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2] as [number, number] : null; });
