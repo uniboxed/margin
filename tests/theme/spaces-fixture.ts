@@ -177,9 +177,14 @@ export async function mountSpaces(page: Page, { spaces = SPACES, dark, others = 
     w.send('systemAppearance', { dark: mac });
     w.app.show(at);
     // A two-finger swipe as Margin.app hands it to the page (DevHooks.swift devSwipe): toward the next space (1) or back.
-    w.phase = (phase: string) => w.marginApp.receive(JSON.stringify({ type: 'wheelPhase', phase }));
+    // (Its lift with the fingers' moves on the trackpad's own clock, 16 ms apart, as Margin.app tells them
+    // (MarginWindowController.wheelPhase): a page drawn slowly on a busy machine heard one move in the last 100 ms of a
+    // quick swipe, took it for fingers at rest, and the space sprang back.)
+    let moved: { tail: [number, number][], since: number } | null = null;
+    w.phase = (phase: string, told = {}) => { moved = null; w.marginApp.receive(JSON.stringify({ type: 'wheelPhase', phase, ...told })); };
     w.frame = () => new Promise((r) => requestAnimationFrame(r));
     w.wheel = (dx: number) => {
+      moved = null;
       const r = document.querySelector('[m-swipe="spaces"]')!.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height * 0.6;
       const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, deltaX: dx, deltaY: 0, clientX: x, clientY: y });
       if (w.tick) Object.defineProperty(e, 'timeStamp', { value: performance.now() }); // (film-spaces.ts holds the page's clock)
@@ -187,10 +192,21 @@ export async function mountSpaces(page: Page, { spaces = SPACES, dark, others = 
     };
     w.swipe = async (dir: number, moves = 10) => {
       w.phase('mayBegin'); w.phase('began');
-      for (let i = 0; i < moves; i++) { await w.frame(); w.wheel(dir * (14 + i * 3)); }
+      const tail: [number, number][] = [];
+      for (let i = 0; i < moves; i++) {
+        await w.frame();
+        w.wheel(dir * (14 + i * 3));
+        tail.push([i * 16, (tail.at(-1)?.[1] ?? 0) + dir * (14 + i * 3)]);
+      }
       await w.frame();
+      moved = { tail, since: performance.now() };
     };
-    w.lift = () => { w.phase('ended'); w.phase('momentum'); w.phase('momentumEnd'); };
+    w.lift = () => {
+      const up = moved && moved.tail.length * 16 + performance.now() - moved.since; // (resting since, if it was left there)
+      w.phase('ended', moved ? { up, now: up, n: moved.tail.length, dx: moved.tail.at(-1)?.[1] ?? 0, dy: 0, tail: moved.tail } : {});
+      w.phase('momentum');
+      w.phase('momentumEnd');
+    };
   }, { packages, states, spaces, looks, mac, bare: options.bare ?? '', at });
   return errors;
 }
