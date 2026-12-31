@@ -22,7 +22,7 @@ Margin is a new interface for the browser you already use. It's not a new browse
 • A command palette on ⌘T: open a page, search, jump to any tab or space, or run any action.
 • Sleeping tabs that free their memory, and an archive of tabs closed for being idle, so a long day doesn't pile up.
 • Themes: 31 built in, from Arcadia to Liquid Glass and 8-Bit, with pictures and options in a theme store, and themes of your own (HTML and CSS, sandboxed: no scripts, no network).
-• Private: no account, no analytics, no ads. Your tabs, spaces, history and settings stay on your Mac. Search suggestions come from your own search engine, and you can turn them off.
+• Private: no account, no analytics, no ads. Your tabs, spaces, history and settings stay on your Mac. Search suggestions come from the search engine set in Safari or in Margin's Settings, and you can turn them off.
 
 Margin needs its free companion app, Margin.app: it draws the interface around your pages. Download it from https://github.com/uniboxed/margin/releases. Pages show inside Margin's window on macOS 27 or later. On macOS 14 to 26 they open in your browser's own window.
 
@@ -40,13 +40,12 @@ Margin replaces the browser's tab interface with its own: a sidebar of spaces, p
 
 - `tabs`: To show the window's tabs (titles, addresses, icons) in Margin's sidebar and palette, and to switch, open, move, close and reorder them when the user asks, keeping each tab in its space.
 - `storage`: To keep the user's spaces, pinned tabs, folders, archive and settings on the device.
-- `alarms`: A check every 15 minutes that archives tabs left unused longer than the user's setting and puts idle tabs to sleep to free memory.
-- `scripting`: To lay out an open page beside Margin's sidebar when it's installed or updated (tabs that were open before the content script could run), and to check whether a tab is asleep before switching to it.
-- `webNavigation`: To know when a tab moves to a new page, so its row in the sidebar and its layout beside the sidebar follow at once.
-- `search`: The palette's "Search for …" runs the search with the user's own default search engine.
+- `alarms`: To close the private windows Margin opened a short while after its companion app is gone, even if the browser has put the extension's worker to sleep by then.
+- `scripting`: To start Margin in pages that were already open when it was installed or updated, to stop a page's loading or put an unused tab to sleep when the app asks for it, and to open a page's new tab as an item of Margin's instead of a separate browser window.
+- `webNavigation`: To know which page opened a new tab, so Margin puts it in the same space, and when a tab leaves its page, so the mini player stops showing what played there.
 - `nativeMessaging`: To talk to Margin.app, the companion app on the same Mac that draws Margin's interface around the browser window. The two talk on this computer only.
-- Host permission (all sites): Margin's content script lays each page out beside the sidebar, on every site the user visits; that's the extension's purpose. To fit a page, it may fetch that page's own style sheets again, without cookies.
-- New tab page: Margin's new tab is its launcher: a search field, the space's pinned tabs and recently archived tabs.
+- Host permission (all sites): Any site can be open in Margin. The content script tells the app what its interface shows of a page (what's playing, its background color, its place in the tab's history), whether something typed isn't sent yet, so that tab isn't put to sleep, and which link was clicked to open something new. To show the cover of what's playing, the extension fetches the picture the page names, without cookies.
+- New tab page: In a window of Margin's, a new tab opens Margin's command bar over the page. In any other window it goes on to the browser's own new tab page.
 
 **Remote code:** No, I am not using remote code. (All scripts are in the package. Themes are HTML and CSS only, shown sandboxed with no scripts.)
 
@@ -59,7 +58,7 @@ Margin replaces the browser's tab interface with its own: a sidebar of spaces, p
 
 ## Notes for the reviewer
 
-Margin's interface is drawn by its companion app, Margin.app (macOS 14 or later, signed and notarized): https://github.com/uniboxed/margin/releases/latest. To try it: install Margin.app, open it, install this extension, and pick Google Chrome in Margin's Settings › Browser. Margin opens on a Desktop of its own: press ⌘T, type an address, and the page opens beside the sidebar. Without Margin.app, the new tab page says Margin.app isn't running and keeps an address field, so a new tab still works.
+Margin's interface is drawn by its companion app, Margin.app (macOS 14 or later, signed and notarized): https://github.com/uniboxed/margin/releases/latest. To try it: install Margin.app, open it, install this extension, and pick Google Chrome in Margin's Settings › Browsers. Margin opens on a Desktop of its own: press ⌘T, type an address, and the page opens beside the sidebar. Without Margin.app, the browser works as it does without the extension, and a new tab is the browser's own.
 
 ## Distribution
 

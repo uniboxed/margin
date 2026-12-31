@@ -69,7 +69,7 @@ Corners go in steps, each one its own distance inside the next, so that curves r
 | The page | 18 |
 | Fields, buttons, the foot, the player | half their height |
 | Menus | 15, their rows 9, their margin 6 |
-| Rows of the list | 11 |
+| Rows of the list | 9 |
 
 The pane stands 8 from the window's edge, what's in it 10 from the pane's, capsules 8 from each other. A row is 32 high and
 2 from the next, its icon 17, 9 from its words. The list goes 26 under the drops and fades there.
@@ -105,10 +105,10 @@ silk. The accent is for what's chosen and for the one main button.
 
 ## Motion
 
-Only `transform` and `opacity`. One spring, `--spring`, which goes 1% past its end and settles.
+Only `transform` and `opacity`. One spring, `--spring`, which goes under 2% past its end and settles.
 
 - A menu fades in, 90 ms, and out, 130. The one from + grows from its button, 240.
-- A card over the page grows from 96%, 200 ms. A dialog, a toast and a notice move into place, 260.
+- A card over the page grows from 96%, 200 ms. A dialog grows from 94%, 300. A toast and a notice move into place, 320.
 - A switch's drop runs across, 320. The + turns to a ×.
 - A page on its way: a ring turns round its icon, once a second.
 - With Reduce Motion nothing moves; what comes is there.

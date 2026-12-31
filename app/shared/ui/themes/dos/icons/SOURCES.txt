@@ -1,6 +1,6 @@
-Icons, drawn for Margin on 2026-12-28, each on 16 by 16 dots, as the letters
-beside them are: uprights two dots wide, lines one. What the character set
-has a sign for is that sign, in its dots: the arrows, triangles, notes, the
+Icons (icons.svg), drawn for Margin on 2026-12-28, each on 16 by 16 dots, as the
+letters beside them are: uprights two dots wide, lines one. What the character
+set has a sign for is that sign, in its dots: the arrows, triangles, notes, the
 check mark, + - x i, the face and the sun, from BlockZone
 (../fonts/SOURCES.txt); the rest are Margin's own.
 

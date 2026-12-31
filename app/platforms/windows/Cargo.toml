@@ -1,6 +1,6 @@
 [package]
 name = "margin-windows"
-description = "Margin for Windows: the shell that draws Margin over Chrome's and Edge's windows"
+description = "Margin for Windows: its window, and browsers' pages and apps placed in it"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

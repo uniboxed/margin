@@ -29,13 +29,13 @@ corner anywhere, on `#e5e5e5`, `#f0f0ef`, white and black with ink `#0f0e12`; li
 
 | What | Size |
 |---|---|
-| Words | Inter Tight: 13/18 rows and menus, 14/20 text, 17 light for the page's name on the display, 22 to 40 light for a title; 420 at rest, 500 to 550 for a name in front, 300 when large |
+| Words | Inter Tight: 13/18 rows and menus, 14/20 text, 17 light for the page's name on the display, 19 to 44 light for a title; 420 at rest, 500 to 550 for a name in front, 300 when large |
 | Labels on the machine and the glass | Jura 600 for 12 px track numbers (01, 02) and 11 px key numbers, Jura 500 for labels at 11 or 12 px |
 | Figures on a display | DSEG7: the time and a count; nothing else |
 | The body | 6 round the machine and between it and the page; its corners 6, out over the page 12 |
 | Tiles | one hairline apart: the top row 40, the display 80 (62 without its day and time), a pad 50, a row 30, the player 44 and with the pointer on it 79, the foot 88 with the knob, 40 with the fader |
 | Keys | 3 to 5 inside their tile, corners 4 or 5, or round; pressed they go down 1 at once |
-| The knob | 46 across; the spaces on an arc of 58 by 50 round it, 44° apart at most, 236° in all; nine and more are dots. Only docked, 249 across and more, in a window 820 high and more: else the list has the room and the spaces are one row, a fader under them with its cap at the one in front |
+| The knob | 46 across; the spaces on an arc of 58 by 50 round it, 44° apart at most, 200° in all; nine and more are dots over 236°. Only docked, 249 across and more, in a window 820 high and more: else the list has the room and the spaces are one row, a fader under them with its cap at the one in front |
 | Paper | no round corner, a line of 1, a side drawn 5 deep to the right and down |
 | Hairlines | 1, `--seam` between tiles, `--k-line` between rows |
 
@@ -56,7 +56,7 @@ a key's focus is a ring of 2 in dark orange; what can't be used is dark or half 
 
 A key goes down at once. The knob's pointer runs to the next mark in 220 ms, a little past it and back. Lamps switch, they don't
 fade. Reels turn only while something plays or opens, the needle runs along the scale only while a page loads. A card comes up or
-down 6 to 8 px in 100 to 160 ms. With Reduce Motion nothing turns or runs.
+down 6 to 14 px in 100 to 170 ms. With Reduce Motion nothing turns or runs.
 
 ## To choose
 

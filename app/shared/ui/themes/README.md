@@ -12,7 +12,8 @@ the space's colour, at Material's tones with relative `oklch()` colours).
 The themes are Margin's own drawings, in the style of the things they're named after.
 Those names belong to their owners, and Margin isn't connected with them.
 The kit's example, `skills/margin-theme/template/` ("the example" below), is a theme with a
-window of its own: an 8-bit game, light and dark, with every binding, behavior and part.
+window of its own: an 8-bit game, light and dark, with most bindings, behaviors and parts
+(no Library and no folder card: Arcadia has those).
 Read it next to this guide. The plan behind it is `PLAN.md` §3 and §4.
 
 ## The files
@@ -41,7 +42,7 @@ my-theme/
 }
 ```
 
-- A bad `id`, `name`, `version` or `format` refuses the theme; a bad font,
+- A field above with a value it can't have refuses the theme; a bad font,
   image or setting, or an unknown field, is removed and reported.
 - `tagline` (up to 60 characters) is the line under its name in the theme store, `description` (up to 280) what its
   card says on its back. Both, like every word of a theme's own, are drawn as plain text.
@@ -76,7 +77,7 @@ fix, and it ships as any other package: the same checks, the same caps. An impor
 looks/base.css      every look's rules: the --k-* tokens handed to Arcadia's own
 looks/icons.css     the looks' icons, their sizes and strokes
 looks/bar.css       the bar across the window (only for the ones with `bar`)
-looks/across.css    a bar across its bottom, or one of the look's own across its top (only with `foot` or `strip`)
+looks/across.css    a bar across its bottom or top, a dock at its side, a strip on the page (only with `foot`, `strip`, `side` or `lid`)
 looks/shapes/       other shapes of window to start from ("Another shape of window")
 looks/parts.html    small pieces added to Arcadia's template, hidden unless a look shows them
 ```
@@ -86,8 +87,9 @@ looks/parts.html    small pieces added to Arcadia's template, hidden unless a lo
 `node scripts/look-part.ts` lists the parts: `window`, `sidebar`, `top`, `address`, `favorites`, `create-space`, `title`,
 `rows`, `player`, `update`, `bottom`, `library`, `progress`, `palette`, `menu`, `folder-card`, `space-editor`, `notice`, `prompt`,
 `loader`, `launcher`, `settings`, `settings-form`, `toast`, `preview`, `picker`, `quick-bar`; and what Margin draws itself, so rules
-only: `page-toolbar`, `site-panel`, `split`, `tooltips`, and the panels whose rules are a block each (`page-cards`, `library-panels`,
-`activity`, `easels`, `boosts`, `theme-store`, `try-bar`: "What Margin draws itself", below). Then, for one:
+only: `page-toolbar`, `site-panel`, `split`, `tooltips`, and the panels whose rules are a block each (`page-cards`, `icon-picker`, `app-icon`,
+`library-panels`, `activity`, `add-ons`, `downloads`, `easels`, `boosts`, `theme-store`, `try-bar`, `start`, `ask`: "What Margin draws itself",
+below). Then, for one:
 
 1. `node scripts/look-part.ts menu` prints Arcadia's HTML for it, **everything it does**, every rule it has now, the tokens
    that stay, and the states its rules know.
@@ -253,7 +255,8 @@ What holds in all of them, and what your rules must leave so:
   them go, their parts are drawn in the sidebar as while it's out over the page, and the page has the room. The foot (a taskbar, a
   status bar) and the side (a dock) stay. Your root has `m-bar-away` meanwhile: write the bar's own rules under
   `:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away])`, and the parts' own look in the sidebar under
-  `:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away])`. A look with a bar is in `OWN_TOOLBAR` (`packages.ts`).
+  `:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away])`. A look whose bar has
+  the address, Back, Forward and Reload is in `OWN_TOOLBAR` (`packages.ts`).
 - Margin's own toolbar over the page (`[m-page-toolbar]`) is there with the sidebar hidden, and for a developer site. Never both bars.
 - The page, the Library, the resize edge, a space sliding in and the place a browser's window is put all follow `--k-strip`,
   `--k-foot`, `--k-side` and `--k-lid`. Never move `.page` yourself.
@@ -268,7 +271,8 @@ What holds in all of them, and what your rules must leave so:
 
 - **The classes on the window** come from `packages.ts` `ARCADIA_LOOKS` (`look-bar`): `bar`, `strip`, `foot`, `side`, `lid` (above), `title` (the space's name over the
   favorites), `rows` (favorites as rows), `names` (the spaces' names at the bottom, in a bar with the room for them), `cards` (rows on
-  cards of its own, whatever the space's background), `sites` (a tab marked by its site: `sameSite`).
+  cards of its own, whatever the space's background), `sites` (a tab marked by its site: `sameSite`), `lozenge` (with Margin's toolbar
+  over the page, the sidebar's button is a lozenge at the far end of its title bar).
 - **Tokens**, set on `.arcadia.<id>`, light and dark in one place (`light-dark()`). base.css hands them on wherever Arcadia sets its
   own (a space sliding in, a background, more contrast, menus, Settings), so use them in an owned part too and every setting
   works in it:
@@ -427,8 +431,8 @@ words. Every built-in has at least one option of its own; what each finds is in 
 
 ## Making and importing a theme
 
-1. **Start from a copy** of `skills/margin-theme/template/` (it uses every binding,
-   behavior and part) or `arcadia/`.
+1. **Start from a copy** of `skills/margin-theme/template/` (it uses most
+   bindings, behaviors and parts) or `arcadia/`.
 2. **Give it your own `id`** in `theme.json`: lower-case letters, digits
    and dashes, not a built-in's. Bump `version` each time you change it.
 3. **Keep the folder's layout:** `theme.json`, `theme.html` and
@@ -440,16 +444,16 @@ words. Every built-in has at least one option of its own; what each finds is in 
 5. **Keep the ways back out:** the `launcher`, `settings`, `prompt` and
    `notice` parts, with `<m-launcher>`, `<m-prompt>` and `<m-notice>` in
    the window's tree and `<m-settings>` in the launcher part. An import
-   without them is refused: Settings is where a theme is switched or removed.
+   without them is refused: Settings has the way to another theme.
 6. **Check it** as Margin will: `npm run theme:check ~/my-theme` (Margin's own
    import check: what's wrong, what it would remove, motion that may not be
    smooth), and before you share it `MARGIN_THEMES=~/my-theme npm run test:security`.
 7. **Work on it live:** in Margin, Themes (in the command bar) › Load Unpacked…, pick the
    folder, look at the preview and choose Use Theme. Margin then follows the
    folder: each save is checked and drawn at once when it passes. When it
-   doesn't, Settings says why on Load Unpacked's line and the last version
+   doesn't, Themes says why under Load Unpacked and the last version
    that passed stays drawn. Keep the same `id` while it's linked. Unlink it
-   from the same place (it stays as it was last drawn).
+   on its page there (it stays as it was last drawn).
    **With Claude:** `npm run skill:build` makes the margin-theme skill in
    `dist/skills/margin-theme` (this guide, a template theme, and Margin's
    checker for Node alone). Put that folder in `~/.claude/skills/` and ask
@@ -463,8 +467,8 @@ words. Every built-in has at least one option of its own; what each finds is in 
    a folder imported as it is, is measured as written.
 9. **Import it:** in Margin, Themes (in the command bar) › Import Theme…, pick the
    folder or the `.margintheme` file, look at the preview, and choose Use
-   Theme. Importing the same `id` again replaces it. Remove it from the
-   same place.
+   Theme. Importing the same `id` again replaces it. Remove it on its page
+   there.
 
 What Margin does with it:
 
@@ -478,9 +482,10 @@ What Margin does with it:
   and `.DS_Store` are skipped.
 - Imported themes belong to the Mac: Margin.app keeps them (in
   `~/Library/Application Support/Margin/themes/`), and every profile and
-  browser can use them. Each profile picks its own theme.
+  browser can use them. Each space has its own theme.
 - If Margin can't draw your theme (it's refused, or its page is too small
-  to use), it draws Arcadia and says so; Settings says why.
+  to use), it draws Arcadia and says so; the reason is in Margin's log
+  (`npm run log:app`).
 
 ## The template
 
@@ -594,8 +599,7 @@ profile and the host, or "Copied"; the two apart as `profile` and `where`), `ope
   `iconless`, `color`, `chosen`: the one Return takes), `hasChoices`, and `labels.search` and `labels.none`.
 - **The menu's room**: 12 rows of 30 pt and 8 more, or as your root says: `--quick-rows`, `--quick-row`, `--quick-menu`.
 
-Arcadia draws its own; the four themes with a layout of their own, their preview card bar's look (`.preview-bar`,
-`.preview-btn`, `.preview-host`).
+Every built-in draws its own (a look's `parts/quick-bar.html`).
 
 ### A closed folder's card (the `folder-card` part)
 
@@ -771,7 +775,7 @@ part of your own is taken out as the state changes, so a fade of yours
 belongs on the card around it (`[m-page-state]` transitions), at most 150 ms.
 A switch between two items that are already open never passes through
 `loading` (it only comes if the item isn't in place within about 120 ms).
-Outside Margin.app (the Windows shell, a page's own Margin) the root has no
+Outside Margin's own window (a page's own Margin) the root has no
 `m-page-state`: the browser's page is always there.
 
 An app opens in the system's light or dark, which can differ from its space's.
@@ -931,12 +935,14 @@ its own rules. (`help` and `status`, the two that `note` is made of, and the
 flat `settingsForm.fields[]`, its headings among the fields as `isGroup`,
 are there as before.)
 
-In Margin.app, Appearance also has Import Theme… and Load Unpacked…, each
-imported theme with its Remove button, and the active theme's own
-settings from its `theme.json` under "Settings of “Name”": number, length
-(a number input, saved with its default's unit), toggle, choice and color
-(`isColor`, a colour well: `<input m-input="setting-color">`). Those
-fields have `fromTheme` true: their label is the theme's own text (capped
+In Margin.app, Import Theme…, Load Unpacked… and Remove are in Themes, and
+the active theme's own settings from its `theme.json` are among the options on
+its page there (a number or a length needs its `min` and `max`: it's a slider).
+Outside Margin's own window they are fields of this form, under "Settings of
+“Name”": number, length (a number input, saved with its default's unit),
+toggle, choice and color (`isColor`, a colour well:
+`<input m-input="setting-color">`). Those fields have
+`fromTheme` true: their label is the theme's own text (capped
 at 40 characters, with no characters that reorder or hide text), so mark
 them (`m-class:theme-own="{{f.fromTheme}}"`). They only ever save that
 theme's settings.
@@ -947,7 +953,7 @@ row in the sidebar), drawn in your `launcher` part with `settingsTab` set;
 the new-tab page's `#settings` is the same page. Draw it as macOS's System
 Settings: `settingsTab.title`, its `categories[]` in a sidebar (`id`,
 `label`, `help`, `selected`, and `isAppearance`, `isTabs`, `isBrowsing`,
-`isKeyboard`, and in Margin.app on the Mac `isBrowser`, `isApps` and
+`isKeyboard`, and where the app has something for them `isApps` and
 `isBrief`, for an icon of your own), each a button with
 `m-action="settings.category"` and `m-arg="{{c.id}}"`, and beside them
 `settingsTab.current` (`label`, `help`) over your `<m-settings>`. While
@@ -955,7 +961,8 @@ Settings: `settingsTab.title`, its `categories[]` in a sidebar (`id`,
 (`<input m-input="settings-search">`, named by `settingsTab.searchLabel`):
 what's typed finds settings in every category, and meanwhile no category is
 `selected`, `current` says how many were found, and `settingsForm` has them
-under where they are. A theme
+under where they are. In Margin.app it opens with none `selected` either:
+`current` is “Find a Setting”, over what's changed most often. A theme
 that reads `settingsTab` gets only the chosen category's fields in
 `settingsForm`; one that doesn't gets the whole form with
 `launcher.settingsPage` (a heading of its own and the form, as before).
@@ -1091,9 +1098,8 @@ host. Immutable: rows that didn't change are the same objects.
   as any tab; yours may mark it (`m-class:not-open="{{t.notOpen}}"`). Its row takes the same
   actions as any tab's: `tab.activate` opens it in the window it was clicked
   in, `tab.close` sends it to the archive, and its menu, drags and drops work
-  as an open tab's. It's never `active`, `audible`, `asleep` or `loading`.
-- `space.tabCount` counts the space's tabs open in this window and its tabs
-  that aren't open.
+  as an open tab's. It's never `audible`, `asleep` or `loading`, and `active` only while it's being opened.
+- `space.tabCount` counts the space's tabs, open in any window or not open.
 - `spaces[]` (chips: `active` and `number` too; `label`, the name; `iconless`, its icon removed: best a dot; for its
   tooltip, in Margin.app: `keys` (its key, a cap each: `⌃`, `2`) and `hasKeys`, `profile` (its profile's
   name) and `hasProfile`), and `spaceAt`, which of them is `active`, from 0 (a knob or a hand that turns to it: `space.index`
@@ -1132,7 +1138,7 @@ host. Immutable: rows that didn't change are the same objects.
   `settings`, `platform`, `library` and `newSpace` (the ends, below).
 - `library` (the Library, behind the box button and before the first space): `open`, `shown` (open, or a swipe
   toward it shows it: its rows only then), `section` and `sections[]` (`id`, `label`, `active`: Media, Downloads,
-  Spaces, Boosts, Archived Tabs). Arcadia also lists Link Routing (first) and Easels (`extra` true).
+  Spaces, Boosts, Archived Tabs). Arcadia also lists Link Rules (first) and Easels (`extra` true).
   Each section also has a boolean for each section id. For example, inside a loop over `library.sections` as `sec`,
   `<m-if test="sec.media">` draws the media icon only for that button, so other buttons skip its SVG and animations.
   The app draws their private contents and the Media, Downloads and Boosts lists inside the open Library. The theme
@@ -1206,19 +1212,18 @@ else is ignored and logged.
 
 - Tabs and pins: `tab.activate` (tab), `tab.close` (tab), `tab.new` (none:
   the palette for a new tab; or a space), `tab.pin` (tab), `tab.unpin` (pin),
-  `tab.copyUrl`, `tab.mute`, `tab.duplicate`, `tab.unload`, `tab.reopenLast`,
-  `tab.rename`, `tab.setTitle`, `pin.open` (pin), `pin.reset` (drifted sticky pin), `pin.separate` (a drifted pin's page out as a tab of today's, the pin closed),
-  `pin.rename`, `pin.setTitle`. A private window's row: `private.show`, `private.close` (its `id`), `private.new` (none).
+  `tab.copyUrl`, `tab.mute`, `tab.duplicate`, `tab.unload`, `archive.restoreLast` (the last closed tab back; none),
+  `tab.rename`, `pin.open` (pin), `pin.reset` (drifted sticky pin), `pin.separate` (a drifted pin's page out as a tab of today's, the pin closed),
+  `pin.rename`. A private window's row: `private.show`, `private.close` (its `id`), `private.new` (none).
   A ⌘-click on a `pin.reset` control separates instead, and while ⌘ is held your root has `m-command`,
   so the control can say so (Arcadia: "Back to Pinned URL", with ⌘ "Separate From Pinned Tab").
   A control's `data-help-kind` (a short lowercase word) is put on its tooltip as `m-kind`, for your CSS to draw it.
-- Favorites: `favorite.open`, `favorite.add`, `favorite.remove`, `favorite.move`, `favorite.reset`.
+- Favorites: `favorite.open`, `favorite.add`, `favorite.remove`, `favorite.rename`, `favorite.reset`.
 - `undo` takes the person's last change of the library back (a Clear, an unpin, a folder deleted, a row moved…), as ⌘Z does while
   Margin has the keys. `toast.run` presses the toast's button.
 - `pins.toggle` folds the pinned group for this space in this window. Use `space.pinsExpanded` to show which way
   its arrow points, `space.pinsShown` whether its list is open: folded, the pin in front stays in sight.
-- `folder.icon` takes a folder ID and opens the icon menu. `folder.setIcon` takes `{ folder, emoji }`.
-  An empty string restores the theme's default folder icon.
+- `folder.icon` takes a folder ID and opens the icon picker. No Icon there restores the theme's default folder icon.
 - `folder.copyLinks` and `folder.easel` take a folder ID. They use the saved web addresses of its pins and descendants.
 - `tab.markdown`, `tab.preview` and `tab.easel` take a tab ID.
 - `boost.open` opens the site editor. The choice of site and its rules belong to Margin.
@@ -1233,7 +1238,7 @@ else is ignored and logged.
 - Media Mini Player: `media.toggle`, `media.prev`, `media.next`, `media.mute`, `media.focus`, `media.dismiss`.
   A control inside `data-media-id="{{track.id}}"` targets that item in `mediaDeck`. Dismiss hides this track locally and leaves playback running.
 - The preview card and Quick Tab: `preview.close`, `preview.expand`, `preview.openIn` (space), `menu.open` with `preview` for the chooser, `preview.back`, `preview.forward`, `preview.reload`, `preview.copyUrl`, `preview.setSpace` (space), `quickTab.open`. A right-click on `preview.expand` opens the chooser too.
-- Picture in picture for the page in front (Margin.app, docs/PICTURE-IN-PICTURE.md): `pip.open`. The floating video itself is Margin's own element, `<m-pip>`, over everything in the window (never in a theme's tree); a theme may restyle it with rules on `m-pip` and its pieces (`[m-pip-controls]`, `[m-pip-top]`, `[m-pip-middle]`, `[m-pip-bottom]`, `[m-pip-poster]`, `[m-pip-tab]`; `m-pip[m-paused]`, `[m-tucked]`, `[m-dragging]`, `[m-small]`, `[m-unavailable]`).
+- Picture in picture for the page in front (Margin.app, docs/PICTURE-IN-PICTURE.md): `pip.open`. The floating video itself is Margin's own element, `<m-pip>`, over everything in the window (never in a theme's tree); a theme may restyle it with rules on `m-pip` and its pieces (`[m-pip-controls]`, `[m-pip-top]`, `[m-pip-middle]`, `[m-pip-bottom]`, `[m-pip-poster]`, `[m-pip-tab]`; `m-pip[m-paused]`, `[m-tucked]`, `[m-dragging]`, `[m-size="small"]`, `[m-unavailable]`).
 - Link Rules: `linkRules.addHost` (a tab: always open its site in this space), `linkRules.remove` (rule), `linkRules.toggle` (rule).
 - Split View: `split.focus` (a pane's tab: the split shown with it focused), `split.add` (also `split.addPane`: a tab into the
   split of the item in front, or split with it), `split.open` (a split's id: shown), `split.remove` (a pane out, the rest
@@ -1252,15 +1257,16 @@ else is ignored and logged.
 - Ask's panel over the page: `ask.toggle`; the controls of the theme shown and the list of its changes, in it: `theme.edit`,
   `theme.changes`. Each only where the app has it; elsewhere they do nothing.
 - Margin's own lists: `activity.history` (the pages visited), `activity.media`, `activity.downloads`.
-- Menus: `menu.open` (`add`: New Folder and New Space; `space`: the space in front's menu, as its name's right-click
+- Menus: `menu.open` (`add`: New Folder, New Space, New Easel, View Easels, Site Boosts…, New Quick Tab, New Private Window
+  where the app has it, Settings…; `space`: the space in front's menu, as its name's right-click
   opens it; `tab`: the open tab's, pin's or favorite's, as its row's), `menu.run` (an item), `menu.close`. Set
-  `--m-add-menu: arc` on your root for the longer "+" instead: New
-  Space, New Folder, New Boost (drawn, doing nothing: `menu.items[].inert`, its `hint` saying so), New
-  Split (where the host can make one), New Tab; each row's `keys` (`⌘T`) and `icon` (a glyph's name), and the menu's
-  `arc`.
+  `--m-add-menu: arc` on your root for "+" with a glyph a row instead: New
+  Space, New Folder, New Easel, New Boost, New Split (where the host can make one), New Tab, New Private Window,
+  Settings…; each row's `keys` (`⌘T`) and `icon` (a glyph's name), and the menu's
+  `arc`. An item that can't run now has `inert`, its `hint` saying why.
 - Edit Theme Color drawn by your theme: `picker.run` (one of `picker`'s items, by its `id`: below).
-- The space editor: `editor.save`, `editor.cancel`, `editor.delete` (asks
-  first), `editor.color` (a swatch), and `themes.open` with `editor.id`
+- The space editor: `editor.save`, `editor.cancel`, `editor.delete` (at
+  once, the toast with Undo), `editor.color` (a swatch), and `themes.open` with `editor.id`
   while `editor.hasThemes`: a button saying `editor.themeLabel` that saves
   what's typed and opens the theme store for the space. While
   `editor.hasProfiles` (Margin.app, a browser with several), a button saying
@@ -1274,7 +1280,7 @@ else is ignored and logged.
   `{{notice.closeLabel}}`: Escape closes it too.
 - The Library: `library.open` (slid in where your swipe has the ends, else at once), `library.close`,
   `library.section` (one of `library.sections[].id`). The search is `<input m-input="library-search">`, over every section (Escape clears it,
-  then closes the Library; Enter opens the first row, ↓ goes to the first in sight; in Link Routing it finds a rule and adds one); a row restores its tab with `archive.restore` and deletes it with `archive.remove`.
+  then closes the Library; Enter opens the first row, ↓ goes to the first in sight; in Link Rules it finds a rule and adds one); a row restores its tab with `archive.restore` and deletes it with `archive.remove`.
   Opened by a press it focuses that field, else your `.lib-main` (give it `tabindex="-1"`). On a space's card:
   `space.menu` (that space's menu, at your button), `today.clear` with the space's id, and `m-drag="space"` on what a
   card is moved by: Margin moves the cards (`m-drag-space` on your root, `m-dragging` on the card) and asks for the order.
@@ -1299,8 +1305,8 @@ else is ignored and logged.
   `launcher.more`, `window.close`, `window.minimize`, `window.fullscreen` ("The window's buttons"), `window.new` (a Margin window of its own, as
   ⌘N: the command bar's New Window).
 - Only Margin's behaviors and menus run `tab.move`, `tab.pinAt`,
-  `tab.moveToSpace`, `pin.move`, `folder.move`, `folder.setName`,
-  `space.setName`, `space.update`, `space.setTheme`, `space.setBackground`, `space.delete`, `space.setProfile`,
+  `tab.moveToSpace`, `tab.setTitle`, `pin.move`, `pin.setTitle`, `favorite.move`, `folder.move`, `folder.setName`,
+  `folder.setIcon`, `space.setName`, `space.update`, `space.setTheme`, `space.setBackground`, `space.delete`, `space.setProfile`,
   `editor.profile` and `newSpace.profile` (the Profile menus' items).
 
 ## Behaviors
@@ -1309,19 +1315,19 @@ Opt in with attributes; they stay on the element, so CSS can select them.
 
 | Attribute | Values | What Margin does |
 |---|---|---|
-| `m-input` | `palette`, `space-name`, `space-emoji`, `launcher`, `preview` (Quick Tab's field, in the `preview` part), `setting-number`, `setting-toggle`, `setting-choice` (a `<select>`), `setting-list` (a `<textarea>`), `setting-shortcut`, `setting-color` (a colour well) | Margin's own fields (the only inputs allowed): typing, keys, focus |
+| `m-input` | `palette`, `space-name`, `space-emoji`, `new-space-name`, `new-space-emoji`, `library-search`, `settings-search`, `folder-search`, `quick-space`, `launcher`, `preview` (Quick Tab's field, in the `preview` part), `setting-number`, `setting-toggle`, `setting-choice` (a `<select>`), `setting-list` (a `<textarea>`), `setting-shortcut`, `setting-color` (a colour well) | Margin's own fields (the only inputs allowed): typing, keys, focus |
 | `m-peek` | `left`, `right`, `top`, `bottom` | the hover zone that brings a hidden sidebar out (`--m-reveal-zone` is its size). It goes again once the pointer is off the sidebar: the part marked `m-swipe="spaces"` and what you draw round it, short of what holds `<m-page>` too |
 | `m-resize` | `sidebar` | drags the `sidebarWidth` setting; double-click resets it |
 | `m-resize-box` | `width`, `inset` | optional shortcut for a docked sidebar and page aligned exactly at `sidebarWidth` |
-| `m-drag` | `tab`, `split`, `pin`, `folder`, `space` | the row can be dragged (`split`: a split's row, by any of its `split.focus` parts; it goes among the tabs and to another space, as one) |
-| `m-drop` | `tabs`, `pins`, `folder`, `space` | where a drag can land |
+| `m-drag` | `tab`, `split`, `pin`, `folder`, `favorite`, `space` | the row can be dragged (`split`: a split's row, by any of its `split.focus` parts; it goes among the tabs and to another space, as one) |
+| `m-drop` | `tabs`, `pins`, `favorites`, `folder`, `space` | where a drag can land |
 | `m-rename` | `space`, `folder`, `tab` (a split's part too), `pin`, `favorite` | double-click edits the name in place: the element itself, where it stands, in its own letters, with nothing round it (`m-renaming` below) |
 | `m-scroll` | `tabs`, `palette`, `archive` | the list's scroll is remembered per window; what your theme has lying over the tab list's ends (a player, a title) is its `scroll-padding`: a tab opened by a key is scrolled clear of it |
 | `m-scroller` | `tabs` | your own scroller for the tab list: Margin sets `--m-scroller-top` and `--m-scroller-size` (px, in the list's box) for its knob and marks it `m-scrolling` while the list scrolls (0.9 s after the last scroll, or until the pointer comes onto `m-resize`) |
 | `m-swipe` | `spaces` | a sideways swipe moves between spaces |
 | `m-fit` | `items` | Margin sets `m-crowded` on the bar while its items, laid out by your rules without it, would overflow its width, or its height where they're in a column (read again whenever the bar's size or its items change, before anything is painted): draw the crowded bar another way (Arcadia: the space in front's icon, the others as dots) |
 | `m-clock` | `time`, `date`, `weekday`, `weekday-short`, `day` | on an empty `<time>`: Margin writes the time there as the system writes it, once a minute as it changes (nothing runs while the window isn't shown) |
-| `m-ground` | `float` | your sidebar's panel: while Margin's sidebar is hidden or out over the page (where the background is cut out for the page card), Margin draws the space's background inside it too, lined up with the window's, under its content and clipped to its corners (see "A space's background") |
+| `m-ground` | `float`, `space` | `space`: a card or a quick window's bar that has its space's own background drawn on it. `float`: your sidebar's panel: while Margin's sidebar is hidden or out over the page (where the background is cut out for the page card), Margin draws the space's background inside it too, lined up with the window's, under its content and clipped to its corners (see "A space's background") |
 | `m-empty` | `never` | a double-click here never opens the palette (see below) |
 
 Right-clicking a row with `m-drag` (or an action's row, or the space's
@@ -1390,9 +1396,8 @@ Classes and variables Margin sets for you to style:
   the offset jumps to its end under `m-settling`, for your own transition. Set `--m-swipe-feel: arc` or `dia` on the
   `m-swipe` element for a page that follows the fingers instead (the sidebar at half the fingers' distance, their choice
   of space at the lift, their rubber band). The 0.25 s spring supports trackpad feedback in the Mac app.
-  Settings → Appearance → Swipe Feedback controls its cues. Both modes tick once at
-  halfway or earlier on a quick flick. Subtle (the default) uses the lighter alignment pattern and
-  Enhanced uses a level change. Both give a light tick at the edge. Off disables swipe ticks. Under `m-settling` Margin gives the settle's time and
+  Settings → Appearance → Trackpad ticks turns its cues on and off: one tick at
+  halfway or earlier on a quick flick, and a light one at the edge. Under `m-settling` Margin gives the settle's time and
   curve as `--m-swipe-settle` (e.g. `250ms cubic-bezier(…)`: the one nearest to the spring, which the system plays by
   itself; a `linear()` of several points stands still while the page is busy; unset: at once) and where it starts as `--m-swipe-from` (px). Play it on the
   moving part as a CSS animation that holds its end, never a transition (WebKit puts a
@@ -1484,9 +1489,9 @@ Classes and variables Margin sets for you to style:
 
 ## The sidebar on the left or the right
 
-People choose which side of the window the sidebar is on (Settings › Appearance › Sidebar position, for every theme;
+People choose which side of the window the sidebar is on (Settings › Appearance › Sidebar, for every theme;
 the left by default), and can give your theme its own side over that one (its Sidebar position, which Margin adds to
-your theme's settings when you draw both sides). Write your template for one side, the one `layout.reveal` names (left, unless it's `right`), and list the
+your theme's options in Themes when you draw both sides). Write your template for one side, the one `layout.reveal` names (left, unless it's `right`), and list the
 sides you draw in `layout.sides`. With one side only, the choice is greyed out while your theme is on screen, with a
 note that it draws that side only; your theme is never asked for a side it doesn't draw.
 
@@ -1633,7 +1638,7 @@ Lay out any of these, in any order (leave out what you don't want):
 - Margin ticks at each detent, your buttons' too: a haptic on a trackpad in Margin.app, else a soft click, as the
   person's setting says. Nothing for your theme to do.
 
-The example has its own (cells, blocks and a stepper); the built-ins use Margin's.
+The example has its own (cells, blocks and a stepper), and so have most built-ins (`parts/picker.html`).
 
 ## A private window
 
@@ -1677,7 +1682,7 @@ The one table is `ui/own-surfaces.ts`, and `tests/own-surfaces.test.ts` holds th
 | `picker` | Edit Theme Color, unless you draw it (`background-picker`, above) | block, arrangement |
 | `icon-picker` | the icons a space or a folder can have (Change Icon…) | block |
 | `app-icon` | Margin's own icon in the Dock (Settings › Appearance › App icon) | block |
-| `library-panels` | Easels, Link Routing and Boosts in the Library | block, arrangement |
+| `library-panels` | Easels, Link Rules and Boosts in the Library | block, arrangement |
 | `activity` | Media, Downloads and the pages visited (View History) | block |
 | `add-ons` | the person’s add-ons, in the sidebar’s `.downloads-slot` beside the files coming in | block |
 | `downloads` | the files coming in, at the foot of the sidebar (your `.downloads-slot`) | block |
@@ -1799,7 +1804,7 @@ one item lights up. For the palette, use the row’s `selected` flag. Keep fills
 instant on both entry and exit. The same applies to toolbar controls and favorites. A transition on `all`
 can make highlights trail behind the pointer even on a high-refresh display.
 
-**Settings → Appearance → Instant highlights** lets someone skip CSS transitions directly on controls in
+Instant highlights, for whoever turned it on (Settings has it only for them), skips CSS transitions directly on controls in
 every theme, including their `::before` and `::after` layers. It applies on entry and exit, including keyboard
 focus and press transitions. Buttons, links, form controls and elements with common control roles such as
 `tab`, `menuitem` and `option` participate automatically. If a separate element draws the highlight, mark it
@@ -1914,9 +1919,10 @@ same rules again.
   `text-overflow`, `hyphenate-character` or `text-emphasis`. Its rules can
   reach Margin's own parts, so this is how they keep only Margin's words.
 - **Margin's own words**: inside the `menu`, `menu-item`, `notice`,
-  `prompt`, `space-editor` and `settings`
-  parts, and the `<m-menu>`, `<m-notice>`, `<m-editor>`, `<m-prompt>`
-  and `<m-settings>` slots, every
+  `prompt`, `space-editor`, `settings`, `page-loader`, `toast`, `preview`,
+  `quick-bar`, `background-picker` and `own-…` parts, and the `<m-menu>`,
+  `<m-notice>`, `<m-editor>`, `<m-prompt>`, `<m-settings>`, `<m-page-loader>`,
+  `<m-toast>`, `<m-preview>`, `<m-quick-bar>` and `<m-picker>` slots, every
   visible text must come from
   Margin's bound labels (`{{i.label}}`, `{{notice.text}}`,
   `{{editor.labels.save}}`…). Text the theme writes there is removed and
@@ -1946,8 +1952,8 @@ same rules again.
   Margin's behaviors and menus may run.
 - What no sanitizer can stop: a theme drawing an invisible button over the
   window, misleading text outside Margin's parts, or pictures of words (a
-  bundled image, a font's glyphs). Imported themes show their name and
-  author in Settings.
+  bundled image, a font's glyphs). Themes shows an imported theme's name and
+  author.
 - Checked as one command: `npm run test:security` runs every rule's
   payloads in Node and live in WebKit and Chromium (every request refused),
   every built-in theme through the checks an imported one goes through,

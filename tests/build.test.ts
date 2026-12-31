@@ -180,16 +180,15 @@ test('the validators agree with what was verified by hand', () => {
   assert.equal(webkitShortcut('Hyper+Down'), null);
 });
 
-test('the `search` permission (chrome.search) is Chrome-only; Safari has no search API; `offscreen` is Safari-only', () => {
-  assert.ok(manifestFor('chrome').permissions.includes('search'));
-  assert.ok(!manifestFor('safari').permissions.includes('search'));
+test('no build asks for `search` (Margin.app searches, nothing calls the API; a store refuses a permission without a use); `offscreen` is Safari-only', () => {
+  for (const browser of ['chrome', 'safari', 'firefox'] as const) assert.ok(!manifestFor(browser).permissions.includes('search'), browser);
   // Both: nativeMessaging (Safari's extension handler; Chrome's and Edge's connector, docs/PROTOCOL.md).
   assert.ok(manifestFor('safari').permissions.includes('nativeMessaging'));
   assert.ok(manifestFor('chrome').permissions.includes('nativeMessaging'));
   // And `offscreen` Safari-only: its one hidden page keeps the extension's process in front (engines/webkit/safari/foreground.ts).
   assert.ok(manifestFor('safari').permissions.includes('offscreen'));
   assert.ok(!manifestFor('chrome').permissions.includes('offscreen'));
-  assert.deepEqual(manifestFor('chrome').permissions.filter((p: string) => p !== 'search').sort(), manifestFor('safari').permissions.filter((p: string) => p !== 'offscreen').sort(), 'otherwise the same list');
+  assert.deepEqual([...manifestFor('chrome').permissions].sort(), manifestFor('safari').permissions.filter((p: string) => p !== 'offscreen').sort(), 'otherwise the same list');
   assert.equal(CAPABILITIES.chrome.search, 'browser');
   assert.equal(CAPABILITIES.safari.search, 'app');
 });
@@ -199,7 +198,7 @@ test('Firefox\'s build: its id the one Margin.app\'s host file names, its new-ta
   const { id } = manifest.browser_specific_settings.gecko;
   assert.ok(readFileSync(new URL('../app/engines/gecko/src/lib.rs', import.meta.url), 'utf8').includes(`"${id}"`), 'the connector\'s');
   assert.ok(readFileSync(new URL('../app/engines/gecko/mac/GeckoSetup.swift', import.meta.url), 'utf8').includes(`"${id}"`), 'Settings\' check\'s');
-  for (const p of ['nativeMessaging', 'search']) assert.ok(manifest.permissions.includes(p), p);
+  assert.ok(manifest.permissions.includes('nativeMessaging'));
   assert.equal(manifest.chrome_url_overrides, undefined);
   assert.equal(manifest.key, undefined);
   // (Mozilla's word for what goes to another program on the same computer too.)

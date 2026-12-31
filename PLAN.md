@@ -2,11 +2,11 @@
 
 The plan of 2026-11-04, kept as it was written: much of it is built since, and some of it changed on the way. What holds now is in `SPEC.md`, `DECISIONS.md` and `decisions/`.
 
-**Hosted only (2026-11-16):** the page box is removed, for every browser (`DECISIONS.md` "Hosted only: the page box removed"): Margin.app hosts the browser's window in its page area, sized by macOS (`docs/MARGIN-APP.md`). What this plan says of the page box, its first paint and its layout per window is history; Chrome and Edge get no page fitting until they're hosted like Safari.
+**Hosted only (2026-11-16):** the page box is removed, for every browser (`DECISIONS.md` "Hosted only: the page box removed"): Margin.app hosts the browser's window in its page area, sized by macOS (`docs/MARGIN-APP.md`). What this plan says of the page box, its first paint and its layout per window is history. Chrome, Edge, Brave and Firefox are hosted as Safari is.
 
-**Windows (planned 2026-11-09, status 2026-12-01):** Margin for Windows is planned (`DECISIONS.md` "Margin for Windows planned"), superseding this plan's "macOS only" (sections 1 and 11). It's Phase 8 below; its own plan is `docs/HOSTED-WINDOWS-CHROMIUM.md` and its brief `docs/windows/BRIEF.md`. Where this plan says "the Mac", the hosted design now holds on Windows too, with the rules in margin-core and only the mechanism per OS.
+**Windows (planned 2026-11-09, under way):** Margin for Windows runs, early (`docs/windows/UNVERIFIED.md`; `DECISIONS.md` "Margin for Windows planned"), superseding this plan's "macOS only" (sections 1 and 11). It's Phase 8 below; its own plan is `docs/HOSTED-WINDOWS-CHROMIUM.md` and its brief `docs/windows/BRIEF.md`. Where this plan says "the Mac", the hosted design now holds on Windows too, with the rules in margin-core and only the mechanism per OS.
 
-**Mission Control follow-up (2026-11-10):** Preserve an already shown own-Space layout at its independently validated model geometry while the window server presents a scaled preview. Opt those layers into Mission Control only after that exact browser window passes the read-only geometry check; keep transient hiding when unavailable. No additional resident helper work, view reload, snapshot cache or timer. See SPEC.md, DECISIONS.md and `tools/mission-control-lab/README.md`; actual compositor alignment remains a manual check.
+**Mission Control follow-up (2026-11-10; these layers went 2026-11-16):** Preserve an already shown own-Space layout at its independently validated model geometry while the window server presents a scaled preview. Opt those layers into Mission Control only after that exact browser window passes the read-only geometry check; keep transient hiding when unavailable. No additional resident helper work, view reload, snapshot cache or timer. See SPEC.md, DECISIONS.md and `tools/mission-control-lab/README.md`; actual compositor alignment remains a manual check.
 
 ## 1. What we're building, in one picture
 

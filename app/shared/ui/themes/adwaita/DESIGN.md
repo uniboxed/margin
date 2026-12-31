@@ -16,13 +16,13 @@ strengths are read from libadwaita's own style sheets, colors from its documenta
 | Type | Inter (Adwaita Sans is a build of it). Body 14/20, captions 12, headings 14 bold, titles 19 and 25 at 800 |
 | Ground | sidebar `#ebebed` / `#2e2e32`, page `#fafafb` / `#222226`, header bar `#ffffff` / `#2e2e32`, card `#ffffff` / white at 8%, popover `#ffffff` / `#36363a` |
 | Ink | `rgb(0 0 6 / 80%)` (82% here) / white; dimmed 55% there, 62% and 66% here: 4.5:1 |
-| Fills | of the ink: hover 7%, chosen 10%, pressed 16%; a button 10, 15, 30% |
+| Fills | of the ink: hover 6%, chosen 9%, pressed 14%; a button 8, 12, 26%. In dark 7, 11, 16 and 10, 15, 30% |
 | Accent | the space's color, blue `#3584e4` without one. As a fill it's no lighter than `oklch` .56, so white on it is 4.5:1; as words, .5 in light and .82 in dark |
 | Corners | buttons, entries, rows 9; cards 12; popovers, sheets 15; alerts 18; pills round |
 | Sizes | header bar 47, button 34, row 34 (36 there), boxed row 50, menu row 32, window button 24 in 34 |
 | Shadows | a card `0 1px 3px 1px` at 7% and `0 2px 6px 2px` at 3%; a popover `0 1px 5px 1px` at 9% |
 | States | focus is a ring of 2 in the accent; disabled is half as strong; behind another window the header bar goes grey, its buttons faint |
-| Motion | 150 to 250 ms, ease-out-quad `cubic-bezier(.25, .46, .45, .94)`; opacity and transform only; none with reduced motion |
+| Motion | 120 to 250 ms, ease-out-quad `cubic-bezier(.25, .46, .45, .94)`; opacity and transform only; none with reduced motion |
 
 ## What each surface is modelled on
 

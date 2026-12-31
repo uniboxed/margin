@@ -13,7 +13,7 @@ the grid below.
 - **Grid**: 4 px. The window's edge, the sidebar's padding and a row's padding are 8; a card's and a dialog's 16 to 24. Rows are 32
   high (2 between them), menu items 32, fields and big buttons 36, small ones 32, ghost icon buttons 30, the window's own
   buttons 24, the page's header 48. Nothing pressed is smaller than 24 (20 across in a sidebar at its narrowest).
-- **Corners**: 5 a key, 6 a menu's item, 8 a row, a button and a field, 10 a group's box, 12 the page and a dialog, 14 the
+- **Corners**: 5 a key and a menu's item, 6 a small button, 8 a row, a button and a field, 10 a group's box, 12 the page and a dialog, 14 the
   command menu. What's inside a box is rounder by its padding less.
 - **Lines**: 1 px, black at 10 % or white at 11 %. A line parts things; a shadow only lifts what floats.
 
@@ -40,7 +40,7 @@ half strength. Destructive words are red, and red fills nothing but the button t
 
 ## Motion
 
-What pops up fades in from 96 % of its size in 120 to 150 ms and only fades going; a toast comes up 12 px; a switch's knob slides in
+What pops up fades in from 96 % of its size in 120 to 160 ms and only fades going; a toast comes up 12 px; a switch's knob slides in
 120 ms; a skeleton pulses. Transform and opacity only. With Reduce Motion nothing moves and what comes, comes.
 
 ## What each part is modelled on

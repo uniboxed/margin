@@ -2,9 +2,7 @@
 # everything built, checksums, and a draft GitHub Release with notes from the Conventional Commits since the
 # previous tag, or the ones written for it (docs/releases/<version>.md; scripts/release-notes.mjs). Nothing is published until someone presses Publish on the draft.
 #
-#   Margin-<version>-macOS.zip           Margin.app (Safari's extension inside, and the connector for Chrome and Edge)
-#   Margin-<version>-windows-x64.zip     margin.exe and margin-connector.exe (Windows, compile-checked so far)
-#   Margin-<version>-windows-arm64.zip   the same for Windows on Arm
+#   Margin-<version>-macOS.zip           Margin.app (Safari's extension inside, and the connector for the other browsers)
 #   margin-<version>-safari-extension.zip, margin-<version>-chromium-extension.zip, margin-<version>-firefox-extension.xpi (not signed by Mozilla)
 #                                        the extension builds, for loading by hand while developing
 #
@@ -16,6 +14,7 @@
 #   APPLE_TEAM_ID                the team's ID
 #   NOTARY_KEY_ID, NOTARY_ISSUER_ID, NOTARY_KEY_P8 (base64)
 #                                an App Store Connect API key for notarytool
+# Margin for Windows isn't released yet: CI builds and tests it (ci.yml), and no release has it.
 # workflow_dispatch builds everything without making a release (to try the build).
 name: Release
 
@@ -71,39 +70,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: extension
-          path: out/
-
-  windows:
-    name: Windows (${{ matrix.arch }})
-    needs: version
-    runs-on: windows-latest
-    strategy:
-      matrix:
-        include:
-          - arch: x64
-            target: x86_64-pc-windows-msvc
-          - arch: arm64
-            target: aarch64-pc-windows-msvc
-    steps:
-      - uses: actions/checkout@v7
-      - name: Rust (stable, by the runner's own rustup)
-        run: rustup toolchain install stable --profile minimal --no-self-update --target ${{ matrix.target }} && rustup default stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          key: ${{ matrix.target }}
-      - run: cargo build --release --locked -p margin-windows -p margin-connector --target ${{ matrix.target }}
-        env:
-          MARGIN_APP_VERSION: ${{ needs.version.outputs.version }}
-      - name: Zip
-        shell: pwsh
-        run: |
-          $v = "${{ needs.version.outputs.version }}"
-          New-Item -ItemType Directory -Force out | Out-Null
-          $dir = "target/${{ matrix.target }}/release"
-          Compress-Archive -Path "$dir/margin.exe", "$dir/margin-connector.exe" -DestinationPath "out/Margin-$v-windows-${{ matrix.arch }}.zip"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: windows-${{ matrix.arch }}
           path: out/
 
   macos:
@@ -203,7 +169,7 @@ jobs:
   release:
     name: Draft the release
     if: github.ref_type == 'tag'
-    needs: [version, extension, windows, macos]
+    needs: [version, extension, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write

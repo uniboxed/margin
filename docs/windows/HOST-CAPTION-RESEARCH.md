@@ -8,9 +8,10 @@ for the test and closed after (unchanged, so their saved sizes stay as they were
 profiles; the Settings window (single instance) and the running apps were left alone.
 
 *Kept as the research's record (2026-12-03).* The lab switches it names lived only on `research/host-caption`, deleted
-once its fixes reached main through later branches. The recommendation below is what was built: the caption covered,
-and a window's caption buttons taken out of its hole where its caption row holds content (`feat/host-caption-buttons`,
-`fix/host-caption-first-read`; DECISIONS.md "The hosting engine on Windows"). Its frame research is
+once its fixes reached main through later branches. What was built is candidate e for every app: its caption stays, and
+Margin covers just its buttons, taken out of the hole (`hosting/caption.rs`; `feat/host-caption-buttons`,
+`fix/host-caption-first-read`; DECISIONS.md "The hosting engine on Windows"). Only a browser's page is covered (a), its tab
+strip and toolbar under Margin's window (`WinRoute::Covered`). Its frame research is
 docs/windows/FRAME-RESEARCH.md on `research/windows-frame`, kept unmerged on purpose.
 
 ## The fact: where an app's caption is

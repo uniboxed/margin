@@ -19,6 +19,7 @@ their only reader.
     the browsers parse them, numbers, payload keys.
   - `survey.json`: the throw survey: every action with each payload field as each wrong JSON type, the steps that
     threw.
+  - The others (`"from": "hand"`, `space-backgrounds.json`): written by hand, each with the rule it came with.
 - `throws.json`: every place an action throws (a TypeError on a payload value of the wrong type, caught by `perform`
   as `failed: <the engine's words>`), with JavaScriptCore's words (`jsc`, the core's), Node's (`node`), where it is
   and a payload that does it.
@@ -33,7 +34,7 @@ their only reader.
 ## A case file
 
 ```json
-{ "about": "…", "from": "recorded | generated | survey | edges",
+{ "about": "…", "from": "recorded | generated | survey | edges | hand",
   "cases": [
     { "about": "library.test.ts: library: spaces are created, …",
       "values": { "spaces": { "a": { "name": "A", … } }, "tabs": { … } },
@@ -72,8 +73,9 @@ their only reader.
     `URL` (`normalizeUrl` gives the address back, no link rule matches), answers it as Node does with `URL` taken away,
     which the recorder checked. Every other step is JavaScriptCore's answer.
   - `"cut": true`: library.ts's answer held half an emoji (`slice(0, max)` through a surrogate pair); the vector has the
-    broken half dropped (answer 3). Today's Mac refuses the whole answer (`JSONSerialization` can't read half a
-    pair: the action fails with `perform: no answer`, a snapshot comes back empty).
+    broken half dropped (answer 3), as the core does (none today). library.ts's Mac refused the whole answer
+    (`JSONSerialization` can't read half a pair: the action failed with `perform: no answer`, a snapshot came back
+    empty).
   - `"engine": "jsc"`: Node's answer differs; this is JavaScriptCore's (none today).
 
 ## Comparing

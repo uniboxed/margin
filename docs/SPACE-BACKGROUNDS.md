@@ -9,8 +9,11 @@ What it's for:
 - The dial holds several textures, dots among them.
 - Pictures as backgrounds as well.
 
-Built (2026-11-25): steps 1–7 and 9; step 8, bringing backgrounds from another browser, waits for the onboarding
-screen. Where it stands: DECISIONS.md "M2.9: a space's background, where it stands".
+Built (2026-11-25): steps 1–7 and 9, and step 8 since, with bringing things over from other browsers
+(`app/shared/core/src/bring/`). The plan as it was written, with what was built noted beside it: its code paths, line
+numbers and theme names are of that time. Since then Windows keeps and serves pictures too (a space's own light or dark is
+still the Mac's alone), and most built-in themes draw a picker of their own. How a theme takes part:
+`app/shared/ui/themes/README.md`, "A space's background".
 
 ---
 

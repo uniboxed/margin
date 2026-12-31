@@ -1,6 +1,7 @@
-Icons, drawn for Margin on 2026-12-28, each on a grid of 22 by 22 with 3 of
-margin: lines 1.1 thick with square ends, in the ink of what they're on, filled
-only where something plays, pins or speaks. The folders are the only ones in
-color. None is from Breeze's icon set, and none is KDE's or Plasma's own mark.
+Icons (icons.svg), drawn for Margin on 2026-12-28, each on a grid of 22 by 22
+with 3 of margin: lines 1.1 thick with square ends, in the ink of what they're
+on, filled only where something plays, pins or speaks. The folders are the only
+ones in color. None is from Breeze's icon set, and none is KDE's or Plasma's own
+mark.
 
 Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt

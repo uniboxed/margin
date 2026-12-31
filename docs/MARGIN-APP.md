@@ -2,8 +2,9 @@
 
 **Since 2026-12-23 an app or a page is an ordinary window over Margin's page area, on a Desktop Margin makes for itself:
 `docs/WINDOWED-HOSTING.md`.** Still holds: what Margin is, its own library and items, the palette, apps started with no Dock
-icon, Safari driven by the extension, the decisions. History: how a window got into the page area (full screen, the
-freeze, reserved edges, Spaces and the switch between them).
+icon, Safari (and the other browsers it shows pages in) driven by the extension. History: how a window got into the page area
+(full screen, the freeze, reserved edges, Spaces and the switch between them), and the new window in a Safari already open:
+Margin opens nothing in that one, its page's card offers Quit Safari (`session/outside.rs`).
 
 Asked for on 2026-11-15: Margin stops being a layer drawn over Safari's
 windows and becomes the app people open. It owns their spaces. Its page area

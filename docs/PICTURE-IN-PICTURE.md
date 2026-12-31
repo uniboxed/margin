@@ -1,16 +1,16 @@
-# Picture in picture in Margin's window (design and status, 2026-12-05)
+# Picture in picture (design and status, 2026-12-05)
 
 Margin's own picture in picture, not Safari's: Safari's needs a click or a key in the page and can't be restyled. It
 starts by itself when a playing video is left; it moves with a drag or two fingers (glides, rests in a corner), a pinch
 resizes it, it tucks to an edge, its buttons show under the pointer. Since the first hand test
 (decisions/2026-12-05-picture-in-picture-anywhere.md): it rests wherever two fingers or a slow drag leave it (a throw
 still goes to a corner), a pinch resizes it from any app in front, and it starts as Margin is left with the video
-showing. In the product it's **Picture in Picture**, its buttons Back to Tab, Close, Play, Pause.
+showing. In the product it's **Picture in Picture**, its buttons Back to Tab, Minimize, Close, Play, Pause.
 
 ## Its numbers
 
-- **Its window:** at the floating level (3), resting 10 pt from the visible frame's edges; corners 10 pt; a dark
-  hairline and the system's window shadow.
+- **Its window:** at the floating level (3), resting 10 pt from the visible frame's edges; corners 10 pt; a light
+  hairline inside its edge and the system's window shadow (corners and edge the theme's, where it has its own).
 - **Its glide:** a spring of 0.42 s response, 0.92 damping, carrying the throw's speed: at rest about 0.42 s after the
   release, with a 2 pt overshoot.
 - **Two fingers** move it 1:1 with the scroll, and it stays where they leave it.
@@ -29,10 +29,10 @@ Two ways were weighed (the brief's candidate first):
   down to about 200 wide. A window wider than its box would show over the page area beside it (Margin's window shows
   hosted windows through holes; the page area is one), and every frame of a drag or a pinch would be a Safari window
   moved and laid out again.
-- **The video's frames drawn in Margin's window** (chosen). The page's own `VideoFrame` → a canvas at the size shown
-  → its hardware H.264 encoder (WebCodecs) → the copy's link → margin-core → Margin's window's page → its hardware
-  decoder → a canvas in `<m-pip>`. Any size, any place, moved and resized by Margin's own page at the display's rate,
-  over everything in the window, no Safari chrome, nothing private.
+- **The video's frames drawn by Margin** (chosen; in Margin's window at first, in a panel of its own since the same day).
+  The page's own `VideoFrame` → a canvas at the size shown → its hardware H.264 encoder (WebCodecs) → the copy's link →
+  margin-core → the panel's page → its hardware decoder → a canvas in `<m-pip>`. Any size, any place, moved and resized by
+  Margin's own page at the display's rate, no Safari chrome, nothing private.
 
 Measured in Safari 27.2 on the real Mac (2026-12-05, a local test page: 1280×720 30 fps H.264 with a silent AAC track,
 `VideoFrame` read and encoded at 480×270, decoded again in the page):
@@ -65,12 +65,12 @@ isn't seen, as the mini player doesn't see it). Then the box shows the page's ti
 | The Mac | `app/platforms/macos/shell/PipPanel.swift`, `PipGestureTap.swift`, `ShellHostedGlue.swift` `reportPresence` | the floating panel only (decisions/2026-12-05-picture-in-picture-panel.md): the core's `pip` pushes routed to it from Margin's windows (`MarginWindowController.push`); its web view passes the drag, the scroll's phases and the pointer to its page; its own event tap takes a pinch over it from the app in front; its place kept in Margin's defaults; the facts of whether Margin's windows are seen said to the core (`presence`) |
 
 **The protocol** (docs/PROTOCOL.md): the app's request `hostPip { itemId, tabId?, url?, command, arg?, fps? }` (`start`,
-`stop`, `toggle`, `play`, `pause`, `seek`, `skip`, `mute`, `keyframe`, `size`), answered `{ ok, tabId?, why? }`; the copy's pushes
+`stop`, `toggle`, `play`, `pause`, `seek`, `skip`, `mute`, `rate`, `keyframe`, `size`), answered `{ ok, tabId?, why? }`; the copy's pushes
 `pipFrame { itemId, tabId, seq, key, ts, data, width, height, codec, flow? }` (`data`: one encoded frame, base64; `flow`: how it came, for the log) and
-`pipState { itemId, tabId, playing, ended, muted, time, duration, aspect, unavailable, title }`; the media push's
-sources say `video` (a video with a picture of at least 160×90 plays). Margin's window's page gets `{ type: 'pip', pip }`
+`pipState { itemId, tabId, playing, ended, muted, rate, time, duration, aspect, unavailable, title }`; the media push's
+sources say `video` (a video with a picture of at least 160×90 plays). The panel's page gets `{ type: 'pip', pip }`
 (`id` the UI's number for the item, `title`, `host`, `manual` and the state; `null`: gone) and `{ type: 'pipFrame', … }`,
-and says `pip.toggle`, `pip.play`, `pip.pause`, `pip.seek { arg }`, `pip.skip { arg }`, `pip.mute`, `pip.size { width,
+and says `pip.toggle`, `pip.play`, `pip.pause`, `pip.seek { arg }`, `pip.skip { arg }`, `pip.mute`, `pip.rate { arg }`, `pip.size { width,
 height }`, `pip.keyframe`, `pip.back`, `pip.close` and `pip.open`.
 
 ## What it does
@@ -79,8 +79,8 @@ height }`, `pip.keyframe`, `pip.back`, `pip.close` and `pip.open`.
   another space, a split left (an item in a split's pane is on screen); or stops being seen as the person leaves Margin
   with it showing (the core's `Presence::seen`): another Dock app brought in front (⌘-Tab, a click), Margin's Space left
   (a three-finger swipe, Mission Control), Margin hidden. A hosted app in front in Margin's Space, a launcher's panel
-  over it, the preview card or a split's pane still showing it: not a leave. Settings › Browsing "Picture in picture when you
-  leave a playing video" (on). By hand: the command bar's **Picture in Picture** for the page in front (it shows it there
+  over it, the preview card or a split's pane still showing it: not a leave. Settings › Tabs "Keep a playing video in a small
+  window" (on). By hand: the command bar's **Picture in Picture** for the page in front (it shows it there
   while the page stays; again: it's closed); nothing plays: a toast says so.
 - **One at a time.** Another video left replaces it; the first goes on playing (the mini player has it).
 - **Ends** when its item is on screen again (picked anywhere, a pane too; seen again as the person comes back to
@@ -108,10 +108,11 @@ height }`, `pip.keyframe`, `pip.back`, `pip.close` and `pip.open`.
   corner and stays there; left somewhere, about the fingers, and it stays there (kept inside; never tucked). ⌃ with two
   fingers does the same. **A double-click**: Back to Tab. The displays changed: at its place again, its size within
   bounds. Reduce Motion: placed at once, a fade.
-- **Its size classes** (four, by its width): tiny under 260 (play and close), small under 380 (no skips, no
-  time, no words on Back to Tab), normal, large from 640 (bigger buttons).
-- **Its buttons** (while the pointer is over it, or while it's paused): Back to Tab, Close, 10 s back, Play/Pause, 10 s
-  on, the scrubber with the time (a click seeks), mute; Back to Tab, Close and Play/Pause on macOS's glass.
+- **Its size classes** (four, by its width): tiny under 260 (play, Minimize and Close), small under 380 (no skips, no
+  time, no speed, no words on Back to Tab), normal, large from 640 (bigger buttons).
+- **Its buttons** (while the pointer is over it, or while it's paused): Back to Tab, Minimize, Close, 10 s back, Play/Pause,
+  10 s on, the scrubber with the time (a click seeks), the speed (0.5 to 2), mute; Back to Tab, Minimize, Close and Play/Pause
+  on macOS's glass, or all in the theme's own look where it has one.
 - **Its frames** are its box's pixels (`pip.size` once a move or a pinch settles), never more than the video's own nor
   1920, at the video's rate; a key frame every 2 s and when the window asks (a new decoder, a frame missed: at most once
   a second). Nothing while it's paused.
@@ -173,8 +174,8 @@ the work, softer on a Retina display), 24 or 20 frames a second, and the copy an
 
 ## Mac only, for now
 
-The rule is the core's, the look the shared page's. A Chrome or Edge copy's `media` push doesn't reach the core's
-media rule yet (`route.rs` takes the UI pushes from Safari's copies only), and the Settings toggle is the Mac's
+The rule is the core's, the look the shared page's. Only a video in Safari starts it: another browser's `media` push reaches
+the mini player, not this rule, and its frames aren't taken (`route.rs`), and the Settings toggle is the Mac's
 (`features.pip`). Windows: not wired (no panel of its own there yet: the core's `pip` pushes would reach a Margin
 window's page, which draws nothing for them); to build and check on a real PC.
 
@@ -231,7 +232,7 @@ restores it. The scrubber previews the time during the drag and sends a single s
 
 - A real pinch over it with another app in front, a real three-finger swipe away from Margin and back with a video
   playing, and a two-finger move with real momentum, by a person's hands.
-- A tilt while it's dragged, and buttons for a meeting (microphone, camera, hang up).
+- Buttons for a meeting (microphone, camera, hang up).
 - Windows: its shell doesn't say the `presence` facts yet (every window counts as seen there).
 - A site turned off after its picture in picture is closed.
 - Hosted Mac apps' video (MediaRemote is closed to other apps since macOS 15.4).

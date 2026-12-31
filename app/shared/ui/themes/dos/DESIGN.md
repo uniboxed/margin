@@ -23,8 +23,9 @@ with the keys), **the dark one is the pointer**. Nothing else in a panel has a b
 ## Colors
 
 The sixteen of the CGA: `#000000 #0000AA #00AA00 #00AAAA #AA0000 #AA00AA #AA5500 #AAAAAA #555555 #5555FF #55FF55 #55FFFF #FF5555
-#FF55FF #FFFF55 #FFFFFF`. Three beside them, each only darker for the reader's sake: `#840000` (red letters on gray), `#008200` (green
-signs on white) and `#000084` (several chosen, on green, cyan and gray paper).
+#FF55FF #FFFF55 #FFFFFF`. A few beside them, each only darker for the reader's sake: `#840000` (red letters on gray), `#008200` (green
+signs on white), `#000084` (several chosen, on green, cyan and gray paper), `#005500` and `#005555` (a green and a cyan space's
+headings on white), `#2a2a2a` and `#004444` (second lines and what's off).
 
 | What | Dark | Light |
 |---|---|---|
@@ -66,7 +67,7 @@ signs on white) and `#000084` (several chosen, on green, cyan and gray paper).
 
 ## Motion
 
-None of the eased kind. A hidden sidebar comes in three steps (90 ms), a swiped space goes by columns in six, the cursor blinks every
+None of the eased kind. A hidden sidebar comes in three steps (90 ms), a swiped space goes by columns and settles in 24 steps, the cursor blinks every
 457 ms (a VGA's 16 frames on, 16 off) and only where you type. The loading block runs, as Margin knows that a page loads, not how
 far. With reduced motion all of it stands still.
 

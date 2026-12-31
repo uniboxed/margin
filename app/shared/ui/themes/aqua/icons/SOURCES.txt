@@ -1,5 +1,5 @@
-Icons, drawn for Margin on 2026-12-28, each on a grid of 16 by 16: solid
-shapes, and lines of one weight with round ends. Nothing is traced from
+Icons (icons.svg), drawn for Margin on 2026-12-28, each on a grid of 16 by 16:
+solid shapes, and lines about 1.8 wide with round ends. Nothing is traced from
 another system's set.
 
 Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt

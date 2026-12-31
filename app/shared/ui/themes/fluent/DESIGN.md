@@ -19,7 +19,7 @@ sound or font of the system's; its line icons are Microsoft's own open set (Flue
 - **States.** What's in front keeps its plate and has the accent's short line at its edge (under it in a bar). Pressed is paler than under the pointer. The keys: a line of 2 in the ink. Off: gray on a paler plate.
 - **Motion.** 83, 167 and 250 ms, in with `cubic-bezier(0, 0, 0, 1)` ([motion](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/motion)). Menus drop from above, what belongs to the taskbar rises from it, a dialog comes from 105%. With less motion all of
   it is a fade or nothing.
-- **Dark** is the system's own: `#202020` grounds, `#2c2c2c` flyouts, the same fills in white.
+- **Dark** is the system's own: `#202020` grounds, `#2c2c2c` flyouts, the fills in white: 6, 4 and 9%.
 
 ## What each surface is
 
