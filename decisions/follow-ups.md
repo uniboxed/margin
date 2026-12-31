@@ -127,3 +127,6 @@ Things to revisit. Remove an item once it's done.
   Margin is opened, or Safari is.
 - **After 0.2.0: the half of TESTING.md that's marked "Superseded"** (about 100 sections) into a file of its own, so what to check now is
   what the file shows.
+- **After 0.2.0: take out what's only for macOS before 27** (2026-12-31-macos-27-on-apple-silicon.md): the first start's `older` line
+  (`Bring.swift`, `app/shared/ui/start/page.ts`), `HostDestination.hostsAppsHere` with what the window does where nothing is hosted, and
+  every `#available` for macOS 14 or 26. Those for 27.3 stay: 27.0 to 27.2 name the permission differently.
