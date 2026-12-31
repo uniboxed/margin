@@ -5,8 +5,8 @@ Desktop Margin makes for itself. There are no full-screen Spaces and no tiles. W
 `decisions/2026-12-23-own-desktop.md` and the five files of that day beside it. This document is for finding one's way in
 the code. `docs/MARGIN-APP.md` and `docs/HOSTING-CORE.md` hold the plan and the history before it.
 
-It needs macOS 27 or later (`HostDestination.hostsAppsHere`). Before that nothing is hosted, and Margin's window is in a
-full screen of its own.
+It needs macOS 27 or later (`HostDestination.hostsAppsHere`), as all of Margin.app does since 0.2.0
+(`scripts/mac-target.sh`). The code for before that is still there: nothing hosted, and Margin's window in a full screen of its own.
 
 ## The windows, from the front
 

@@ -16,6 +16,8 @@ npm run safari
 
 Builds Margin, signs it with your Apple Developer team, installs it as `~/Applications/Margin.app` and registers it with Safari (`scripts/safari.sh`). Signed, Safari keeps it on, with its data, across relaunches; run the same command again after a change or a `git pull` and Safari takes the new build as an update (nothing to remove or turn on again; pages get the new copy as they're shown). The first time, turn Margin on in Safari → Settings → Extensions and allow it on every website.
 
+It needs Xcode 27.3 or later (the macOS 27.3 SDK), Node 26 and Rust. What's built is for macOS 27.0 and later on Apple silicon: `scripts/mac-target.sh` is the one place that says so, for the app, its extension, the Rust in it and the release's check.
+
 The team comes from Xcode → Settings → Accounts (add your Apple ID once; a free Personal Team works), or `MARGIN_TEAM`, or `xcode/.team`. It builds from `xcode/` (made by `scripts/make-xcode.sh` if missing; regenerate it when files under `dist/webkit/` are added or removed) and unregisters other Xcode builds of Margin, so Safari has one copy.
 
 ## Install for development (temporary extension, no Xcode)

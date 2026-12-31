@@ -124,7 +124,7 @@ would need it written again.
    tests (a real-Windows check stays in docs/windows/UNVERIFIED.md).
 
 ## Risks
-- The Rust library in the Mac build: universal (arm64 and x86_64) and signed with the app. Steps 2–3 prove it before
+- The Rust library in the Mac build: for Apple silicon (`scripts/mac-target.sh`) and signed with the app. Steps 2–3 prove it before
   anything depends on it.
 - The private tile and member calls stay private. Each is checked at launch and has its fallback route.
 - Classifying windows by behaviour can misjudge a new kind of app. A wrong class shows up in the soak and the loop

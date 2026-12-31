@@ -2,7 +2,7 @@
 
 From the download to the first page, with everything macOS and your browser ask on the way, and why.
 
-**You need** macOS 27 for pages and apps inside Margin's window, on Apple silicon or Intel. On macOS 14 to 26 Margin opens and keeps your spaces, but your pages open in your browser's own window.
+**You need** macOS 27 or later, on a Mac with Apple silicon. Apple menu › **About This Mac** says both: the version, and a chip whose name starts with Apple.
 
 ## 1. Get Margin
 
@@ -20,7 +20,7 @@ One thing is asked on each page. **Back** goes one page back, and what you picke
 3. **What came over.** Look it through, and take it out again if it isn't right.
 4. **Pick a look.** You can change it later, for each space.
 5. **Let pages open here.** The steps for your browser come first, then macOS's permission. Margin ticks each one off by itself. They're explained below.
-6. **You're all set.** Press **Start Browsing**.
+6. **You're all set.** Want links from Mail or Messages to open in Margin? Press **Use Margin**, and macOS asks you to confirm. You don't have to. Then press **Start Browsing**.
 
 ## 3. Your browser
 
@@ -71,11 +71,12 @@ Press **⌘T**, type a site and press Return.
 | What | When | Why | Needed? |
 |---|---|---|---|
 | Margin can run in the background | After the first start | A small helper starts Margin when your browser opens | No. Turn it off on the last page of the first start, or in System Settings › General › Login Items. |
+| Margin as the default browser | When you press Use Margin, or turn it on in Settings › Browsing | Links from other apps open in Margin | No |
 | Full Disk Access | Never by itself | Shows your Safari profiles by their names | No |
 | Your Downloads folder | When you press Show My Downloads | Lists your downloads in the Library | No |
 | Calendars | When you press Show calendar | Shows today's and tomorrow's events in the Brief | No |
 | Margin in private windows | In your browser's own settings | Shows a private page's title in Margin's sidebar | No |
-| An AI for Ask | When you choose one | Ask sends your question to the AI you picked | No |
+| An AI for Ask (beta) | When you choose one | Ask sends your question to the AI you picked | No |
 
 ## Taking Margin off again
 

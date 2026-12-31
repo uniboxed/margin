@@ -371,7 +371,8 @@ Measured on 2026-11-07, the heavy parts with it: a shared JS module 29 s, a Swif
 ## CI's Mac runners
 
 CI's Mac jobs (`margin-mac` in `.github/workflows/ci.yml`) run on our own Mac: three runners in one standard user, which
-has to be logged in. A fork's pull request runs on GitHub's Macs. The Mac needs Xcode with the macOS 27.3 SDK or newer.
+has to be logged in. A fork's pull request runs on GitHub's Macs with Xcode 27. The Mac needs
+Apple silicon, macOS 27 or later (Margin opens on nothing older: `scripts/mac-target.sh`) and Xcode with the macOS 27.3 SDK or newer.
 
 - **Away for 14 days, forgotten.** GitHub removes a runner it hasn't heard from in 14 days: the jobs then wait in the queue
   and nothing says why. The repository's Settings › Actions › Runners lists the ones it knows. Each one missing is

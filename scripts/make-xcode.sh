@@ -73,9 +73,9 @@ count() { grep -Ec "$1" "$PROJECT" || true; }
 # (AppDelegate.swift: no Dock icon until its window is opened, and the shell),
 # a stand-in for the storyboard's view controller (ViewController.swift: never made)
 # and the extension handler that passes the extension's reports and link
-# requests on to it. SwiftUI as written needs macOS 14 (Safari 27 needs far
-# newer anyway). The shell's code and page are added to the app where they are
-# in the repo (scripts/xcode-add-sources.py).
+# requests on to it. The project asks for the oldest macOS Margin opens on
+# (scripts/mac-target.sh), not the converter's. The shell's code and page are
+# added to the app where they are in the repo (scripts/xcode-add-sources.py).
 APP_DIR=$(dirname "$PROJECT")/..
 cp app/platforms/macos/startup/AppDelegate.swift "$APP_DIR/Margin/AppDelegate.swift"
 cp app/platforms/macos/startup/ViewController.swift "$APP_DIR/Margin/ViewController.swift"
@@ -88,7 +88,8 @@ perl -pi -e 's/(<document [^>]*?) initialViewController="[^"]+"/$1/' "$SB"
 [ "$(grep -c 'initialViewController=' "$SB" || true)" = 0 ] && grep -q 'customClass="ViewController"' "$SB" \
   || { echo "make-xcode.sh: Main.storyboard's window didn't come out as expected (has the converter's storyboard changed?)" >&2; exit 1; }
 cp app/engines/webkit/safari/handler/SafariWebExtensionHandler.swift "$APP_DIR/Margin Extension/SafariWebExtensionHandler.swift"
-perl -pi -e 's/(MACOSX_DEPLOYMENT_TARGET"?(?: = |: "))(?:1[0-3]|[0-9])(?:\.\d+)?\b/${1}14.0/' "$PROJECT"
+. scripts/mac-target.sh
+MIN_MACOS="$MIN_MACOS" perl -pi -e 's/(MACOSX_DEPLOYMENT_TARGET"?(?: = |: "))[\d.]+/$1$ENV{MIN_MACOS}/' "$PROJECT"
 # Margin's icon (brand/margin-logo/macos/AppIcon.appiconset: every size Finder and the Dock ask for, `npm run icons`)
 # over the one the converter makes from the extension's largest icon.
 ICONSET="$APP_DIR/Margin/Assets.xcassets/AppIcon.appiconset"
