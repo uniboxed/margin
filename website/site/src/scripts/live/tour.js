@@ -16,7 +16,7 @@ export function tour({ app, first, hand, preview, pages, less, mine }) {
   const same = () => { clean = lib.state; }; // (what the tour did itself is as good as new)
 
   // ---- The hand.
-  const point = { x: innerWidth * .6, y: innerHeight * .55 }, put = ms => hand.animate([{ transform: `translate(${point.x}px,${point.y}px)` }], { duration: ms ?? 1, fill: 'forwards' });
+  const point = { x: innerWidth * .6, y: innerHeight * .55 }, put = () => { const transform = `translate(${point.x}px,${point.y}px)`; hand.animate([{ transform }, { transform }], { duration: 1, fill: 'forwards' }); }; // (said twice: from the one before it could be taken for from nowhere)
   async function reach(e, act, { x = .5, y = .55, ms = 560 } = {}) { // act: what a press there does, by Margin's own name for it (it takes presses only from a real pointer)
     const b = e?.getBoundingClientRect(); if (!b) return; const a = { ...point }; point.x = b.x + b.width * x; point.y = b.y + b.height * y; hand.classList.add('on');
     hand.animate([{ transform: `translate(${a.x}px,${a.y}px)` }, { transform: `translate(${point.x}px,${point.y}px)` }], { duration: ms, easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'forwards' }); await wait(ms + 70); if (act) { nudge(); await wait(90); press(...act); }

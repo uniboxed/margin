@@ -29,8 +29,11 @@ async function frames(play: string, phone: boolean) {
     const seen = new MutationObserver(() => { w.touched++; }), what = { subtree: true, childList: true, attributes: true, characterData: true }, attach = Element.prototype.attachShadow; w.every = [];
     Element.prototype.attachShadow = function (o) { const root = attach.call(this, o); w.roots.set(this, root); w.every.push(new WeakRef(root)); seen.observe(root, what); return root; };
     document.addEventListener('DOMContentLoaded', () => seen.observe(document, what));
+    // The clock asks the document what moves: that's everything in Margin's own roots too (the first start, a card, a menu).
+    const inRoots = () => w.every.map((r: WeakRef<ShadowRoot>) => r.deref()).filter((r: ShadowRoot) => r?.host.isConnected), all = Document.prototype.getAnimations;
+    document.getAnimations = () => [...new Set<Animation>([...all.call(document), ...inRoots().flatMap((r: ShadowRoot) => r.getAnimations())])];
     // Whether the next frame can differ from this one.
-    w.moving = () => { const was = w.touched; w.touched = 0; return was > 0 || [document, ...w.every.map((r: WeakRef<ShadowRoot>) => r.deref()).filter((r: ShadowRoot) => r?.host.isConnected)].some((r) => r.getAnimations().some((a: Animation) => a.playState !== 'finished' && a.timeline === document.timeline)); };
+    w.moving = () => { const was = w.touched; w.touched = 0; return was > 0 || document.getAnimations().some((a) => a.playState !== 'finished' && a.timeline === document.timeline); };
   });
   await page.goto('http://margin.test/window/' + (play === 'begin' ? '#first' : '')); await page.waitForSelector('html[data-ready]', { state: 'attached' });
   await page.evaluate(async () => { const m = (window as any).margin; await Promise.all(m.SPACES.map((s: any) => m.warm(s.theme))); await document.fonts.ready; }); await page.waitForTimeout(2500); // (the space beside the first is drawn ahead by then, as in the app)
