@@ -11,12 +11,9 @@ import { favoriteScopeOf } from './pinned-rules.ts';
 
 
 // ---- the browser's search engine ------------------------------------------
-// Margin searches with the browser's engine, never its own choice, and never
-// guesses it:
-//  - Chrome: the `search` API (chrome.search.query) uses Chrome's default.
-//  - Safari: no such API. Margin.app reads the engine chosen in Safari's
-//    Settings from macOS's record of it and searches there
-//    (core/session/suggest.rs); the extension alone uses Safari's default.
+// Margin searches with the engine chosen in Safari's Settings, or the one chosen in Margin's own ("Search with"), never a
+// guess: Margin.app reads Safari's from macOS's record of it and searches there (core/session/suggest.rs). The extension
+// alone uses Safari's default. (No browser's own search API is called, so no build asks for its permission.)
 // Safari's engines: their search addresses as Safari makes them on macOS (the
 // core's the same: tests/fixtures/search-engines.json) and their results
 // pages' hosts and paths (`searchEngineOf`: a page of search results).

@@ -1,6 +1,5 @@
 {
   "add_permissions": [
-    "search",
     "nativeMessaging"
   ],
   "add_content_scripts": [

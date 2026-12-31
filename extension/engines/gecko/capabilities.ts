@@ -23,7 +23,7 @@ export const capabilities: Capabilities = {
   saysOpener: true,
   nativeApp: false,
   blockGestures: false,
-  // browser.search.query: Firefox's default engine.
+  // The engine is named as the browser's own (as Chrome's).
   search: 'browser',
   // Its background is a page (an event page): sockets as anywhere.
   socketInWorker: false,
