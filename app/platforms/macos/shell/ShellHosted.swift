@@ -148,6 +148,13 @@ final class DataSetWindowSource {
         onChange?()
     }
 
+    // Margin's own updates as Settings › Apps & Startup draws them, and its two choices (updates/ShellUpdates.swift; nil: a test's).
+    var updates: ShellUpdates? { didSet { updatesChanged() } }
+    func updatesChanged() {
+        edits += 1
+        onChange?()
+    }
+
     init(data: DataSets, library: Library, pick: @escaping () -> DataProfile?, keeper: ThemeSettingsKeeper? = nil, settingsKeeper: SettingsKeeper? = nil) {
         self.data = data
         self.library = library
@@ -229,6 +236,7 @@ final class DataSetWindowSource {
         if let on = askedDefaultBrowser { out["defaultBrowserPending"] = on }
         if let jit = pageJIT() { out[OverlayJIT.stateKey] = jit }
         if let setup = browserSetupNow { out["browserSetup"] = setup }
+        if let updates { out["updates"] = updates.view }
         return out
     }
 
@@ -266,6 +274,9 @@ final class DataSetWindowSource {
             if let id = patch.removeValue(forKey: "webBrowser") as? String, let chooseBrowser {
                 if chooseBrowser(id) { browserSetupNow = nil; readBrowserSetup() }
             }
+            // (Margin's own updates: kept with them.)
+            if let channel = patch.removeValue(forKey: "updateChannel") as? String { updates?.updates.setChannel(channel) }
+            if let on = patch.removeValue(forKey: "updateDownloads") as? Bool { updates?.updates.setByItself(on) }
             payload["patch"] = patch
         }
         guard library.performSetting(type, payload) else { return ["ok": false, "error": "Nothing changed."] }
@@ -577,11 +588,13 @@ extension Shell {
     }
 
     // `normal`: for what goes into no private window (a link, a quick window's page).
-    func showMarginWindow(normal: Bool = false) {
+    // `spaces`: the windows of the Margin before this one, back (ReopenNote.swift).
+    func showMarginWindow(normal: Bool = false, spaces: [String] = []) {
         asksDesktop()
         let windows = makeMarginWindows()
         tellMenuKeys()
         windows.installMenu()
-        windows.reopen(normal: normal)
+        if spaces.isEmpty { windows.reopen(normal: normal) } else { windows.reopen(spaces) }
     }
+    var spacesOpen: [String] { marginWindows?.spacesOpen { [library] in library.space(ofWindow: $0) } ?? [] }
 }

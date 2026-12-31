@@ -280,6 +280,7 @@ extension Shell {
         let profiles = DataSetWindowSource(data: data, library: library, pick: { [weak self] in self?.hostedProfile() }, keeper: options.harness ? nil : .appDefaults,
                                            settingsKeeper: options.harness ? nil : .appDefaults)
         hostedSettings = profiles
+        profiles.updates = ownUpdates
         // (Asking before ⌘Q turned off before it was a setting, "Always quit" in the app's defaults (`MarginAskBeforeQuit`
         // NO): carried into Settings › Apps once, so its switch shows what Margin does.)
         if !options.harness, profiles.drawnSettings[Shell.askBeforeQuitSetting] == nil, !options.asksBeforeQuit() {
@@ -393,6 +394,7 @@ extension Shell {
         source.onSettingsWindow = { [weak self] in self?.marginWindows?.settingsInNormal() }
         source.onPrivateAllow = { [weak self] browser in self?.privateSwitch(browser) }
         source.onBrowserFix = { [weak self] browser, action in self?.browserFix(browser, action) }
+        source.onUpdates = { [weak self] what in self?.ownUpdates?.perform(what) }
         source.onCardFix = { [weak self] why in
             if CardFixes.permission(why) != nil { self?.browserFix("margin", "access") }
             else { self?.cardFixes?.fix(why) }
@@ -523,6 +525,7 @@ extension Shell {
         windows.apps = { [weak self] in self?.appsJSON ?? "null" }
         windows.windowTitle = { [weak self] in self?.windowTitle($0.id) }
         windows.menuFacts = { [weak self] in self?.menuFacts($0?.id) ?? MarginMenuFacts() }
+        windows.onRestartToUpdate = { [weak self] in self?.ownUpdates?.restart() }
         windows.holdsMenu = { [weak session] in session?.startupShown == true }
         windows.takeFront = { [weak self] window in self?.host?.makeMarginFront(window: window) ?? false }
     }
@@ -554,6 +557,7 @@ extension Shell {
     // What the menus go by, for that window (nil: none open, the spaces alone).
     func menuFacts(_ window: Int?) -> MarginMenuFacts {
         var facts = MarginMenuFacts()
+        facts.update = ownUpdates?.updates.isReady == true
         facts.toolbar = marginWindows?.controllers.first { $0.id == window }?.toolbarShown
         // (A private one: its own pages, and nothing of the library.)
         if let window, let its = marginWindows?.controllers.first(where: { $0.id == window }), its.isPrivate {

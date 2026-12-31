@@ -103,6 +103,9 @@ const notices = createAppNotices({
     if (kind === 'link-routed' && action === 'here') void host?.send('linkHere', {});
     // The person's downloads shown from now on (Downloads.swift; macOS asks for the folder itself).
     if (kind === 'downloads' && action === 'show') void host?.send('downloads', { allow: true });
+    // Margin's own updates (app/platforms/macos/updates/): the notice's button does what Settings' does.
+    if (kind.startsWith('update-') && ['restart', 'go', 'fetch', 'move'].includes(action)) host?.perform?.('updates', { do: action === 'go' ? 'restartNow' : action });
+    if (kind === 'updated' && action === 'news') openSettings('news');
     if (kind === 'default-browser') void host?.send('updateSettings', { patch: action === 'use' ? { defaultBrowser: true, defaultBrowserAsked: true } : { defaultBrowserAsked: true } });
   },
 });
@@ -2066,6 +2069,12 @@ function onMessage(msg: any) {
       else if (msg.name === 'import-browser' && host?.appWindow) runtime?.dispatch('import.open', undefined, 'behavior');
       else if (msg.name === 'set-up' && host?.platform.features?.firstStart) runtime?.dispatch('setup.open', undefined, 'behavior');
       else if ((msg.name === 'set-up' || msg.name === 'keyboard-shortcuts') && host?.appWindow) openSettings(msg.name === 'set-up' ? 'browser' : 'keyboard');
+      // The app menu's Check for Updates…: how it stands, in Settings, and a look at once.
+      else if (msg.name === 'check-updates' && host?.platform.features?.updates) {
+        runtime?.dispatch('settings.show', { id: 'updates' }, 'behavior');
+        runtime?.dispatch('settings.open', undefined, 'behavior');
+        host.perform?.('updates', { do: 'look' });
+      }
       // Ask's panel and the theme's two (behaviors/ask.ts), where the app has them; the same key closes what it opened.
       else if (msg.name === 'ask-intelligence') runtime?.dispatch('ask.toggle', undefined, 'behavior');
       else if (msg.name === 'edit-theme') runtime?.dispatch('theme.edit', undefined, 'behavior');
@@ -2182,6 +2191,7 @@ function onMessage(msg: any) {
       if (msg.kind === 'link-routed') notices.say(msg.kind, { space: msg.space, rule: msg.rule });
       // (Its `{how}` by the OS: macOS asks to confirm; Windows lets only the person choose, on Margin's page in Settings.)
       if (msg.kind === 'downloads') notices.say(msg.kind);
+      if (msg.kind === 'updated' || typeof msg.kind === 'string' && msg.kind.startsWith('update-')) notices.say(msg.kind, { version: msg.version });
       if (msg.kind === 'default-browser') notices.say(msg.kind, { os: (host?.platform as any)?.os });
       return;
     case 'push':

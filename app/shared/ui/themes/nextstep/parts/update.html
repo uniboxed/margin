@@ -1,13 +1,12 @@
-<!-- Render only with a host-confirmed update. These controls stay disabled until the app can tell us its policy and perform
-     a restart. -->
+<!-- A new version waits for Margin's next quit (ui/updates.ts): restarted for it now, or how Margin gets them. -->
 <m-if test="updateAvailable">
   <div class="release-slot">
     <div class="release-card" tabindex="0" role="group" aria-label="Margin update">
       <span class="nx-tbar" aria-hidden="true">New Version</span>
       <div class="release-title">Margin is ready to update.</div>
       <div class="release-controls">
-        <button class="nx-key" disabled aria-description="Unavailable">Automatic Updates</button>
-        <button class="restart nx-key" disabled aria-description="Unavailable">Restart</button>
+        <button class="nx-key" m-action="update.settings">Automatic Updates</button>
+        <button class="restart nx-key" m-action="update.restart">Restart</button>
       </div>
     </div>
   </div>

@@ -318,6 +318,7 @@ enum DefaultBrowser {
 protocol HostedWindow: AnyObject {
     var id: Int { get }
     var openedFrom: Int? { get } // opened by ⌘N from that window (its id), nil: not
+    var wasOn: (space: String, more: Bool)? { get } // back after a restart, on that space; more of them after it
     var isPrivate: Bool { get } // a private window (⇧⌘N): private pages only, in memory only
     var desk: Int { get } // which of Margin's Desktops it's on (OwnDesktop `all`)
     var number: Int { get } // the window server's
@@ -427,6 +428,7 @@ extension HostedWindow {
 extension HostedWindow {
     var desk: Int { 0 }
     var openedFrom: Int? { nil }
+    var wasOn: (space: String, more: Bool)? { nil }
     var isPrivate: Bool { false }
     var pageFrame: (page: OpaquePointer?, content: CGRect, display: CGRect?)? { nil }
     func layoutMark() -> Int? { nil }
@@ -1576,6 +1578,7 @@ final class HostedSession {
         // (⌘N's: the space of the window it came from, the core's window_space.rs.)
         var input: JSONObject = ["type": "windowOpened", "window": w.id]
         if let from = w.openedFrom { input["from"] = from }
+        if let was = w.wasOn { (input["space"], input["more"]) = (was.space, was.more) }
         if w.isPrivate { input["private"] = true }
         drive(core.input(input))
     }
@@ -2175,6 +2178,8 @@ final class LibraryWindowSource: MarginWindowSource {
     // A Settings › Browser button, or a page card's (`browser.fix`: a browser, what to do): the shell's (ShellBrowsers.swift
     // `browserFix`).
     var onBrowserFix: ((String, String) -> Void)?
+    // Margin's own updates, a button of Settings or of a notice (`updates`: what to do; updates/ShellUpdates.swift).
+    var onUpdates: ((String) -> Void)?
     // A page card's button for what's in macOS (`failed.fix`: the card's why): the shell's (CardFixes.swift).
     var onCardFix: ((String) -> Void)?
 
@@ -2213,6 +2218,11 @@ final class LibraryWindowSource: MarginWindowSource {
         }
         if type == "settings.about" {
             if !PrivateCalls.inTests { NSApp.orderFrontStandardAboutPanel(nil) }
+            return ["ok": true, "result": NSNull()]
+        }
+        if type == "updates" {
+            guard let what = payload["do"] as? String, let onUpdates else { return ["ok": false, "error": "no updates here"] }
+            onUpdates(what)
             return ["ok": true, "result": NSNull()]
         }
         if type == "browser.fix" {

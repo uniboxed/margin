@@ -167,6 +167,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     var desk = 0
     // Opened by ⌘N from this window (its id: the space it opens on, the core's window_space.rs); nil: none said.
     var openedFrom: Int?
+    var wasOn: (space: String, more: Bool)?
     // Its palette opened once its page is drawn (a new window of ⌘N: `MarginWindows.openNew`).
     var opensPalette = false
     // What a menu asked for with no window there, told to this one's page once it's drawn.
@@ -175,7 +176,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if !isReady, case .page(let json) = action.effect { onceDrawn.append(json) } else { run(action) }
     }
     func goOnceDrawn(space n: Int) {
-        let json = #"{"type":"command","name":"space-index","index":\#(n)}"#
+        pushOnceDrawn(#"{"type":"command","name":"space-index","index":\#(n)}"#)
+    }
+    func pushOnceDrawn(_ json: String) {
         if isReady { push(json) } else { onceDrawn.append(json) }
     }
     // Replies to what its page asked for before it was drawn, told once it is (and kept nowhere after).
@@ -5644,10 +5647,13 @@ final class MarginWindows {
     // What a private window has none of (Settings, Import …), asked for with one in front: in the normal one used last, brought
     // in front, or a new one.
     func settingsInNormal() { inNormal(.settings) }
-    private func inNormal(_ action: MarginMenuAction) {
-        guard let c = lastNormal else { return opensFor { $0.runOnceDrawn(action) } }
+    private func inNormal(_ action: MarginMenuAction) { inNormal { $0.runOnceDrawn(action) } }
+    // Something to be answered (`json`: for the page), there too.
+    func tellsInNormal(_ json: String) { inNormal { $0.pushOnceDrawn(json) } }
+    private func inNormal(_ does: @escaping (MarginWindowController) -> Void) {
+        guard let c = lastNormal else { return opensFor(does) }
         brings(c)
-        c.runOnceDrawn(action)
+        does(c)
     }
     // In front, as the person's own pick of it.
     func brings(_ c: MarginWindowController) {
@@ -5656,7 +5662,7 @@ final class MarginWindows {
     }
 
     @discardableResult
-    func open(_ windowOptions: MarginWindowController.Options? = nil, from: Int? = nil, palette: Bool = false, private isPrivate: Bool = false, desk: Int = 0) -> MarginWindowController {
+    func open(_ windowOptions: MarginWindowController.Options? = nil, from: Int? = nil, palette: Bool = false, private isPrivate: Bool = false, desk: Int = 0, wasOn: (space: String, more: Bool)? = nil) -> MarginWindowController {
         var o = windowOptions ?? MarginWindowController.Options()
         o.isPrivate = o.isPrivate || isPrivate
         o.harness = o.harness || options.harness
@@ -5671,6 +5677,7 @@ final class MarginWindows {
         controller.owner = self
         controller.desk = desk
         controller.openedFrom = from
+        controller.wasOn = wasOn
         controller.opensPalette = palette
         if let corners = hostedCorners { controller.hostedCorners = corners }
         if let bounds = hostedBounds { controller.hostedBounds = bounds }
@@ -5704,6 +5711,32 @@ final class MarginWindows {
         } else if let other = controllers.last(where: { !$0.closeHeld }) { return other.show() }
         if !lastCloses({ $0.opens() }) { opens() }
     }
+    // The spaces its normal windows are on, the one used last at the end: what a quit for a new version leaves for the next
+    // start (ReopenNote.swift). A private one's pages are in no file: it's not among them.
+    func spacesOpen(_ space: (Int) -> String?) -> [String] {
+        controllers.filter { !$0.isPrivate && !$0.closeHeld }.sorted { (usedAt[$0.id] ?? 0, $0.id) < (usedAt[$1.id] ?? 0, $1.id) }.compactMap { space($0.id) }
+    }
+    // Back as they were, one after another before anything is shown in one: each on a Desktop of its own, on its space. The one
+    // used last comes last, and shows again what it showed. (While an app opens, a new window waits: here for as long as it takes.)
+    func reopen(_ spaces: [String]) {
+        guard controllers.isEmpty, !quitting, let space = spaces.first else { return reopen() }
+        comesBack(space, Array(spaces.dropFirst()))
+    }
+    private func comesBack(_ space: String, _ rest: [String], waited: Double = 0) {
+        guard !quitting else { return }
+        let held = newWindowHeld()
+        if !controllers.isEmpty, held.busy || held.resuming {
+            guard waited < 15 else { return Diagnostics.warn("\(rest.count + 1) of Margin's windows from before not opened again: another was showing something all the while") }
+            return DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.comesBack(space, rest, waited: waited + 0.2) }
+        }
+        opens(wasOn: (space, !rest.isEmpty))
+        guard let next = rest.first else { return }
+        // (As for a ⌘N right after another: once this one's Desktop is there, and it has the keys.)
+        let then = { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + (self?.own == nil ? 0 : 0.35)) { self?.comesBack(next, Array(rest.dropFirst())) }
+        }
+        if let own { own.whenThere { then() } } else { then() }
+    }
     func entersAfterAll(setUp: Bool = false) -> Bool {
         guard let own, !controllers.isEmpty, !hidden, own.entersAfterAll(setUp: setUp) else { return false }
         own.whenThere { [weak self] in
@@ -5725,7 +5758,7 @@ final class MarginWindows {
     // Each on a Desktop of its own, there before it: the first one's as Margin opens, another's right after the one in use. (None to
     // be had: over the one in use, and why.)
     @discardableResult
-    private func opens(from: Int? = nil, palette: Bool = false, private isPrivate: Bool = false) -> MarginWindowController {
+    private func opens(from: Int? = nil, palette: Bool = false, private isPrivate: Bool = false, wasOn: (space: String, more: Bool)? = nil) -> MarginWindowController {
         let first = controllers.isEmpty, on = own?.at ?? 0
         var new: Int?
         if first { own?.enter() } else if own?.there == true, !hidden {
@@ -5733,7 +5766,7 @@ final class MarginWindows {
             if new != nil { for c in controllers { c.floats(shown: false, small: false) } } // (their own Desktop's from here on)
         }
         let own = first || new != nil ? own : nil
-        let c = open(from: from, palette: palette, private: isPrivate, desk: new ?? on)
+        let c = open(from: from, palette: palette, private: isPrivate, desk: new ?? on, wasOn: wasOn)
         if !first, new == nil, self.own?.noMore == .full { c.replyOnceDrawn(Self.noRoom) }
         // (The active app once its Desktop is there: before that, over another app's full screen, macOS slid to the person's
         // Desktop at the same moment, and none was made, 2026-12-23.)
@@ -5825,6 +5858,8 @@ final class MarginWindows {
     func perform(_ action: MarginMenuAction) {
         if action == .about { return showAbout() }
         if holdsMenu() { return Diagnostics.note("Margin's menu: \(action.rawValue) not now, the start screen is up") }
+        // (A new version is ready: the item is Restart to Update then.)
+        if action == .checkUpdates, menuFacts(menuWindow).update, let onRestartToUpdate { return onRestartToUpdate() }
         if action == .newWindow || action == .newPrivateWindow { openNew(private: action == .newPrivateWindow); return }
         if menuWindow?.isPrivate == true, MarginMenuAction.leavesPrivate.contains(action) { return inNormal(action) }
         // (No window: one first, and it's done there. The rest has nothing to act on.)
@@ -5841,6 +5876,7 @@ final class MarginWindows {
         front?.menuItemRan()
     }
     var onTabKey: ((Int) -> Void)?
+    var onRestartToUpdate: (() -> Void)? // (updates/ShellUpdates.swift)
 
     private func opensFor(_ does: @escaping (MarginWindowController) -> Void) {
         if !lastCloses({ does($0.opens()) }) { does(opens()) }

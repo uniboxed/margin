@@ -1,0 +1,472 @@
+// Margin's own updates for real, end to end (docs/UPDATES.md): a stand-in app (main.swift: Margin's own update code and
+// Sparkle) in a folder of its own, a feed on this Mac, and one version put in place of another, or refused. Every app
+// here has a bundle id, a folder and signing certificates of its own, made for the run and gone after it: Margin, its
+// files and the person's Keychain are never touched, and nothing shows on screen.
+//   node tools/update-tests/run.mts [a scenario's name …]       npm run test:updates
+// `helper` only runs by its name: macOS tells the person that a login item was added (it's gone again at the end).
+import { execFile, execFileSync } from 'node:child_process';
+import { generateKeyPairSync, type KeyObject } from 'node:crypto';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { feedText, infoPlist, INFO, publicHalf, signData, signFeed, type Item } from '../../scripts/updates.mts';
+
+const run = promisify(execFile), root = new URL('../../', import.meta.url).pathname;
+const work = realpathSync(mkdtempSync(join(tmpdir(), 'margin-updates-')));
+const ID = `com.unibox.margin.updatetest.${process.pid}`;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// ---- the stand-in and its signers ----
+
+const program = execFileSync('sh', ['tools/update-tests/build.sh'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim();
+const sparkle = execFileSync('sh', ['scripts/sparkle.sh'], { cwd: root, encoding: 'utf8' }).trim();
+const [ours, theirs] = [generateKeyPairSync('ed25519').privateKey, generateKeyPairSync('ed25519').privateKey];
+const keychain = join(work, 'signers.keychain-db');
+/** Two signers, each a certificate of its own, in a keychain of this run's (never among the person's: named to codesign). */
+function signer(name: string) {
+  const f = (end: string) => join(work, `${name}.${end}`);
+  const conf = `[req]\ndistinguished_name=dn\nx509_extensions=ext\nprompt=no\n[dn]\nCN=Margin updates test ${name}\n[ext]\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=critical,codeSigning\nbasicConstraints=critical,CA:false\n`;
+  writeFileSync(f('conf'), conf);
+  const quiet = { stdio: 'ignore' } as const;
+  execFileSync('/usr/bin/openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-config', f('conf'), '-keyout', f('key'), '-out', f('crt')], quiet);
+  execFileSync('/usr/bin/openssl', ['pkcs12', '-export', '-inkey', f('key'), '-in', f('crt'), '-out', f('p12'), '-passout', 'pass:x'], quiet);
+  execFileSync('/usr/bin/security', ['import', f('p12'), '-k', keychain, '-P', 'x', '-T', '/usr/bin/codesign'], quiet);
+  return execFileSync('/usr/bin/openssl', ['x509', '-in', f('crt'), '-noout', '-fingerprint', '-sha1'], { encoding: 'utf8' }).split('=')[1].replaceAll(':', '').trim();
+}
+execFileSync('/usr/bin/security', ['create-keychain', '-p', 'x', keychain]);
+execFileSync('/usr/bin/security', ['unlock-keychain', '-p', 'x', keychain]);
+execFileSync('/usr/bin/security', ['set-keychain-settings', keychain]);
+const maker = signer('maker'), other = signer('other');
+execFileSync('/usr/bin/security', ['set-key-partition-list', '-S', 'apple-tool:,apple:,codesign:', '-s', '-k', 'x', keychain], { stdio: 'ignore' });
+
+// ---- a scenario ----
+
+type Line = { what: string, version: string, pid: number, at: string, view?: any, kind?: string, next?: string, line?: string, from?: string | null, to?: string, arguments?: string[] };
+type Say = (req: IncomingMessage, res: ServerResponse) => boolean | void;
+type Made = { version: string, helper?: boolean, by?: string, quit?: number, key?: KeyObject, tag?: string, claims?: string, bytes?: number };
+
+class Scenario {
+  readonly name: string;
+  readonly dir: string;
+  readonly id: string;
+  readonly app: string;
+  port = 0;
+  asked: string[] = [];
+  heads: IncomingMessage['headers'][] = [];
+  feed: () => string | Buffer = () => '';
+  answers: Say = () => false; // what the server says instead, for a path
+  private files = new Map<string, Buffer>();
+  private server = createServer((q, r) => this.serve(q, r));
+  private outcome: string[] = [];
+  constructor(name: string) {
+    this.name = name;
+    this.dir = join(work, name);
+    this.id = `${ID}.${name}`;
+    this.app = join(this.dir, 'Place', 'Margin Updates Test.app');
+    mkdirSync(join(this.dir, 'Place'), { recursive: true });
+  }
+  async listen() {
+    await new Promise<void>((r) => this.server.listen(0, '127.0.0.1', r));
+    this.port = (this.server.address() as AddressInfo).port;
+  }
+  private serve(q: IncomingMessage, r: ServerResponse) {
+    const path = q.url!.split('?')[0];
+    this.asked.push(q.url!);
+    this.heads.push(q.headers);
+    if (this.answers(q, r) === true) return;
+    const body = path === '/mac.xml' ? this.feed() : this.files.get(path);
+    if (body == null || body === '') { r.writeHead(404); return void r.end('no'); }
+    r.writeHead(200, { 'content-length': Buffer.byteLength(body), 'content-type': 'application/octet-stream' });
+    r.end(body);
+  }
+  /** An app of that version at `to`, signed (as Margin's: scripts/sparkle.sh). */
+  async build(to: string, { version, by = maker, quit = 0.1, helper }: Made) {
+    const c = join(to, 'Contents');
+    mkdirSync(join(c, 'MacOS'), { recursive: true });
+    await run('/bin/cp', ['-c', program, join(c, 'MacOS/stand-in')]);
+    const info = {
+      ...INFO, SUFeedURL: `http://127.0.0.1:${this.port}/mac.xml`, MarginUpdatesElsewhere: `http://127.0.0.1:${this.port}/elsewhere.xml`, SUPublicEDKey: publicHalf(ours),
+      CFBundleIdentifier: this.id, CFBundleExecutable: 'stand-in', CFBundleName: 'Margin Updates Test', CFBundlePackageType: 'APPL', CFBundleVersion: version, CFBundleShortVersionString: version,
+      LSMinimumSystemVersion: '14.0', LSUIElement: true, MarginTestFolder: this.dir, NSAppTransportSecurity: '', MarginTestQuit: '',
+    };
+    writeFileSync(join(c, 'Info.plist'), infoPlist(info).replace('<key>NSAppTransportSecurity</key><string></string>', '<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>')
+      .replace('<key>MarginTestQuit</key><string></string>', `<key>MarginTestQuit</key><real>${quit}</real>`));
+    const at = join(c, 'Frameworks/Sparkle.framework');
+    mkdirSync(join(c, 'Frameworks'), { recursive: true });
+    await run('/usr/bin/ditto', [join(sparkle, 'Sparkle.framework'), at]);
+    for (const part of ['XPCServices', 'Headers', 'PrivateHeaders', 'Modules']) for (const p of [join(at, part), join(at, 'Versions/B', part)]) rmSync(p, { recursive: true, force: true });
+    const its: string[] = [];
+    if (helper) {
+      // margin-helper itself, with a label of its own and no browser to start anything for.
+      for (const d of ['Helpers', 'Library/LaunchAgents']) mkdirSync(join(c, d), { recursive: true });
+      its.push(join(c, 'Helpers/margin-helper'));
+      if (!existsSync(join(work, 'margin-helper'))) await run('/usr/bin/swiftc', ['-swift-version', '5', join(root, 'app/platforms/macos/helper/main.swift'), '-o', join(work, 'margin-helper')]);
+      await run('/bin/cp', ['-c', join(work, 'margin-helper'), its[0]]);
+      const agent = readFileSync(join(root, 'app/platforms/macos/helper/com.unibox.margin.helper.plist'), 'utf8');
+      writeFileSync(join(c, `Library/LaunchAgents/${this.id}.helper.plist`), agent.replaceAll('>com.unibox.margin', `>${this.id}`)
+        .replace('<key>RunAtLoad</key>', '<key>EnvironmentVariables</key><dict><key>MARGIN_HELPER_BROWSERS</key><string>none</string></dict>\n\t<key>RunAtLoad</key>'));
+    }
+    for (const p of [...its, join(at, 'Versions/B/Autoupdate'), join(at, 'Versions/B/Updater.app'), at, to]) await run('/usr/bin/codesign', ['--force', '--sign', by, '--keychain', keychain, '--timestamp=none', p]);
+  }
+  /** Its archive, as the release's, on the server; the feed's item for it. */
+  async archive(made: Made): Promise<Item> {
+    const folder = mkdtempSync(join(this.dir, 'new-')), app = join(folder, 'Margin Updates Test.app'), zip = join(folder, 'x.zip');
+    await this.build(app, made);
+    await run('/usr/bin/ditto', ['-c', '-k', '--keepParent', app, zip]);
+    const data = readFileSync(zip), path = `/${made.tag ?? made.version}.zip`;
+    this.files.set(path, data);
+    return { version: made.claims ?? made.version, minimum: '14.0', length: made.bytes ?? data.length, signature: signData(data, made.key ?? ours), url: `http://127.0.0.1:${this.port}${path}`, at: '2026-12-31T00:00:00Z' };
+  }
+  offer(...items: Item[]) { this.feed = () => this.signed(items); }
+  signed(items: Item[], key = ours) { return signFeed(feedText(items).replace('com.unibox.margin<', `${this.id}<`), key); }
+  open(app = this.app, ...args: string[]) { execFileSync('/usr/bin/open', ['-g', '-n', app, ...(args.length ? ['--args', ...args] : [])]); }
+  tell(what: string) { appendFileSync(join(this.dir, 'cmd'), `${what}\n`); }
+  get log(): Line[] {
+    const file = join(this.dir, 'log');
+    return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } }) : [];
+  }
+  views(state?: string) { return this.log.filter((l) => l.what === 'view' && (!state || l.view.state === state)); }
+  async until(what: string, is: () => unknown, most = 25_000) {
+    for (const end = Date.now() + most; Date.now() < end; await wait(40)) if (is()) return;
+    throw Error(`${what}: not within ${most / 1000} s`);
+  }
+  state(state: string, most?: number) { return this.until(`"${state}"`, () => this.views().at(-1)?.view.state === state, most); }
+  check(what: string, is: unknown, more: unknown = '') { this.outcome.push(`${is ? 'ok  ' : 'FAIL'} ${this.name}: ${what}${is ? '' : ` ${typeof more === 'string' ? more : JSON.stringify(more)}`}`); }
+  version(app = this.app) { return execFileSync('/usr/bin/plutil', ['-extract', 'CFBundleVersion', 'raw', join(app, 'Contents/Info.plist')], { encoding: 'utf8' }).trim(); }
+  /** What launchd says of its helper: whether it runs, how its last run ended, and the file it runs from. */
+  helper() {
+    let said = '';
+    try { said = execFileSync('/bin/launchctl', ['print', `gui/${process.getuid!()}/${this.id}.helper`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return { there: false, runs: false, pid: 0, ended: '' }; }
+    const pid = Number(/^\tpid = (\d+)$/m.exec(said)?.[1] ?? 0);
+    return { there: true, runs: /^\tstate = running$/m.test(said), pid, ended: /^\tlast exit code = (.*)$/m.exec(said)?.[1] ?? '' };
+  }
+  running() { try { return execFileSync('/usr/bin/pgrep', ['-f', `${this.dir}/.*/MacOS/stand-in`], { encoding: 'utf8' }).split('\n').filter(Boolean).map(Number); } catch { return []; } }
+  updater() { try { return execFileSync('/usr/bin/pgrep', ['-f', `${this.id}/org.sparkle-project.Sparkle`], { encoding: 'utf8' }).trim() !== ''; } catch { return false; } }
+  /** Quit, and all of the update's work over. */
+  async quits() {
+    this.tell('quit');
+    await this.until('its end', () => this.running().length === 0);
+    await this.until('the updater’s end', () => !this.updater());
+  }
+  /** `why` it was refused, and the old version whole, still the one there after a quit and a start. */
+  async refused(why: string) {
+    await this.state('failed');
+    this.check(`refused: ${why}`, this.views().at(-1)!.view.why === why, this.views().at(-1)!.view);
+    this.check('nothing said to the person', !this.log.some((l) => l.what === 'say'));
+    await this.quits();
+    this.check('the old one still there, whole', this.version() === '0.9.0' && this.verifies());
+  }
+  verifies(app = this.app) { try { execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', app], { stdio: 'ignore' }); return true; } catch { return false; } }
+  async play(does: (s: Scenario) => Promise<void>) {
+    const began = Date.now();
+    try {
+      await this.listen();
+      await this.build(this.app, { version: '0.9.0', ...before[this.name] });
+      await does(this);
+    } catch (e) { this.check((e as Error).message, false, this.log.slice(-12).map((l) => l.line ?? (l.view ? `${l.view.state}${l.view.why ? `/${l.view.why}` : ''}` : l.what)).join(' | ')); }
+    for (const pid of this.running()) try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ }
+    this.server.closeAllConnections();
+    this.server.close();
+    console.log([...this.outcome, `     ${this.name}: ${((Date.now() - began) / 1000).toFixed(1)} s`].join('\n'));
+    return this.outcome.every((o) => o.startsWith('ok'));
+  }
+  clean() {
+    try { execFileSync('/usr/bin/defaults', ['delete', this.id], { stdio: 'ignore' }); } catch { /* none kept */ }
+    for (const p of [`Caches/${this.id}`, `Preferences/${this.id}.plist`, `HTTPStorages/${this.id}`, `Saved Application State/${this.id}.savedState`]) rmSync(join(homedir(), 'Library', p), { recursive: true, force: true });
+  }
+}
+
+// ---- the scenarios ----
+
+const before: Record<string, Partial<Made>> = { busy: { quit: 3 }, helper: { helper: true }, race: { quit: 0.2 }, nightlies: { version: '0.9.0' } };
+const all: Record<string, (s: Scenario) => Promise<void>> = {
+  // By itself while it's used, said once, in its place after a plain quit, and not started by that.
+  async quit(s) {
+    s.offer(await s.archive({ version: '0.9.1' }));
+    s.open();
+    await s.state('ready');
+    const states = [...new Set(s.views().map((l) => l.view.state))];
+    s.check('it came in by itself', ['looking', 'coming', 'ready'].every((x) => states.includes(x)), states);
+    s.check('said once', s.log.filter((l) => l.what === 'say').map((l) => `${l.kind} ${l.next}`).join() === 'update-ready 0.9.1');
+    s.check('the old one runs on meanwhile', s.version() === '0.9.0' && s.running().length === 1);
+    s.check('a request says nothing of the Mac or the person', s.asked.every((u) => !u.includes('?')) && s.heads.every((h) => h['user-agent'] === 'Margin' && h['accept-language'] === 'en' && !h.cookie), s.heads);
+    await s.quits();
+    s.check('in place after a quit', s.version() === '0.9.1' && s.verifies());
+    await wait(1500);
+    s.check('and not started by it', s.running().length === 0);
+    s.open();
+    await s.until('its start', () => s.log.some((l) => l.what === 'updated' && l.version === '0.9.1'));
+    s.check('it knows what was before it', s.log.some((l) => l.what === 'updated' && l.from === '0.9.0'));
+    await s.state('newest');
+    s.check('and has the newest version', s.views().at(-1)!.version === '0.9.1');
+    await s.quits();
+    s.check('nothing more after that', s.version() === '0.9.1');
+  },
+  // Restart to Update: quit, in place, started.
+  async restart(s) {
+    s.offer(await s.archive({ version: '0.9.1' }));
+    s.open();
+    await s.state('ready');
+    s.tell('restart');
+    await s.until('the new one', () => s.log.some((l) => l.what === 'started' && l.version === '0.9.1'));
+    s.check('the new one runs, in the same place', s.log.at(-1)!.at === s.app && s.version() === '0.9.1' && s.verifies());
+    s.check('told that it was a restart', s.log.some((l: any) => l.what === 'quits' && l.restarting === true));
+    await s.until('the old one’s end', () => s.running().length === 1);
+    s.check('one of it runs', s.running().length === 1);
+    await s.quits();
+  },
+  // A quit that takes its time (windows given back): waited for.
+  async busy(s) {
+    s.offer(await s.archive({ version: '0.9.1' }));
+    s.open();
+    await s.state('ready');
+    s.tell('restart');
+    await s.until('its quit', () => s.log.some((l) => l.what === 'quits'));
+    await wait(2000);
+    s.check('nothing replaced while it still runs', s.version() === '0.9.0' && s.running().length === 1);
+    await s.until('the new one', () => s.log.some((l) => l.what === 'started' && l.version === '0.9.1'));
+    s.check('in place once it’s gone', s.version() === '0.9.1');
+    await s.quits();
+  },
+  // Started again right as it's being replaced (a browser's copy, the helper, the person): one of the new, never the old one.
+  async race(s) {
+    s.offer(await s.archive({ version: '0.9.1' }));
+    s.open();
+    await s.state('ready');
+    s.tell('quit');
+    await s.until('its end', () => s.log.some((l) => l.what === 'gone'));
+    for (let i = 0; i < 8; i++) { try { s.open(); break; } catch { await wait(30); } } // (mid-swap there's nothing to open for a moment)
+    await s.until('the new one', () => s.log.some((l) => l.what === 'started' && l.version === '0.9.1'));
+    await s.until('only it', () => s.running().length === 1 && !s.updater());
+    s.check('the new one runs, alone', s.version() === '0.9.1' && s.log.filter((l) => l.what === 'started' && l.version === '0.9.0').length <= 2, s.log.map((l) => l.what));
+    await s.quits();
+  },
+  // A nightly only for who asked for them; the stable after it for both; back on Stable, never an older one.
+  async nightlies(s) {
+    const [n, stable] = [await s.archive({ version: '0.9.0.7' }), await s.archive({ version: '0.8.9' })];
+    s.offer(n, stable);
+    s.open();
+    await s.state('newest');
+    s.check('none by itself', !s.asked.includes('/0.9.0.7.zip'));
+    s.tell('nightly');
+    await s.state('ready');
+    s.tell('restart');
+    await s.until('the nightly', () => s.log.some((l) => l.what === 'started' && l.version === '0.9.0.7'));
+    s.tell('stable');
+    await s.until('a look as Stable', () => s.views('newest').some((l) => l.version === '0.9.0.7' && l.view.channel === 'stable'));
+    await s.quits();
+    s.check('Stable is older: the nightly stays', s.version() === '0.9.0.7');
+    s.offer(await s.archive({ version: '0.9.1' }));
+    s.open();
+    await s.until('the next stable', () => s.views('ready').some((l) => l.view.next === '0.9.1'));
+    await s.quits();
+    s.check('until a newer stable is out', s.version() === '0.9.1');
+  },
+  // Turned off: said to be there, and only got when asked for.
+  async byhand(s) {
+    s.offer();
+    s.open();
+    await s.state('newest');
+    s.tell('byItself off');
+    s.offer(await s.archive({ version: '0.9.1' }));
+    s.tell('look');
+    await s.state('there');
+    await wait(400);
+    s.check('nothing downloaded', !s.asked.includes('/0.9.1.zip'), s.asked);
+    s.tell('fetch');
+    await s.state('ready');
+    await s.quits();
+    s.check('asked for, it’s there', s.version() === '0.9.1');
+  },
+  // Later on: a version that waited, with Margin killed before it could be put in place, is got again.
+  async killed(s) {
+    s.offer(await s.archive({ version: '0.9.1' }));
+    let slow = true;
+    s.answers = (q, r) => { if (slow && q.url === '/0.9.1.zip') { r.writeHead(200, { 'content-length': 50_000_000 }); r.write(Buffer.alloc(1000)); return true; } };
+    s.open();
+    await s.state('coming');
+    for (const pid of s.running()) process.kill(pid, 'SIGKILL');
+    await s.until('its end', () => s.running().length === 0);
+    s.check('ended in the middle: the old one whole', s.version() === '0.9.0' && s.verifies());
+    slow = false;
+    s.open();
+    await s.state('ready');
+    await s.quits();
+    s.check('and it came all the same', s.version() === '0.9.1');
+  },
+  async wrongkey(s) { s.offer(await s.archive({ version: '0.9.1', key: theirs })); s.open(); await s.refused('signature'); },
+  async unsigned(s) { s.offer({ ...(await s.archive({ version: '0.9.1' })), signature: '' }); s.open(); await s.refused('signature'); },
+  // The right key, another developer's app: the key alone isn't enough.
+  async otherhand(s) {
+    s.offer(await s.archive({ version: '0.9.1', by: other }));
+    s.open();
+    await s.refused('signature');
+    s.offer();
+    s.open();
+    await s.state('newest');
+    await s.quits();
+    s.check('and it’s not put in place later either', s.version() === '0.9.0');
+  },
+  async changed(s) {
+    s.offer(await s.archive({ version: '0.9.1' }));
+    s.answers = (q, r) => { if (q.url === '/0.9.1.zip') { r.writeHead(200); r.end(Buffer.alloc(300_000, 7)); return true; } };
+    s.open();
+    await s.refused('signature');
+  },
+  // An older app behind a newer number, and an older version in the feed.
+  async older(s) {
+    s.offer(await s.archive({ version: '0.8.0' }));
+    s.open();
+    await s.state('newest');
+    s.check('an older version is none', !s.asked.includes('/0.8.0.zip'));
+    s.offer(await s.archive({ version: '0.8.0', claims: '0.9.1' }));
+    s.tell('look');
+    await s.until('refused', () => s.views('failed').length);
+    await s.quits();
+    s.check('nor one that says it’s newer', s.version() === '0.9.0');
+  },
+  async cutoff(s) {
+    s.offer(await s.archive({ version: '0.9.1' }));
+    s.answers = (q, r) => { if (q.url === '/0.9.1.zip') { r.writeHead(200, { 'content-length': 5_000_000 }); r.write(Buffer.alloc(200_000)); setTimeout(() => r.destroy(), 200); return true; } };
+    s.open();
+    await s.refused('download');
+  },
+  async space(s) { s.offer(await s.archive({ version: '0.9.1', bytes: 2 ** 39 })); s.open(); await s.refused('space'); s.check('nothing was downloaded', !s.asked.includes('/0.9.1.zip')); },
+  async newersystem(s) { s.offer({ ...(await s.archive({ version: '0.9.1' })), minimum: '99.0' }); s.open(); await s.state('system'); await s.quits(); s.check('one this Mac is too old for: said so', s.version() === '0.9.0' && !s.asked.includes('/0.9.1.zip')); },
+  // The feed: gone, unsigned, signed by another, another app's, something else.
+  async feeds(s) {
+    const item = await s.archive({ version: '0.9.1' });
+    s.open();
+    await s.state('failed');
+    const looks = async (what: string, feed: string) => {
+      const n = s.views('failed').length;
+      s.feed = () => feed;
+      s.tell('look');
+      await s.until(what, () => s.views('failed').length > n || s.views('coming').length || s.views('newest').length);
+      s.check(`${what}: refused`, s.views().at(-1)!.view.state === 'failed' && s.views().at(-1)!.view.why === 'feed', s.views().at(-1)!.view);
+    };
+    s.check('gone: said so', s.views().at(-1)!.view.why === 'feed');
+    await looks('unsigned', s.signed([item]).replace(/<!--[\s\S]*/, ''));
+    await looks('signed by another', s.signed([item], theirs));
+    await looks('changed after it was signed', s.signed([item]).replace('0.9.1', '0.9.9'));
+    await looks('another app’s', s.signed([item]).replace(/[\s\S]*/, () => signFeed(feedText([item]), ours)));
+    await looks('a web page', '<!doctype html><html><body>Please sign in to the Wi-Fi</body></html>');
+    await looks('no version', signFeed(feedText([{ ...item, version: '9.9-evil' }]).replace('com.unibox.margin<', `${s.id}<`), ours));
+    s.check('nothing downloaded from any', !s.asked.includes('/0.9.1.zip'));
+    await s.quits();
+    s.check('the old one still there', s.version() === '0.9.0');
+  },
+  // Its address gone for good: the second one takes over.
+  async elsewhere(s) {
+    const feed = s.signed([await s.archive({ version: '0.9.1' })]);
+    s.answers = (q, r) => { if (q.url === '/elsewhere.xml') { r.writeHead(200); r.end(feed); return true; } };
+    s.open();
+    for (let i = 0; i < 4 && !s.asked.includes('/elsewhere.xml'); i++) { await s.state('failed'); s.tell('look'); await wait(500); }
+    await s.state('ready');
+    await s.quits();
+    s.check('got from there', s.version() === '0.9.1');
+  },
+  async offline(s) {
+    s.answers = (q) => { q.socket.destroy(); return true; };
+    s.open();
+    await s.state('failed');
+    s.check('said so', ['offline', 'feed'].includes(s.views().at(-1)!.view.why), s.views().at(-1)!.view);
+    s.answers = () => false;
+    s.offer(await s.archive({ version: '0.9.1' }));
+    await s.state('ready'); // (looked for again by itself: half an hour later, by its fast clock)
+    s.check('and it tries again by itself', true);
+    await s.quits();
+  },
+  // margin-helper, a login item of its own: the new one runs after an update, and one macOS lost as the app was put in place
+  // some other way (an install over it) is there again at the next start.
+  async helper(s) {
+    const care = async (how = '') => { const n = s.log.filter((l) => l.what === 'cared').length; s.tell(`care ${how}`); await s.until('looked after', () => s.log.filter((l) => l.what === 'cared').length > n); };
+    s.offer(await s.archive({ version: '0.9.1', helper: true }));
+    s.open();
+    try {
+      s.tell('helper on');
+      await s.until('the helper running', () => s.helper().runs);
+      const first = s.helper().pid;
+      await s.state('ready');
+      s.tell('restart');
+      await s.until('the new one', () => s.log.some((l) => l.what === 'started' && l.version === '0.9.1'));
+      console.log('     after the update, before it’s looked after:', JSON.stringify(s.helper()));
+      await care('updated');
+      await s.until('the helper after an update', () => s.helper().runs);
+      s.check('after an update: the new one’s runs', s.helper().pid !== first, s.helper());
+      // Put in place as scripts/safari.sh does: the old one moved away while it still runs, the new one there, the old one quit
+      // and deleted. macOS notes where the app that asks it about its helper runs from, so what it notes is the old one's place.
+      const [next, old] = [join(s.dir, 'next.app'), `${s.app}.old`];
+      await s.build(next, { version: '0.9.2', helper: true });
+      renameSync(s.app, old);
+      renameSync(next, s.app);
+      s.tell('helper ask');
+      await s.until('its answer', () => s.log.filter((l) => l.what === 'helper').length > 1);
+      await s.quits();
+      rmSync(old, { recursive: true });
+      try { execFileSync('/bin/launchctl', ['kickstart', '-k', `gui/${process.getuid!()}/${s.id}.helper`], { stdio: 'ignore' }); } catch { /* it can't */ }
+      await wait(3000);
+      const lost = s.helper();
+      console.log('     after an install over it:', JSON.stringify(lost));
+      s.check('an install over it: macOS lost the helper (else there’s nothing to repair)', !lost.runs, lost);
+      s.open();
+      await s.until('its start', () => s.log.some((l) => l.what === 'started' && l.version === '0.9.2'));
+      await care();
+      await s.until('the helper back', () => s.helper().runs);
+      const back = s.helper().pid;
+      await wait(12_000); // (longer than launchd waits before it tries one again)
+      s.check('the next start: it runs again, and stays', s.helper().runs && s.helper().pid === back, s.helper());
+    } finally {
+      if (s.running().length) { s.tell('helper off'); await s.until('the helper’s end', () => !s.helper().there).catch(() => {}); }
+      if (s.helper().there) try { execFileSync('/bin/launchctl', ['bootout', `gui/${process.getuid!()}/${s.id}.helper`], { stdio: 'ignore' }); } catch { /* gone */ }
+    }
+    s.check('taken away again', !s.helper().there);
+    await s.quits();
+  },
+  // Opened from a disk image: nothing can be put in its place, so it can move.
+  async image(s) {
+    s.offer(await s.archive({ version: '0.9.1' }));
+    const image = join(s.dir, 'x.dmg'), at = join(s.dir, 'Volume');
+    await run('/usr/bin/hdiutil', ['create', '-quiet', '-srcfolder', join(s.dir, 'Place'), '-format', 'UDRO', image]);
+    await run('/usr/bin/hdiutil', ['attach', '-quiet', '-nobrowse', '-noautoopen', '-mountpoint', at, image]);
+    try {
+      s.open(join(at, 'Margin Updates Test.app'));
+      await s.state('place');
+      await wait(500);
+      s.check('it doesn’t look for what it can’t put in place', s.asked.length === 0);
+      s.tell('move');
+      await s.until('moved', () => s.log.some((l) => l.what === 'moved'));
+      await s.until('its end', () => s.running().length === 0);
+      const there = join(s.dir, 'Applications/Margin Updates Test.app');
+      s.check('a whole copy in Applications', s.version(there) === '0.9.0' && s.verifies(there));
+      s.open(there);
+      await s.state('ready');
+      await s.quits();
+      s.check('which updates itself', s.version(there) === '0.9.1');
+    } finally { await run('/usr/bin/hdiutil', ['detach', '-quiet', '-force', at]).catch(() => {}); }
+  },
+};
+
+const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(all).filter((n) => n !== 'helper');
+const scenarios = names.map((n) => { if (!all[n]) throw Error(`No scenario ${n}: ${Object.keys(all).join(', ')}`); return new Scenario(n); });
+let good = true;
+try {
+  // (A few at a time: each app, its feed and its bundle id are its own.)
+  const left = [...scenarios];
+  await Promise.all(Array.from({ length: 4 }, async () => { for (let s = left.shift(); s; s = left.shift()) good = (await s.play(all[s.name])) && good; }));
+} finally {
+  for (const s of scenarios) s.clean();
+  try { execFileSync('/usr/bin/security', ['delete-keychain', keychain], { stdio: 'ignore' }); } catch { /* gone */ }
+  if (process.env.MARGIN_UPDATE_TESTS_KEEP) console.log(`kept: ${work}`);
+  else {
+    const lsregister = '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
+    for (const s of scenarios) try { execFileSync(lsregister, ['-u', s.app], { stdio: 'ignore' }); } catch { /* unknown to it */ }
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+console.log(good ? 'updates: all good' : 'updates: FAILED');
+process.exit(good ? 0 : 1);

@@ -46,6 +46,7 @@
     "typecheck": "tsc -p . && tsc -p tsconfig.tests.json",
     "test:webkit": "node scripts/build.ts && tools/webkit-host/run.sh all",
     "test:screen": "tools/screen-tests/run.sh",
+    "test:updates": "node tools/update-tests/run.mts",
     "safari": "sh scripts/safari.sh",
     "log:app": "scripts/margin-log.sh"
   },

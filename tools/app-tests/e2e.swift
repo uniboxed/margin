@@ -198,6 +198,7 @@ final class Runner: NSObject, NSApplicationDelegate {
       }
       if env["MARGIN_E2E_ONLY"] == "desks" {
         await desksScenario()
+        await windowsBackScenario()
         print(failures == 0 ? "all \(passed) Desktop checks passed" : "\(failures) Desktop checks failed")
         exit(failures == 0 ? 0 : 1)
       }
@@ -236,6 +237,7 @@ final class Runner: NSObject, NSApplicationDelegate {
       await glueResumeScenario()
       await gluePrivateScenario()
       await desksScenario() // e2e-desks.swift
+      await windowsBackScenario()
       await glueSplitScenario() // e2e-split.swift
       await resilienceScenario() // e2e-resilience.swift
       await themesScenario() // e2e-themes.swift

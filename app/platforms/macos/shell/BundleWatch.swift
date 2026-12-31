@@ -24,7 +24,7 @@ import CoreServices
 import Foundation
 
 // A file as it is now: the same path can hold another file after an update.
-struct FileIdentity: Equatable {
+nonisolated struct FileIdentity: Equatable {
     var id: NSObject?
     var modified: Date?
 

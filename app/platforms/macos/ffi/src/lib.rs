@@ -24,6 +24,7 @@ mod session;
 mod session_rules;
 mod theme_store;
 mod themes;
+mod updates;
 pub use data::*;
 pub use keys::*;
 pub use link::*;

@@ -356,14 +356,25 @@ func marginWindowTests() {
           forwards == [.both, nil, .both, .both, nil, nil], "\(forwards)")
     retry.entered()
     check("hosted: full screen: in: the back-off and the forwards from the start again the next time", retry.nextLook() == 0.3 && retry.forward(sinceLast: .infinity) == .both)
+    var ready = MarginMenuFacts()
+    let updateTarget = MarginMenuTarget()
+    updateTarget.facts = { ready }
+    let updateItem = MarginMenu.item(.checkUpdates, in: MarginMenu.build(target: updateTarget, features: [.updates]))
+    check("hosted: Check for Updates… under About, only where Margin has it", updateItem?.title == "Check for Updates…" && MarginMenu.item(.checkUpdates, in: MarginMenu.build(target: updateTarget, features: [])) == nil)
+    if let updateItem {
+        check("hosted: …always there to press", updateTarget.validateMenuItem(updateItem) && updateItem.title == "Check for Updates…")
+        ready.update = true
+        check("hosted: …and Restart to Update once a new version is ready", updateTarget.validateMenuItem(updateItem) && updateItem.title == "Restart to Update")
+    }
     check("hosted: the standard app menu: Services, Hide, Hide Others, Show All, Quit ⌘Q; About Margin's own, to come over its window",
           MarginMenu.item(.about, in: bar)?.title == "About Margin" && bar.items[0].submenu?.items.contains { $0.submenu?.title == "Services" } == true
           && [#selector(NSApplication.hide(_:)), #selector(NSApplication.hideOtherApplications(_:)),
            #selector(NSApplication.unhideAllApplications(_:)), #selector(NSApplication.terminate(_:))].allSatisfy { sel in bar.items[0].submenu?.items.contains { $0.action == sel } == true }
           && bar.items[0].submenu?.items.last?.keyEquivalent == "q")
-    check("hosted: Settings… is ⌘, right after About in Margin's menu, and opens Margin's own Settings",
+    let first = bar.items[0].submenu?.items.prefix(4).map { $0.isSeparatorItem ? "-" : $0.representedObject as? String ?? "?" } ?? []
+    check("hosted: Settings… is ⌘, after About and Check for Updates… in Margin's menu, and opens Margin's own Settings",
           key(.settings).map { $0 == (",", .command) } == true && MarginMenu.item(.settings, in: bar)?.title == "Settings…"
-          && bar.items[0].submenu?.items.firstIndex { $0.representedObject as? String == MarginMenuAction.settings.rawValue } == 2 && MarginMenuAction.settings.effect == .settings)
+          && first == [MarginMenuAction.about, .checkUpdates].map(\.rawValue) + ["-", MarginMenuAction.settings.rawValue] && MarginMenuAction.settings.effect == .settings, "\(first)")
     check("hosted: Edit's keys for the UI's fields (copy, paste, select all)",
           [#selector(NSText.copy(_:)), #selector(NSText.paste(_:)), #selector(NSText.cut(_:)), #selector(NSText.selectAll(_:))].allSatisfy { sel in items.contains { $0.action == sel } })
     check("hosted: ⌘W closes the tab, ⇧⌘W the window (Margin's own item)", MarginMenu.item(.closeWindow, in: bar).map { $0.keyEquivalent == "w" && $0.keyEquivalentModifierMask == [.command, .shift] } == true
@@ -389,7 +400,7 @@ func marginWindowTests() {
         check("hosted: a private window: no pins, splits, closed tabs, themes nor Ask; its own tabs, windows and pages",
               page2 == panes.union([.pinTab, .addSplit, .reopenTab, .ask, .editTheme, .themeChanges, .nextSpace, .previousSpace]), "\(page2)")
         check("hosted: ...nothing open in it: its page's items gray too", bare == page2.union(page).union([.closeTab]), "\(bare.subtracting(page2))")
-        check("hosted: ...what it has none of happens in a normal one", MarginMenuAction.leavesPrivate == [.settings, .setUp, .importBrowser, .shortcuts, .quickTab]
+        check("hosted: ...what it has none of happens in a normal one", MarginMenuAction.leavesPrivate == [.settings, .checkUpdates, .setUp, .importBrowser, .shortcuts, .quickTab]
               && MarginMenuAction.inPrivate.isDisjoint(with: MarginMenuAction.leavesPrivate) && Set(MarginMenuAction.allCases) == page2.union(MarginMenuAction.inPrivate).union(MarginMenuAction.leavesPrivate))
     }
     check("hosted: New Tab opens the palette (the same word as ⌘T)", MarginMenuAction.newTab.effect == .page(#"{"type":"command","name":"palette"}"#))

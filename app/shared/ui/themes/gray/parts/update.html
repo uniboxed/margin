@@ -1,15 +1,14 @@
-    <!-- Render only with a host-confirmed update. These controls stay
-         disabled until the app can tell us its policy and perform a restart. -->
+    <!-- A new version waits for Margin's next quit (ui/updates.ts): restarted for it now, or how Margin gets them. -->
     <m-if test="updateAvailable">
       <div class="release-slot">
         <div class="release-card g-win" tabindex="0" role="group" aria-label="Margin update">
           <div class="release-title">New Margin Version Available</div>
           <div class="release-controls">
-            <button class="g-btn" disabled aria-description="Unavailable">
+            <button class="g-btn" m-action="update.settings">
               <!-- icon: stop --><svg viewBox="0 0 12 12" aria-hidden="true"></svg>
               Automatic Updates
             </button>
-            <button class="restart g-btn g-default" disabled aria-description="Unavailable">Restart and Update</button>
+            <button class="restart g-btn g-default" m-action="update.restart">Restart to Update</button>
           </div>
         </div>
       </div>

@@ -1,11 +1,10 @@
-<!-- update: a new version of Margin, a notice of works over the map's key; its two controls rise over it under the pointer. They stay
-     disabled until the app can tell its policy and restart itself. -->
+<!-- update: a new version of Margin, a notice of works over the map's key; its two controls rise over it under the pointer. -->
     <m-if test="updateAvailable">
       <div class="release-slot">
         <div class="release-card" tabindex="0" role="group" aria-label="Margin update">
           <div class="release-controls">
-            <button disabled aria-description="Unavailable"><!-- icon: check --><svg viewBox="0 0 16 16"></svg>Automatic Updates</button>
-            <button class="restart" disabled aria-description="Unavailable">Restart and Update</button>
+            <button m-action="update.settings"><!-- icon: check --><svg viewBox="0 0 16 16"></svg>Automatic Updates</button>
+            <button class="restart" m-action="update.restart">Restart to Update</button>
           </div>
           <div class="release-title"><!-- icon: up --><svg viewBox="0 0 16 16"></svg><span>New Margin Version Available</span></div>
         </div>

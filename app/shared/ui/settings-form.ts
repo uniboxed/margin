@@ -8,11 +8,12 @@
 // The same settings as the form before Margin 2 (themes/arcadia/newtab.js),
 // less keep-ready and the warm-up (gone in Margin 2 Phase 2 step 8) and the switch
 // log (development diagnostics). Pure: runs in Node.
-import { PAGES, ROWS, rowById, type Page } from './settings/table.ts';
+import { PAGES, ROWS, rowById, type Page, type Row } from './settings/table.ts';
 import { browserRows, privateLook } from './browsers/list.ts';
 import { PRIVATE_LOOK } from './private-window.ts';
 import { conditions, valueOf } from './settings/facts.ts';
 import { appIconOf } from './app-icons.ts';
+import { builtNews, channelHelp, updateWords, updatesOf } from './updates.ts';
 import { SWIPE_FEEDBACK, swipeFeedbackSetting } from './swipe-feedback.ts';
 import { SIDES, ownChoice, sidebarSide, themeSides } from './sidebar-side.ts';
 import { madeThemes, wornId } from './theme-names.ts';
@@ -439,6 +440,32 @@ function shortcutFields(s: any, f: any, ui: SettingsContext): SettingsField[] {
   return list;
 }
 
+/** Margin's own updates (ui/updates.ts): its version and how it stands, with the one thing to press, then the two choices. A
+ *  copy that can't be updated where it is has nothing to choose. */
+function updateRows(r: Row, s: any, mac: boolean): SettingsField[] {
+  const v = updatesOf(s);
+  if (!v) return [];
+  const name = `Margin ${v.version}${v.nightly ? ', a nightly' : ''}`;
+  if (r.id === 'updates') {
+    const words = updateWords(v, { mac });
+    if (!words.button) return [field({ id: r.id, kind: 'info', label: `${name}. ${words.text}`, find: r.find })];
+    const row = field({ id: r.id, kind: 'button', title: name, label: words.button, help: words.text, status: words.text, error: !!words.error, disabled: !!words.waits, find: r.find });
+    return words.by ? [row, field({ id: 'updateByHand', kind: 'button', label: 'Download It Yourself…', joined: true })] : [row];
+  }
+  if (r.id === 'news') return [field({ id: r.id, kind: 'button', title: r.name, label: builtNews() ? r.button! : 'Read Online…', help: `In Margin ${v.version}.`, find: r.find })];
+  if (v.state === 'own' || v.state === 'place') return [];
+  if (r.id === 'updateDownloads') return [field({ id: r.id, kind: 'toggle', label: r.name, help: v.byItself ? r.note : 'Margin still looks, and tells you when there’s a new one.', checked: v.byItself, find: r.find })];
+  return [field({ id: r.id, kind: 'choice', label: r.name, help: channelHelp(v), value: v.channel, find: r.find,
+    options: r.values!.map(([id, label]) => ({ id: String(id), label, selected: id === v.channel })) })];
+}
+
+/** What's new in this version, as a page of Settings: a line for each thing, then the whole notes online. */
+export function newsPage(s: any): SettingsField[] {
+  const news = builtNews(), v = updatesOf(s);
+  return [...(news?.lines ?? []).map((label, i) => field({ id: `news:${i}`, kind: 'info', label })),
+    field({ id: 'newsOnline', kind: 'button', title: 'All of it, with every fix', label: 'Read Online…', help: v ? `Margin ${v.version}’s page on GitHub.` : '' })];
+}
+
 /** The app's settings. The browser extension still has per-profile themes and its own tab controls. */
 function windowFields(s: any, f: any, ui: SettingsContext, keys: SettingsField[]): SettingsField[] {
   const mac = macKeysFor(ui.os), status = ui.status ?? {};
@@ -462,6 +489,10 @@ function windowFields(s: any, f: any, ui: SettingsContext, keys: SettingsField[]
     if (id === 'importBrowser' && !f.importing) continue;
     // (A press opens the pictures: ui/behaviors/app-icon.ts.)
     if (id === 'appIcon') { add(field({ id, kind: 'button', title: name, label: 'Change Icon…', help: `${appIconOf(s.appIcon).name}, in the Dock while Margin is open.` }), at); continue; }
+    if (id === 'updates' || id === 'updateDownloads' || id === 'updateChannel' || id === 'news') {
+      for (const row of updateRows(r, s, mac)) add(row, at, r.group);
+      continue;
+    }
     if (id === 'webBrowser' || id === 'privateBrowser') {
       const row = browser.find(b => b.id === id);
       if (row) {

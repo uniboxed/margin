@@ -506,7 +506,9 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   const toolbar = ['toolbar.toggle'];
   // A browser's private window (⇧⌘N, 2026-12-29): its row's two, and what the menus open one with.
   const privates = ['private.new', 'private.show', 'private.close', 'private.tab', 'private.pin', 'private.favorite', 'private.archived', 'private.preview'];
-  assert.deepEqual(Object.keys(ACTIONS).sort(), [...plan, ...toolbar, ...privates, ...undo, ...stop, 'palette.run', ...step2, ...step3, ...step4, ...settingsTab, ...spaceThemes, ...firstStart, ...spaceEdits, ...arcQol, ...arcM22, ...arcM23, ...arcM24, ...arcM25, ...arcM26, ...arcM27, ...arcM29, ...arcM210, ...flexSplit, ...arcEnds, ...themeStore, ...narrowPane, ...askPanel, ...commandBar, ...scope, ...history, ...pip, ...windowButtons, ...quickBar].sort());
+  // A new version of Margin that's ready (2026-12-31, ui/updates.ts): the sidebar's card for it.
+  const updates = ['update.restart', 'update.settings'];
+  assert.deepEqual(Object.keys(ACTIONS).sort(), [...plan, ...updates, ...toolbar, ...privates, ...undo, ...stop, 'palette.run', ...step2, ...step3, ...step4, ...settingsTab, ...spaceThemes, ...firstStart, ...spaceEdits, ...arcQol, ...arcM22, ...arcM23, ...arcM24, ...arcM25, ...arcM26, ...arcM27, ...arcM29, ...arcM210, ...flexSplit, ...arcEnds, ...themeStore, ...narrowPane, ...askPanel, ...commandBar, ...scope, ...history, ...pip, ...windowButtons, ...quickBar].sort());
   assert.ok(isAction('tab.activate'));
   assert.equal(isAction('toString'), false);
   assert.equal(isAction('__proto__'), false);

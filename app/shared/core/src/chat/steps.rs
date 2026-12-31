@@ -967,6 +967,11 @@ pub fn asks(step: &Checked, ids: &Ids, world: &World, said: &Said) -> Option<Que
                     ask("Change what opens your links?".into(), "macOS asks you too.", "Change It")
                 }
                 ("openAtSignIn", _) => ask("Change what opens when you sign in?".into(), "", "Change It"),
+                ("updateChannel", Some(v)) if v.eq_ignore_ascii_case("nightly") => ask(
+                    "Get a new version most nights?".into(),
+                    "They have the newest work, and some of it may break.",
+                    "Get Nightlies",
+                ),
                 _ => None,
             }
         }
@@ -1337,6 +1342,7 @@ pub const PLACES: &[(Place, &[&str])] = &[
             "setup.open",
             "settings.category",
             "settings.show",
+            "update.settings",
         ],
     ),
     (Place::By("clear"), &["archive.clear"]),
@@ -1404,6 +1410,8 @@ pub const PLACES: &[(Place, &[&str])] = &[
             "prompt.run",
             "prompt.close",
             "settings.run",
+            // (It ends Margin, and what's under way in it.)
+            "update.restart",
             "addItem",
             "updateItem",
             "itemClosed",

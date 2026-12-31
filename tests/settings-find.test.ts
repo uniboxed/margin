@@ -11,7 +11,7 @@ import { MAC_FEATURES, PAGE_BROWSERS } from './support/app-platform.ts';
 const fixture = (name: string) => JSON.parse(readFileSync(new URL('./fixtures/' + name + '.json', import.meta.url), 'utf8'));
 const features = { ...Object.fromEntries(MAC_FEATURES.map(k => [k, true])), appSearch: true, shortcuts: fixture('shortcut-defaults').mac,
   nestedTabs: true, history: true, openAtSignIn: true, blockGestures: true, ask: true };
-const settings = { browserSetup: { chosen: 'safari', access: 'on', browsers: PAGE_BROWSERS.map(b => ({ ...b, installed: true })) } };
+const settings = { updates: { version: '0.2.0', state: 'newest', channel: 'stable', byItself: true }, browserSetup: { chosen: 'safari', access: 'on', browsers: PAGE_BROWSERS.map(b => ({ ...b, installed: true })) } };
 const all = settingsFields(settings, features, { includeInactive: true, browsers: PAGE_BROWSERS });
 const rows = searchable(all, settings, features, 'safari');
 

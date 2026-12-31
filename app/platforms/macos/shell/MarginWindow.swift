@@ -264,7 +264,7 @@ enum MarginWindowGeometry {
 // What the app has that it didn't always (the core's list: ffi/src/features.rs), where the Swift has to know too: the
 // menu bar's items and what ⌃⌘I opens. Its page asks its own hello.
 enum AppFeature: String, CaseIterable {
-    case ask, themeChanges, importing, firstStart
+    case ask, themeChanges, updates, importing, firstStart
     static let here = Set(allCases.filter { KeysCore.bytes($0.rawValue) { margin_has_feature($0, $1) } })
 }
 
@@ -274,7 +274,7 @@ enum MarginMenuAction: String, CaseIterable {
     case settings = "settings"
     case ask = "ask", editTheme = "edit-theme", themeChanges = "theme-changes" // each only where the app has it (`AppFeature`)
     case newTab = "new-tab", newWindow = "new-window", newPrivateWindow = "new-private-window", closeTab = "close-tab", closeWindow = "close-window", minimize, toggleSidebar = "toggle-sidebar", toggleToolbar = "toggle-toolbar", fullPage = "full-page"
-    case about = "about", setUp = "set-up", importBrowser = "import-browser"
+    case about = "about", checkUpdates = "check-updates", setUp = "set-up", importBrowser = "import-browser"
     case reopenTab = "reopen-tab", pinTab = "pin-tab", nextTab = "next-tab", previousTab = "previous-tab"
     case editAddress = "edit-address", copyAddress = "copy-address", back = "back", forward = "forward", reload = "reload"
     case addSplit = "add-split", nextSpace = "next-space", previousSpace = "previous-space", shortcuts = "shortcuts"
@@ -283,10 +283,10 @@ enum MarginMenuAction: String, CaseIterable {
     case movePaneLeft = "move-pane-left", movePaneRight = "move-pane-right", movePaneUp = "move-pane-up", movePaneDown = "move-pane-down"
 
     // What makes sense with no window: one is opened, and it's done there.
-    static let opensWindow: Set<MarginMenuAction> = [.settings, .setUp, .importBrowser, .shortcuts, .newTab, .newPrivateWindow, .quickTab, .reopenTab]
+    static let opensWindow: Set<MarginMenuAction> = [.settings, .checkUpdates, .setUp, .importBrowser, .shortcuts, .newTab, .newPrivateWindow, .quickTab, .reopenTab]
     // What a private window does itself, and what's done in a normal one from there: it has none of it.
     static let inPrivate: Set<MarginMenuAction> = [.newTab, .newWindow, .newPrivateWindow, .closeTab, .closeWindow, .minimize, .toggleSidebar, .toggleToolbar, .fullPage, .about, .nextTab, .previousTab, .editAddress, .copyAddress, .back, .forward, .reload]
-    static let leavesPrivate: Set<MarginMenuAction> = [.settings, .setUp, .importBrowser, .shortcuts, .quickTab]
+    static let leavesPrivate: Set<MarginMenuAction> = [.settings, .checkUpdates, .setUp, .importBrowser, .shortcuts, .quickTab]
 }
 
 // What the menus go by as they open: what the window in front shows, and the spaces.
@@ -297,6 +297,7 @@ struct MarginMenuFacts {
     var split = false // the tab shown is a split
     var closed: () -> Bool = { false } // a closed tab is there to open again
     var spaces: [String] = [], space: Int?
+    var update = false // a new version waits: Check for Updates… is Restart to Update
     var toolbar: Bool? // the toolbar is shown in the theme drawn (nil: none to show or hide)
 
     // Whether an item has anything to act on; gray without.
@@ -346,6 +347,7 @@ extension MarginMenuAction {
         case .reload: return .source("reload")
         case .shortcuts: return Self.command("keyboard-shortcuts")
         case .setUp: return Self.command("set-up")
+        case .checkUpdates: return Self.command("check-updates")
         case .importBrowser: return Self.command("import-browser")
         case .reopenTab, .pinTab, .nextTab, .previousTab, .editAddress, .copyAddress, .addSplit, .nextSpace, .previousSpace, .quickTab,
              .paneLeft, .paneRight, .paneUp, .paneDown, .movePaneLeft, .movePaneRight, .movePaneUp, .movePaneDown: return Self.command(command?.rawValue ?? "")
@@ -385,7 +387,7 @@ extension MarginMenuAction {
         case .movePaneRight: return .movePaneRight
         case .movePaneUp: return .movePaneUp
         case .movePaneDown: return .movePaneDown
-        case .closeTab, .closeWindow, .minimize, .fullPage, .about, .settings, .setUp, .importBrowser, .back, .forward, .reload, .shortcuts: return nil
+        case .closeTab, .closeWindow, .minimize, .fullPage, .about, .settings, .checkUpdates, .setUp, .importBrowser, .back, .forward, .reload, .shortcuts: return nil
         }
     }
 }
@@ -471,6 +473,7 @@ final class MarginMenuTarget: NSObject, NSMenuItemValidation, NSMenuDelegate {
         if let key = MarginMenu.edits.first(where: { $0.action == item.action }) { return canEdit(key, item) }
         guard let action = (item.representedObject as? String).flatMap(MarginMenuAction.init(rawValue:)) else { return true }
         if action == .pinTab { item.title = facts().pinned ? "Unpin Tab" : "Pin Tab" }
+        if action == .checkUpdates { item.title = facts().update ? "Restart to Update" : "Check for Updates…" }
         if action == .toggleToolbar { item.title = facts().toolbar == true ? "Hide Toolbar" : "Show Toolbar" }
         return enabled(action)
     }
@@ -534,7 +537,7 @@ enum MarginMenu {
     // (whose search finds any of them). What has a command of Margin's shows its key (`setKeys`).
     // `fullScreenItem`: View › Enter Full Screen (⌃⌘F), and Window's Zoom; none while Margin is always full screen,
     // or on its own Desktop: its window there is nothing they could act on. Full Page then, under the same key.
-    // Ask and the theme's two only where the app has them.
+    // Ask, the theme's two and Margin's own updates only where the app has them.
     static func build(target: MarginMenuTarget, appName: String = "Margin", fullScreenItem: Bool = true, features: Set<AppFeature> = AppFeature.here) -> NSMenu {
         let bar = NSMenu(title: "Main Menu")
         func menu(_ title: String, _ items: [NSMenuItem]) -> NSMenu {
@@ -561,6 +564,7 @@ enum MarginMenu {
         services.submenu?.identifier = NSUserInterfaceItemIdentifier("margin.services-menu")
         _ = menu(appName, [
             own("About \(appName)", .about),
+        ] + (features.contains(.updates) ? [own("Check for Updates…", .checkUpdates)] : []) + [
             .separator(),
             own("Settings…", .settings, ","),
         ] + (features.contains(.firstStart) ? [own("Set Up \(appName)…", .setUp)] : []) + [
