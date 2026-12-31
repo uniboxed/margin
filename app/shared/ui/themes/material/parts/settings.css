@@ -25,6 +25,8 @@
 .material .settings-pane { min-width: 0; padding: 36px clamp(16px, 5%, 48px) 56px 16px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; }
 .material .settings-pane > * { max-width: 680px; }
 .material .pane-title { margin: 0 0 0 4px; font-size: 28px; font-weight: 500; line-height: 36px; }
+.material .beta { display: inline-block; margin-inline-start: 3px; padding: 0 7px; border-radius: 99px; background: color-mix(in srgb, currentColor 12%, transparent); font-size: 11px; font-weight: 500; line-height: 18px; vertical-align: 1px; }
+.material .pane-title .beta { margin-inline-start: 6px; padding: 0 9px; font-size: 12px; line-height: 22px; vertical-align: 4px; }
 .material .pane-help { margin: 6px 4px 24px; color: var(--on-surface-variant); font-size: 14px; line-height: 20px; text-wrap: pretty; }
 @container (max-width: 640px) { .material .settings-page { grid-template-columns: 62px minmax(0, 1fr); } .material .settings-nav { padding-inline: 8px 0; } .material .settings-title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } .material .settings-search { padding: 0 16px; } .material .settings-search input { opacity: 0; } .material .settings-category { justify-content: center; padding: 0; } .material .category-label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } }
 @media (prefers-reduced-motion: no-preference) { .material .settings-category { transition: border-radius 260ms var(--spring); } }

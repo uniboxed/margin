@@ -1917,6 +1917,9 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .settings-pane { overflow-y: auto; overscroll-behavior: none; padding: 24px clamp(18px, 6%, 32px) 48px; }
 .settings-pane > * { max-width: 640px; margin-inline: auto; }
 .pane-title { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.2px; }
+/* “Beta”, beside the name of a part that's new still (`isBeta`). */
+.beta { display: inline-block; margin-inline-start: 3px; padding: 0 5px; border-radius: 5px; background: color-mix(in srgb, currentColor 12%, transparent); font-size: 10.5px; font-weight: 600; line-height: 16px; letter-spacing: normal; vertical-align: 1px; }
+.pane-title .beta { padding: 0 6px; font-size: 12px; line-height: 19px; vertical-align: 2px; }
 .pane-help { margin: 4px 0 18px; font-size: 13px; color: var(--muted); }
 /* A narrow page (a small window, the sidebar open): the places are their pictures alone. */
 @container (max-width: 420px) {

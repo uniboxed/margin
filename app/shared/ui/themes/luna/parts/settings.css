@@ -20,6 +20,8 @@
 .luna .settings-window { max-width: 600px; margin: 0 auto; padding: 3px; border-radius: 8px 8px 0 0; background: var(--x-face); box-shadow: var(--x-window); color: var(--x-ink); }
 .luna .pane-head { margin: -2px -2px 0; padding: 5px 11px 6px; border-radius: 7px 7px 0 0; background: var(--x-caption); }
 .luna .pane-title { margin: 0; color: #fff; font: 700 14px/19px var(--caption-font); text-shadow: var(--x-etch); }
+.luna .beta { display: inline-block; margin-inline-start: 3px; padding: 0 5px; border-radius: 3px; background: color-mix(in srgb, currentColor 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 55%, transparent); font-size: 10.5px; font-weight: 700; line-height: 16px; vertical-align: 1px; }
+.luna .pane-title .beta { font: 700 11px/16px var(--k-font); }
 .luna .pane-help { margin: 12px 16px 0; font-size: 12px; }
 /* No room beside them: the categories in a row over the dialog. */
 @container (max-width: 520px) {

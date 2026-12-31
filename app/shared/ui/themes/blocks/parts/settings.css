@@ -27,6 +27,8 @@
 .blocks .pane-head { display: grid; grid-template: "name mark" auto "help mark" minmax(24px, auto) / minmax(0, 1fr) clamp(56px, 18%, 150px); border-bottom: var(--l3) solid var(--line); }
 .blocks .pane-head .bk-head { grid-area: mark; border-left: var(--l3) solid var(--line); background: linear-gradient(var(--line), var(--line)) 0 44px / 100% var(--l2) no-repeat, linear-gradient(var(--yellow), var(--yellow)) 0 0 / 100% 44px no-repeat, var(--paper); }
 .blocks .pane-title { grid-area: name; margin: 0; padding: 36px 24px 0; font: 400 36px/40px var(--display); overflow-wrap: anywhere; }
+.blocks .beta { display: inline-block; margin-inline-start: 3px; padding: 0 6px; box-shadow: inset 0 0 0 2px currentColor; font: 700 11px/18px var(--k-font); vertical-align: 0; }
+.blocks .pane-title .beta { margin-inline-start: 6px; font-size: 13px; line-height: 22px; vertical-align: 6px; }
 .blocks .pane-help { grid-area: help; margin: 0; padding: 6px 24px 22px; color: var(--k-muted); font-weight: 500; text-wrap: pretty; }
 .blocks .settings-pane .settings-slot { display: block; }
 /* A small window: the fields in one band over what's chosen. */

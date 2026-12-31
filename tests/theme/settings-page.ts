@@ -90,10 +90,11 @@ export async function settingsPageChecks(page: Page) {
     },
   }), brief);
   await ev(() => T.rtSetUi({ settingsPage: true }));
-  assert.deepEqual(await text('.settings-category .category-label'), ['Appearance', 'Tabs', 'Browsers', 'Keyboard', 'AI']);
+  assert.deepEqual(await text('.settings-category .category-label'), ['Appearance', 'Tabs', 'Browsers', 'Keyboard', 'AI Beta']);
   assert.equal(await count('.settings-category .category-icon svg'), 5, 'Brief with its icon too');
   await page.click('.settings-category[data-category="brief"]');
-  assert.deepEqual(await text('.pane-title'), ['AI']);
+  assert.deepEqual(await text('.pane-title'), ['AI Beta']);
+  assert.match((await text('.pane-help'))[0], /^This part is new and can get things wrong\./);
   assert.equal(await count('.settings-form select'), 2, 'quick work, and writing the Brief');
   assert.deepEqual(await text('.settings-form .group-label'), ['Features', 'Ask Smart Intelligence', 'Local Brief', 'AI', 'Keys']);
   // Its switches, all on to begin with: the whole of it, then each part (docs/BRIEF.md §7).

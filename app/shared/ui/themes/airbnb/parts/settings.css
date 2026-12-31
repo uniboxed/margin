@@ -20,6 +20,8 @@
 .airbnb .settings-pane { min-width: 0; padding: 40px clamp(20px, 7%, 72px) 64px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; }
 .airbnb .settings-pane > * { max-width: 640px; }
 .airbnb .pane-title { margin: 0; font-size: 28px; font-weight: 600; line-height: 1.214; }
+.airbnb .beta { display: inline-block; margin-inline-start: 3px; padding: 0 7px; border-radius: 99px; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent); font-size: 11px; font-weight: 600; line-height: 18px; vertical-align: 1px; }
+.airbnb .pane-title .beta { padding: 0 6px; font-size: 12px; line-height: 19px; vertical-align: 2px; }
 .airbnb .pane-help { margin: 8px 0 20px; color: var(--a-gray); font-size: 14px; line-height: 1.429; text-wrap: pretty; }
 @container (max-width: 640px) {
   .airbnb .settings-page { grid-template-columns: 76px minmax(0, 1fr); }

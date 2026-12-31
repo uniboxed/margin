@@ -23,6 +23,8 @@
 .duolingo .settings-pane > * { box-sizing: border-box; max-width: 680px; margin-inline: auto; }
 .duolingo .pane-head { padding: 28px 0 18px; }
 .duolingo .pane-title { margin: 0; font: 800 28px/36px var(--k-font); overflow-wrap: anywhere; }
+.duolingo .beta { display: inline-block; margin-inline-start: 3px; padding: 0 7px; border-radius: 8px; background: color-mix(in srgb, currentColor 12%, transparent); font-size: 11px; font-weight: 800; line-height: 19px; text-transform: uppercase; vertical-align: 1px; }
+.duolingo .pane-title .beta { margin-inline-start: 6px; padding: 0 6px; font-size: 13px; line-height: 23px; vertical-align: 4px; }
 .duolingo .pane-help { margin: 0; padding: 2px 0 0; color: var(--k-muted); font: 700 16px/23px var(--k-font); text-wrap: pretty; }
 .duolingo .settings-pane .settings-slot { display: block; }
 /* A small window: the categories in one row of boxes over what's chosen. */

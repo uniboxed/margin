@@ -2,6 +2,8 @@
 .ubuntu .settings-page { height: 100%; display: grid; grid-template-columns: clamp(188px, 27%, 240px) minmax(0, 1fr); background: var(--k-page); color: var(--k-fg); font: 473 14px/20px var(--k-font); }
 .ubuntu .settings-nav { min-height: 0; display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: none; border-right: 1px solid var(--u-line); background: var(--u-side); }
 .ubuntu :is(.settings-title, .pane-title) { margin: 0; color: var(--u-strong); font-size: 14px; font-weight: 700; line-height: 46px; text-align: center; }
+.ubuntu .beta { display: inline-block; margin-inline-start: 3px; padding: 0 7px; border-radius: 99px; background: color-mix(in srgb, currentColor 12%, transparent); font-size: 11px; font-weight: 600; line-height: 17px; vertical-align: 1px; }
+.ubuntu .pane-title .beta { padding: 0 6px; }
 .ubuntu .settings-search { flex: none; display: flex; align-items: center; gap: 8px; height: 34px; margin: 0 8px 8px; padding: 0 9px; border-radius: 6px; background: var(--k-field); box-shadow: inset 0 0 0 1px var(--u-rule); color: var(--k-muted); }
 .arcadia.ubuntu .settings-search svg.k-i { flex: none; width: 16px; height: 16px; }
 .ubuntu .settings-search input { flex: 1; min-width: 0; padding: 0; border: 0; outline: none; background: none; color: var(--u-strong); font: inherit; }
