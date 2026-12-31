@@ -25,6 +25,7 @@ extension HostEngine {
         var hung: (window: Int, rect: CGRect)? // ...and what hangs from one of them meanwhile
         var asksNow = false // it asks something as it starts, in front for that
         var forPerson = false // in front for the person to do something in (`safariForPerson`)
+        var theirs: Int? // ...the window that's for
         var repairAt: Double
         var firstBy = 0.0 // the window it opens as it starts is there by then
         init(app: HostApp, ax: HostAX, pinned: Bool, repairAt: Double) { (self.app, self.ax, self.pinned, self.repairAt) = (app, ax, pinned, repairAt) }
@@ -707,17 +708,66 @@ extension HostEngine {
         return HostSafariRun(pid: app.pid, hosting: launched[app.pid]?.identifies(app) == true, hosted: hosts.values.contains { $0.pid == app.pid })
     }
     // Margin's own Safari in front for the person, a window of its own to do something in (its Extensions settings), until
-    // they're back in Margin: it has no Dock icon to go to it by, and is hidden as it starts.
-    func safariForPerson() async {
-        guard let run = safari, sys.processRuns(pid: run.app.pid), !run.asksNow else { return }
-        let pid = run.app.pid, t0 = sys.now()
+    // they're back in Margin: it has no Dock icon to go to it by, and is hidden as it starts. `opens` brings that window up. All
+    // the while Safari counts as another app: taken for Margin's own, that window was put under Margin's as it came
+    // (2026-12-31). False: no Safari of Margin's to do it with.
+    @discardableResult func safariForPerson(_ opens: () async -> Void = {}) async -> Bool {
+        guard let run = safari, sys.processRuns(pid: run.app.pid) else { return false }
+        let pid = run.app.pid
+        // (Pressed again while it's theirs, another of its windows maybe.)
+        guard !run.asksNow else {
+            guard run.forPerson else { return false }
+            run.theirs = await inFrontForPerson(run, opens)
+            return true
+        }
+        let t0 = sys.now()
         note("Safari in front for the person")
         (run.asksNow, run.forPerson) = (true, true)
-        defer { (run.asksNow, run.forPerson) = (false, false) }
+        personsTurn?()
+        defer {
+            (run.asksNow, run.forPerson) = (false, false)
+            personsTurn?()
+        }
         _ = sys.unhide(pid: pid)
-        _ = await run.ax.frontmost(pid: pid) { true }
-        while !quitting, sys.processRuns(pid: pid), sys.now() - t0 < 600, sys.now() - t0 < 2 || !isFront(own) { await sys.sleep(0.5) }
+        run.theirs = await inFrontForPerson(run, opens)
+        while !quitting, sys.processRuns(pid: pid), sys.now() - t0 < 600, sys.now() - t0 < 2 || !isFront(own) {
+            // (Closed: nothing of Safari's is left to be in front for, and they're back in Margin.)
+            if let n = run.theirs, sys.orderedIn(window: n) != true {
+                run.theirs = nil
+                if isFront(pid) {
+                    note("Safari's window for the person closed: Margin in front again")
+                    shown == nil ? await keysHome() : comeBack()
+                    break
+                }
+            }
+            await sys.sleep(0.5)
+        }
+        return true
     }
+    // The window it opened alone, the foremost of its that's no page of Margin's: with the whole app, its pages and the empty window
+    // it starts with came over Margin too. None to be seen: the app.
+    private func inFrontForPerson(_ run: SafariRun, _ opens: () async -> Void) async -> Int? {
+        let pid = run.app.pid
+        func its() -> [ServerWindow] {
+            let pages = Set(hosts.values.map(\.window)).union(run.popups.keys)
+            return (sys.serverWindows(pid: pid) ?? []).filter { $0.isWindow && !pages.contains($0.number) && sys.orderedIn(window: $0.number) == true }.sorted { $0.order < $1.order }
+        }
+        let before = Set(its().map(\.number))
+        await opens()
+        // (Open already: no new one comes. It's the foremost then, just asked for.)
+        let t0 = sys.now()
+        while !quitting, sys.processRuns(pid: pid), sys.now() - t0 < 0.4, !its().contains(where: { !before.contains($0.number) }) { await sys.sleep(0.05) }
+        let now = its()
+        guard let window = (now.first { !before.contains($0.number) } ?? now.first)?.number else {
+            _ = await run.ax.frontmost(pid: pid) { true }
+            return nil
+        }
+        await raise(pid, window, run.ax)
+        if !givesFront(to: pid, window) { _ = await run.ax.frontmost(pid: pid) { true } }
+        return window
+    }
+    // Whose turn it is changed with no app coming in front (Safari was there already): asked again (DesktopLook `front`).
+    var lentToPerson: pid_t? { safari.flatMap { $0.forPerson ? $0.app.pid : nil } }
     // That Safari while it's theirs, Margin showing nothing of it: ⌘W, ⌘M and ⌘H there are its own.
     var personsSafari: pid_t? {
         guard let run = safari, run.forPerson, !hosts.values.contains(where: { $0.pid == run.app.pid }) else { return nil }

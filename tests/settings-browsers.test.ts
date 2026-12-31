@@ -60,3 +60,12 @@ test('Firefox’s add-on comes from this copy of Margin where it has the signed 
   assert.match(fox({ way: 'absent', state: 'silent' }).how, /^If Margin is in Firefox’s add-ons, turn it on\./);
   assert.equal(fox({ way: 'absent' }).action, 'extensions');
 });
+
+test('Safari’s own settings that suit Margin are offered under it until they’re set', () => {
+  const rows = (more: object) => browserRows({ browserSetup: { access: 'on', chosen: 'safari', browsers: [{ id: 'safari', name: 'Safari', installed: true, state: 'ready', tabbed: true, ...more }] } }, [], 'safari')
+    .filter(r => /^browserFix:safari:(compact|newTabs)$/.test(r.id)).map(r => r.label);
+  assert.deepEqual(rows({ compact: false, newTabs: false }), ['Use Compact', 'Use Margin']);
+  assert.deepEqual(rows({ compact: true, newTabs: false }), ['Use Margin']);
+  assert.deepEqual(rows({ compact: true, newTabs: true }), []);
+  assert.deepEqual(rows({}), [], 'not said: not offered');
+});

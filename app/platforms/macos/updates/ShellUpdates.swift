@@ -27,7 +27,7 @@ final class ShellUpdates {
     let updates: Updates
     // A page: in a tab of the window used last, else in the browser that links open in.
     lazy var opens: (URL) -> Void = { [weak self] url in
-        if self?.shell?.marginWindows?.lastNormal?.ask("newTab", ["url": url.absoluteString])?["ok"] as? Bool != true { NSWorkspace.shared.open(url) }
+        if self?.shell?.marginWindows?.lastNormal?.ask("newTab", ["url": url.absoluteString])?["ok"] as? Bool != true { OpensOver.open(url) }
     }
     // Quits this Margin and starts the one moved to Applications (the app delegate's).
     var startsMoved: ((URL) -> Void)?

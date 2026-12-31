@@ -846,7 +846,7 @@ func safariWakeTests(_ library: Library) {
     // Its card: the page asked for again as the copy it waited for links (turned on by then), never as another profile's does.
     do {
         var over: [JSONObject] = []
-        let fixes = CardFixes(over: { over.append($0) }, safari: {})
+        let fixes = CardFixes(over: { over.append($0) }, safari: { _ in true })
         fixes.reads("s-p") { _ in }
         fixes.linked("s-p")
         check("card: no card up: a copy that links is nothing to it", over.isEmpty)

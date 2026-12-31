@@ -545,6 +545,7 @@ test('Settings › Browsers: setup joins browsing preferences where Margin.app o
   assert.match(browser(waits)['browserNeed:chrome:linked'].label, /^Wait for Chrome\. It’s open but hasn’t connected/);
   // What a button asks; anything else isn't one.
   assert.deepEqual(browserFixOf('browserFix:chrome:extensions'), { browser: 'chrome', action: 'extensions' });
+  for (const its of ['compact', 'newTabs']) assert.deepEqual(browserFixOf('browserFix:safari:' + its), { browser: 'safari', action: its });
   for (const bad of ['browserFix:chrome:rm', 'browserFix::quit', 'browserFix:Chrome:quit', 'wakeAll']) assert.equal(browserFixOf(bad), null, bad);
   // Safari's extension turned off there is said here too, with the way to turn it on (until 2026-12-28 only "Safari is installed").
   const off = { chosen: 'safari', browsers: [{ id: 'safari', name: 'Safari', installed: true, running: true, outside: false, linked: false, extension: 'off' }] };

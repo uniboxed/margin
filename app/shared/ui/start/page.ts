@@ -2,7 +2,7 @@
 import type { Rt } from '../runtime.ts';
 import { panelTheme } from '../easel-style.ts';
 import { marginStyle } from '../own-surfaces.ts';
-import { browserList, stepsFor, type Step } from '../browsers/steps.ts';
+import { browserList, extrasFor, stepsFor, type Step } from '../browsers/steps.ts';
 import { DEFAULT_BROWSER } from '../platform.ts';
 import { DEFAULT_BROWSER_HOW } from '../../../../extension/shared/notices.ts';
 import { pictureName } from '../theme-store/shots.ts';
@@ -19,7 +19,7 @@ type Kept = {
   view: View, mark: Mark, rows: Source[], others?: string[], loaded: boolean, just?: Just, older?: boolean, login?: boolean,
   from?: string, found?: Found, why?: Why, groups?: Group[], choice?: Set<string>, confirm?: Last, again?: boolean,
   busy?: string, since?: number, step?: string, waiting?: string, opens?: string, look?: string,
-  focus?: string, scroll?: number, note?: string, done?: boolean, last?: string, retry?: () => void, begun?: boolean, seen?: boolean, links?: boolean,
+  focus?: string, scroll?: number, note?: string, done?: boolean, last?: string, retry?: () => void, begun?: boolean, seen?: boolean, links?: boolean, passed?: boolean,
 };
 const windows = new WeakMap<object, Kept>();
 const file: Source = { id: 'file', name: 'a bookmarks file', brings: 'bookmarks', way: 'none' };
@@ -88,9 +88,11 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
   const current = () => k.just?.here;
   const chosen = () => blocked?.browser || current()?.opensIn || setup()?.chosen;
   const steps = () => k.older ? [] : stepsFor(setup(), chosen());
+  /** What isn't needed for pages to open, asked on the same page after what is: a page that's waiting doesn't ask it. */
+  const extras = () => blocked || k.older || k.passed ? [] : extrasFor(setup(), chosen());
   const first = () => k.view === 'first' && k.mark.is === 'open' && !k.mark.picked;
   const tab = (id?: string) => rt.state?.spaces?.find(s => s.id === id)?.name;
-  const which = () => blocked ? 'steps' as const : face({ mark: k.mark, view: k.view, just: k.just, missing: steps().filter(s => !s.done).length, begun: k.begun, seen: k.seen });
+  const which = () => blocked ? 'steps' as const : face({ mark: k.mark, view: k.view, just: k.just, missing: [...steps(), ...extras()].filter(s => !s.done).length, begun: k.begun, seen: k.seen });
   const waited = () => k.busy ? win.performance.now() - (k.since ?? 0) : 0;
   function clear() {
     k.why = k.choice = k.groups = k.found = k.confirm = k.from = k.again = k.note = k.retry = undefined;
@@ -456,7 +458,7 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
     drawNow('fix');
   }
   function instructions(list: Step[]) {
-    const missing = list.filter(s => !s.done), n = missing.length;
+    const missing = list.filter(s => !s.done), n = missing.length, needed = missing.some(s => !s.extra);
     const open = missing.find(s => s.id === k.step) ?? missing[0];
     const items = h('ol', 'list steps');
     for (const s of list) {
@@ -471,8 +473,9 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
       if (expanded) {
         const waiting = k.waiting === 'access' && s.id === 'access', show = k.waiting === 'asking' && s.id === 'outside';
         const browser = rows().find(b => b.id === s.browser)?.short || rows().find(b => b.id === s.browser)?.name || 'your browser';
-        const how = waiting ? 'Waiting for you in System Settings…' : show ? `${browser} is still open. It may be asking you something.` : s.how;
-        const sketch = (s.id === 'sites' || s.id === 'access' || s.id === 'extension' && s.browser === DEFAULT_BROWSER) && drawing(doc, make, s.id);
+        const setting = s.extra && k.waiting === s.id && rows().find(b => b.id === s.browser)?.stage !== 'byHand';
+        const how = waiting ? 'Waiting for you in System Settings…' : setting ? `Setting it in ${browser}…` : show ? `${browser} is still open. It may be asking you something.` : s.how;
+        const sketch = (s.id === 'sites' || s.id === 'access' || s.id === 'compact' || s.id === 'newTabs' || s.id === 'extension' && s.browser === DEFAULT_BROWSER) && drawing(doc, make, s.id);
         const alternate = s.browser !== DEFAULT_BROWSER && ['installed', 'extension'].includes(s.id);
         item.append(div('inside', p(how), sketch, div('acts',
           main('fix', show ? 'Show ' + browser : s.button, () => fix(show ? { ...s, action: 'show' } : s)),
@@ -487,6 +490,8 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
     if (blocked) return sheet([div('line', blocked.icon?.startsWith('data:image/') && img('favicon', blocked.icon), h('bdi', '', blocked.title)),
       title(n ? `${things(n, 'step')} until this page opens` : 'Opening this page…'), items],
       [btn('outside', `Open It in ${rows().find(b => b.id === DEFAULT_BROWSER)?.name ?? 'Browser'} Instead`, () => ask('start.outside'))]);
+    if (!needed) return sheet([title('Pages open here now'), h('p', 'lead', `${things(n, 'more thing')} to set, if you like.`), items],
+      [btn('pass', n === 1 ? 'Skip This' : 'Skip These', () => { k.passed = true; drawNow(); })]);
     return sheet([title('Let pages open here'), h('p', 'lead', `${things(n, 'thing')} to allow, once.`), items],
       [btn('later', 'Do This Later', () => { k.view = 'first'; ask('start.later'); })]);
   }
@@ -595,7 +600,7 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
   }
   function drawNow(to?: string) {
     if (away) return;
-    const list = steps(), next = which(), newFace = next !== lastFace;
+    const needed = steps(), list = [...needed, ...extras()], next = which(), newFace = next !== lastFace;
     const part = [next, k.choice && 'choice', k.groups && 'left', next === 'where' && k.from && (!k.busy || waited() >= 400) && k.from].join(), newPart = part !== lastPart;
     const key = (root.activeElement as HTMLElement | null)?.dataset.key;
     const other = doc.activeElement && doc.activeElement !== doc.body && !root.activeElement;
@@ -606,10 +611,10 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
       lastFace = next;
       win.clearInterval(check);
       if (next === 'steps' && !silent) check = win.setInterval(checkNow, 1000);
-      if (next === 'ready' && (k.older || list.length) && !list.some(s => !s.done)) {
-        if (!k.older) say('Pages open here now.');
-        if (!k.done && k.view !== 'import') { k.done = true; ask('start.ready'); }
-      }
+    }
+    if (!blocked && (next === 'ready' || next === 'steps') && (k.older || needed.length) && !needed.some(s => !s.done)) {
+      if (newFace && !k.older) say('Pages open here now.');
+      if (!k.done && k.view !== 'import') { k.done = true; ask('start.ready'); }
     }
     const done = before.find(b => !b.done && list.some(s => s.id === b.id && s.done));
     if (done) {

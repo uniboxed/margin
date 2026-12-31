@@ -83,7 +83,9 @@ extension Shell {
     func join(_ engine: HostEngine, _ windows: MarginWindows) {
         guard windows.options.onDesktop else { return }
         let desktop = windows.desktop // (none in a harness: the Dock, the menu bar and the Desktops there are the person's)
-        desktop?.ours = { [weak engine] pid in pid == ProcessInfo.processInfo.processIdentifier || engine?.pids.contains(pid) == true }
+        desktop?.ours = { [weak engine] pid in pid == ProcessInfo.processInfo.processIdentifier || engine?.pids.contains(pid) == true && engine?.lentToPerson != pid }
+        engine.personsTurn = { [weak desktop] in desktop?.front(NSWorkspace.shared.frontmostApplication) }
+        OpensOver.invites = { [weak engine] in engine?.invites($0) }
         windows.heldWindows = { [weak engine] in engine?.heldWindows ?? [] }
         desktop?.home = { [weak windows] in windows?.front?.window.screen.map { ScreenGeometry.appKitRect($0.frame) } }
         windows.secondWindows = { [weak engine] in engine?.seconds ?? [] }

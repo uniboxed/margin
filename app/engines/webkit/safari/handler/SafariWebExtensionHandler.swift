@@ -66,7 +66,8 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
             return reply(context, appOpen: appOpen)
         }
         if let body, let type = body["type"] as? String, type == "status" || type == "event" {
-            passOn = body
+            // (Which profile's copy says it: each has its own permissions.)
+            passOn = body.merging(["profile": profile]) { _, its in its }
         } else if let body, body["type"] as? String == "wantLink", let nonce = body["nonce"] as? String, (1...128).contains(nonce.count) {
             // The app's note, if it's the running app's: the link in this reply, and nothing to pass on.
             if appOpen, let link = Self.noteLink(nonce: nonce) { return reply(context, appOpen: true, link: link) }

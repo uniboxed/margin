@@ -18,12 +18,14 @@ export function glyph(doc: Document, name: keyof typeof GLYPHS, cls = 'glyph') {
   return el;
 }
 
-export function drawing(doc: Document, make: Make, kind: 'allow' | 'access' | 'sites' | 'extension', name = '') {
+export function drawing(doc: Document, make: Make, kind: 'allow' | 'access' | 'sites' | 'extension' | 'compact' | 'newTabs', name = '') {
   const icon = () => { const i = doc.createElement('img'); i.src = 'margin-icon.png'; i.alt = ''; return i; };
   const dots = () => make('span', 'lights', make('i', ''), make('i', ''), make('i', ''));
   const inside = kind === 'allow' ? [make('p', 'line', glyph(doc, 'folder', 'folder'), make('b', '', name)), make('p', 'keys', make('span', 'b', 'Cancel'), make('span', 'b go', 'Allow'))]
     : kind === 'access' ? [make('p', 'line', icon(), make('b', '', 'Margin'), make('span', 'toggle', make('i', '')))]
     : kind === 'extension' ? [make('p', 'line', make('span', 'tick', glyph(doc, 'check')), icon(), make('b', '', 'Margin'))]
+    : kind === 'compact' ? [make('p', 'bars', make('span', 'two', make('i', ''), make('i', '')), make('span', 'one on', make('i', '')))]
+    : kind === 'newTabs' ? [make('p', 'line', make('span', 'plus', '+'), make('b', '', 'New tab'), icon(), make('span', '', 'Margin'))]
     : [make('p', 'line', make('span', 'tick', glyph(doc, 'check')), icon(), make('b', '', 'Margin'), make('span', 'b go', 'Edit Websites…'))];
   const el = make('div', 'sketch ' + kind, dots(), ...inside);
   el.setAttribute('aria-hidden', 'true');

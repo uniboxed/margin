@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { face, pageOf } from '../app/shared/ui/start/faces.ts';
 import type { Here } from '../app/shared/ui/start/messages.ts';
 import { counts, explain, failure, works } from '../app/shared/ui/start/words.ts';
-import { stepsFor } from '../app/shared/ui/browsers/steps.ts';
+import { extrasFor, stepsFor } from '../app/shared/ui/browsers/steps.ts';
 
 test('Set Up follows the library, this visit and what the browser still needs', () => {
   const here = {} as Here;
@@ -59,4 +59,21 @@ test('setup uses the remembered connection and shows no registration step on suc
   assert.equal(browserWords(b, ['Work']).note, 'Used in Work');
   assert.deepEqual(stepsFor(setup).map(s => [s.id, s.done]), [['extension', true]]);
   assert.equal(stepsFor({ browsers: [{ ...b, state: 'silent' }] })[0].done, false);
+});
+
+test('Compact and new tabs are asked of a browser that says them, by themselves and never as a step pages wait for', () => {
+  const b = { id: 'safari', name: 'Safari', installed: true, extension: 'on', sites: true, compact: false, newTabs: true };
+  const setup = { browsers: [b], access: 'on' };
+  assert.ok(stepsFor(setup).every(s => s.done && !s.extra));
+  assert.deepEqual(extrasFor(setup).map(s => [s.id, s.action, s.done, s.extra]), [['compact', 'compact', false, true], ['newTabs', 'newTabs', true, true]]);
+  assert.match(extrasFor(setup)[0].how, /one thin bar/);
+  // (Margin couldn't press it there: what to press.)
+  assert.match(extrasFor({ browsers: [{ ...b, stage: 'byHand' }] })[0].how, /^In Safari’s Settings, open Tabs and choose Compact\.$/);
+  assert.deepEqual(extrasFor({ browsers: [{ id: 'chrome', name: 'Chrome', installed: true }] }), []);
+  assert.deepEqual(extrasFor({ ...setup, older: true }), []);
+  assert.match(stepsFor({ browsers: [{ ...b, extension: 'off' }] })[0].how, /“Use for New Windows and Tabs”/, 'Safari asks this as Margin is turned on');
+  for (const [id, corner] of [['chrome', 'top right'], ['edge', 'left']]) {
+    const add = stepsFor({ browsers: [{ id, name: id, installed: true, extension: 'missing', way: 'folder', corner }] })[0];
+    assert.match(add.how, /asks about your new tab page, keep Margin’s\.$/);
+  }
 });

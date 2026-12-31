@@ -220,7 +220,7 @@ final class ShellAsk {
                     perform(key, name, out["payload"] as? JSONObject ?? [:], from: here)
                 } else if let address = out["open"] as? String, let url = URL(string: address),
                           url.scheme == "https", url.host != nil, !shell.options.harness {
-                    if here?.ask("newTab", ["url": address])?["ok"] as? Bool != true { NSWorkspace.shared.open(url) }
+                    if here?.ask("newTab", ["url": address])?["ok"] as? Bool != true { OpensOver.open(url) }
                 } else if shell.options.harness, let id = out["start"] as? Int {
                     take([["ended": id, "code": -1]])
                 } else if shell.options.harness, out["findLocal"] != nil {

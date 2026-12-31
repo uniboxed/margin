@@ -19,6 +19,8 @@ enum SystemSettings: String {
     }
     static var accessName: String { name(for: ProcessInfo.processInfo.operatingSystemVersion) }
 
+    static let bundle = "com.apple.systempreferences"
+
     // On a release where the direct address ceases to work, keep the route through Privacy & Security.
     static let direct = true
     private var address: String {
@@ -33,6 +35,6 @@ enum SystemSettings: String {
     func open() {
         guard !PrivateCalls.inTests, let url = URL(string: "x-apple.systempreferences:" + address) else { return }
         Diagnostics.note("System Settings opened: \(rawValue)")
-        NSWorkspace.shared.open(url)
+        OpensOver.app(Self.bundle) { NSWorkspace.shared.open(url) }
     }
 }

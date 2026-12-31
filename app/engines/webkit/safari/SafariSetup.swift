@@ -1,0 +1,132 @@
+// Safari's own settings that suit Margin (app/shared/ui/browsers/needs.ts EXTRAS), asked for in Set Up once pages can open: its
+// Compact tabs, and Margin for its new windows and tabs. Read as Safari has them saved where macOS lets Margin (Full Disk
+// Access), else as last set or seen here. Set as the person presses the step's button, with the same controls of Safari's they
+// would use, by Accessibility. Where that doesn't work Safari's settings stay in front, and the step says what to press
+// (`byHand`).
+
+import AppKit
+import ApplicationServices
+
+nonisolated enum SafariSetup {
+    enum Wish: String, CaseIterable, Sendable {
+        case compact, newTabs
+        var key: String { "setup." + rawValue }
+        // Its pane of Safari's settings, by its place among them (their names are in the person's language).
+        var pane: Int { self == .newTabs ? 0 : 1 }
+    }
+
+    static func has(_ wish: Wish) -> Bool {
+        SafariBare.saved().map { has(wish, saved: $0) } ?? UserDefaults.standard.bool(forKey: wish.key)
+    }
+    static func has(_ wish: Wish, saved: (String) -> Any?) -> Bool {
+        switch wish {
+        case .compact: return (saved(SafariBare.layoutKeys[0]) as? NSNumber)?.intValue == SafariBare.layoutNames.firstIndex(of: "Compact")
+        case .newTabs: return pages.allSatisfy { ((saved($0) as? [String: Any])?["DefaultProfile"] as? String)?.hasPrefix(marginExtensionIdentifier) == true }
+        }
+    }
+    // The extension whose page a new tab and a new window open, by profile (27.3).
+    static let pages = ["IdentifierOfExtensionWithOverridePageForNewTabs", "IdentifierOfExtensionWithOverridePageForNewWindows"]
+
+    @MainActor static var turn = 0 // the press that's being done now
+    static func note(_ wish: Wish, _ on: Bool = true) { UserDefaults.standard.set(on, forKey: wish.key) }
+
+    // A copy of Margin's in Safari saw its own page open for a new tab or window nobody opened it for (extension's
+    // `reportEvent`): each says one of the two, and Safari's question sets both.
+    static let seenPages = ["marginNewTabPage", "marginNewWindowPage"]
+}
+
+// Those controls, in Safari's settings window: its panes' buttons are all its bar has. The panes and menus are known by their
+// place and their identifiers, never by names in the person's language; Margin's own name is the same in all of them.
+nonisolated final class SafariSetupAX: BrowserToolbarAX, @unchecked Sendable {
+    // Whether that window is there.
+    func isOpen(_ pid: pid_t) async -> Bool { await act { [self] in settings(of(pid)) != nil } ?? false }
+    // Its pane shown and the wish set there, if it isn't already: whether it is now.
+    func sets(_ wish: SafariSetup.Wish, _ pid: pid_t) async -> Bool {
+        await act { [self] in
+            let app = of(pid)
+            guard let its = settings(app), its.panes.indices.contains(wish.pane), press(its.panes[wish.pane]) else { return false }
+            return switch wish {
+            case .compact: compact(app)
+            case .newTabs: pages(app)
+            }
+        } ?? false
+    }
+    // Whether it's set, as its pane says it while it's shown (nil: another pane, or none).
+    func reads(_ wish: SafariSetup.Wish, _ pid: pid_t) async -> Bool? {
+        await act { [self] in
+            guard let its = settings(of(pid)) else { return nil }
+            switch wish {
+            case .compact: return layout(its.window, of(pid)).flatMap(isOn)
+            case .newTabs:
+                let menus = Self.menus.compactMap { menu($0, its.window) }
+                return menus.count == Self.menus.count ? menus.allSatisfy(isMargin) : nil
+            }
+        } ?? nil
+    }
+    func closes(_ pid: pid_t) async {
+        _ = await act { [self] in settings(of(pid)).flatMap { element($0.window, kAXCloseButtonAttribute) }.map(press) }
+    }
+
+    private func of(_ pid: pid_t) -> AXUIElement {
+        let app = app(pid)
+        AXUIElementSetMessagingTimeout(app, 2)
+        return app
+    }
+    private func settings(_ app: AXUIElement) -> (window: AXUIElement, panes: [AXUIElement])? {
+        for w in windows(app) where !str(w, "AXIdentifier").hasPrefix("SafariWindow") {
+            let panes = kids(w).first { role($0) == "AXToolbar" }.map(kids)?.filter { role($0) == "AXButton" } ?? []
+            if panes.count > 7 { return (w, panes) }
+        }
+        return nil
+    }
+    private func until(_ most: Double, _ met: () -> Bool) -> Bool {
+        let t0 = ProcessInfo.processInfo.systemUptime
+        while ProcessInfo.processInfo.systemUptime - t0 < most {
+            if met() { return true }
+            usleep(50_000)
+        }
+        return met()
+    }
+
+    // General › "New windows open with" and "New tabs open with".
+    private static let menus = ["NewWindowsPreferenceDropdownMenu", "NewTabsPreferenceDropdownMenu"]
+    private func menu(_ id: String, _ window: AXUIElement) -> AXUIElement? {
+        find(under: window, deep: 8) { e, role in role == "AXPopUpButton" && self.str(e, "AXIdentifier") == id }.first
+    }
+    private func isMargin(_ menu: AXUIElement) -> Bool { str(menu, kAXValueAttribute) == "Margin" }
+    private func pages(_ app: AXUIElement) -> Bool {
+        for id in Self.menus {
+            var its: AXUIElement?
+            guard until(2, { its = settings(app).flatMap { menu(id, $0.window) }; return its != nil }), let its else { return false }
+            if isMargin(its) { continue }
+            guard press(its) else { return false }
+            var item: AXUIElement?
+            guard until(1.5, { item = kids(its).flatMap(kids).first { name($0) == "Margin" }; return item != nil }), let item, press(item) else {
+                // (Margin isn't one of them, turned off meanwhile: the menu left as it was.)
+                AXUIElementPerformAction(its, kAXCancelAction as CFString)
+                return false
+            }
+            guard until(1.5, { isMargin(its) }) else { return false }
+        }
+        return true
+    }
+
+    // Tabs › Tab layout: Compact's picture, known by its identifier or by the name the same layout has in Safari's View menu.
+    private func layout(_ window: AXUIElement, _ app: AXUIElement) -> AXUIElement? {
+        let id = "TabBarStyleCompact"
+        let word = element(app, kAXMenuBarAttribute).flatMap { bar in
+            find(under: bar, deep: 6, most: 1500) { e, role in role == "AXMenuItem" && self.str(e, "AXIdentifier") == id }.first.map(name)
+        } ?? "Compact"
+        return find(under: window, deep: 10) { e, role in
+            ["AXRadioButton", "AXButton", "AXCheckBox", "AXImage"].contains(role) && (self.str(e, "AXIdentifier").contains("Compact") || self.name(e) == word)
+        }.first
+    }
+    private func isOn(_ choice: AXUIElement) -> Bool? { (attr(choice, kAXValueAttribute) as? Int).map { $0 == 1 } ?? attr(choice, kAXSelectedAttribute) as? Bool }
+    // (Already so: left alone. Its menu's item pressed twice in a row leaves a row of tabs in every window for good.)
+    private func compact(_ app: AXUIElement) -> Bool {
+        var its: AXUIElement?
+        guard until(2, { its = settings(app).flatMap { layout($0.window, app) }; return its != nil }), let its else { return false }
+        if isOn(its) == true { return true }
+        return press(its) && until(1.5) { isOn(its) != false }
+    }
+}

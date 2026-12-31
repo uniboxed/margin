@@ -1,0 +1,59 @@
+// Another app Margin sends the person to: a browser's extensions, a page of System Settings. It comes in front of Margin and
+// stays where they are, whichever of the two is macOS's active app as the button is pressed (Margin's page takes a press without
+// becoming that), and whether that app runs already or not. macOS lets an app pass on its own turn only, so Margin takes it
+// first; an app asked before it could take its turn is asked again until it's in front.
+
+import AppKit
+
+enum OpensOver {
+    // Its windows come up on Margin's Desktop for a while, not on the person's (HostOutside.swift `invites`).
+    static var invites: (String) -> Void = { _ in }
+    private static var asking = 0
+    private static let most = 8.0
+
+    static func app(_ bundle: String, pid: pid_t? = nil, here: Bool = true, _ opens: @escaping () async -> Void = {}) { Task { await comes(bundle, pid: pid, here: here, opens) } }
+    // A file of the person's, or an address, in the app it opens in; files shown in Finder. Those are where their apps are:
+    // Margin takes them there (HostOutside.swift).
+    static func open(_ url: URL) {
+        guard let app = NSWorkspace.shared.urlForApplication(toOpen: url), let bundle = Bundle(url: app)?.bundleIdentifier, bundle != Bundle.main.bundleIdentifier else {
+            NSWorkspace.shared.open(url)
+            return
+        }
+        self.app(bundle, here: false) { NSWorkspace.shared.open(url) }
+    }
+    static func reveal(_ url: URL) { app("com.apple.finder", here: false) { NSWorkspace.shared.activateFileViewerSelecting([url]) } }
+
+    // `pid`: that one of them, where Margin runs one of its own too.
+    static func comes(_ bundle: String, pid: pid_t? = nil, here: Bool = true, _ opens: () async -> Void) async {
+        guard !PrivateCalls.inTests else { return }
+        asking += 1
+        let mine = asking, was = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        if here { invites(bundle) }
+        if !NSApp.isActive { NSApp.activate() }
+        NSApp.yieldActivation(toApplicationWithBundleIdentifier: bundle)
+        await opens()
+        let t0 = ProcessInfo.processInfo.systemUptime
+        var asked = -1.0
+        while mine == asking, case let now = ProcessInfo.processInfo.systemUptime, now - t0 < most {
+            let its = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first { !$0.isTerminated && (pid == nil || $0.processIdentifier == pid) }
+            switch next(front: NSWorkspace.shared.frontmostApplication?.processIdentifier, its: its?.processIdentifier, own: ProcessInfo.processInfo.processIdentifier, was: was) {
+            case .there: return
+            case .elsewhere: return Diagnostics.note("\(bundle): the person went on to another app before it was in front")
+            case .ask:
+                guard let its, now - asked > 0.5 else { break }
+                asked = now
+                if its.isHidden { its.unhide() }
+                its.activate(from: .current)
+            }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        if mine == asking { Diagnostics.warn("\(bundle): not in front \(Int(most)) s after it was opened") }
+    }
+
+    enum Next { case there, elsewhere, ask }
+    // `was`: the app in front as the button was pressed. Anything else but Margin and the one asked for is the person's own doing.
+    nonisolated static func next(front: pid_t?, its: pid_t?, own: pid_t, was: pid_t?) -> Next {
+        if let its, front == its { return .there }
+        return front == nil || front == own || front == was ? .ask : .elsewhere
+    }
+}

@@ -219,6 +219,8 @@ nonisolated enum SafariBare {
         return FileManager.default.fileExists(atPath: container.path)
             ? container.appendingPathComponent("com.apple.Safari").path as CFString : "com.apple.Safari" as CFString
     }
+    // Safari's settings as they are now, one by one; nil where macOS doesn't let Margin read them.
+    static func saved() -> ((String) -> Any?)? { savedPreferences() == nil ? nil : daemon().read }
     private static func daemon() -> Preferences {
         let domain = domain()
         _ = CFPreferencesAppSynchronize(domain)

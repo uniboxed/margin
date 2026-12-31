@@ -32,8 +32,10 @@ extension Shell {
         var safari: JSONObject = ["id": "safari", "name": "Safari", "short": "Safari", "installed": true,
                                   "running": NSRunningApplication.runningApplications(withBundleIdentifier: safariIdentifier).isEmpty == false,
                                   "outside": theirs, "linked": links.values.contains { $0.connection.isUp && $0.connection.hello.browser == "safari" }]
-        safari["extension"] = (safariExtensionOn ?? everLinked("safari")) ? "on" : "off"
-        safari["sites"] = UserDefaults.standard.bool(forKey: Self.allSitesKey)
+        // (A copy of its linked now is on, whatever macOS last said.)
+        safari["extension"] = safari["linked"] as? Bool == true || (safariExtensionOn ?? everLinked("safari")) ? "on" : "off"
+        safari["sites"] = Self.allSites(UserDefaults.standard.dictionary(forKey: Self.allSitesKey) as? [String: Bool] ?? [:], in: pageChoice["profile"] as? String)
+        if !options.harness && !PrivateCalls.inTests && !trial { for wish in SafariSetup.Wish.allCases { safari[wish.rawValue] = SafariSetup.has(wish) } }
         CardFixes.safariExtension { [weak self] on in
             guard let self, self.safariExtensionOn != on else { return }
             self.safariExtensionOn = on
@@ -100,16 +102,31 @@ extension Shell {
         return setup
     }
 
-    // Whether Margin in Safari may run on every website: only it can see that, and it says so as it changes
-    // (onboarding.ts `reportAccess`, by the extension handler's notification).
-    static let allSitesKey = "setup.allSites"
+    // Whether Margin in Safari may run on every website, by profile: each profile's copy can see only its own, and says so as
+    // it changes (onboarding.ts `reportAccess`, by the extension handler's notification).
+    static let allSitesKey = "setup.sites"
     func hearsSafariSetup() {
         DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.unibox.margin.setup"), object: nil, queue: .main) { [weak self] note in
             guard let text = note.object as? String, let said = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? JSONObject,
-                  said["type"] as? String == "status", let all = said["allSites"] as? Bool else { return }
-            UserDefaults.standard.set(all, forKey: Shell.allSitesKey)
+                  let type = said["type"] as? String else { return }
+            if type == "event", let name = said["name"] as? String, SafariSetup.seenPages.contains(name), !UserDefaults.standard.bool(forKey: SafariSetup.Wish.newTabs.key) {
+                SafariSetup.note(.newTabs)
+                MainActor.assumeIsolated { self?.hostedSettings?.readBrowserSetup() }
+            }
+            guard type == "status", let all = said["allSites"] as? Bool else { return }
+            let profile = said["profile"] as? String ?? SafariProfiles.defaultMargin
+            guard profile.count <= 64 else { return }
+            var by = UserDefaults.standard.dictionary(forKey: Shell.allSitesKey) as? [String: Bool] ?? [:]
+            guard by[profile] != all else { return }
+            by[profile] = all
+            UserDefaults.standard.set(by, forKey: Shell.allSitesKey)
+            Diagnostics.note("browser: Safari: Margin \(all ? "allowed" : "not allowed") on every website in \(profile == SafariProfiles.defaultMargin ? "its first profile" : "another profile")")
             MainActor.assumeIsolated { self?.hostedSettings?.readBrowserSetup() }
         }
+    }
+    // The profile pages open in says it for itself; not heard yet, any other's yes will do.
+    nonisolated static func allSites(_ by: [String: Bool], in profile: String?) -> Bool {
+        by[profile ?? SafariProfiles.defaultMargin] ?? by.values.contains(true)
     }
 
     @discardableResult func chooseBrowser(_ value: String) -> Bool {
@@ -178,7 +195,7 @@ extension Shell {
             if let existing { app = existing }
             else { app = try? await NSWorkspace.shared.openApplication(at: url, configuration: .init()) }
             guard let app, openingSettings[id]?.token == token else { return }
-            app.activate()
+            await OpensOver.comes(bundle, pid: app.processIdentifier) {}
             let ok = await BrowserToolbarAX().settingsMenu(app.processIdentifier)
             settingsOpened(id, token, ok)
         }
@@ -270,7 +287,7 @@ extension Shell {
             SafariAX.deferCheck(false)
             SafariAX.askOnce()
             SystemSettings.access.open()
-            stepCard.show { [weak self] in self?.hostedSettings?.readBrowserSetup() }
+            stepCard.show(.access, met: { SafariAX.accessState == "on" }, done: { [weak self] in self?.backToSetUp() })
             return
         }
         if action == "desktop" { return SystemSettings.desktop.open() }
@@ -294,24 +311,23 @@ extension Shell {
         case "get":
             guard !options.harness, let address = library.bring("download", ["browser": browser])["url"] as? String,
                   let url = URL(string: address),
-                  let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: safariIdentifier) else { return }
-            NSWorkspace.shared.open([url], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+                  let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: safariIdentifier), let cardFixes else { return }
+            Task { await cardFixes.showsSafari { _ = try? await NSWorkspace.shared.open([url], withApplicationAt: app, configuration: .init()) } }
         case "register":
             Connector.installHostFiles()
         case "extensions":
             guard !options.harness, !PrivateCalls.inTests else { return }
             browserSetupBegun.insert(browser)
             if b.connector { Connector.installHostFiles() }
-            if b.tabbed { cardFixes?.fix("off"); break }
+            if b.tabbed { safariExtensions(); break }
             guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle), let page = b.extensions.flatMap(URL.init(string:)) else { return }
-            if b.developerMode != nil, let folder = ExtensionFolder.current {
-                NSWorkspace.shared.open([page], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration()) { _, _ in
-                    DispatchQueue.main.async { NSWorkspace.shared.activateFileViewerSelecting([folder.url]) }
-                }
-            } else {
-                // (Firefox takes a signed file only: this copy's own, or the one on the release page, pressed there in Firefox.)
-                let file = browser == GeckoSetup.id ? ExtensionFolder.signedFile ?? URL(string: "https://github.com/uniboxed/margin/releases/latest") : nil
-                NSWorkspace.shared.open([file ?? page], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+            // (Firefox takes a signed file only: this copy's own, or the one on the release page, pressed there in Firefox.)
+            let file = browser == GeckoSetup.id ? ExtensionFolder.signedFile ?? URL(string: "https://github.com/uniboxed/margin/releases/latest") : nil
+            let folder = b.developerMode == nil ? nil : ExtensionFolder.current?.url
+            Task {
+                await OpensOver.comes(bundle) { _ = try? await NSWorkspace.shared.open([file ?? page], withApplicationAt: app, configuration: .init()) }
+                // (The folder to drag there, over it.)
+                if let folder { await OpensOver.comes("com.apple.finder") { NSWorkspace.shared.activateFileViewerSelecting([folder]) } }
             }
             if !everLinked(browser) {
                 browserStages[browser] = "waiting"
@@ -328,8 +344,11 @@ extension Shell {
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.quitAsks) { [weak self] in
                 if theirs.contains(where: { !$0.isTerminated }) { self?.stage(browser, "asking") }
             }
+        case "compact", "newTabs":
+            guard browser == "safari", let wish = SafariSetup.Wish(rawValue: action) else { return }
+            safariSets(wish)
         case "show":
-            theirs.first?.activate()
+            if let its = theirs.first { OpensOver.app(bundle, pid: its.processIdentifier) }
             stage(browser, nil) // (its question answered or not: the card says where it is again)
         default:
             return
@@ -357,7 +376,7 @@ extension Shell {
                 }
                 if (answer?["result"] as? JSONObject)?["windowId"] != nil { return }
             }
-            _ = try? await NSWorkspace.shared.open([page], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+            await OpensOver.comes(bundle) { _ = try? await NSWorkspace.shared.open([page], withApplicationAt: app, configuration: .init()) }
         }
     }
     // Chrome's, Edge's and Brave's page for that extension alone has the switch on it; Firefox's list has none of its own.
@@ -371,7 +390,7 @@ extension Shell {
         let ours = host.map { h in b.bundles.compactMap { h.launchedPid(bundleId: $0) } } ?? []
         guard let app = b.bundles.lazy.flatMap({ NSRunningApplication.runningApplications(withBundleIdentifier: $0) }).first(where: { !ours.contains($0.processIdentifier) }) else { return .unread }
         let said = await PrivateDoorAX().menu(app.processIdentifier, key: key, press: true)
-        if said == .ready { app.activate() }
+        if said == .ready, let bundle = app.bundleIdentifier { OpensOver.app(bundle, pid: app.processIdentifier) }
         return said
     }
     // A browser asked to quit that's still there after this long may be asking the person something.

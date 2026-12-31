@@ -109,6 +109,8 @@ button:disabled{opacity:.6}
 .sketch p{max-width:none}.sketch .line{flex-wrap:nowrap;gap:9px;padding:7px 9px;border-radius:min(8px,var(--m-r));background:var(--start-wash)}.sketch .line b{flex:1;font-weight:560;text-align:start}
 .sketch img{width:24px;height:24px}.folder svg{display:block;width:26px;height:22px}
 .sketch .keys{display:flex;justify-content:flex-end;gap:7px;margin-block-start:9px}
+.sketch .bars{display:flex;gap:12px}.bars>span{flex:1;display:grid;align-content:start;gap:4px;height:62px;padding:6px;border-radius:min(8px,var(--m-r));border:1.5px solid var(--m-line);background:var(--start-wash)}.bars>.on{border-color:var(--m-key)}
+.bars i{height:7px;border-radius:4px;background:var(--m-ink);opacity:.2}.bars .two i+i{width:62%}.bars .on i{background:var(--m-key);opacity:1}.sketch .plus{font-size:1.25em;line-height:1}
 .b{padding:3px 11px;border-radius:min(6px,var(--m-r));background:var(--start-wash)}.b.go{background:var(--m-main);color:var(--m-on-main);font-weight:600}
 .toggle{width:34px;height:20px;border-radius:min(10px,var(--m-r));background:var(--m-key)}.toggle i{display:block;width:16px;height:16px;margin:2px 2px 2px 16px;border-radius:min(8px,var(--m-r));background:var(--m-paper)}
 .tick{display:grid;place-items:center;width:18px;height:18px;border-radius:min(5px,var(--m-r));background:var(--m-key);color:var(--m-paper)}.tick svg{display:block;width:14px;height:14px}

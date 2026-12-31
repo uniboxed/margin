@@ -401,6 +401,8 @@ final class HostEngine {
     var openedOutside: [pid_t: Double] = [:]
     var outsiders: [pid_t: Outside] = [:] // apps not Margin's, on their way to the person's Desktop (HostOutside.swift)
     var outsideFronted: pid_t? // the last of them that came in front
+    var personsTurn: (() -> Void)? // Safari is the person's for now, or Margin's again (`safariForPerson`)
+    var invited: [String: Double] = [:] // ...that stay on Margin's Desktop, until then (`invites`)
     var outsideSeen: Set<Int> = [] // their windows over Margin that were looked at
     var comesHomeWith: (() -> Void)? // Margin's own shown, where it wouldn't either
     var goesHomeWith: (() -> Void)? // the person's Desktop shown, where macOS didn't go to it by itself
@@ -2709,7 +2711,7 @@ final class HostEngine {
         }
     }
     // Margin the front app again (before the front one goes: macOS would pick another app).
-    private func keysHome() async { guard !hidden else { return }; _ = await sys.accessibility().frontmost(pid: own) { true } }
+    func keysHome() async { guard !hidden else { return }; _ = await sys.accessibility().frontmost(pid: own) { true } }
 
     private var pressedOwn: (host: HostID?, at: Double) = (nil, -10)
     @discardableResult func focus(_ id: HostID) async -> Bool { await focus(id, fronted: false) }

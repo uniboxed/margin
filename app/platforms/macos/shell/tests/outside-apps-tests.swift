@@ -1,12 +1,43 @@
 // Apps that aren't Margin's, opened while its own Desktop is shown (HostOutside.swift), on the stand-in's world
 // (fake-host-world.swift): on the person's Desktop, and the display goes there with them.
 
-import CoreGraphics
-import Foundation
+import AppKit
 
 private let theirs = FakeHostWorld.desktop, here = FakeHostWorld.marginSpace, other = "test.Other"
 
 @MainActor func outsideAppsTests() {
+    // One Margin opens for the person (OpensOver): in front, or on their way elsewhere, or asked for once more.
+    do {
+        let own: pid_t = 1, its: pid_t = 7, was: pid_t = 5
+        func next(_ front: pid_t?, _ pid: pid_t? = its) -> OpensOver.Next { OpensOver.next(front: front, its: pid, own: own, was: was) }
+        check("opened for the person: in front: done", next(its) == .there)
+        check("opened for the person: Margin, or the app from before, in front still: asked again", next(own) == .ask && next(was) == .ask && next(nil) == .ask)
+        check("opened for the person: not started yet: asked again", next(own, nil) == .ask)
+        check("opened for the person: they went to another app: left there", next(9) == .elsewhere && next(9, nil) == .elsewhere)
+    }
+    // Margin allowed on every website in Safari, as each profile's copy says it.
+    do {
+        let mine = SafariProfiles.defaultMargin
+        check("every website: the profile pages open in says so for itself", Shell.allSites([mine: false, "work": true], in: nil) == false && Shell.allSites([mine: false, "work": true], in: "work"))
+        check("every website: that one not heard yet: another's yes will do", Shell.allSites(["work": true], in: nil) && !Shell.allSites([:], in: nil) && !Shell.allSites(["work": false], in: "home"))
+    }
+    // Safari's own settings that suit Margin, as Safari has them saved.
+    do {
+        let id = marginExtensionIdentifier + " (TEAM)", tabs = SafariSetup.pages[0], windows = SafariSetup.pages[1]
+        func has(_ wish: SafariSetup.Wish, _ saved: [String: Any]) -> Bool { SafariSetup.has(wish, saved: { saved[$0] }) }
+        check("safari's settings: Compact only where it's the one saved", has(.compact, ["TabBarStyle": 1]) && !has(.compact, ["TabBarStyle": 0]) && !has(.compact, ["TabBarStyle": 2]) && !has(.compact, [:]))
+        check("safari's settings: Margin for new windows and for new tabs, both", has(.newTabs, [tabs: ["DefaultProfile": id], windows: ["DefaultProfile": id]])
+            && !has(.newTabs, [tabs: ["DefaultProfile": id]]) && !has(.newTabs, [tabs: ["DefaultProfile": id], windows: ["DefaultProfile": "other"]]) && !has(.newTabs, [:]))
+    }
+    // The card beside an app's window: at its right, else its left, else over it, never off the display.
+    do {
+        let size = NSSize(width: 280, height: 200), screen = NSRect(x: 0, y: 0, width: 1400, height: 900)
+        func at(_ x: CGFloat, _ width: CGFloat, top: CGFloat = 800) -> NSPoint { StepCard.place(size, beside: NSRect(x: x, y: top - 500, width: width, height: 500), in: screen) }
+        check("the card: beside the window, its top level with it", at(100, 700) == NSPoint(x: 812, y: 600) && at(600, 700) == NSPoint(x: 308, y: 600))
+        check("the card: no room beside it: over its right edge", at(100, 1200) == NSPoint(x: 1108, y: 600))
+        check("the card: never below the display", at(100, 700, top: 120).y == 0 && at(100, 700, top: 990).y == 700)
+        check("the card: Safari's steps, only the ones that are left", StepCard.Words.extensions(on: false).lines.count == 3 && StepCard.Words.extensions(on: true).lines.count == 2)
+    }
     func rig(_ set: (HostRig) -> Void = { _ in }) -> HostRig {
         let r = HostRig()
         (r.world.goesAlong, r.world.sendsOutside) = (true, true)
@@ -62,6 +93,20 @@ private let theirs = FakeHostWorld.desktop, here = FakeHostWorld.marginSpace, ot
         r.world.after(0.3) { r.world.newWindow(of: pid) }
         r.pass(2)
         check("outside: a running app's new window: on the person's Desktop, the display there", spaces(r, pid) == [[theirs]] && r.world.current == theirs, "\(spaces(r, pid)) \(r.world.current)")
+    }
+    // One Margin itself sends the person to (System Settings, from its set-up): here, in front of Margin, not seconds later on the
+    // person's Desktop; also as it's gone back to. Any other goes there still.
+    do {
+        let r = rig(), w = r.world
+        r.engine.invites(other)
+        let pid = w.personOpens(other)
+        r.pass(2)
+        check("outside: one Margin sent the person to: on Margin's Desktop, in front", spaces(r, pid) == [[here]] && w.current == here && w.front == pid, "\(spaces(r, pid)) \(w.current)")
+        w.personTabs(to: FakeHostWorld.own)
+        r.pass(1)
+        w.personTabs(to: pid)
+        r.pass(2)
+        check("outside: ...gone back to: there still", spaces(r, pid) == [[here]] && w.current == here, "\(spaces(r, pid)) \(w.current)")
     }
     // Its windows all on another Desktop of the person's: the new one with them.
     do {

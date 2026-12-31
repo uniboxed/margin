@@ -618,6 +618,27 @@ private func ownSafari() {
         r.waits(3)
         check("own Safari: ...Margin's again once they're back", margins(), "\(r.front)")
     }
+    // The window opened for them (its Extensions settings): that one in front, Safari another app meanwhile, whose windows Margin's
+    // stay under (taken for one of Margin's own, it was put behind Margin as it came, 2026-12-31).
+    for page in [false, true] {
+        let r = HostRig(), w = r.world, on = page ? ", a page of its shown" : ""
+        if page { r.open("page") } else { r.safariOn() }
+        var turns: [pid_t?] = [], settings = 0
+        r.engine.personsTurn = { [weak r] in turns.append(r?.engine.lentToPerson) }
+        _ = r.run { Task { _ = await r.engine.safariForPerson { settings = w.newWindow(of: r.its, CGRect(x: 300, y: 200, width: 836, height: 600), in: here) } }; await w.sleep(1.5) }
+        check("own Safari: its settings opened for the person\(on): that window in front, Safari not Margin's", settings != 0 && w.order().first { $0 != FakeHostWorld.marginPanel } == settings && r.front == "Safari" && r.engine.lentToPerson == r.its && turns == [r.its],
+              "\(settings) \(w.order()) \(r.front) \(turns)")
+        // Closed: back in Margin by itself.
+        w.personCloses(settings)
+        r.waits(2)
+        check("own Safari: ...closed: Margin in front again\(on), Safari its own", (page ? r.front == "Safari" : r.front == "Margin") && r.engine.lentToPerson == nil && turns.count == 2 && turns[1] == nil, "\(r.front) \(turns)")
+    }
+    do {
+        let r = HostRig()
+        var opened = false
+        let its = r.run { await r.engine.safariForPerson { opened = true } }
+        check("own Safari: none of Margin's runs: left to macOS", its == false && !opened)
+    }
 }
 
 // ---- its windows that are no page's ----
