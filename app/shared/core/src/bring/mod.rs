@@ -11,7 +11,7 @@
 //! What the other parts use:
 //!
 //! - **The Mac (or Windows) reads.** [`read::wanted`] says which files of a source's folder a format needs and how to
-//!   hand each over (as it is, a property list or a database's rows as JSON, only its time); [`read::read`] takes them
+//!   hand each over (as it is, a property list or a database's rows as JSON, only its time and size); [`read::read`] takes them
 //!   ([`read::Given`]) and answers a [`Plan`] or a [`Why`]. A bookmarks file the person chose: [`read::html::read`]. Which
 //!   browsers there are, their folders and whether macOS guards them: [`crate::browsers::sources`]. The page never
 //!   hands in a path or a plan.

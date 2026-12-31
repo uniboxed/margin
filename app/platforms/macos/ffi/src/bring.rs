@@ -91,15 +91,16 @@ pub unsafe extern "C" fn margin_reading_plan(
 fn catalog(lib: &margin_core::library::Library) -> Value {
     let rows = SOURCES.iter().map(|s| {
         let files = read::wanted(s.format).iter().map(|w| {
-            let how = match w.take { Take::Bytes => "bytes", Take::PropertyList => "plist", Take::Rows(_) => "sql", Take::Time => "time" };
+            let how = match w.take { Take::Bytes => "bytes", Take::PropertyList => "plist", Take::Rows(_) => "sql", Take::Facts => "facts" };
             let sql = if let Take::Rows(q) = w.take { q } else { "" };
             json!({"path": w.path, "how": how, "sql": sql, "spare": w.when == When::Spare})
         }).collect::<Vec<_>>();
         let icons = match s.format {
             Format::ArcSidebar => "User Data/*/Favicons",
+            Format::ArdiaSession | Format::CraSidebar => "Chromium/*/Favicons",
             Format::ChromiumBookmarks => "*/Favicons",
             Format::ZenSession | Format::FirefoxPlaces => "Profiles/*/favicons.sqlite",
-            Format::SafariBookmarks => "",
+            Format::SafariBookmarks | Format::DuckDuckGoBookmarks => "",
         };
         let mut row = json!({"id": s.id, "name": s.name, "way": s.way.name(), "brings": s.brings.name(),
             "profiles": matches!(s.format, Format::ChromiumBookmarks | Format::FirefoxPlaces), "lockedPins": s.locked_pins()});

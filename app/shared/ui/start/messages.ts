@@ -12,7 +12,8 @@ export type Found = { step: 'found', from: string, look: string, counts: Counts,
 export type Here = { step: 'here', from: string, run: string, counts: Counts, left: Record<string, number>, spaces: string[],
   opensIn: string, other: number, waits: Record<string, string>, found?: Found };
 export type Just = { here?: Here, goneOn?: boolean };
-export type Push = { step: 'sources', rows: Source[], busy: boolean, reading?: string, mark?: Mark, just?: Just, opensIn?: string, login?: boolean, older?: boolean }
+// `others`: the browsers Margin can bring things from that aren't on this Mac, in the table's order.
+export type Push = { step: 'sources', rows: Source[], others?: { id: string, name: string }[], busy: boolean, reading?: string, mark?: Mark, just?: Just, opensIn?: string, login?: boolean, older?: boolean }
   | { step: 'looking', from: string } | Found | Here | { step: 'left', groups: Group[] }
   | { step: 'undone', run: string, counts: Counts, stayed: { n: number, spaces: string[] } }
   | { step: 'stopped' } | { step: 'failed', from: string, why: Why };
