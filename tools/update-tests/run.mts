@@ -17,6 +17,8 @@ import { feedText, infoPlist, INFO, publicHalf, signData, signFeed, type Item } 
 const run = promisify(execFile), root = new URL('../../', import.meta.url).pathname;
 const work = realpathSync(mkdtempSync(join(tmpdir(), 'margin-updates-')));
 const ID = `com.unibox.margin.updatetest.${process.pid}`;
+// (What a version says it needs, as Margin's do: this Mac has it.)
+const minimum = `${execFileSync('/usr/bin/sw_vers', ['-productVersion'], { encoding: 'utf8' }).split('.')[0]}.0`, hardware = process.arch === 'arm64' ? 'arm64' as const : '';
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // ---- the stand-in and its signers ----
@@ -90,7 +92,7 @@ class Scenario {
     const info = {
       ...INFO, SUFeedURL: `http://127.0.0.1:${this.port}/mac.xml`, MarginUpdatesElsewhere: `http://127.0.0.1:${this.port}/elsewhere.xml`, SUPublicEDKey: publicHalf(ours),
       CFBundleIdentifier: this.id, CFBundleExecutable: 'stand-in', CFBundleName: 'Margin Updates Test', CFBundlePackageType: 'APPL', CFBundleVersion: version, CFBundleShortVersionString: version,
-      LSMinimumSystemVersion: '14.0', LSUIElement: true, MarginTestFolder: this.dir, NSAppTransportSecurity: '', MarginTestQuit: '',
+      LSMinimumSystemVersion: minimum, LSUIElement: true, MarginTestFolder: this.dir, NSAppTransportSecurity: '', MarginTestQuit: '',
     };
     writeFileSync(join(c, 'Info.plist'), infoPlist(info).replace('<key>NSAppTransportSecurity</key><string></string>', '<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>')
       .replace('<key>MarginTestQuit</key><string></string>', `<key>MarginTestQuit</key><real>${quit}</real>`));
@@ -118,7 +120,7 @@ class Scenario {
     await run('/usr/bin/ditto', ['-c', '-k', '--keepParent', app, zip]);
     const data = readFileSync(zip), path = `/${made.tag ?? made.version}.zip`;
     this.files.set(path, data);
-    return { version: made.claims ?? made.version, minimum: '14.0', length: made.bytes ?? data.length, signature: signData(data, made.key ?? ours), url: `http://127.0.0.1:${this.port}${path}`, at: '2026-12-31T00:00:00Z' };
+    return { version: made.claims ?? made.version, minimum, hardware, length: made.bytes ?? data.length, signature: signData(data, made.key ?? ours), url: `http://127.0.0.1:${this.port}${path}`, at: '2026-12-31T00:00:00Z' };
   }
   offer(...items: Item[]) { this.feed = () => this.signed(items); }
   signed(items: Item[], key = ours) { return signFeed(feedText(items).replace('com.unibox.margin<', `${this.id}<`), key); }

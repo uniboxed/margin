@@ -3,7 +3,7 @@
 //   node scripts/updates.mts key [--secret]    makes the key, into this Mac's Keychain, once. Prints the public half alone.
 //                                              --secret: hands the key to `gh secret set` too, for the release workflows
 //   node scripts/updates.mts app <Margin.app>  whether that app can go on updating itself, and is signed as it has to be (a Mac)
-//   node scripts/updates.mts sign <zip>        → <zip>.sig beside it: its signature, length, version and oldest macOS (any
+//   node scripts/updates.mts sign <zip>        → <zip>.sig beside it: its signature, length, version, oldest macOS and the Macs it's for (any
 //                                              computer with Node and unzip)
 //   node scripts/updates.mts feed <out.xml>    the feed of what's released on GitHub now (`--empty`: of nothing), signed
 //   node scripts/updates.mts check <feed.xml>  whether the app would take that feed, by the public key
@@ -113,13 +113,22 @@ function makeKey(secret: boolean) {
 
 // ---- an archive ----
 
-export type Signed = { version: string, minimum: string, length: number, signature: string };
-export const sigText = (s: Signed) => `version="${s.version}" minimumSystemVersion="${s.minimum}" length="${s.length}" edSignature="${s.signature}"\n`;
+/** `hardware`: what it needs of the Mac beside the macOS (`minimum`): `arm64` (Apple silicon), or nothing. */
+export type Signed = { version: string, minimum: string, hardware: '' | 'arm64', length: number, signature: string };
+export const sigText = (s: Signed) => `version="${s.version}" minimumSystemVersion="${s.minimum}" hardwareRequirements="${s.hardware}" length="${s.length}" edSignature="${s.signature}"\n`;
 export function readSig(text: string): Signed {
   const of = (name: string) => new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(text)?.[1] ?? '';
-  const [version, minimum, length, signature] = [of('version'), of('minimumSystemVersion'), Number(of('length')), of('edSignature')];
-  if (!readVersion(version) || !/^\d{2}\.\d{1,2}(\.\d{1,2})?$/.test(minimum) || !(length > 0) || !/^[A-Za-z0-9+/]{86}==$/.test(signature)) throw Error('Not an archive’s signature');
-  return { version, minimum, length, signature };
+  const [version, minimum, hardware, length, signature] = [of('version'), of('minimumSystemVersion'), of('hardwareRequirements'), Number(of('length')), of('edSignature')];
+  if (!readVersion(version) || !/^\d{2}\.\d{1,2}(\.\d{1,2})?$/.test(minimum) || (hardware && hardware !== 'arm64') || !(length > 0) || !/^[A-Za-z0-9+/]{86}==$/.test(signature)) throw Error('Not an archive’s signature');
+  return { version, minimum, hardware: hardware as Signed['hardware'], length, signature };
+}
+/** The Macs a program is for, from its first bytes: Apple silicon alone, or the others too. */
+export function hardwareOf(program: Buffer): Signed['hardware'] {
+  const ARM = 0x0100000c, INTEL = 0x01000007;
+  const kinds = program.length < 28 ? [] : program.readUInt32LE(0) === 0xfeedfacf ? [program.readUInt32LE(4)]
+    : program.readUInt32BE(0) === 0xcafebabe ? Array.from({ length: Math.min(program.readUInt32BE(4), Math.floor((program.length - 8) / 20)) }, (_, i) => program.readUInt32BE(8 + i * 20)) : [];
+  if (!kinds.includes(ARM)) throw Error('The app’s program isn’t one for Apple silicon');
+  return kinds.includes(INTEL) ? '' : 'arm64';
 }
 // An Info.plist's plain entries. (As text: safari.sh leaves it so, and it can then be read on any computer.)
 function readInfo(text: string, whose: string): Record<string, unknown> {
@@ -156,8 +165,9 @@ export function signArchive(zip: string, key = theKey(), half = UPDATES.key) {
   const name = basename(zip);
   const { version, minimum } = goesOn(readInfo(execFileSync('unzip', ['-p', zip, 'Margin.app/Contents/Info.plist'], { encoding: 'utf8' }), name), `${name}: its Margin.app`);
   if (name !== `Margin-${version}-macOS.zip`) throw Error(`${name}: its Margin.app is ${version}`);
+  const hardware = hardwareOf(execFileSync('unzip', ['-p', zip, 'Margin.app/Contents/MacOS/Margin'], { maxBuffer: 1 << 29 }));
   const data = readFileSync(zip);
-  const text = sigText({ version, minimum, length: data.length, signature: signData(data, key) });
+  const text = sigText({ version, minimum, hardware, length: data.length, signature: signData(data, key) });
   // (By the half the app has, and as the feed reads it: a signature no Margin takes is none.)
   if (!isSigned(data, readSig(text).signature, half)) throw Error(`${name}: signed with a key that isn’t the one Margin goes by`);
   writeFileSync(`${zip}.sig`, text);
@@ -194,7 +204,7 @@ export function feedText(items: Item[]) {
       <sparkle:version>${xml(i.version)}</sparkle:version>
       <sparkle:shortVersionString>${xml(i.version)}</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>${xml(i.minimum)}</sparkle:minimumSystemVersion>
-${isNightly(i.version) ? '      <sparkle:channel>nightly</sparkle:channel>\n' : ''}      <enclosure url="${xml(i.url)}" length="${i.length}" type="application/octet-stream" sparkle:edSignature="${xml(i.signature)}"/>
+${i.hardware ? `      <sparkle:hardwareRequirements>${i.hardware}</sparkle:hardwareRequirements>\n` : ''}${isNightly(i.version) ? '      <sparkle:channel>nightly</sparkle:channel>\n' : ''}      <enclosure url="${xml(i.url)}" length="${i.length}" type="application/octet-stream" sparkle:edSignature="${xml(i.signature)}"/>
     </item>
 `;
   return `<?xml version="1.0" encoding="utf-8"?>

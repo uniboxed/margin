@@ -7,7 +7,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { APP, INFO, UPDATES, compareVersions, feedText, infoPlist, isFeedSigned, isNightly, isSigned, nightlyVersion, pick, privateKey, publicHalf, readSig, readVersion, sigText, signArchive, signData, signFeed, type Release } from '../scripts/updates.mts';
+import { APP, INFO, UPDATES, compareVersions, feedText, hardwareOf, infoPlist, isFeedSigned, isNightly, isSigned, nightlyVersion, pick, privateKey, publicHalf, readSig, readVersion, sigText, signArchive, signData, signFeed, type Release } from '../scripts/updates.mts';
 import { newsFor } from '../scripts/news.ts';
 
 const ORDER = ['0.1.0', '0.1.1', '0.2.0', '0.2.0.1', '0.2.0.2', '0.2.0.14', '0.2.0.140', '0.2.0.65535', '0.2.1', '0.2.1.3', '0.2.10', '0.3.0', '1.0.0'];
@@ -59,10 +59,12 @@ test('the feed offers the newest stable version, and the newest nightly while it
 const key = () => generateKeyPairSync('ed25519').privateKey;
 
 test('the feed: this app’s, each version with its own channel, signed as a whole', () => {
-  const k = key(), item = { version: '0.2.0', minimum: '14.0', length: 12, signature: 'x', url: 'https://github.com/a"b&c', at: '2027-01-05T00:00:00Z' };
+  const k = key(), item = { version: '0.2.0', minimum: '27.0', hardware: 'arm64' as const, length: 12, signature: 'x', url: 'https://github.com/a"b&c', at: '2027-01-05T00:00:00Z' };
   const text = feedText([{ ...item, version: '0.2.0.14' }, item]);
   assert.equal(text.match(/<item>/g)!.length, 2);
   assert.equal(text.match(/<sparkle:channel>nightly</g)!.length, 1);
+  assert.equal(text.match(/<sparkle:minimumSystemVersion>27\.0<\/sparkle:minimumSystemVersion>\n +<sparkle:hardwareRequirements>arm64<\/sparkle:hardwareRequirements>\n/g)!.length, 2, 'never offered to an older Mac');
+  assert.ok(!feedText([{ ...item, hardware: '' }]).includes('hardwareRequirements'));
   assert.match(text, new RegExp(`<sparkle:bundleIdentifier>${APP}<`));
   assert.ok(!text.includes('a"b'), 'nothing breaks out of an attribute');
   const feed = signFeed(text, k);
@@ -73,10 +75,10 @@ test('the feed: this app’s, each version with its own channel, signed as a who
 });
 
 test('an archive’s signature, as it lies beside it', () => {
-  const k = key(), data = Buffer.from('an archive'), s = { version: '0.2.1', minimum: '14.0', length: data.length, signature: signData(data, k) };
+  const k = key(), data = Buffer.from('an archive'), s = { version: '0.2.1', minimum: '27.0', hardware: 'arm64' as const, length: data.length, signature: signData(data, k) };
   assert.deepEqual(readSig(sigText(s)), s);
   assert.ok(isSigned(data, s.signature, publicHalf(k)) && !isSigned(Buffer.from('another'), s.signature, publicHalf(k)) && !isSigned(data, 'AAAA', publicHalf(k)));
-  for (const bad of ['', sigText({ ...s, version: 'x' }), sigText({ ...s, length: 0 }), sigText({ ...s, minimum: '' }), sigText({ ...s, signature: 'short' })]) assert.throws(() => readSig(bad));
+  for (const bad of ['', sigText({ ...s, version: 'x' }), sigText({ ...s, length: 0 }), sigText({ ...s, minimum: '' }), sigText({ ...s, hardware: 'ppc' as 'arm64' }), sigText({ ...s, signature: 'short' })]) assert.throws(() => readSig(bad));
   const seed = Buffer.alloc(32, 7).toString('base64');
   assert.equal(publicHalf(privateKey(` ${seed}\n`)), publicHalf(privateKey(seed)));
   assert.throws(() => privateKey('nope'));
@@ -95,10 +97,26 @@ test('the version being built has its news, once its notes are written', () => {
   if (news) assert.ok(news.lines.length && news.lines.every((l) => l.length < 200 && !/[*_`\]]/.test(l)), JSON.stringify(news.lines));
 });
 
+// The start of a program for those Macs.
+const [ARM, INTEL] = [0x0100000c, 0x01000007];
+function program(...kinds: number[]) {
+  const b = Buffer.alloc(200);
+  if (kinds.length === 1) { b.writeUInt32LE(0xfeedfacf, 0); b.writeUInt32LE(kinds[0], 4); return b; }
+  b.writeUInt32BE(0xcafebabe, 0); b.writeUInt32BE(kinds.length, 4);
+  kinds.forEach((k, i) => b.writeUInt32BE(k, 8 + i * 20));
+  return b;
+}
+test('the Macs a version is for are read from its program', () => {
+  assert.equal(hardwareOf(program(ARM)), 'arm64');
+  assert.equal(hardwareOf(program(INTEL, ARM)), '');
+  for (const none of [program(INTEL), Buffer.from('#!/bin/sh'), Buffer.alloc(200)]) assert.throws(() => hardwareOf(none), /Apple silicon/);
+});
+
 // An archive as the release has it, with nothing in its app but what's read of it.
 function archive(work: string, version: string, change: (plist: string) => string = (p) => p) {
-  mkdirSync(join(work, 'Margin.app/Contents'), { recursive: true });
-  const its = { CFBundleIdentifier: APP, CFBundleVersion: version, CFBundleShortVersionString: version, LSMinimumSystemVersion: '14.0', ...INFO };
+  mkdirSync(join(work, 'Margin.app/Contents/MacOS'), { recursive: true });
+  writeFileSync(join(work, 'Margin.app/Contents/MacOS/Margin'), program(ARM));
+  const its = { CFBundleIdentifier: APP, CFBundleVersion: version, CFBundleShortVersionString: version, LSMinimumSystemVersion: '27.0', ...INFO };
   writeFileSync(join(work, 'Margin.app/Contents/Info.plist'), change(infoPlist(its)));
   const zip = join(work, `Margin-${version}-macOS.zip`);
   rmSync(zip, { force: true });
@@ -112,7 +130,7 @@ test('an archive is signed beside it, anywhere, when the app in it can go on fro
     const zip = archive(work, '0.2.0');
     assert.equal(signArchive(zip, k, half), `${zip}.sig`);
     const said = readSig(readFileSync(`${zip}.sig`, 'utf8')), data = readFileSync(zip);
-    assert.deepEqual([said.version, said.minimum, said.length], ['0.2.0', '14.0', data.length]);
+    assert.deepEqual([said.version, said.minimum, said.hardware, said.length], ['0.2.0', '27.0', 'arm64', data.length]);
     assert.ok(isSigned(data, said.signature, half));
     rmSync(`${zip}.sig`);
     assert.throws(() => signArchive(zip, key(), half), /isn’t the one Margin goes by/, 'another key');
