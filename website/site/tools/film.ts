@@ -38,7 +38,8 @@ async function frames(play: string, phone: boolean) {
   await page.goto('http://margin.test/window/' + (play === 'begin' ? '#first' : '')); await page.waitForSelector('html[data-ready]', { state: 'attached' });
   await page.evaluate(async () => { const m = (window as any).margin; await Promise.all(m.SPACES.map((s: any) => m.warm(s.theme))); await document.fonts.ready; }); await page.waitForTimeout(2500); // (the space beside the first is drawn ahead by then, as in the app)
   await holdClock(page); await page.evaluate((p) => (window as any).margin.tour.go(p), play);
-  const tick = () => page.evaluate(async (ms) => { const w = window as any; await w.tick(ms); const a = w.margin.app.about; return { moving: w.moving(), rounds: w.margin.tour.rounds, space: w.margin.tour.here(), drawn: a.themeDrawn === w.margin.app.theme && !a.swapsPending }; }, FRAME);
+  const tick = () => page.evaluate(async (ms) => { const w = window as any; await w.tick(ms); await Promise.all(w.every.flatMap((r: WeakRef<ShadowRoot>) => [...r.deref()?.querySelectorAll('.page img') ?? []]).filter((i: HTMLImageElement) => i.offsetWidth && !(i.complete && i.naturalWidth)).map((i: HTMLImageElement) => { i.loading = 'eager'; return i.decode().catch(() => {}); })); const a = w.margin.app.about; return { moving: w.moving(), rounds: w.margin.tour.rounds, space: w.margin.tour.here(), drawn: a.themeDrawn === w.margin.app.theme && !a.swapsPending }; }, FRAME);
+  // (A picture in a page that's still loading is waited for: with the clock held, no time passes in the film.)
   // From the middle of a rest to the same place one round later, so the end meets the beginning.
   let at = await tick(); while (at.rounds < 1) at = await tick(); const into = play === 'themes' ? 130 : 0; for (let i = 0; i < into; i++) at = await tick();
   const strip: { file: string, frames: number, space: string }[] = []; let n = 0, last = '', quiet = 0, checked = 0, after = 0;

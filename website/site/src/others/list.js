@@ -6,7 +6,7 @@
 //   WITHOUT = ['apple'];     no icon and no app of Apple's anywhere, the drawn ones instead
 //
 // Pictures of pages: node tools/others.ts pages [slot …]. Of apps: node tools/others.ts app <slot> <folder>. README.md beside this has the rules.
-export const WITHOUT = [];
+export const WITHOUT = ['figma']; // (Figma asks to be asked before its pages are shown: press@figma.com)
 
 /** Whose things they are. rule: what they themselves say about it, in short. mark: the notice they ask for. */
 export const OWNERS = {
@@ -33,10 +33,11 @@ export const OWNERS = {
 
 const CC = 'https://creativecommons.org/licenses/', FILE = 'https://commons.wikimedia.org/wiki/File:', day = '2026-12-31';
 const photo = (file, who, license, what = 'Photo') => [what, who, FILE + file, license, license === 'Public domain' ? 'https://commons.wikimedia.org/wiki/Help:Public_domain' : license === 'CC0' ? 'https://creativecommons.org/publicdomain/zero/1.0/' : CC + license.slice(3).toLowerCase().replace(' ', '/') + '/'];
+// (Standard Ebooks' covers are paintings that are free in the US. Here only books whose painter died over 70 years ago, so that they're free in Europe too: a book's colophon there names its painting.)
 const wiki = { owner: 'wikimedia', when: day, license: 'Words: CC BY-SA 4.0, by the page’s editors', licenseLink: CC + 'by-sa/4.0/', block: ['**Special:BannerLoader**'], hide: '#siteNotice,.mw-pulsating-dot', changed: 'notices to readers are left out.' }, night = { dark: 'too' }, mac = { owner: 'apple', when: day, license: '© Apple Inc.', changed: 'the window’s three buttons are covered, as Margin does it.' };
 
 /**
- * slot: whose place it takes. app: its bundle id, for an app on the Mac (a page has none). title, url: as the tab and the address bar have them.
+ * slot: whose place it takes. app: its bundle id, for an app on the Mac (a page has none). title, url: as the tab and the address bar have them. name: what its tab is called instead, as somebody would rename it in Margin.
  * icon: a file in icons/, as its owner made it (false: the site has none, and Margin draws its own for it). say: what to type in the command bar to find it (false: it's open nowhere, only a link leads to it).
  * from, when, license, by: where the picture was taken, on which day, under what terms it may be shown, whose work is in it.
  * changed: what isn't as it was. links: places in the picture that lead to another slot: { find: a selector on the real page, to: a slot }.
@@ -49,14 +50,14 @@ export const OTHERS = [
   // The first page, beside Notes: the start of a trip.
   { ...wiki, slot: 'weekend', title: 'Kyoto – Travel guide at Wikivoyage', url: 'https://en.wikivoyage.org/wiki/Kyoto', icon: 'wikivoyage.png', say: 'kyoto', widths: [400, 540, 980, 1240],
     by: [photo('Kyoto_banner_Fushimi_Inari_Torii.png', 'Paul Vlaar', 'CC BY-SA 3.0'), photo('Kiyomizu_Temple_in_Kyoto.jpg', 'Tmv', 'CC BY-SA 4.0'), photo('Kyotomap.png', 'Stefan Ertmann and OpenStreetMap', 'CC BY-SA 2.0', 'Map'), photo('Map_mag.png', 'FatCow Web Hosting, Mey2008', 'CC BY-SA 3.0', 'Small icon')] },
-  { slot: 'soup', owner: 'standard', title: 'The Wind in the Willows, by Kenneth Grahame - Free ebook download - Standard Ebooks: Free and liberated ebooks, carefully produced for the true book lover', url: 'https://standardebooks.org/ebooks/kenneth-grahame/the-wind-in-the-willows', icon: 'standard.png', say: 'the wind', when: day, license: 'CC0 1.0', licenseLink: 'https://creativecommons.org/publicdomain/zero/1.0/' },
+  { slot: 'soup', owner: 'standard', title: 'Walden, by Henry David Thoreau - Free ebook download - Standard Ebooks: Free and liberated ebooks, carefully produced for the true book lover', url: 'https://standardebooks.org/ebooks/henry-david-thoreau/walden', icon: 'standard.png', say: 'walden', hide: 'aside.donation', changed: 'a call for donations is left out.', when: day, license: 'CC0 1.0', licenseLink: 'https://creativecommons.org/publicdomain/zero/1.0/' },
   { ...wiki, ...night, slot: 'lemons', title: 'Lemonade - Wikipedia', url: 'https://en.wikipedia.org/wiki/Lemonade', darkUrl: 'https://en.wikipedia.org/wiki/Lemonade?vectornightmode=1', icon: 'wikipedia.png', say: 'lemonade', links: [{ find: '#mw-content-text p a[title="Lemon"]', to: 'winter' }],
     by: [photo('Lemonade_-_27682817724.jpg', 'HarshLight', 'CC BY 2.0'), photo('R_Whites_lemonade_(2).JPG', 'Storye book', 'CC BY-SA 4.0')] },
   { ...wiki, slot: 'winter', title: 'Lemon - Wikipedia', url: 'https://en.wikipedia.org/wiki/Lemon', icon: 'wikipedia.png', say: false, 
     by: [photo('P1030323.JPG', 'Elena Chochkova', 'CC BY-SA 4.0'), photo('Lemon-citrus_limon_seedling.jpg', 'Davidals', 'CC BY 3.0'), photo('Citrus_limon_-_Lemon_tree_-_Limonero_-_Limoeiro.JPG', 'Xosema', 'CC BY-SA 4.0'), photo('Flowers_blossoms.jpg', 'Jon Sullivan', 'Public domain')] },
   { ...wiki, ...night, slot: 'crane', title: 'Red panda - Wikipedia', url: 'https://en.wikipedia.org/wiki/Red_panda', darkUrl: 'https://en.wikipedia.org/wiki/Red_panda?vectornightmode=1', icon: 'wikipedia.png', say: 'red panda',
     by: [photo('Red_Panda_(24986761703).jpg', 'Mathias Appel', 'CC0'), photo('Status_iucn3.1_EN_WCAG.svg', 'Pengo', 'CC BY 2.5', 'Drawing')] },
-  { slot: 'tonight', owner: 'nasa', title: 'PIA26681~large.jpg (1920×1920)', url: 'https://images-assets.nasa.gov/image/PIA26681/PIA26681~large.jpg', icon: false, say: 'pia', when: day, license: 'NASA media usage guidelines', licenseLink: 'https://www.nasa.gov/nasa-brand-center/images-and-media/',
+  { slot: 'tonight', owner: 'nasa', title: 'PIA26681~large.jpg (1920×1920)', name: 'The Sun', url: 'https://images-assets.nasa.gov/image/PIA26681/PIA26681~large.jpg', icon: false, say: 'the sun', when: day, license: 'NASA media usage guidelines', licenseLink: 'https://www.nasa.gov/nasa-brand-center/images-and-media/',
     by: [['Picture of the Sun', 'NASA/GSFC/Solar Dynamics Observatory', 'https://images.nasa.gov/details/PIA26681', 'no copyright in the US', 'https://www.nasa.gov/nasa-brand-center/images-and-media/']] },
   { ...wiki, slot: 'ferry', title: 'Rail travel in Japan – Travel guide at Wikivoyage', url: 'https://en.wikivoyage.org/wiki/Rail_travel_in_Japan', icon: 'wikivoyage.png', say: 'rail', by: [photo('Hakata_general_train_base_banner.jpg', 'Rsa', 'CC BY-SA 3.0')] },
   { ...wiki, slot: 'packing', title: 'Packing list – Travel guide at Wikivoyage', url: 'https://en.wikivoyage.org/wiki/Packing_list', icon: 'wikivoyage.png', say: 'packing',
@@ -68,11 +69,12 @@ export const OTHERS = [
   { ...wiki, ...night, slot: 'poster', title: 'File:Tsunami by hokusai 19th century.jpg - Wikimedia Commons', url: 'https://commons.wikimedia.org/wiki/File:Tsunami_by_hokusai_19th_century.jpg', darkUrl: 'https://commons.wikimedia.org/wiki/File:Tsunami_by_hokusai_19th_century.jpg?vectornightmode=1', icon: 'commons.png', say: 'file:tsunami',
     by: [photo('Tsunami_by_hokusai_19th_century.jpg', 'Katsushika Hokusai', 'Public domain', 'Print')] },
   { slot: 'setlist', owner: 'godot', title: 'Your first 2D game — Godot Engine (stable) documentation in English', url: 'https://docs.godotengine.org/en/stable/getting_started/first_2d_game/index.html', icon: 'readthedocs.png', say: 'your first', when: day, license: 'CC BY 3.0', licenseLink: CC + 'by/3.0/', dark: 'only' },
-  // Only a real one: without it the space for code opens with the page about the night sky.
+  // Only real ones, the first pages for work and for code: without them those spaces open with the first page and the night sky.
+  { slot: 'grid', owner: 'mozilla', title: 'CSS grid layout - CSS | MDN', url: 'https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_grid_layout', icon: 'mdn.png', say: 'css grid', when: day, license: 'Words: CC BY-SA 2.5, by Mozilla Contributors', licenseLink: CC + 'by-sa/2.5/', dark: 'too', block: ['**/pong/**'], hide: 'mdn-placement-top,.page-layout__banner', changed: 'ads are left out.' },
   { slot: 'python', owner: 'python', title: '3. An Informal Introduction to Python — Python 3.15.3 documentation', url: 'https://docs.python.org/3/tutorial/introduction.html', icon: 'python.png', say: '3. an informal', when: day, license: 'PSF License Version 2', licenseLink: 'https://docs.python.org/3/license.html', dark: 'only' },
   // The favorites.
   { slot: 'mail', owner: 'osm', title: 'OpenStreetMap', url: 'https://www.openstreetmap.org/#map=15/35.0020/135.7750', icon: 'osm.png', say: 'openstreet', when: day, license: '© OpenStreetMap contributors, ODbL; map tiles CC BY-SA 2.0', licenseLink: 'https://www.openstreetmap.org/copyright', dark: 'too', hide: '.leaflet-control-attribution', credit: '© OpenStreetMap contributors', changed: 'the welcome is closed, and the credit stands at the bottom of the picture at every size.' },
-  { slot: 'news', owner: 'mozilla', title: 'CSS grid layout - CSS | MDN', url: 'https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_grid_layout', icon: 'mdn.png', say: 'css grid', when: day, license: 'Words: CC BY-SA 2.5, by Mozilla Contributors', licenseLink: CC + 'by-sa/2.5/', dark: 'too', block: ['**/pong/**'], hide: 'mdn-placement-top,.page-layout__banner', changed: 'ads are left out.' },
+  { slot: 'news', owner: 'standard', title: 'The Secret Garden, by Frances Hodgson Burnett - Free ebook download - Standard Ebooks: Free and liberated ebooks, carefully produced for the true book lover', url: 'https://standardebooks.org/ebooks/frances-hodgson-burnett/the-secret-garden', icon: 'standard.png', say: 'the secret', hide: 'aside.donation', changed: 'a call for donations is left out.', when: day, license: 'CC0 1.0', licenseLink: 'https://creativecommons.org/publicdomain/zero/1.0/' },
   { slot: 'radio', owner: 'python', title: 'The Python Tutorial — Python 3.15.3 documentation', url: 'https://docs.python.org/3/tutorial/index.html', icon: 'python.png', say: 'the python', when: day, license: 'PSF License Version 2', licenseLink: 'https://docs.python.org/3/license.html', dark: 'too' },
   // The apps. What's in each was made up for the picture.
   { ...mac, slot: 'notes', app: 'com.apple.Notes', title: 'Notes', icon: 'notes.png', say: 'notes', dark: 'too' },

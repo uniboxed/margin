@@ -15,20 +15,21 @@ export const PAGES = {
 export const APPS = { notes: ['Notes', 'note', '#d99a00'], music: ['Music', 'song', '#e0356b'], calendar: ['Calendar', 'cal', '#e8503a'], terminal: ['Terminal', 'prompt', '#23272f'] };
 for (const o of shown) if (!PAGES[o.slot] && !APPS[o.slot]) (o.app ? APPS : PAGES)[o.slot] = [o.title, ...(o.draw ?? [])]; // (a real one with no drawn one behind it)
 /** What a tab says for it. */
-export const title = name => real(name)?.title ?? (PAGES[name] ?? APPS[name])[0];
+export const title = name => real(name)?.name ?? real(name)?.title ?? (PAGES[name] ?? APPS[name])[0];
 const places = new Map(); for (const name in PAGES) places.set(site(name), name); for (const name in APPS) places.set(app(name), name); for (const [url, name] of places) NAMES[url] = title(name);
 /** The template an address shows. */
 export const shows = url => places.get(url) ?? (url.startsWith('https://search.example/') ? 'search' : 'plain');
 export const isApp = url => url.startsWith('app:');
 const address = name => name in APPS ? app(name) : site(name);
 
-const or = (name, drawn) => real(name) ? name : drawn, also = name => real(name) ? [name] : [], game = !!real('setlist'), trip = !!real('packing');
+const or = (name, drawn) => real(name) ? name : drawn, also = name => real(name) ? [name] : [], ours = name => real(name) || !shown.length ? [name] : [], // (ours: a drawn one only where all are drawn)
+  game = !!real('setlist'), trip = !!real('packing');
 // Each space: its theme, and what is open there, the one in front first. [a, b]: those two side by side. dark: the space is a dark one.
 export const SPACES = [
   { id: 'weekend', name: 'Weekend', emoji: '🌿', color: '#7fb3fe', theme: 'arcadia', open: ['weekend', 'soup', 'lemons', 'crane', 'tonight'], pins: ['notes', 'music'], folder: ['Summer trip', ['ferry', 'packing']] },
-  { id: 'trip', name: 'Trip', emoji: '🚲', color: '#f28c38', theme: 'crowd', open: ['weekend', 'ferry', 'market', 'tonight'], pins: ['packing', 'notes'] },
-  { id: 'studio', name: 'Studio', emoji: '🎨', color: '#e5392e', theme: 'blocks', open: [['weekend', 'notes'], 'board', 'poster', 'soup'], pins: ['budget', ...also('preview')] },
-  { id: 'work', name: 'Work', emoji: '💼', color: '#5fae7b', theme: 'material', open: ['weekend', 'board', 'budget', 'crane'], pins: ['notes', 'terminal'], folder: [trip ? 'Team trip' : 'Opening', ['packing', 'market']] },
+  { id: 'trip', name: 'Trip', emoji: '🚲', color: '#f28c38', theme: 'crowd', open: ['ferry', 'weekend', 'market', 'tonight'], pins: ['packing', 'notes'] },
+  { id: 'studio', name: 'Studio', emoji: '🎨', color: '#e5392e', theme: 'blocks', open: [real('preview') ? ['preview', 'budget'] : ['weekend', 'notes'], ...ours('board'), 'soup', 'poster'], pins: real('preview') ? ['notes'] : ['budget'] },
+  { id: 'work', name: 'Work', emoji: '💼', color: '#5fae7b', theme: 'material', open: [or('grid', 'weekend'), ...(real('grid') ? [] : ours('board')), 'budget', 'crane'], pins: ['notes', 'terminal'], folder: [trip ? 'Team trip' : 'Opening', ['packing', 'market']] },
   { id: 'band', name: game ? 'Games' : 'Band', emoji: game ? '🎮' : '🎸', color: '#e0567f', theme: 'pixel', dark: true, open: ['music', 'setlist', 'poster', 'market'], pins: ['music', 'notes'] },
   { id: 'code', name: 'Code', emoji: '🔭', color: '#7aa2f7', theme: 'omarchy', dark: true, open: [[or('python', 'tonight'), 'terminal'], 'lemons', 'crane'], pins: ['notes', ...also('editor')] },
 ];

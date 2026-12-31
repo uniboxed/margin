@@ -15,6 +15,7 @@ Everything on the site that belongs to somebody else is in this folder: pictures
 - A real picture or none. No page of a company is drawn again by hand, and nothing in a picture is changed but what `changed` says (a notice closed, an ad left out).
 - **Icons and logos:** as their owner made them, not recolored, cut or put together with ours.
 - Read the owner's rules first and put them into `OWNERS`. What an owner plainly doesn't allow isn't here: Microsoft allows its screenshots online but not its product icons, so Visual Studio Code has its picture and an icon of ours (`icon: false`, `draw`). Apple's icons are the one exception, decided by the maintainer (below).
+- A book's page at Standard Ebooks shows a painting that is free in the US. Take only one whose painter died over 70 years ago, so that it's free in Europe too: the book's colophon there names the painting.
 - Photos inside a page have their own authors: name each one that can be seen in `by`.
 - **Apps:** the one window, photographed by its number, with made-up things in it. No name, account, address, path, file or notification of anybody's. Look at every picture at full size before it goes in.
 - **An app in the window looks as Margin shows it:** its three window buttons are covered in the color of its bar, and one that keeps its own shape (`own`) stands in the middle of its place in its own color. The files stay as they were photographed; the covers are drawn over them (`components/Place.astro`). `whole` leaves them out, for an owner who wants nothing over its picture.

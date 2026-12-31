@@ -1,7 +1,7 @@
 // The live window: Margin's real page, with this script and live/app.js as the app under it. The pages and apps in it are made up (pages/window.astro).
 import css from '../styles/pages.css?inline';
 import { play, warm } from './live/app.js';
-import { NAMES, inFront } from './live/library.js';
+import { NAMES, frontOf, inFront, splitOf } from './live/library.js';
 import { SPACES, address, at, first, shows } from './live/first.js';
 import { tour } from './live/tour.js';
 
@@ -23,6 +23,16 @@ function pageOf(item) {
 }
 const set = (e, [x, y, w, h], radii) => Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', borderRadius: radii.map(r => (r || 0) + 'px').join(' ') });
 function lay(places) { const now = new Set(); for (const p of places) { const e = pageOf(p.item); set(e, p.rect, p.radii); if (e.parentNode !== pages) pages.append(e); now.add(e); } for (const e of pages.querySelectorAll('.page')) if (!now.has(e)) e.remove(); }
+
+// What a space opens with, made before it's asked for: laid out of sight at about the size it will have, so that its pictures are there when it's shown.
+const waiting = [false, true].map(dark => { const r = under(dark ? 'ahead-dark' : 'ahead', document.body); r.host.classList.toggle('dark', dark); return r; });
+async function ahead(id) {
+  const s = app.lib.state, t = frontOf(s, id), g = t && splitOf(s, t.id), slim = innerWidth < 900, w = innerWidth - (slim ? 222 : 280), dark = +!!SPACES.find(x => x.id === id)?.dark; if (!t || id === s.activeSpaceByWindow[1]) return;
+  for (const [i, tab] of (g ? g.panes.map(m => Object.values(s.tabs).find(x => x.mid === m)) : [t]).entries()) {
+    const e = pageOf(tab), k = g?.ratios[i] ?? 1; if (e.isConnected) continue; set(e, [0, 0, slim ? w : w * k, slim ? innerHeight * k : innerHeight], []); waiting[dark].append(e);
+    await Promise.all([...e.querySelectorAll('img')].filter(i => i.offsetWidth).map(i => { i.loading = 'eager'; return i.decode().catch(() => {}); }));
+  }
+}
 
 // ---- The preview card: Margin draws the card, its page comes in here.
 let peek = null, there = null; // what it shows; its page's place
@@ -66,7 +76,7 @@ document.body.insertAdjacentHTML('afterend', '<svg id="hand" width="26" height="
 const mine = { get theirs() { return theirs; }, set theirs(on) { theirs = on; } }, show = tour({ app, first: began, hand: $('#hand'), preview, pages, less, mine });
 addEventListener('pointerdown', e => { if (e.isTrusted) show.stop(); }, true); addEventListener('keydown', e => { if (e.isTrusted) show.stop(); }, true);
 window.margin = {
-  app, lib: app.lib, tour: show, SPACES, address, at, preview, warm, mine, set heard(f) { heard = f; },
+  app, lib: app.lib, tour: show, SPACES, address, at, preview, warm, ahead, mine, set heard(f) { heard = f; },
 };
 // A turn of the wheel that nothing in here takes is for the page around this one.
 if (parent !== window) addEventListener('wheel', e => {

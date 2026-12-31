@@ -19,7 +19,7 @@ export function show(box, { still, slim, layers }) {
   // ---- Margin itself. live: it's there and in sight. ready: it's there.
   async function start() {
     if (frame) return; const f = frame = Object.assign(document.createElement('iframe'), { src: '/window/', title: 'Margin, to try: a window with tabs, pages and apps', className: 'live', tabIndex: -1, allow: 'fullscreen; clipboard-write' });
-    addEventListener('window-ready', async () => { ready = f.contentWindow.margin; come(); layers.warm(); for (const id of new Set([...layers.ids, ...ready.SPACES.map(s => s.theme)])) { await wait(150); await ready.warm(id); } }, { once: true }); box.append(f); // (the themes' files, so none has to be waited for)
+    addEventListener('window-ready', async () => { ready = f.contentWindow.margin; come(); layers.warm(); for (const id of new Set([...layers.ids, ...ready.SPACES.map(s => s.theme)])) { await wait(150); await ready.warm(id); } for (const s of ready.SPACES) { await wait(150); await ready.ahead(s.id); } }, { once: true }); box.append(f); // (the themes' files and the spaces' first pages, so none has to be waited for)
   }
   async function come() {
     if (!ready || live || coming || !whole) return; coming = true;

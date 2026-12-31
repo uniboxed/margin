@@ -55,7 +55,7 @@ export function tour({ app, first, hand, preview, pages, less, mine }) {
   const linkIn = () => [...pages.querySelectorAll('a.link')].find(a => a.getBoundingClientRect().width); // (a picture has one at each of its widths)
 
   const PLAYS = {
-    async bar() { back('weekend'); await wait(500); for (;;) { rounds++; for (const name of ['soup', 'notes', 'board', 'weekend']) { if (name === 'weekend') { to('weekend'); same(); await wait(1900); } command('palette'); await wait(700); await type(said(name)); await wait(900); enter(); same(); await wait(2300); } } },
+    async bar() { back('weekend'); await wait(500); for (;;) { rounds++; for (const name of ['soup', 'notes', real('grid') ? 'grid' : 'board', 'weekend']) { if (name === 'weekend') { to('weekend'); same(); await wait(1900); } command('palette'); await wait(700); await type(said(name)); await wait(900); enter(); same(); await wait(2300); } } },
     async spaces() { back('weekend'); await wait(700); for (;;) { rounds++; for (let i = 0; i < 3; i++) { await swipe(1); same(); await wait(2100); } for (let i = 0; i < 3; i++) { await swipe(-1); same(); await wait(1700); } } },
     async apps() { back('weekend'); await wait(500); for (;;) { rounds++; for (const [n, act, x] of [['notes', ['pin.open', 'weekend-notes'], .3], ['music', ['pin.open', 'weekend-music'], .3], ['calendar', ['favorite.open', 'fav-calendar'], .5]]) { await reach(row(title(n)), act, { x }); same(); rest(); await wait(2000); } await reach(row(title('weekend')), ['tab.activate', at(first, 'weekend').id], { x: .3 }); same(); rest(); await wait(1500); } },
     async split() {
