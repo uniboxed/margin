@@ -45,7 +45,7 @@ const idOf = (s, v) => typeof v === 'string' ? (s.tabs[num(v)] ? num(v) : null) 
 const ON = {
   activateTab: (s, p) => { const id = idOf(s, p.tabId); return s.tabs[id] && front(s, id); },
   closeTab: (s, p) => {
-    const id = idOf(s, p.tabId), t = s.tabs[id]; if (!t) return; const to = num(picks(s).afterClose[mid(id)] ?? 0), { [id]: _, ...tabs } = without(s, mid(id)).tabs, base = { ...without(s, mid(id)), tabs };
+    const id = idOf(s, p.tabId) ?? inFront(s)?.id, t = s.tabs[id]; if (!t) return; const to = num(picks(s).afterClose[mid(id)] ?? 0), { [id]: _, ...tabs } = without(s, mid(id)).tabs, base = { ...without(s, mid(id)), tabs };
     const kept = t.pinId || t.favoriteId || /^margin:/.test(t.url) ? s.archive : [{ id: 'a' + id, url: t.url, title: t.title, spaceId: s.tabSpace[id], favIconUrl: '', closedAt: Date.now() }, ...s.archive];
     return t.active ? front({ ...base, archive: kept }, to || null) : { ...base, archive: kept };
   },

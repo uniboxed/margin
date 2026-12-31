@@ -45,7 +45,7 @@ const DID = {
 let heard = null;
 const start = location.hash === '#first' ? await import('./live/start.js') : null, normal = await first(), began = start?.begun(normal) ?? normal;
 const app = await play({ first: normal, lay, card, features: start?.FEATURES, did: (name, a) => { DID[name]?.(a); heard?.(name, a); } });
-if (start) { Object.assign(DID, start.answers(msg => app.send('import', msg))); app.lib.back(began); }
+if (start) { const { past, ...did } = start.answers(app); Object.assign(DID, did); app.past = past; app.lib.back(began); }
 
 // ---- Links in a page. A click goes there, with Shift it opens in a preview card, with ⌘ in a tab behind.
 const free = e => !app.over(e.clientX, e.clientY);

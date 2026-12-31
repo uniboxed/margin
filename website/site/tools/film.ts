@@ -2,7 +2,8 @@
 // engine Margin.app draws with. Its clock is held (tests/theme/film-spaces.ts), so every frame is exactly a 60th of a second after the one before
 // and none is missed, however slow this Mac is. Nothing on this Mac's screen is recorded, and nothing of anyone's is in it.
 //   npm run build && node tools/film.ts frames <folder> <play> [phone]     each frame that differs, as a PNG, and strip.json: which, and for how long
-//   node tools/film.ts make <folder> <name> <width>                        those as src/films/<name>.mp4, .av1.mp4 and .webp (the first frame)
+//   node tools/film.ts make <folder> <name> <width> [round]                those as src/films/<name>.mp4, .av1.mp4 and .webp (the first frame);
+//                                                                          round: a play that can't end where it began fades into its first frame
 // play: what the hand does (PLAYS in src/scripts/live/tour.js), once round. src/films/README.md has the commands for all of them.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -11,7 +12,7 @@ import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { webkit } from 'playwright';
 
-const site = fileURLToPath(new URL('..', import.meta.url)), [, , job, where = '.', name, more] = process.argv, folder = resolve(where), FRAME = 1000 / 60;
+const site = fileURLToPath(new URL('..', import.meta.url)), [, , job, where = '.', name, more, round] = process.argv, folder = resolve(where), FRAME = 1000 / 60;
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 
 async function frames(play: string, phone: boolean) {
@@ -59,7 +60,8 @@ async function frames(play: string, phone: boolean) {
 function make(name: string, width: string) {
   const { strip, cues } = JSON.parse(readFileSync(join(folder, 'strip.json'), 'utf8')) as { strip: { file: string, frames: number }[], cues: object[] }, row = join(folder, 'row'), out = join(site, 'src/films', name);
   rmSync(row, { recursive: true, force: true }); mkdirSync(row); let n = 0; for (const { file, frames } of strip) for (let i = 0; i < frames; i++) linkSync(join(folder, file), join(row, `${String(n++).padStart(5, '0')}.png`));
-  const from = ['-y', '-loglevel', 'error', '-framerate', '60', '-i', join(row, '%05d.png'), '-vf', `scale=${width}:-2:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p`, '-an', '-map_metadata', '-1', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'iec61966-2-1', '-movflags', '+faststart'];
+  const looks = `scale=${width}:-2:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p`, FADE = .4;
+  const from = ['-y', '-loglevel', 'error', '-framerate', '60', '-i', join(row, '%05d.png'), ...(round ? ['-loop', '1', '-framerate', '60', '-t', String(FADE), '-i', join(folder, strip[0].file), '-filter_complex', `[0:v]format=gbrp[a];[1:v]format=gbrp[b];[a][b]xfade=transition=fade:duration=${FADE}:offset=${n / 60 - FADE},${looks}`] : ['-vf', looks]), '-an', '-map_metadata', '-1', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'iec61966-2-1', '-movflags', '+faststart'];
   execFileSync('ffmpeg', [...from, '-c:v', 'libx264', '-preset', 'veryslow', '-crf', '23', '-g', '600', '-bf', '3', '-tune', 'animation', out + '.mp4'], { stdio: 'inherit' });
   execFileSync('ffmpeg', [...from, '-c:v', 'libsvtav1', '-preset', '4', '-crf', '46', '-g', '600', '-svtav1-params', 'scm=2:tune=0', out + '.av1.mp4'], { stdio: 'inherit' });
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(folder, strip[0].file), '-vf', `scale=${width}:-2:flags=lanczos`, join(folder, 'first.png')]); execFileSync('cwebp', ['-quiet', '-q', '86', '-m', '6', '-metadata', 'none', join(folder, 'first.png'), '-o', out + '.webp']);
@@ -67,4 +69,4 @@ function make(name: string, width: string) {
   rmSync(row, { recursive: true }); for (const e of ['.mp4', '.av1.mp4', '.webp']) console.log(name + e, Math.round(statSync(out + e).size / 1024), 'KB');
 }
 
-if (job === 'frames') await frames(name, more === 'phone'); else if (job === 'make') make(name, more ?? '1984'); else console.log('node tools/film.ts frames <folder> <play> [phone] | make <folder> <name> <width>');
+if (job === 'frames') await frames(name, more === 'phone'); else if (job === 'make') make(name, more ?? '1984'); else console.log('node tools/film.ts frames <folder> <play> [phone] | make <folder> <name> <width> [round]');

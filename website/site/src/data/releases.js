@@ -1,6 +1,6 @@
 // The changelog, newest first. Written by hand for people, from what is in the version; its own notes (docs/releases/<version>.md) are the source.
 // clip: a film of src/films/, recorded from Margin's own page (tools/film.ts). A version that isn't out has no date.
-import { out, repo, since, version } from './latest.js';
+import { inStore, out, repo, since, updates, version } from './latest.js';
 const here = out && version?.startsWith('0.2.');
 export const RELEASES = [
   {
@@ -14,14 +14,14 @@ export const RELEASES = [
       { clip: 'bar', what: 'The command bar opening over a page, a few letters typed, and the tab, app or space they name coming to the front.', title: 'A command bar that learns', text: 'It remembers what you pick, runs any of Margin’s actions, and searches a site directly: type its name and press Tab.' },
       { clip: 'peek', what: 'A link opening in a card over the page it’s on, and the card closing back into it.', title: 'Look at a link without leaving', text: 'It opens in a card that grows out of the link and closes back into it. Keep it as a tab if it turns out to be good.' },
       { clip: 'room', what: 'The toolbar coming and going over a page, then the sidebar.', title: 'Show or hide the toolbar', text: 'With it, back, forward and the address stand over the page. Without it, and with the sidebar away, the page has the window to itself.' },
-      { clip: 'begin', what: 'Margin’s first start: Get Started goes through the round opening of its logo to the question where your tabs are now.', title: 'A new first start', text: 'Bring your bookmarks from Safari, Chrome, Firefox and 18 more, or start empty. Your old browser stays as it is.' },
+      { clip: 'begin', what: 'Margin’s first start: Get Started goes through the round opening of its logo, a look is picked and the whole window changes to it, three things are allowed one after the other, and the first page opens.', title: 'A new first start', text: 'It goes through the logo’s opening, one question at a time. Pick a look and the window changes around you. Your old browser stays as it is.' },
     ],
     lists: [
       ['Also new', [
         ['Apps next to your tabs.', 'Open Notes or Music from Margin and it sits where the page goes. It needs macOS 27.'],
         ['Ask.', 'Say what you want changed, a theme, your tabs, a setting, and an AI you choose does it. Off until you choose one, and every change can be taken back.'],
         ['A place to find themes.', 'Try one, keep it, change it, or share your own.'],
-        ['Bring your things.', 'From Safari, Chrome, Firefox and 18 more: your bookmarks, and from some also spaces, pinned tabs and folders. Never passwords, cookies or history.'],
+        ['Bring your things.', 'From Safari, Chrome, Firefox and 18 more: bookmarks, and from some of them spaces, pinned tabs and folders. Never passwords, cookies or history.'],
         ['Brave,', 'beside Safari, Chrome and Edge.'],
         ['Private windows', 'in Margin’s own look, and several windows on several displays.'],
         ['A mini player.', 'Pause what’s playing in another tab without going to look for it.'],
@@ -33,13 +33,14 @@ export const RELEASES = [
         ['Sidebar on the right.', 'If that’s where you like it. Each theme can have its own side.'],
         ['A show, if you like one.', 'When the theme changes, the old one can burn, shatter or ripple away. Or simply blend.'],
         ['A new icon,', 'with other skies to choose from in Settings.'],
-      ]],
+        updates && ['Updates by themselves.', 'Margin gets each new version in the background and puts it in place when you quit or restart it. 0.1.0 can’t, so this one is downloaded by hand once.'],
+      ].filter(Boolean)],
       ['Know before you start', [
         ['macOS 27 or later', 'for pages and apps inside Margin’s window. On macOS 14 to 26, pages open in your browser’s own window.'],
-        ['Chrome, Edge and Brave', 'need Developer mode and a folder dragged in, once. The Chrome Web Store still has 0.1.0, which doesn’t work with this version.'],
+        !inStore && ['Chrome, Edge and Brave', 'need Developer mode and a folder dragged in, once. The Chrome Web Store still has 0.1.0, which doesn’t work with this version.'],
         ['Windows', 'is an early preview, not signed and not ready for every day. Firefox comes later.'],
         ['The first Safari page', 'after you open Margin can still take about three seconds.'],
-      ]],
+      ].filter(Boolean)],
     ],
   },
   {

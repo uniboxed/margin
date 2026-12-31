@@ -14,7 +14,7 @@ const day = d => new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'lo
   <main class="log">
     <h1 class="sr">What’s new in Margin</h1>
     {RELEASES.map(r => <article class="release" id={id(r)}>
-      <div class="when"><h2>{r.name}</h2><p>{r.date ? <time datetime={r.date}>{day(r.date)}</time> : 'Not out yet'}</p>
+      <div class="when"><h2>{r.name}</h2><p>{r.date ? <time datetime={r.date}>{day(r.date)}</time> : r.link ? null : 'Not out yet'}</p>
         <nav aria-label="Releases">{RELEASES.map(o => <a href={'#' + id(o)} aria-current={o === r ? 'true' : undefined}>{o.name}</a>)}</nav></div>
       <div class="notes">
         <h3 class="title">{r.title}</h3><p class="line">{r.line}</p>
