@@ -40,15 +40,15 @@ nonisolated enum SafariSetup {
 nonisolated final class SafariSetupAX: BrowserToolbarAX, @unchecked Sendable {
     // Whether that window is there.
     func isOpen(_ pid: pid_t) async -> Bool { await act { [self] in settings(of(pid)) != nil } ?? false }
-    // Its pane shown and the wish set there, if it isn't already: whether it is now.
-    func sets(_ wish: SafariSetup.Wish, _ pid: pid_t) async -> Bool {
+    // Its pane shown and the wish set there, if it isn't already: "" once it is, else what was in the way (the log's).
+    func sets(_ wish: SafariSetup.Wish, _ pid: pid_t) async -> String {
         await act { [self] in
             let app = of(pid)
             return switch wish {
             case .compact: compact(app)
             case .newTabs: pages(app)
             }
-        } ?? false
+        } ?? "no Accessibility"
     }
     // Whether it's set, as its pane says it while it's shown (nil: another pane, or none).
     func reads(_ wish: SafariSetup.Wish, _ pid: pid_t) async -> Bool? {
@@ -103,39 +103,42 @@ nonisolated final class SafariSetupAX: BrowserToolbarAX, @unchecked Sendable {
         find(under: window, deep: 8) { e, role in role == "AXPopUpButton" && self.str(e, "AXIdentifier") == id }.first
     }
     private func isMargin(_ menu: AXUIElement) -> Bool { str(menu, kAXValueAttribute) == "Margin" }
-    private func pages(_ app: AXUIElement) -> Bool {
+    private func pages(_ app: AXUIElement) -> String {
         for id in Self.menus {
-            guard let its = shown(app, SafariSetup.Wish.newTabs.pane, { self.menu(id, $0) }) else { return false }
+            guard let its = shown(app, SafariSetup.Wish.newTabs.pane, { self.menu(id, $0) }) else { return "\(id) not found" }
             if isMargin(its) { continue }
-            guard press(its) else { return false }
+            guard press(its) else { return "\(id) didn't press" }
             var item: AXUIElement?
             guard until(1.5, { item = kids(its).flatMap(kids).first { name($0) == "Margin" }; return item != nil }), let item, press(item) else {
                 // (Margin isn't one of them, turned off meanwhile: the menu left as it was.)
                 AXUIElementPerformAction(its, kAXCancelAction as CFString)
-                return false
+                return "Margin isn't in \(id)"
             }
-            guard until(1.5, { isMargin(its) }) else { return false }
+            guard until(1.5, { isMargin(its) }) else { return "\(id) didn't take Margin" }
         }
-        return true
+        return ""
     }
 
-    // Tabs › Tab layout: Compact's picture, known by its identifier or by the name the same layout has in Safari's View menu.
+    // Tabs › Tab layout: Compact's picture, known by its identifier (`CompactTabBarLayoutCheckBox`, 27.0), else by the name the
+    // same layout has in Safari's View menu (looked for only then: that's every item of every menu, and 27.0 hasn't this one).
     private func layout(_ window: AXUIElement, _ app: AXUIElement) -> AXUIElement? {
-        let id = "TabBarStyleCompact"
+        func choice(_ its: (AXUIElement) -> Bool) -> AXUIElement? {
+            find(under: window, deep: 10) { e, role in ["AXRadioButton", "AXButton", "AXCheckBox", "AXImage"].contains(role) && its(e) }.first
+        }
+        if let known = choice({ str($0, "AXIdentifier").contains("Compact") }) { return known }
         let word = element(app, kAXMenuBarAttribute).flatMap { bar in
-            find(under: bar, deep: 6, most: 1500) { e, role in role == "AXMenuItem" && self.str(e, "AXIdentifier") == id }.first.map(name)
-        } ?? "Compact"
-        return find(under: window, deep: 10) { e, role in
-            ["AXRadioButton", "AXButton", "AXCheckBox", "AXImage"].contains(role) && (self.str(e, "AXIdentifier").contains("Compact") || self.name(e) == word)
-        }.first
+            find(under: bar, deep: 6, most: 1500) { e, role in role == "AXMenuItem" && self.str(e, "AXIdentifier") == "TabBarStyleCompact" }.first.map(name)
+        }
+        return word.flatMap { word in choice { name($0) == word } }
     }
     private func isOn(_ choice: AXUIElement) -> Bool? { (attr(choice, kAXValueAttribute) as? Int).map { $0 == 1 } ?? attr(choice, kAXSelectedAttribute) as? Bool }
     // (Already so: left alone. Its menu's item pressed twice in a row leaves a row of tabs in every window for good.)
-    private func compact(_ app: AXUIElement) -> Bool {
-        guard let its = shown(app, SafariSetup.Wish.compact.pane, { self.layout($0, app) }) else { return false }
-        if isOn(its) == true { return true }
-        guard press(its), until(1.5, { isOn(its) != false }) else { return false }
+    private func compact(_ app: AXUIElement) -> String {
+        guard let its = shown(app, SafariSetup.Wish.compact.pane, { self.layout($0, app) }) else { return "Compact not found" }
+        if isOn(its) == true { return "" }
+        guard press(its) else { return "Compact didn't press" }
+        guard until(1.5, { isOn(its) != false }) else { return "Compact pressed, and not on" }
         // (As it says now, its pane shown again if Safari left it meanwhile.)
-        return shown(app, SafariSetup.Wish.compact.pane, { self.layout($0, app) }).flatMap(isOn) != false
+        return shown(app, SafariSetup.Wish.compact.pane, { self.layout($0, app) }).flatMap(isOn) != false ? "" : "Compact off again"
     }
 }

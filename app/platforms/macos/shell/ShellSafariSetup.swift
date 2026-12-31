@@ -49,17 +49,18 @@ extension Shell {
         Task { [weak self] in
             let ax = SafariSetupAX(), t0 = ProcessInfo.processInfo.systemUptime
             func waited() -> Double { ProcessInfo.processInfo.systemUptime - t0 }
-            var set = false, tries = 0
+            var set = false, tries = 0, why = "its settings didn't come in front"
             while waited() < 15, tries < 3, SafariAX.trusted {
                 if opened || waited() > 5, let pid = self?.safariPid, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, await ax.isOpen(pid) {
-                    set = await ax.sets(wish, pid)
+                    why = await ax.sets(wish, pid)
+                    set = why.isEmpty
                     if set { break }
                     tries += 1
                 }
                 try? await Task.sleep(nanoseconds: 100_000_000)
             }
             guard let self, turn == SafariSetup.turn else { return }
-            Diagnostics.note("browser: Safari: \(wish.rawValue) \(set ? "set" : "not set by Margin: left to the person") after \(Int(waited() * 1000)) ms")
+            Diagnostics.note("browser: Safari: \(wish.rawValue) \(set ? "set" : "not set by Margin (\(why)): left to the person") after \(Int(waited() * 1000)) ms")
             if !set { set = await self.safariByHand(wish, ax) } else { try? await Task.sleep(nanoseconds: 600_000_000) } // (seen as it is now)
             guard turn == SafariSetup.turn else { return } // (pressed again meanwhile)
             self.browserStages["safari"] = nil
