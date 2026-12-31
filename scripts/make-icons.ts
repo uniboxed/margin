@@ -96,10 +96,10 @@ try {
   for (const [name, ink] of [['black', '#000'], ['white', '#fff']]) {
     writeFileSync(join(LOGO, `svg/margin-mark-${name}.svg`), svg(`<path fill="${ink}" fill-rule="evenodd" d="M230 0H794A230 230 0 0 1 1024 230V794A230 230 0 0 1 794 1024H230A230 230 0 0 1 0 794V230A230 230 0 0 1 230 0ZM512 ${512 - R}a${R} ${R} 0 1 0 .1 0Z"/>`));
   }
-  // The logo beside the name (Alegreya Sans Bold, outlined, its capital on the tile's middle): on light, on dark, and as a page's picture
+  // The logo beside the name (Alegreya Sans Bold, outlined, its small letters on the tile's middle): on light, on dark, and as a page's picture
   // when shared.
   const word = readFileSync(join(LOGO, 'wordmark.svg'), 'utf8').match(/ d="([^"]+)"/)![1];
-  const beside = (ink: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2566 730"><g transform="scale(${730 / 1024})">${tile}</g><path transform="translate(910 175)" d="${word}" fill="${ink}"/></svg>\n`;
+  const beside = (ink: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2657 730"><g transform="scale(${730 / 1024})">${tile}</g><path transform="translate(905 108.37)" d="${word}" fill="${ink}"/></svg>\n`;
   writeFileSync(join(LOGO, 'svg/margin-lockup.svg'), beside('#14274E'));
   writeFileSync(join(LOGO, 'svg/margin-lockup-white.svg'), beside('#FBFAF6'));
   await page.setViewportSize({ width: 1200, height: 630 });

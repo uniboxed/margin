@@ -29,7 +29,7 @@ Everything here but `wordmark.svg` and this file is made by `npm run icons` (`sc
 
 - **Clear space:** keep a gap at least half as wide as the opening on every side.
 - **Smallest size:** 16 px.
-- **The name:** "Margin" with a capital, Alegreya Sans Bold, outlined, so no font is needed. Its capital stands on the tile's middle.
+- **The name:** "margin" in lowercase beside the logo (in a sentence it's Margin), Alegreya Sans Bold, outlined, so no font is needed. Its small letters stand on the tile's middle.
 - The sky stays empty: no sun, cloud, letter or picture in it.
 - Don't turn the tile, crop the opening, or put another shadow or glow on it.
 - Outside the app's own setting, use Dawn: one logo everywhere it stands for Margin.
