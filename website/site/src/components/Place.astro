@@ -10,9 +10,11 @@ const sizes = o ? sizesOf(is) as any[] : []; if (o && !sizes.length) throw Error
 const half = (a: number, b: number) => Math.round(Math.sqrt(a * b)), show = sizes.map(({ w }, i) => { const from = i && half(sizes[i - 1].w, w), to = sizes[i + 1] && half(w, sizes[i + 1].w), when = [from && `(min-width:${from}px)`, to && `(max-width:${to - .02}px)`].filter(Boolean).join(' and '); return `@container ${when || '(min-width:0)'}{.at-${is} .w${w}{display:block}}`; }).join('');
 const spot = (at: number[], w: number) => `left:${(at[0] / w * 100).toFixed(2)}%;top:${(at[1] / w * 100).toFixed(2)}cqw;width:${(at[2] / w * 100).toFixed(2)}%;height:${(at[3] / w * 100).toFixed(2)}cqw`;
 ---
-{o ? <div class:list={['other', 'at-' + is, { two: o.dark === 'too' }]} data-app={o.app ? '' : undefined} role="group" aria-label={`A picture of ${o.title}`}><style is:inline set:html={show}></style>
-  {sizes.map(({ w, h, under, links = [] }) => <div class={'w' + w} style={`--under:${under[0]};--under-dark:${under[1] ?? under[0]}`}>
-    <img class="light" src={picture(is, w)} width={w} height={h} alt="" loading="lazy" decoding="async">{o.dark === 'too' && <img class="dark" src={picture(is, w, true)} width={w} height={h} alt="" loading="lazy" decoding="async">}
+{o ? <div class:list={['other', 'at-' + is, { two: o.dark === 'too', own: o.own }]} data-app={o.app ? '' : undefined} role="group" aria-label={`A picture of ${o.title}`}><style is:inline set:html={show}></style>
+  {sizes.map(({ w, h, under, over = under, buttons, links = [] }) => <div class={'w' + w} style={`--under:${under[0]};--under-dark:${under[1] ?? under[0]};--over:${over[0]};--over-dark:${over[1] ?? over[0]}`}>
+    <div class="fit" style={o.own && `width:min(100cqw,${(100 * w / h).toFixed(2)}cqh)`}><img class="light" src={picture(is, w)} width={w} height={h} alt="" loading="lazy" decoding="async">{o.dark === 'too' && <img class="dark" src={picture(is, w, true)} width={w} height={h} alt="" loading="lazy" decoding="async">}
+      {o.app && !o.whole && buttons.at.map((x: number) => <i class="button" style={`left:${((x - buttons.r) / w * 100).toFixed(3)}%;top:${((buttons.y - buttons.r) / h * 100).toFixed(3)}%;width:${(2 * buttons.r / w * 100).toFixed(3)}%;--bar:${buttons.bar[0]};--bar-dark:${buttons.bar[1] ?? buttons.bar[0]}`}></i>)}</div>
     {links.filter((l: any) => real(l.to)).map((l: any) => <a class="link" href={real(l.to)!.url} aria-label={real(l.to)!.title} style={spot(l.at, w)}></a>)}
   </div>)}
+  {o.credit && <span class="credit">{o.credit}</span>}
 </div> : <Drawn />}

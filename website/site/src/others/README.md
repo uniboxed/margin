@@ -14,15 +14,16 @@ Everything on the site that belongs to somebody else is in this folder: pictures
 - **Pages:** only what anybody sees signed out. No page that looks like a place to sign in. A picture takes no typing and sends nothing: a click in it does nothing, or opens another page of the demo.
 - A real picture or none. No page of a company is drawn again by hand, and nothing in a picture is changed but what `changed` says (a notice closed, an ad left out).
 - **Icons and logos:** as their owner made them, not recolored, cut or put together with ours.
-- Read the owner's rules first and put them into `OWNERS`. An owner who plainly doesn't allow it isn't here.
+- Read the owner's rules first and put them into `OWNERS`. What an owner plainly doesn't allow isn't here: Microsoft allows its screenshots online but not its product icons, so Visual Studio Code has its picture and an icon of ours (`icon: false`, `draw`). Apple's icons are the one exception, decided by the maintainer (below).
 - Photos inside a page have their own authors: name each one that can be seen in `by`.
 - **Apps:** the one window, photographed by its number, with made-up things in it. No name, account, address, path, file or notification of anybody's. Look at every picture at full size before it goes in.
+- **An app in the window looks as Margin shows it:** its three window buttons are covered in the color of its bar, and one that keeps its own shape (`own`) stands in the middle of its place in its own color. The files stay as they were photographed; the covers are drawn over them (`components/Place.astro`). `whole` leaves them out, for an owner who wants nothing over its picture.
 - **Apple's icons and apps:** Apple's guidelines say "You may not use the Apple Logo or any other Apple-owned graphic symbol, logo, or icon on or in connection with web sites, products, packaging, manuals, promotional/advertising materials, or for any other purpose except pursuant to an express written trademark license from Apple, such as a reseller agreement." If Apple asks, `WITHOUT = ['apple']` takes all of it out.
 
 ## Take the pictures
 
     node tools/others.ts pages              # every page on the list, or: pages wikipedia maps
-    node tools/others.ts app notes <folder> # an app's window at the widths there are: 400.png, 540.png, 980.png
+    node tools/others.ts app notes <folder> # an app's window, named by its width in points: 400.png, 490.png, 980.png, and 400-dark.png …
     node tools/others.ts icon notes <file>  # an icon, as a PNG
 
 Pages are taken by the test browser of this project, with nobody signed in. The tool stops at a page with a password field. It writes the pictures and what's in `places.json`: how wide and high each one is, the color under it, and where its links are.

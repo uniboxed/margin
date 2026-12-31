@@ -13,8 +13,8 @@ const day = (d: string) => new Date(d + 'T12:00').toLocaleDateString('en-US', { 
     <h1>What isn’t ours</h1>
     <p class="line">The window on <a href="/">the homepage</a> shows real websites and real apps, as pictures. Their names, logos and pages belong to their owners. None of them is connected with Margin or has approved it, and Margin’s own license doesn’t cover them.</p>
     {owners.map(([id, o]: any) => <section><h2><a href={o.link}>{o.name}</a></h2>{o.mark && <p>{o.mark}</p>}
-      <ul>{all.filter(x => x.owner === id).map(x => <li><img src={icon(x.slot)} width="32" height="32" alt="" loading="lazy"><div><b>{x.app ? x.title : <a href={x.url}>{x.title}</a>}</b>
-        <p>{x.app ? 'The app’s window, photographed' : 'Picture taken'} {day(x.when)}. {x.licenseLink ? <a href={x.licenseLink}>{x.license}</a> : x.license}.{x.changed && ` Changed: ${x.changed}`}</p>
+      <ul>{all.filter(x => x.owner === id).map(x => <li>{x.icon ? <img src={icon(x.slot)} width="32" height="32" alt="" loading="lazy"> : <i></i>}<div><b>{x.app ? x.title : <a href={x.url}>{x.title}</a>}</b>
+        <p>{x.app ? 'The app’s window, photographed' : 'Picture taken'} {day(x.when)}. {x.licenseLink ? <a href={x.licenseLink}>{x.license}</a> : x.license.replace(/\.$/, '')}.{x.changed && ` Changed: ${x.changed}`}</p>
         {x.by?.length > 0 && <p>{x.by.map(([what, who, link, license, licenseLink]: any, i: number) => <>{i ? ' ' : ''}{what}: <a href={link}>{who}</a>, <a href={licenseLink}>{license}</a>.</>)}</p>}</div></li>)}</ul></section>)}
     <p class="line">Something of yours in here that shouldn’t be? <a href="https://github.com/uniboxed/margin/issues">Tell us</a>, and it’s gone.</p>
   </main>

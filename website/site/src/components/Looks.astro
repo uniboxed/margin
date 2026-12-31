@@ -1,9 +1,9 @@
 ---
 // The themes, one at a time, over the window that wears them: each is a space of the live window (scripts/live/first.js) with a theme of its own.
 // Names and lines are the app's own (data/themes.js).
-import { SPACES } from '../scripts/live/first.js';
+import { SPACES, title } from '../scripts/live/first.js';
 import { THEMES, theme } from '../data/themes.js';
-const app = { studio: 'Beside the page: Notes, an app.', band: 'In front: Music, an app.', code: 'Beside the page: a terminal.' };
+const app = { studio: `Beside the page: ${title('notes')}, an app.`, band: `In front: ${title('music')}, an app.`, code: 'Beside the page: a terminal.' };
 ---
 <section class="scene tour looks">
   <div>{SPACES.map((s, i) => <div class:list={['step', { on: !i }]} data-play={'space:' + s.id}><h2>{theme(s.theme).name}</h2><p>{theme(s.theme).tagline}. {app[s.id]}</p></div>)}</div>

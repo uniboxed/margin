@@ -2,7 +2,7 @@
 // (others/list.js) takes the place of a drawn one under the same name here.
 import { picture } from './icons.js';
 import { NAMES, W } from './library.js';
-import { icon, real } from '../../others/index.js';
+import { icon, real, shown } from '../../others/index.js';
 import { backgroundOf } from '../../../../../extension/shared/space-background.ts';
 
 const site = name => real(name)?.url ?? `https://${name}.example/`, bundle = name => real(name)?.app ?? `com.example.${name}`, app = name => `app://${bundle(name)}`;
@@ -13,6 +13,7 @@ export const PAGES = {
   mail: ['Mail', 'mail', '#2f6fed'], news: ['The Pond Post', 'news', '#1f2430'], winter: ['A lemon tree’s winter', 'lemon', '#c79a00'],
 };
 export const APPS = { notes: ['Notes', 'note', '#d99a00'], music: ['Music', 'song', '#e0356b'], calendar: ['Calendar', 'cal', '#e8503a'], terminal: ['Terminal', 'prompt', '#23272f'] };
+for (const o of shown) if (!PAGES[o.slot] && !APPS[o.slot]) (o.app ? APPS : PAGES)[o.slot] = [o.title, ...(o.draw ?? [])]; // (a real one with no drawn one behind it)
 /** What a tab says for it. */
 export const title = name => real(name)?.title ?? (PAGES[name] ?? APPS[name])[0];
 const places = new Map(); for (const name in PAGES) places.set(site(name), name); for (const name in APPS) places.set(app(name), name); for (const [url, name] of places) NAMES[url] = title(name);
@@ -21,22 +22,23 @@ export const shows = url => places.get(url) ?? (url.startsWith('https://search.e
 export const isApp = url => url.startsWith('app:');
 const address = name => name in APPS ? app(name) : site(name);
 
+const or = (name, drawn) => real(name) ? name : drawn, also = name => real(name) ? [name] : [], game = !!real('setlist'), trip = !!real('packing');
 // Each space: its theme, and what is open there, the one in front first. [a, b]: those two side by side. dark: the space is a dark one.
 export const SPACES = [
   { id: 'weekend', name: 'Weekend', emoji: '🌿', color: '#7fb3fe', theme: 'arcadia', open: ['weekend', 'soup', 'lemons', 'crane', 'tonight'], pins: ['notes', 'music'], folder: ['Summer trip', ['ferry', 'packing']] },
   { id: 'trip', name: 'Trip', emoji: '🚲', color: '#f28c38', theme: 'crowd', open: ['weekend', 'ferry', 'market', 'tonight'], pins: ['packing', 'notes'] },
-  { id: 'studio', name: 'Studio', emoji: '🎨', color: '#e5392e', theme: 'blocks', open: [['weekend', 'notes'], 'board', 'poster', 'soup'], pins: ['budget'] },
-  { id: 'work', name: 'Work', emoji: '💼', color: '#5fae7b', theme: 'material', open: ['weekend', 'board', 'budget', 'crane'], pins: ['notes', 'terminal'], folder: ['Opening', ['packing', 'market']] },
-  { id: 'band', name: 'Band', emoji: '🎸', color: '#e0567f', theme: 'pixel', dark: true, open: ['music', 'setlist', 'poster', 'market'], pins: ['music', 'notes'] },
-  { id: 'code', name: 'Code', emoji: '🔭', color: '#7aa2f7', theme: 'omarchy', dark: true, open: [['tonight', 'terminal'], 'lemons', 'crane'], pins: ['notes'] },
+  { id: 'studio', name: 'Studio', emoji: '🎨', color: '#e5392e', theme: 'blocks', open: [['weekend', 'notes'], 'board', 'poster', 'soup'], pins: ['budget', ...also('preview')] },
+  { id: 'work', name: 'Work', emoji: '💼', color: '#5fae7b', theme: 'material', open: ['weekend', 'board', 'budget', 'crane'], pins: ['notes', 'terminal'], folder: [trip ? 'Team trip' : 'Opening', ['packing', 'market']] },
+  { id: 'band', name: game ? 'Games' : 'Band', emoji: game ? '🎮' : '🎸', color: '#e0567f', theme: 'pixel', dark: true, open: ['music', 'setlist', 'poster', 'market'], pins: ['music', 'notes'] },
+  { id: 'code', name: 'Code', emoji: '🔭', color: '#7aa2f7', theme: 'omarchy', dark: true, open: [[or('python', 'tonight'), 'terminal'], 'lemons', 'crane'], pins: ['notes', ...also('editor')] },
 ];
 const FAVORITES = ['mail', 'calendar', 'news', 'radio'];
 
-const png = async (name, drawn, colour) => { const i = new Image(), c = document.createElement('canvas'); i.src = real(name) ? icon(name) : picture(drawn, colour); await i.decode(); c.width = c.height = 64; c.getContext('2d').drawImage(i, 0, 0, 64, 64); return c.toDataURL(); };
+const png = async (name, drawn, colour) => { const i = new Image(), c = document.createElement('canvas'); i.src = real(name) && icon(name) || picture(drawn, colour); await i.decode(); c.width = c.height = 64; c.getContext('2d').drawImage(i, 0, 0, 64, 64); return c.toDataURL(); };
 /** slim: for a window as narrow as a phone's, with less for the sidebar and two panes one above the other. */
 export async function first({ slim = innerWidth < 900 } = {}) {
   const tabs = {}, tabSpace = {}, favicons = {}, pins = [], folders = [], splits = [], apps = []; let n = 100;
-  await Promise.all([...Object.entries(PAGES).map(async ([name, [, i, colour]]) => { const { origin } = new URL(site(name)); favicons[origin] = { data: await png(name, i, colour), href: origin + '/icon.png', at: 1 }; }), ...Object.entries(APPS).map(async ([name, [, i, colour]], at) => { apps[at] = { bundleId: bundle(name), name: title(name), icon: await png(name, i, colour) }; })]);
+  await Promise.all([...Object.entries(PAGES).map(async ([name, [, i, colour]]) => { const { origin } = new URL(site(name)); if (real(name)?.icon !== false) favicons[origin] = { data: await png(name, i, colour), href: origin + '/icon.png', at: 1 }; }), ...Object.entries(APPS).map(async ([name, [, i, colour]], at) => { apps[at] = { bundleId: bundle(name), name: title(name), icon: await png(name, i, colour) }; })]);
   for (const s of SPACES) {
     const open = (name, i) => { const id = n++; tabs[id] = { id, mid: 't-' + id, windowId: W, index: 900 - n, title: NAMES[address(name)], url: address(name), favIconUrl: '', active: false, lastActive: 100 - i, ...(s.pins.includes(name) && { pinId: `${s.id}-${name}` }) }; tabSpace[id] = s.id; return 't-' + id; };
     s.open.forEach((o, i) => { if (Array.isArray(o)) splits.push({ id: 'split-' + s.id, spaceId: s.id, axis: slim ? 'vertical' : 'horizontal', panes: o.map(x => open(x, i)), ratios: [.56, .44] }); else open(o, i); });

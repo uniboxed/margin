@@ -52,6 +52,8 @@ export function tour({ app, first, hand, preview, pages, less, mine }) {
 
   const said = name => real(name)?.say ?? (name === 'board' ? 'opening' : name); // what's typed to find it
 
+  const linkIn = () => [...pages.querySelectorAll('a.link')].find(a => a.getBoundingClientRect().width); // (a picture has one at each of its widths)
+
   const PLAYS = {
     async bar() { back('weekend'); await wait(500); for (;;) { rounds++; for (const name of ['soup', 'notes', 'board', 'weekend']) { if (name === 'weekend') { to('weekend'); same(); await wait(1900); } command('palette'); await wait(700); await type(said(name)); await wait(900); enter(); same(); await wait(2300); } } },
     async spaces() { back('weekend'); await wait(700); for (;;) { rounds++; for (let i = 0; i < 3; i++) { await swipe(1); same(); await wait(2100); } for (let i = 0; i < 3; i++) { await swipe(-1); same(); await wait(1700); } } },
@@ -62,7 +64,7 @@ export function tour({ app, first, hand, preview, pages, less, mine }) {
         const line = one('m-divider'); if (line) { const wide = slim ? innerHeight * .08 : innerWidth * .1; await reach(line); hit(line, 'pointerdown', { buttons: 1 }); await drag(line, wide, 800); await wait(250); await drag(line, -2 * wide, 1100); await wait(200); await drag(line, wide, 700); hit(line, 'pointerup'); rest(); same(); }
         await wait(1200); if (!slim) { lib.ask('addToSplit', { tabId: at(lib.state, 'lemons').id, splitId: lib.state.splits.find(g => g.spaceId === 'weekend').id }); same(); await wait(2600); } back('weekend', 'soup'); await wait(600); }
     },
-    async peek() { back('weekend', 'lemons'); await wait(700); for (;;) { rounds++; const link = pages.querySelector('a.link'); await reach(link); nudge(); const b = link.getBoundingClientRect(), i = app.area.insets; preview(link.href, [b.x - i.left, b.y - i.top, b.width, b.height]); rest(); await wait(3000); press('preview.close'); await wait(1700); } },
+    async peek() { back('weekend', 'lemons'); await wait(700); for (;;) { rounds++; const link = linkIn(); await reach(link); nudge(); const b = link.getBoundingClientRect(), i = app.area.insets; preview(link.href, [b.x - i.left, b.y - i.top, b.width, b.height]); rest(); await wait(3000); press('preview.close'); await wait(1700); } },
     async tidy() { for (;;) { rounds++; back('weekend'); await wait(900); for (const n of ['tonight', 'crane', 'lemons', 'soup']) { lib.ask('closeTab', { tabId: at(lib.state, n).id }); same(); await wait(480); } await wait(500); await reach(row('Library', '.margin-sidebar button'), ['library.open']); rest(); await wait(3200); press('library.close'); shut(); clean = null; await wait(700); } },
     async room() { back('weekend'); press('sidebar.toggle'); same(); await wait(1500); for (;;) { rounds++; command('toggle-toolbar'); same(); await wait(1700); command('toggle-toolbar'); same(); await wait(1500); press('sidebar.toggle'); same(); await wait(1700); press('sidebar.toggle'); same(); await wait(1500); } },
     // Only for a film: the first start (live/start.js), from the welcome to the first page.
@@ -83,7 +85,7 @@ export function tour({ app, first, hand, preview, pages, less, mine }) {
   // For someone who asked for less motion: the same things, already done.
   const STILL = {
     bar() { back('weekend'); command('palette'); const f = field(); if (f) { f.value = said('soup'); f.dispatchEvent(new Event('input', { bubbles: true, composed: true })); } }, spaces: () => to('trip'), apps() { back('weekend'); press('pin.open', 'weekend-notes'); }, split() { back('weekend', 'soup'); beside(); },
-    peek() { back('weekend', 'lemons'); requestAnimationFrame(() => preview(pages.querySelector('a.link').href)); }, tidy() { back('weekend'); for (const n of ['tonight', 'crane', 'lemons', 'soup']) lib.ask('closeTab', { tabId: at(lib.state, n).id }); }, room() { back('weekend'); press('sidebar.toggle'); },
+    peek() { back('weekend', 'lemons'); requestAnimationFrame(() => preview(linkIn().href)); }, tidy() { back('weekend'); for (const n of ['tonight', 'crane', 'lemons', 'soup']) lib.ask('closeTab', { tabId: at(lib.state, n).id }); }, room() { back('weekend'); press('sidebar.toggle'); },
   };
   const next = () => { const i = SPACES.findIndex(s => s.id === here()); to(SPACES[(i + 1) % SPACES.length].id); same(); };
   const stop = () => { run.on = false; rest(); };

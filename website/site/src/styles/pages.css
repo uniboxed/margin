@@ -53,6 +53,10 @@ input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:24p
 @media (prefers-reduced-motion:reduce){.radio .bars i{animation:none}}
 
 /* Pictures of real pages and apps (components/Place.astro): as wide as the pane, from the top. */
-.other{position:absolute;inset:0;overflow:hidden}.other>div{display:none;position:absolute;inset:0;background:var(--under)}.other img{display:block;width:100%;height:auto}.other .dark{display:none}
-:host(.dark) .two .light{display:none}:host(.dark) .two .dark{display:block}:host(.dark) .two>div{background:var(--under-dark)}
+.other{position:absolute;inset:0;overflow:hidden}.other>div{display:none;position:absolute;inset:0;background:linear-gradient(var(--over) 40px,var(--under) 40px)}.other img{display:block;width:100%;height:auto}.other .dark{display:none}
+:host(.dark) .two .light{display:none}:host(.dark) .two .dark{display:block}:host(.dark) .two>div{background:linear-gradient(var(--over-dark) 40px,var(--under-dark) 40px)}
+/* An app's three window buttons are covered in the color of its bar, and one that keeps its own shape stands in the middle, in its own color: both as in Margin. */
+.fit{position:relative}.fit .button{position:absolute;aspect-ratio:1;border-radius:50%;background:var(--bar)}:host(.dark) .two .button{background:var(--bar-dark)}
+.own>div{background:var(--under)}.own .fit{position:absolute;left:50%;top:50%;translate:-50% -50%}
+.other .credit{position:absolute;right:0;bottom:0;padding:1px 6px;background:#fffc;color:#333;font:12px/1.5 Helvetica Neue,Arial,sans-serif}:host(.dark) .other .credit{background:#212529cc;color:#dee2e6}
 .other .link{position:absolute;cursor:pointer;border-radius:3px}
