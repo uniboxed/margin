@@ -261,7 +261,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   /** How the host opens the palette for its own key and what the UI opens as that key does (Margin.app's overlay: timed
    *  and logged, app/shared/host/overlay.ts openPaletteTimed); left out, the runtime's own `palette.open`. */
   openPalette?: (options: { newTab: boolean }, by: string) => void,
-  /** A new Split View as the host's own key makes one (Margin.app's overlay: ⌃⇧=, app/shared/host/overlay.ts addSplitPane): `split.new`, Arc's "+" New Split (M2.10). */
+  /** A new Split View as the host's own key makes one (Margin.app's overlay: ⌃⇧=, app/shared/host/overlay.ts
+   * addSplitPane): `split.new`, "+" New Split (M2.10). */
   addSplit?: () => void,
   /** The ground Margin draws under the theme changed (a space's background shown, changed or gone): what's around the page's corners may have (`backgroundAt`). */
   onGround?: () => void,
@@ -642,7 +643,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // The theme's panel the sidebar floats in (m-ground="float"), once looked up.
   let groundPanel: HTMLElement | null = null;
   // Each space's own background in the theme's elements marked `m-ground="space"` with its `data-space-id` (the
-  // Library's Spaces cards, as Arc's): drawn by Margin (ui/background.ts cards), at each draw and each layout (a card's
+  // Library's Spaces cards): drawn by Margin (ui/background.ts cards), at each draw and each layout (a card's
   // size); a space with none keeps the theme's own colour, or has the theme's own drawing (in the light or dark on screen).
   // A card of the Library's is its space's whatever the window shows: in its own light or dark, and with no background, on
   // the ground of its own theme where that's another, or has more than a colour (ui/theme-grounds.ts cardGround).
@@ -694,7 +695,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // made before the mark (the page card measured for the layer, below) gave a theme drawn anew a first look without
     // the background, which its transitions then went from (a ground round the card fading out; under a
     // theme swap's cover WebKit held that fade at its start till Margin's window showed again: the ground solid over
-    // the background, then its texture all at once. Tirth, 2026-12-09).
+    // the background, then its texture all at once. 2026-12-09).
     const root = view.rootElement() as HTMLElement | null;
     if (root) {
       if (appearance) {
@@ -775,8 +776,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     view.update(drawn);
   }
 
-  // A space sliding in (a swipe's, or a click's or key's slide: behaviors/swipe.ts), as far as it's drawn: Arc changes the
-  // space's colour with the slide, frame by frame (docs/ARC-SIDEBAR.md "The space's colour in a switch"). Its background
+  // A space sliding in (a swipe's, or a click's or key's slide: behaviors/swipe.ts), as far as it's drawn: the space's
+  // colour changes with the slide, frame by frame (docs/SIDEBAR.md "The space's colour in a switch"). Its background
   // over the one shown, or under the theme's ground with none shown (ui/background.ts blend), and on the theme's root,
   // for a theme that mixes it in (themes README, "A space sliding in"): `--m-space-blend` (0 to 1), `--m-space-blend-color`
   // (its colour; none for a space with none of its own: the theme's default), `m-space-blend-appearance` (its light or
@@ -793,7 +794,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   let blendedTo = 0; // (how far it's come)
   // A space of another theme (Margin.app's own window, where each space has its own: ui/space-theme.ts), with none of a
   // background of its own: that theme's own ground (its colour and texture, ui/theme-grounds.ts) is drawn by Margin
-  // under this one's, which gives way to it as for a space with a background (Tirth, 2026-12-09: the slide went toward
+  // under this one's, which gives way to it as for a space with a background (2026-12-09: the slide went toward
   // this theme's idea of the space, not the other theme's ground). Null: drawn as this theme draws it (the same theme,
   // an imported one's, a host without themes per space).
   function otherGround(id: string, dark: boolean): ThemeGround | null {
@@ -843,7 +844,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   }
 
   // A space's ground drawn whole, uncut at the page card (`groundWhole`), where nothing else would be drawn there but
-  // Margin.app's hole (black) or its loader's colour (Tirth, 2026-12-10: Pixel to Material, Settings shown):
+  // Margin.app's hole (black) or its loader's colour (2026-12-10: Pixel to Material, Settings shown):
   // - the page waiting for its space's own theme (`themeComing`), no app's window in it: that theme's ground in the card
   //   meanwhile (`otherGround`), not an empty card, till that theme is drawn (this runtime goes then);
   // - this theme's card moving to its place in a switch with a page of Margin's own in it (`ownGround`, app/shared/host/
@@ -1237,7 +1238,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     }
     const both = whole ? null : blending.both;
     // (Another theme's ground for a space that draws no background of its own: none, or a light or dark alone (no
-    // colour, no picture: Tirth's Material space, 2026-12-09, slid in as nothing changing). In that light or dark.)
+    // colour, no picture: a Material space, 2026-12-09, slid in as nothing changing). In that light or dark.)
     const palette = background.blend({
       spaceId: space.id, background: shown,
       systemDark: dark, moreContrast: media('(prefers-contrast: more)'), reducedMotion: media('(prefers-reduced-motion: reduce)'),
@@ -1676,7 +1677,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // Its item can't be shown as it is (host.pageState `minimized`, `outside`, `failed`: page-card.ts): `<m-page-restore>`,
   // Margin's own, over the page's place, holds what to do about it and the one button that does, under whatever card the
   // theme draws (whose words say what happened), the same in every theme (BASE_CSS; a theme may restyle it);
-  // `m-page-restore` on the root meanwhile. (Tirth, 2026-12-03 and 2026-12-07: the minimized and the outside card.)
+  // `m-page-restore` on the root meanwhile. (2026-12-03 and 2026-12-07: the minimized and the outside card.)
   let restoreNote: HTMLElement | null = null;
   let restoreCard: PageCard | null = null;
   function followRestore(root: HTMLElement, state: string) {
@@ -2236,7 +2237,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
    * ('theme': a click on the theme; 'behavior', 'menu': Margin's own, which
    * alone may run BEHAVIOR_ONLY actions).
    */
-  // Whether a page is in front for a palette row to be split with (Arc's ⌥⏎): a tab shown that isn't one of Margin's
+  // Whether a page is in front for a palette row to be split with (⌥⏎): a tab shown that isn't one of Margin's
   // own pages (its start page, Settings), as the sidebar's Add to Split View is never on those.
   function splitsWithFront() {
     const t = vm?.tab as { id?: unknown, url?: string } | null | undefined;
@@ -2318,8 +2319,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     }
     // Made from what's drawn (a fold or Keep open pressed again before the
     // state agrees asks for the other way, not the same again).
-    // (A palette row taken with a modifier held, its ⏎'s or its click's: in a split, behind, in the preview card, Arc's:
-    // extension/shared/palette-ways.ts. A split of a page needs a page in front to split with, else it opens as ⏎ does.)
+    // (A palette row taken with a modifier held, its ⏎'s or its click's: in a split, behind, in the preview card:
+    // extension/shared/palette-ways.ts. A split of a page needs a page in front to split with, else it opens as ⏎
+    // does.)
     let way: PaletteWay = name === 'palette.run' && !privately ? paletteWay(info?.event ?? null, host.platform?.os, ui.palette.inPlace != null) : 'plain';
     if (way === 'private' && !host.platform?.features?.privateWindows) return false;
     const row = name === 'palette.run' || name === 'palette.forget' ? items.find((i) => i.id === arg) : null;
@@ -2343,7 +2345,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // once instead, highlighted (shared/view.ts `opening`), until its tab is in front.
     // (A row that can't run now, a greyed command: refused, the palette kept open.)
     if (name === 'palette.run' && request.kind === 'none') return refuse(name, arg, request.reason);
-    // (Behind, Arc's ⌘⏎: the palette stays open with what's typed, for the next.)
+    // (Behind, ⌘⏎: the palette stays open with what's typed, for the next.)
     if (name === 'palette.run' && way === 'background' && request.kind === 'send' && request.payload.background === true) {
       const picked = items.find((i) => i.id === arg);
       if (picked?.key && ui.palette.query?.trim()) host.picked?.(ui.palette.query, picked.key);
@@ -2390,11 +2392,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   function sent(name: string, arg: any, type: string, payload: Record<string, any>, info?: any) {
     switch (name) {
       case 'space.switch':
-        // A click's or a key's switch slides the space in as Arc's does, where the theme moves its space (its swipe's
+        // A click's or a key's switch slides the space in, where the theme moves its space (its swipe's
         // feel): the slide asks for the space and switches as it lands (ui/behaviors/swipe.ts slideTo). Else at once.
         // (Not to a space whose own theme is still to be drawn: the theme's switch is its motion, and its page (Settings)
-        // waits for it, so it starts at once rather than once the slide is in: Tirth, 2026-12-10, "shouldn't setting be
-        // able to show up instantly". Where its theme comes in over the window (ui/next-space.ts) it slides as any.)
+        // waits for it, so it starts at once rather than once the slide is in: 2026-12-10, Settings shows at once.
+        // Where its theme comes in over the window (ui/next-space.ts) it slides as any.)
         if ((next?.otherTheme(arg) || !waitsFor(viewState(host.getState()), typeof arg === 'string' ? arg : null)) && behaviors.swipe?.slideTo?.(arg)) return true;
         // (A switch while a settle is still coming in: its own switch at the end dropped, this one drawn at once.)
         behaviors.swipe?.cancelSettle?.();
@@ -2728,8 +2730,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       case 'editor.color': return behaviors.editor.color(arg);
       case 'editor.theme': return behaviors.editor.theme(arg);
       case 'editor.profile': return behaviors.editor.profile(arg.profile);
-      // Arc's Library and Create a Space (behaviors/ends.ts).
-      // (Slid in or out as a swipe's would be, where the theme has Arc's ends; else at once.)
+      // The Library and Create a Space (behaviors/ends.ts).
+      // (Slid in or out as a swipe's would be, where the theme has the ends; else at once.)
       case 'library.open': {
         if (info?.askTarget && (LIBRARY_SECTIONS as readonly string[]).includes(info.askTarget)) {
           return behaviors.ends.openLibrary({ section: info.askTarget, query: info.askSearch });
@@ -2819,7 +2821,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         for (const step of Array.isArray(arg) ? arg : []) if (typeof step?.name === 'string') ran = dispatch(step.name, step.arg ?? undefined, 'behavior') !== false || ran;
         return ran;
       }
-      // A row taken with ⌥⌘ (Arc's Little Arc): its page or search in the preview card (behaviors/card.ts).
+      // A row taken with ⌥⌘: its page or search in the preview card (behaviors/card.ts).
       case 'palette.card': return behaviors.card.openAt(arg);
       case 'palette.navigate':
         if (host.perform?.('navigate', { url: arg.url })) return true;
@@ -2858,9 +2860,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // click on a folder), the rest run.
   function themeClick(name: string, arg: unknown, info: { element: Element; event: Event; }) {
     const event = info?.event;
-    // A drifted pin's way back with ⌘: its page out of the pin as a tab of today's (Arc's Separate From Pinned Tab).
+    // A drifted pin's way back with ⌘: its page out of the pin as a tab of today's (Separate From Pinned Tab).
     if (name === 'pin.reset' && (event as MouseEvent)?.metaKey) name = 'pin.separate';
-    // A split's part with ⌥: the whole split separated, its panes tabs of their own again (Arc's).
+    // A split's part with ⌥: the whole split separated, its panes tabs of their own again.
     if (name === 'split.focus' && (event as MouseEvent)?.altKey) name = 'split.separate';
     if (behaviors.rename?.editingContains(event?.target)) return;
     if ((event as MouseEvent)?.ctrlKey && (!host.appWindow || host.platform.os === 'mac') && ROW_ACTIONS.has(name)) return;
@@ -3047,7 +3049,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   });
   const list = Object.values(behaviors);
 
-  // ⌘ held: the theme's root marked `m-command` (Arc's "Separate From Pinned Tab" over a drifted pin's icon in place of
+  // ⌘ held: the theme's root marked `m-command` ("Separate From Pinned Tab" over a drifted pin's icon in place of
   // "Back to Pinned URL"; a ⌘-click there separates it: themeClick); ⌥, `m-option` (a split's part offers to leave the
   // split in place of closing). From the keys while the window has them, and from each pointer move's own modifiers (a
   // sidebar over another app's window gets no keys).

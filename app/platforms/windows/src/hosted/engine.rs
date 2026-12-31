@@ -2,8 +2,8 @@
 //! `Command::Engine`): an app's open driven to its end across the OS's events (`super::open`), a hosted app shown
 //! again, parked, given back, placed again when the page area moves; the steady state the core's reconcile driver over
 //! the Windows adapter (hosting.rs). Each answer in the core's shapes (`{ shown, placed }`, `{ failed, why }`,
-//! `{ placed }`). Close gives the window back as it was found (a row's close asking its app to quit is the core's close,
-//! MacPro's step 7). OS-neutral over the adapter's `WinOs` and the apps' calls (`Apps`), tested against both simulated.
+//! `{ placed }`). Close gives the window back as it was found (a row's close asking its app to quit is the core's
+//! close, step 7). OS-neutral over the adapter's `WinOs` and the apps' calls (`Apps`), tested against both simulated.
 //!
 //! Coordinates: the session's placements are the page's (CSS pixels of Margin's window's content); Windows' are
 //! physical screen pixels: `Frame` turns one into the other.
@@ -767,7 +767,7 @@ impl<O: WinOs, A: Apps> OpenOs for Ctx<'_, O, A> {
     fn host(&mut self, window: i64, pid: i64, _launched_by_margin: bool) -> Result<(), String> {
         let exe = self.p.apps.exe(pid);
         let owner = self.p.apps.owner(window).unwrap_or(u32::try_from(pid).unwrap_or(0));
-        // (Given back as it was found, whoever started it, until the core's close (MacPro's step 7) says which apps a
+        // (Given back as it was found, whoever started it, until the core's close (step 7) says which apps a
         // close quits.)
         // (A reopen: the window its app made again adopted onto the host it replaces.)
         if self.p.is_hosted(self.host) && self.p.hosting.window_gone(self.host) {

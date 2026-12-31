@@ -86,7 +86,7 @@ function defaultState(): State {
     favorites: [],
     airTraffic: [],
     splits: [],
-    // Folders of pins, per space (Arc): { id, spaceId, name, open, pos }.
+    // Folders of pins, per space: { id, spaceId, name, open, pos }.
     folders: [],
     archive: [],
     settings: {
@@ -263,7 +263,7 @@ function normalizeUrl(url: string | null | undefined) {
 // An earlier build's lost tabs' window (withTabIds `from`): its key, as of the renumbering that lost them.
 const groupKey = (at: number, windowId: number) => `${at}:${windowId}`;
 
-// A space's theme (2026-11-20, Tirth: a theme per space, chosen as it's made, the one it was made from by default):
+// A space's theme (2026-11-20: a theme per space, chosen as it's made, the one it was made from by default):
 // a theme's id (built in or imported: ui/space-theme.ts says which are there), or none, the profile's settings.theme.
 export const THEME_ID = /^[a-z0-9][a-z0-9-]{0,40}$/;
 export const themeIdOk = (v: unknown): v is string => typeof v === 'string' && THEME_ID.test(v);

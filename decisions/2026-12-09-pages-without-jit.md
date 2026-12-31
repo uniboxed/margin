@@ -1,6 +1,6 @@
 # Margin's own pages run without WebKit's JavaScript JIT by default, a switch in Settings › Tabs, WebKit's default kept where the switch is missing or fails (`perf/pages-jit-off`, 2026-12-09)
 
-Tirth, after a day of the trial (2026-12-08's local `MarginOverlayJIT` defaults key): ship it, on by default, with a
+After a day of the trial (2026-12-08's local `MarginOverlayJIT` defaults key): ship it, on by default, with a
 switch in Settings, and keep the JIT on if the private API doesn't work.
 
 - **What:** the one configuration Margin's pages are made from (`OverlayPages`: every window's page, picture in

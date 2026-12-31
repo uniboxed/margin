@@ -84,18 +84,17 @@ async function updatePackageThemeSettings(themeId: string, patch: object) {
   });
 }
 
-// âŒ˜T: the browser opened a new tab (extensions can't stop it) with Margin's
-// new-tab page. Arc keeps the page and opens its palette over it: so, while
-// Margin.app is linked, the app's palette opens over the tab the user was
-// on, that tab is shown again, and the new one closes. Started as soon as the tab is created when the browser
-// says what it shows (background.ts onCreated; Chrome does), else when the
+// ⌘T: the browser opened a new tab (extensions can't stop it) with Margin's
+// new-tab page. The page should stay, with the palette over it: so, while Margin.app is linked, the app's palette opens
+// over the tab the user was on, that tab is shown again, and the new one closes. Started as soon as the tab is created
+// when the browser says what it shows (background.ts onCreated; Chrome does), else when the
 // page asks (newTabPage): every moment the new tab is in front shows. In the
 // order that shows least of it: out of the sidebar first, the palette ready
 // before its page is back, no wake (it was shown a moment ago). False when
 // it can't (a new window, a previous tab that isn't a web page, Margin.app
 // not linked): the new-tab page stays (linked, the app's palette opens over
 // it; not linked, it says the app isn't running: newtab/newtab.ts).
-const handOffs = new Map(); // tab id â†’ Promise<boolean>, once per tab
+const handOffs = new Map(); // tab id → Promise<boolean>, once per tab
 // The tab the user was on, as the browser has it: the window's active one (Chrome reports the new tab before
 // activating it), else the one most recently used. (The copy keeps no record of its tabs.)
 async function previousTab(tab: BrowserTab) {
@@ -108,12 +107,12 @@ export function newTabHandOff(tab: BrowserTab) {
   return handOffs.get(tab.id);
 }
 async function handOff(tab: BrowserTab) {
-  // One line per new tab, so what Safari did (âŒ˜T vs âŒ˜N, a new window or a
-  // tab â€” macOS can turn âŒ˜N into a tab) is visible in the background console.
+  // One line per new tab, so what Safari did (⌘T vs ⌘N, a new window or a
+  // tab — macOS can turn ⌘N into a tab) is visible in the background console.
   const log = (decision: string, why: string) => console.info(`[margin] new tab ${tab.id} in window ${tab.windowId}: ${decision} (${why})`);
   const prev = await previousTab(tab);
   if (!prev) return log('palette on the new-tab page', 'no other tab in this window: a new window'), false;
-  // The Mac app's set-up window: Safari's own New Tab made a tab (its âŒ˜T, its
+  // The Mac app's set-up window: Safari's own New Tab made a tab (its ⌘T, its
   // + button, its File menu). Not a tab Margin opened itself.
   if (!openedByMargin()) engine.onboarding?.reportEvent('safariNewTab');
   if (!/^https?:/.test(prev.url ?? '')) return log('palette on the new-tab page', `tab ${prev.id} isn't a web page`), false;
@@ -138,7 +137,7 @@ async function handOff(tab: BrowserTab) {
     keepHandedOff(tab.id);
     return log('kept', 'the new tab was used or left meanwhile'), false;
   }
-  log(`palette over tab ${prev.id}, new tab closed`, 'web page in this window: âŒ˜T (or âŒ˜N made into a tab by macOS)');
+  log(`palette over tab ${prev.id}, new tab closed`, 'web page in this window: ⌘T (or ⌘N made into a tab by macOS)');
   try {
     await focusTab(prev.id, { source: 'new tab hand-off' });
   } catch (err) {
@@ -239,7 +238,7 @@ export const handlers = {
     engine.onboarding?.pageLoaded();
     const windowId = sender.tab?.windowId ?? null;
     // `since`: with the page's own address, which copy's tab ids it may trust (shared/stored.ts).
-    // `card`: its window is the preview card window in Margin.app (background/hosted.ts): its Esc and âŒ˜â†© are the card's.
+    // `card`: its window is the preview card window in Margin.app (background/hosted.ts): its Esc and ⌘↩ are the card's.
     // `pinned`: Margin.app shows a pin's or favorite's item in it (auto-preview).
     // `quickId`: its tab is that quick window's page (background/quick.ts): its ⌘↩ is Open in Margin.
     const tabId = sender.tab?.id;
@@ -296,7 +295,7 @@ export const handlers = {
     await iconInflight.get(origin);
   },
 
-  // A real new window of this profile (âŒ˜N through Margin.app, the palette's "New window": docs/BROWSER-WINDOWS.md Â§5),
+  // A real new window of this profile (⌘N through Margin.app, the palette's "New window": docs/BROWSER-WINDOWS.md §5),
   // a Margin window of its own. With `fromWindowId`: in full screen if that window is (or as `fullscreen`
   // says). Its space is the library's (margin-core): nothing of the copy's own is written. Its new-tab page opens the
   // palette. Answers its id, state and
@@ -304,7 +303,7 @@ export const handlers = {
   // at its launch (HostedSession.prepareBrowser): nothing loaded in it. Always focused: a hidden Safari (one Margin.app
   // started) asked for an unfocused window answers its id but never orders it in (the real Mac, 2026-11-16), so the
   // app couldn't find it; the app keeps its own Space current while it's made.
-  // `hosted: true` (the app's only): a window the app will host (docs/HOSTED-WINDOWS-CHROMIUM.md Â§3.2), its state the
+  // `hosted: true` (the app's only): a window the app will host (docs/HOSTED-WINDOWS-CHROMIUM.md §3.2), its state the
   // app's from now on. `mark` (the app's only, 8 to 40 letters and digits): the window opened at Margin's new-tab page
   // with `?mark=`, so its title carries the mark until its first item is shown there (Windows finds the window by it).
   // `windowType: 'popup'` with `itemId` (the app's only: Windows' item windows, feat/item-popups): the item's own popup, made
@@ -316,7 +315,7 @@ export const handlers = {
     const from = Number.isInteger(fromWindowId) ? await api.windows.get(fromWindowId as number).catch(() => null) : null;
     const full = fullscreen ?? from?.state === 'fullscreen';
     // (A web page's address only from Margin.app: its preview card window or a split's pane window, opened at its page
-    // (docs/PEEK-SPLIT.md Â§2, Â§4), never Safari's empty new-tab page, whose address field keeps the toolbar down over
+    // (docs/PEEK-SPLIT.md §2, §4), never Safari's empty new-tab page, whose address field keeps the toolbar down over
     // the page. Any other address, or one asked by anything else, is ignored, as before.)
     const page = !!sender?.app && typeof url === 'string' && /^https?:\/\//i.test(url) && url.length <= 8192;
     const marked = !!sender?.app && !page && url !== 'about:blank' && typeof mark === 'string' && WINDOW_MARK.test(mark);
@@ -443,7 +442,7 @@ export const handlers = {
     if (sender?.tab?.id == null || typeof on !== 'boolean' || !capabilities?.blockGestures || !isOwner()) return;
     await api.storage.local.set({ [MOUSE_WHEEL]: on });
   },
-  // âŒ˜T: Margin's new-tab page asks (newTabHandOff below), unless the
+  // ⌘T: Margin's new-tab page asks (newTabHandOff below), unless the
   // background already handed the tab off as it was created.
   async newTabPage(_: object, sender: BrowserMessageSender) {
     void engine.newTabHint?.newTabPageSeen(sender.tab);
@@ -464,7 +463,7 @@ export const handlers = {
   // Margin.app hosting Safari in its page area (docs/MARGIN-APP.md, background/hosted.ts): an item of its library
   // shown as a tab of the window it hosts for this profile, and closed. The app's word only.
   // (`stopped`, the link's: the app cancelled this show; it then makes no more Safari calls. A newer show for its window
-  // waits for it: background/link.ts, docs/LINK-RESILIENCE.md Â§1 rules 12â€“13.)
+  // waits for it: background/link.ts, docs/LINK-RESILIENCE.md §1 rules 12–13.)
   async hostShow(message: { windowId?: number, itemId?: string, url?: string }, sender: BrowserMessageSender & { stopped?: () => boolean }) {
     if (!sender?.app) throw new Error('the app\'s request only');
     appLink.hosting(); // (the app hosts this copy's windows: background/link.ts `hosts`)
@@ -680,7 +679,7 @@ export const handlers = {
     if (!sender?.app) throw new Error('the app\'s request only');
     return peekAnswers.answer(id, ok);
   },
-  // Esc or âŒ˜â†© in a page of the preview card window (content/peek.ts startCardKeys): told to Margin.app as
+  // Esc or ⌘↩ in a page of the preview card window (content/peek.ts startCardKeys): told to Margin.app as
   // `cardKey { key }`, only from a tab of a window the app made the card's (background/hosted.ts).
   async cardKey({ key }: { key?: string }, sender: BrowserMessageSender) {
     const win = sender?.tab?.windowId;

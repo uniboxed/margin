@@ -1,6 +1,6 @@
 # Safari's toolbar comes in for a moment, and the bar is right over pages that say nothing (`feat/windowed-trial`, 2026-12-25)
 
-Tirth, of what the page toolbar still couldn't do (2026-12-25-toolbar-history-icons-ink.md): "fix the remaining things properly as well".
+What the page toolbar still couldn't do after 2026-12-25-toolbar-history-icons-ink.md.
 
 ## Extensions and site settings where Safari's toolbar is hidden
 

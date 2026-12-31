@@ -1,6 +1,6 @@
 # Decisions, one file each
 
-Every decision since 2026-12-04 is its own file here; `DECISIONS.md` holds the ones before, unchanged. One file
+Every decision since 2026-12-04 is its own file here; `DECISIONS.md` holds the ones before, closed. One file
 each means two pull requests never edit the same lines, so recording a decision never makes another pull request
 conflict.
 

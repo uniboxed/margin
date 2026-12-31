@@ -502,7 +502,7 @@ test("the app host in Margin's own window: a split pane's loader (`paneLoading`)
   assert.equal(over.paneLoading, null, 'over a browser: none');
 });
 test("the app host in Margin's own window: a split's panes covered by their own loaders (`panesCover`): each pane still loading, checked, at once and pane by pane; none over a browser", () => {
-  // (Tirth, 2026-12-01: "When it first loads, it shows one loader with no split view and then loads the split view."
+  // (2026-12-01: "When it first loads, it shows one loader with no split view and then loads the split view."
   // A split picked whose windows aren't open: the page card stays `shown` (its split drawn), each pane its loader.)
   const b = bridge();
   const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen', pageState: 'shown' }), post: b.post });
@@ -983,7 +983,7 @@ test("the app host in Margin's own window: said by the hello's host, its mode th
   assert.equal(createAppHost({ hello: hello({ host: 'app-window', pageHosted: true, pageSlides: false }), post: bridge().post }).pageSlides, false, 'the hello\'s word');
   assert.equal(host.pageOutside, false, 'window mode: laid out with a page area of its own');
   assert.equal(host.sidebarDocked, false, 'an app\'s window in the page area: the sidebar as the person keeps it (Margin\'s window is in front of that window)');
-  // The view model: Keep open off, hidden; out over the app's window from the edge (Tirth, 2026-11-20; docked whatever
+  // The view model: Keep open off, hidden; out over the app's window from the edge (2026-11-20; docked whatever
   // its setting until then); Keep open on, docked.
   const state = host.getState() as PageState;
   const closed = { ...state, settings: { ...state.settings, sidebarPinnedOpen: false } };
@@ -1389,7 +1389,7 @@ test("the app host in Margin's own window: the start screen held up (`stuck` wit
   assert.equal(browserPage.perform('startup.skip'), false, 'over a browser (not Margin\'s own window): never');
 });
 
-// An app with only minimized windows (Tirth, 2026-12-03; margin-core session/minimized.rs): `minimized`, its name and
+// An app with only minimized windows (2026-12-03; margin-core session/minimized.rs): `minimized`, its name and
 // app, `pageRestorable` only while the card is up and its window can be brought back; its Show it here asked of the app
 // only then.
 test("the app host in Margin's own window: the minimized card, whether it can be brought back, and its Show it here", async () => {
@@ -1411,7 +1411,7 @@ test("the app host in Margin's own window: the minimized card, whether it can be
   assert.equal(browserPage.perform('minimized.restore'), false, "over a browser (not Margin's own window): never");
 });
 
-// An app open outside Margin, a window of the person's that its open would have taken (Tirth, 2026-12-07; margin-core
+// An app open outside Margin, a window of the person's that its open would have taken (2026-12-07; margin-core
 // session/outside.rs): `outside`, its name and app; its Open in Margin asked of the app only while the card is up.
 test("the app host in Margin's own window: the outside card and its Open in Margin", async () => {
   const b = bridge();

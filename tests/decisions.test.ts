@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // DECISIONS.md as it was closed (line endings as LF, so a Windows checkout reads the same). A change to it is a new file
 // in decisions/ instead; only a deliberate fix of DECISIONS.md itself updates this.
-const CLOSED = 'a105129c2769cabb4488440374cbf0b800d093fc8b00bdeb68b903206bc5121a';
+const CLOSED = '8374e9e365e801ba3c2b72817812c87e0ca311cfa5a46ff9eb1f9cff3c6efca9';
 const NAME = /^\d{4}-\d{2}-\d{2}-[a-z0-9]+(-[a-z0-9]+)*\.md$/;
 const HEAD = /^# .+ \(`[^`]+`, \d{4}-\d{2}-\d{2}\)$|^# .+ \(\d{4}-\d{2}-\d{2}\)$/;
 const OWN = new Set(['README.md', 'follow-ups.md']);

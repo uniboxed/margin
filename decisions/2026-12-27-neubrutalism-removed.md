@@ -1,6 +1,6 @@
 # Neubrutalism is gone (`feat/arcadia-details`, 2026-12-27)
 
-Tirth: "i don't need neubrutalism theme, get rid of it".
+The theme Neubrutalism is taken out.
 
 - **Its package, pictures, option (its pattern) and icons are deleted**, and its two names (`neubrutalism`, `neo-brutalism`) are no longer
   a built-in's: 17 built-ins are left.

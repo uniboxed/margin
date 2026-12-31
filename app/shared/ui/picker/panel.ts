@@ -1,5 +1,5 @@
 // Edit Theme Color: the panel (M2.9 step 4, docs/SPACE-BACKGROUNDS.md Part B §4), Margin's own, never the theme's.
-// Arc's panel, in Margin's words and drawing: the appearance (automatic, light, dark) above a dotted field with the
+// What it holds: the appearance (automatic, light, dark) above a dotted field with the
 // colours' knobs, −, + and the rule the others follow and Theme’s Own below it (none of them in it: violet and blue lie at its top, and
 // their knob under the buttons couldn't be seen or taken hold of), pages of presets, where the host serves them a picture
 // (M2.9 step 7: add one, by Margin.app's file picker or dropped on the panel; how it fits; remove it), the wavy slider (intensity) and the

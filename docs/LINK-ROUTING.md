@@ -1,12 +1,12 @@
 # Link routing: links from other apps through Margin (2026-11-30)
 
-Tirth's "air traffic control". Link Rules (DECISIONS.md "Link Rules", the library's `airTraffic` collection, a rule = a
+Link Rules (DECISIONS.md "Link Rules", the library's `airTraffic` collection, a rule = a
 site pattern → a space) already route a new tab opened inside Margin: the library's `newTab` puts an address that
 matches an enabled rule in the rule's space. Links clicked in other apps (Mail, Slack, Messages, Notes) never reach
 Margin: they go to the Mac's default browser, Safari. This makes Margin able to be that default browser, so every
 outside link comes to Margin and the same rules decide where it lands.
 
-## Decided (Tirth, 2026-11-30)
+## Decided (2026-11-30)
 
 - A link no rule matches opens where it was opened from: an outside link, in the space of the Margin window in front.
 - A rule picks a space only: the space's own profile (and browser) is the link's, as for any item of that space.
@@ -77,9 +77,8 @@ A match raises the window without navigating. If the tab moved on or the window 
 
 ## Where an outside link opens: the card or a quick window (2026-12-05)
 
-Tirth (2026-12-05): "quick window should work when someone clicks on a link from outside of Margin, but let's say if an
-app is open inside Margin, we should just show peek instead." Studied against Arc's Little Arc (Arc 1.174.3, on this
-Mac; Arc's names never in the product).
+A link clicked outside Margin opens in a small window of its own where the person is; with an app or a page shown in
+Margin in front, in the preview card over it instead (decided 2026-12-05).
 
 **The rule (margin-core session/links.rs `link_way`, one copy):** the platform says, with each link, where the person
 was (`front`: `margin` or `elsewhere`; nothing said: as before) and the display area they're on (`area`: only a
@@ -99,12 +98,12 @@ else that of the item it shows), and with it the profile (that space's).
 A rule's space, where the card or quick window opens, says nothing more (no `link-routed` notice): the card's Expand
 and the quick window's button name where it goes.
 
-**Little Arc, measured (2026-12-05, a 1512×982 display, the menu bar 33 pt):** an ordinary window (window layer 0:
+**The quick window (2026-12-05; numbers for a 1512×982 display, the menu bar 33 pt):** an ordinary window (window layer 0:
 never above other apps' windows; it goes behind them like any window), on the Space the person is on, made focused,
 1185×819 at (103, 53) of the 949-pt visible area (78.4% of its width, 86.3% of its height, a third of the spare width
-to its left, 20 pt under the menu bar), the next one 30 right and 25 down, every one the same size (none remembered in
-Arc's defaults). Its one bar, 47 pt: the traffic lights, a field with the profile and the page's host, then the
-extension and copy-link buttons, and **Open in ⟨space⟩ ⌘O** with a menu of the other spaces. Several can be open.
+to its left, 20 pt under the menu bar), the next one 30 right and 25 down, every one the same size (none remembered).
+Its one bar, 47 pt: the traffic lights, a field with the profile and the page's host, and **Open in ⟨space⟩ ⌘O** with a
+menu of the other spaces. Several can be open.
 
 **The quick window on the Mac (mechanism: background/quick.ts, the Shell's LinkFront.swift):**
 - **Where the person is:** Margin is "in front" when one of its windows is visible on the active Space and the app the
@@ -113,7 +112,7 @@ extension and copy-link buttons, and **Open in ⟨space⟩ ⌘O** with a menu of
   the person was in is the one active before that activation, as long as nothing was pressed or typed in Margin since
   (`LinkFront`). The display is the one under the pointer (a link is clicked where the person is): its visible area,
   top-left origin, as the browsers' window bounds are.
-- **Made:** margin-core's `quick_rect` (Little Arc's share and place of the visible area, at least 420×320, never past
+- **Made:** margin-core's `quick_rect` (that share and place of the visible area, at least 420×320, never past
   it; each further one a step right and down, back to the first place when a step would leave the area) asked of the
   profile's copy (`hostQuickWindow { quickId, url, left, top, width, height, title }`): `windows.create({ url, focused:
   true, type: 'normal', left, top, width, height })`, so Safari makes a normal window on the current Space. Margin's
@@ -144,26 +143,27 @@ extension and copy-link buttons, and **Open in ⟨space⟩ ⌘O** with a menu of
   the same id, once the copy links again (at most `QUICK_RELINK_WAIT`, 6 s, a cap: the link is the event; one took 4.1 s on the real Mac); the copy
   keeps its quick windows in the session's storage and finds them again by their page (the one tab at that address
   alone in a window Margin doesn't host), so a second ask answers the window made already, never a second one.
-- **Kept on top:** not kept above other apps: as Little Arc, an ordinary window, behind whatever the person brings in
+- **Kept on top:** not kept above other apps: an ordinary window, behind whatever the person brings in
   front after it.
 - **Told apart from the person's own Safari windows:** only the copy knows it, by its window and its tagged tab
   (`quick:<id>`, never a library item's tag). It's never one of Margin's hosted windows (not `madeForApp`, not in the
   core's `safari_windows`), so the engine never places, parks, covers or closes it, Margin's page features never run in
   it (the copy's `hostedWindow` is false), and the restored-window sweep (session/restored.rs) only runs at a profile's
   first link of a Safari run, before any quick window. A copy started again forgets it: from then it's the person's.
-- **Its chrome: Margin's own bar (Tirth, 2026-12-05), Little Arc's**, laid over Safari's title bar and toolbar (their
+- **Its chrome: Margin's own bar (2026-12-05)**, laid over Safari's title bar and toolbar (their
   height read by Accessibility: 52 pt on Safari 27.2; 32 once Margin has taken the toolbars out of Safari's windows, all at
   once: read again then) in a panel of Margin's (QuickBar.swift), drawn by the theme's
   `quick-bar` part (themes/README.md; Margin's own when a theme has none): its window's three buttons, a field with
   the profile and the page's host (a press copies the link: "Copied" for a moment; a drag of it moves the window, as the
-  rest of the bar does), **Open in ⟨space⟩ ⌘O** and a menu of the other spaces. In Arcadia it's Little Arc's as measured
-  (decisions/2026-12-27-little-margins-bar.md): in that space's own colour or background, and the menu, every space, typed
-  in: the bar's panel is key while it's open, Margin never the app in front, and Safari has the keys back after. What it shows and does is the core's (session/quick.rs `quick_bar`, `quickBar` pushes; its
-  presses `quick.open`, `quick.close`, `quick.copy`); minimize and zoom press Safari's own window buttons (Accessibility).
-  Zoom is Safari's own full screen: the bar hides there and the window is Safari's until it's back. ⌘O is Margin's only
-  while a quick window has the keys (core shortcuts.rs `guards_quick_keys`: Safari's own Open File… everywhere else);
-  ⌘↩ in its page too. Every other key is Safari's (⌘W closes it as Safari does). Safari's toolbar button of the
-  first build (`action`) is gone.
+  rest of the bar does), **Open in ⟨space⟩ ⌘O** and a menu of the other spaces. In Arcadia
+  (decisions/2026-12-27-little-margins-bar.md): in that space's own colour or background, and the menu, every space,
+  typed in: the bar's panel is key while it's open, Margin never the app in front, and Safari has the keys back after.
+  What it shows and does is the core's (session/quick.rs `quick_bar`, `quickBar` pushes; its presses `quick.open`,
+  `quick.close`, `quick.copy`); minimize and zoom press Safari's own window buttons (Accessibility). Zoom is Safari's
+  own full screen: the bar hides there and the window is Safari's until it's back. ⌘O is Margin's only while a quick
+  window has the keys (core shortcuts.rs `guards_quick_keys`: Safari's own Open File… everywhere else); ⌘↩ in its page
+  too. Every other key is Safari's (⌘W closes it as Safari does). Safari's toolbar button of the first build (`action`)
+  is gone.
 - **Kept on its window** (the follower, research below): every millisecond while the window moves or may be about to (30 times a
   second while it's still, 4 while it's hidden: `QuickBarPace`) the window's composed transform
   (`SLSGetCatenatedWindowTransform`, row 46 of PRIVATE-APIS.md) is the cheap gate; only while it changes is the
@@ -218,7 +218,7 @@ something at once; revisit with a windowless start of the session.
 
 ## Margin's bar over the quick window: built (2026-12-05, after the research below)
 
-Tirth asked for more research before giving up on the bar; the follower (below, "Following the spring") was proven in
+More research was asked for before giving up on the bar; the follower (below, "Following the spring") was proven in
 the lab and on real Safari, and built. Measured on this Mac (macOS 27.2.1, Safari 27.2, Stage Manager on), the bar's
 box against where it should be (the top 52 pt of the window's drawn box, at its scale), every 4 ms:
 
@@ -236,7 +236,7 @@ at a spring's start.
 
 ## Margin's bar over the quick window: what was measured (2026-12-05)
 
-Tirth chose Margin's own compact bar (Little Arc's: close, the profile and host, Open in ⟨space⟩ ⌘O with the other
+Margin's own compact bar was chosen (close, the profile and host, Open in ⟨space⟩ ⌘O with the other
 spaces) over Safari's toolbar. It needs the quick window to feel like one ordinary window: moving and raising together,
 covered by other apps, in Stage Manager, Mission Control and ⌘-Tab as one. Nothing reached it:
 

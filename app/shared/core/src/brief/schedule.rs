@@ -10,7 +10,7 @@
 //! - **Not over and over**: a run that failed is tried again after [`RETRY_AFTER`].
 //!
 //! **What it covers**: since the start of the last good run (nothing falls between two runs), at most
-//! [`WINDOW_MAX`] back: Dia's fixed 12 hours would leave the weekend out of Monday's.
+//! [`WINDOW_MAX`] back: a fixed 12 hours would leave the weekend out of Monday's.
 //!
 //! The local time comes from the platform as an offset from UTC in minutes (east positive), as macOS's
 //! `secondsFromGMT` and Windows' bias give it; times are ms since 1970. **File**: `brief/runs.json`,

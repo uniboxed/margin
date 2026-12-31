@@ -1,6 +1,6 @@
-// Margin's new-tab page (the browser's new-tab override). It never draws anything of Margin's (2026-11-27, Tirth: with
+// Margin's new-tab page (the browser's new-tab override). It never draws anything of Margin's (2026-11-27: with
 // Margin.app not running, or in a window that isn't Margin's, the browser is as it is without Margin; and Margin needs
-// no page of its own for a new tab: Arc's palette over the page).
+// no page of its own for a new tab: the palette comes over the page).
 // - A window Margin.app draws (linked, `drawn` not false): a fresh new tab (Safari's ⌘T, its + button, File › New Tab)
 //   is the background's to hand off (handlers.ts newTabHandOff): back to the tab the person was on, Margin's palette
 //   over it, this tab closed; else the app's palette over this page. The page draws nothing.

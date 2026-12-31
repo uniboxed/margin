@@ -1,4 +1,4 @@
-// Drag and drop (themes/arcadia/sidebar.js, "drag and drop (Arc)"), with the
+// Drag and drop (themes/arcadia/sidebar.js, "drag and drop"), with the
 // pointer's own events (not the browser's drag and drop, which can't animate
 // the drop): `m-drag="tab|split|pin|folder"` marks a row that drags (its item is
 // the innermost <m-for>'s), `m-drop="tabs|pins|folder|space"` where rows go
@@ -265,7 +265,7 @@ export function installDrag(rt: Rt) {
   }
 
   // In the list under the pinned area but on none of its zones (the line between, the room under the last tab): the
-  // tabs', as Arc's whole lower part is (a pin dropped there unpinned; it glided back before, still pinned).
+  // tabs' (a pin dropped there unpinned; it glided back before, still pinned).
   function below(under: Element, y: number) {
     const list = rt.behaviors.scroll?.element();
     if (!list || !list.contains(under) || view.behaviorAt(under, 'm-drop')) return null;

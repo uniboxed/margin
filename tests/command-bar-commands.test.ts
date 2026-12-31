@@ -1,6 +1,6 @@
-// The command bar's commands (docs/ARC-COMMAND-BAR.md step 5): the core says which there are, their words, whether
+// The command bar's commands (docs/COMMAND-BAR.md §5): the core says which there are, their words, whether
 // they can run and what they run (margin-core library/commands.rs; tests/fixtures/commands.json is its own text, its
-// Rust test checks it); the page draws them as Arc's rows (an icon in a box, a title of words and capsules, the key
+// Rust test checks it); the page draws them as rows (an icon in a box, a title of words and capsules, the key
 // caps, greyed when they can't run) and ranks them among its rows (basic: exact alias first, below a clear match of a
 // tab or pin, from two characters typed), and the Actions scope lists them alone.
 import { test } from 'node:test';

@@ -106,7 +106,7 @@ func quickBarTests() {
     bars.push(#"{"type":"quickBar","quickId":"quick-1","bar":null}"#)
     check("quick bar: gone before its window: nothing kept", bars.bars.isEmpty && bars.windows.isEmpty)
     // (Its window closed with no word from the browser (its copy gone, no Margin window to tell it to): the bar dropped as
-    // its window is read gone, its number out of the host's quick set (Tirth's Mac, 2026-12-05 17:20).)
+    // its window is read gone, its number out of the host's quick set (2026-12-05).)
     let placed = bars.place("quick-2", window: 4242, pid: getpid(), frame: asked)
     check("quick bar: over its window: that number the quick set, told", bars.windows == [4242] && windows.last == [4242], "\(windows)")
     // (Its menu typed in: its panel may be key then, and only then, whatever a press on it asks.)

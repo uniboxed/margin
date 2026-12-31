@@ -1,10 +1,10 @@
-//! An item whose app the person has open outside Margin, with a window of theirs (Tirth, 2026-12-07): its open takes
+//! An item whose app the person has open outside Margin, with a window of theirs (2026-12-07): its open takes
 //! nothing; its Margin window's page card says the app is open outside Margin (`PageState::Outside`), with Open in
 //! Margin. That click (`outside.take`) shows the item again, its open now taking the window in as it did before the
 //! card (the engine's `asksFirst` off: host/acquire.rs `asks_first`). The card goes as soon as the window shows
 //! anything, or closes.
 //!
-//! A page's browser, whichever it is (Safari too: DECISIONS.md "Restarting a Safari the person opened, asked first", Tirth
+//! A page's browser, whichever it is (Safari too: DECISIONS.md "Restarting a Safari the person opened, asked first",
 //! 2026-11-26): only one of it runs at a time, and Margin shows pages in one it started itself (its arguments can only be
 //! given then), so the person's own has to quit first. It's never taken in, quit or changed by itself: the card says what
 //! quitting it loses, its button asks that browser to quit as its own Quit does (the platform's, `browser.fix`), the card
@@ -167,8 +167,8 @@ impl Core {
     }
 
     /// The item `w`'s card is for: its app open outside Margin (this module's card) or with only minimized windows
-    /// (minimized.rs), or that couldn't be shown (failed.rs). Nothing is shown there, but the card is that item's: its row is the one in front (Tirth,
-    /// 2026-12-08: Music's card up, its tab not highlighted).
+    /// (minimized.rs), or that couldn't be shown (failed.rs). Nothing is shown there, but the card is that item's: its
+    /// row is the one in front (2026-12-08: Music's card up, its tab not highlighted).
     pub(crate) fn card_item(&self, w: i64) -> Option<String> {
         let outside = self.outside.borrow().get(&w).cloned();
         outside

@@ -25,9 +25,9 @@ own. Keeping that window was looked at and left:
   the page, which the previous decision removed by making main windows at their page.
 - It's in the private Space of woken windows, and it's known only by its copy's id. Taking it into Margin's Space would
   need a new path through parking and window finding.
-Tirth's condition was no new bug and the same smoothness, which this doesn't meet.
+The condition was no new bug and the same smoothness, which this doesn't meet.
 
-**Ruled out for Safari's start (Tirth, 2026-12-10):** starting Safari before Margin's window (it could show first, and
+**Ruled out for Safari's start (2026-12-10):** starting Safari before Margin's window (it could show first, and
 saves ~0.4 s), keeping it running between runs (memory), asking people to turn extensions off, and a picture in place of
 the page (it can't be used). The launch flags `-ApplePersistenceIgnoreState YES -AlwaysRestoreSessionAtLaunch NO
 -OpenPrivateWindowWhenNotRestoringSessionAtLaunch NO` measured no gain (3.42 s against 3.55 s from Safari's start to the

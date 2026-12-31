@@ -2,7 +2,8 @@
 
 ## What was asked
 
-Tirth: while the list scrolls, the scrollbar should be on top of the sidebar's resize edge. Coming onto the edge while it shows should fade it out and show the resize bar, as now but a bit quicker.
+While the list scrolls, the scrollbar should be on top of the sidebar's resize edge. Coming onto the edge while it shows
+should fade it out and show the resize bar, as now but a bit quicker.
 
 ## What was wrong
 
@@ -10,7 +11,7 @@ The scroller was macOS's own overlay scroller, at the sidebar's edge. The resize
 
 ## Decision
 
-- **Arcadia draws the knob** (`.tab-scroller`, `m-scroller="tabs"`), Arc's (Cra's SidebarScroller):
+- **Arcadia draws the knob** (`.tab-scroller`, `m-scroller="tabs"`):
   - 4 pt wide, 3 pt in from the sidebar's edge, at least 24 pt long, 3 pt from the list's ends;
   - the ink at 40%, over the resize edge;
   - macOS's scroller hidden.

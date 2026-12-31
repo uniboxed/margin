@@ -1,6 +1,6 @@
 //! The import's pure half (docs/CORE-REFACTOR.md step 4 part 5): library.ts `importValues` (LT:875-935), each
 //! profile's data set into the library once, its ids namespaced (`ns_id`, `ns_tab_id`: the same sets give the same ids,
-//! so an import run again after a crash merges into itself). Decided by Tirth, 2026-11-15: a set's spaces with the
+//! so an import run again after a crash merges into itself). Decided 2026-11-15: a set's spaces with the
 //! profile as their own, its pins, folders, Margin tabs (web pages only: open or kept, all become items) and archive (a
 //! gone space's entries to the profile's first). The order: the library's own spaces first, then the person's
 //! (browser.json's, `order`), then the rest as the sets gave them. Nothing in the sets is changed.
@@ -401,7 +401,7 @@ pub fn known_browser(browser: &str) -> bool {
     browsers::known(browser)
 }
 
-/// Whether a copy's set is only the extension's untouched defaults (MacPro, 2026-12-02): its one space the extension's
+/// Whether a copy's set is only the extension's untouched defaults (2026-12-02): its one space the extension's
 /// default as it made it (id, name, emoji, colour), and no pin or folder. The Margin tabs it tracked of the person's
 /// own windows and its archive don't count (the copy's own passes, nothing the person made in Margin). Such a set
 /// imports nothing: linking a fresh profile never adds an empty default space.

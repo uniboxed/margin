@@ -1,4 +1,4 @@
-// The command bar's rows and field as Arc's (docs/ARC-COMMAND-BAR.md steps 2 and 3): a tab's row its title alone with
+// The command bar's rows and field (docs/COMMAND-BAR.md §2 and §3): a tab's row its title alone with
 // "Switch to Tab" (its space's name in another space) and the arrow; a past page's with its address after it and no
 // arrow; the search what's typed alone; the field completing what's typed with the selected row's site or words, its
 // icon the row's, nothing after a Backspace.
@@ -25,7 +25,7 @@ function state() {
 }
 const ctx = { windowId: 1, tabId: 3, inNewTab: false, canToggleSidebar: true, canFullscreen: false };
 
-test('rows as Arc\'s: a tab\'s title alone, "Switch to Tab" in its space, its space\'s name in another; a past page\'s address after it; the search what\'s typed', () => {
+test('rows: a tab\'s title alone, "Switch to Tab" in its space, its space\'s name in another; a past page\'s address after it; the search what\'s typed', () => {
   const s = state();
   const gh = rankPalette(s, 'github', ctx).find((r) => r.id === 'tab:1')!;
   assert.deepEqual([gh.detail, gh.badge, gh.completion], ['', 'Switch to Tab', 'github.com']);
@@ -42,7 +42,7 @@ test('rows as Arc\'s: a tab\'s title alone, "Switch to Tab" in its space, its sp
 const vm = (query: string, extra: Partial<NonNullable<UiState['palette']>> = {}, s: State = state() as State) =>
   buildViewModel({ state: s, now: 0, ui: { windowId: 1, tabId: 3, mode: 'fullscreen', palette: { open: true, query, selected: 0, ...extra } } as UiState, platform: { browser: 'safari', os: 'mac' } }, null).palette;
 
-test('the field as Arc\'s: what\'s typed completed with the selected row\'s site, its icon the row\'s; none after a Backspace', () => {
+test('the field: what\'s typed completed with the selected row\'s site, its icon the row\'s; none after a Backspace', () => {
   const p = vm('git');
   assert.equal(p.selected, 'tab:1');
   assert.equal(p.completion, 'hub.com', 'github.com after "git"');
@@ -53,7 +53,7 @@ test('the field as Arc\'s: what\'s typed completed with the selected row\'s site
   const search = vm('git', { selected: 1 });
   assert.equal(search.selected, 'go');
   assert.deepEqual([search.completion, search.fieldIcon], ['', null]);
-  // A row whose site doesn't start with what's typed: no completion (Arc's: a tab found by its title).
+  // A row whose site doesn't start with what's typed: no completion (a tab found by its title).
   const pulls = vm('pull req');
   assert.equal(pulls.rows[0].id === 'tab:1' ? pulls.completion : '', '');
   // A suggestion selected: its words.

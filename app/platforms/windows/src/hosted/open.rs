@@ -157,7 +157,7 @@ impl OpenRun {
             launch: waits.launch,
             every: waits.every,
         };
-        // (No instance finishing yet: a row's close asks its app to quit with the core's close, MacPro's step 7.)
+        // (No instance finishing yet: a row's close asks its app to quit with the core's close, step 7.)
         let run = LaunchRun::new(dying, launch);
         OpenRun {
             id: id.into(),
@@ -376,7 +376,7 @@ impl OpenRun {
                 }
                 AcquireStep::NoWindow { minimized_only } => {
                     // (Only minimized windows: its main one if it's among them, else the first listed; said so, its
-                    // app left running, whoever started it: Tirth's card, core session/minimized.rs.)
+                    // app left running, whoever started it: the card, core session/minimized.rs.)
                     if let Some(window) = minimized_window(&read).filter(|_| minimized_only) {
                         let restorable = os.restorable(window);
                         let way = if restorable { "it can be restored" } else { "Windows won't restore it for Margin" };

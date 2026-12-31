@@ -345,7 +345,7 @@ fn a_pins_open_and_reset_the_four_paths_as_one() {
     assert_eq!(kinds(&seen), ["ask hostNavigate", "ask hostShow"], "a tab switch in the window shown");
     let Command::Ask { payload, .. } = &seen[1] else { panic!() };
     assert_eq!(payload["url"], json!("https://p/"), "the pin's address, not the item's");
-    // Overtaken (Tirth, 2026-11-23): its tab back at its address still, not shown; the item picked after it is.
+    // Overtaken (2026-11-23): its tab back at its address still, not shown; the item picked after it is.
     item(
         &lib,
         "w2",
@@ -1324,7 +1324,7 @@ fn settings_never_takes_another_windows_page_or_a_switch_overtaken_before_it_beg
 
 #[test]
 fn a_switch_to_an_item_whose_host_is_open_is_said_quick_a_first_open_as_usual() {
-    // (Tirth, 2026-11-25: a switch to Mail "blinks", the loader's 120 ms flash. The page gives a quick switch the
+    // (2026-11-25: a switch to Mail "blinks", the loader's 120 ms flash. The page gives a quick switch the
     // switch grace, page/mod.rs SWITCH_GRACE; the session says which a show is.)
     // An app whose host is open (parked) while Safari is shown: quick.
     let (s, world, _) = tab_switch_world();

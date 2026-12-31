@@ -11,7 +11,10 @@ use crate::bring::{ADDRESS_MAX, LINKS_MAX, Why};
 use crate::browsers::sources::{Format, SOURCES};
 
 mod arc;
+mod ardia;
 mod bookmarks_json;
+mod cra;
+mod duckduckgo;
 mod html;
 mod places;
 mod safari;
@@ -190,7 +193,7 @@ fn every_format_says_its_files() {
 #[test]
 fn a_file_past_every_size_isnt_read() {
     let big = |format: Format, max: usize| {
-        let w = wanted(format).iter().find(|w| w.take != Take::Time).unwrap();
+        let w = wanted(format).iter().find(|w| w.take != Take::Facts).unwrap();
         let path = w.path.replace('*', "a");
         super::read(format, "x", &[bytes(&path, vec![b' '; max + 1])])
     };

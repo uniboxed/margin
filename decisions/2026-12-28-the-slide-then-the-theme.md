@@ -1,7 +1,7 @@
 # The space slides in first, then its own theme comes in over the whole window (`feat/space-switch-blend`, 2026-12-28)
 
-Tirth: "i liked the space switching animation we had earlier where it first switches to the same space theme user is in and then
-smoothly transitions … we just needed to make it smoother and efficient."
+Decided: the earlier way of switching spaces is back, made smoother: the slide is in the theme on screen, and the new theme then
+blends in.
 
 Replaces [the next space in its own theme](2026-12-27-the-next-space-in-its-own-theme.md) and
 [the next space as one solid window](2026-12-27-the-next-space-is-one-solid-window.md). The drawing made ahead, compared with what comes

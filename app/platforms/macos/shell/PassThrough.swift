@@ -196,7 +196,7 @@ final class PointerWatch {
 // Each point once, at 0.01 however many boxes cover it (one path, the boxes joined: before 2026-11-20 each `hits` box
 // was drawn over the others, and a space swipe's overlapping boxes showed over the page as a grey band).
 // Its own layer's shape, never a drawing (perf/catch-layer, decisions/2026-12-06-catch-layer.md): drawn in `draw(_:)`,
-// AppKit kept a window-sized bitmap for it (44.5 MB at 3040 × 1920 in half-float colour on Tirth's Mac); a shape layer
+// AppKit kept a window-sized bitmap for it (44.5 MB at 3040 × 1920 in half-float colour); a shape layer
 // is filled by the window server from its path, no bitmap of Margin's.
 final class CatchView: NSView {
     var region = CatchRegion(all: true, hole: nil) { didSet { if region != oldValue { reshape() } } }

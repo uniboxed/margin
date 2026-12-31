@@ -304,7 +304,7 @@ for (const [engineName, engine] of ENGINES) {
           }
 
           if (floatGround) {
-            // Tirth, 2026-11-25: a hidden sidebar brought out showed a flat colour, not the space's background and its grain.
+            // 2026-11-25: a hidden sidebar brought out showed a flat colour, not the space's background and its grain.
             await tt.test('the sidebar out over the page: the same background drawn in it, its grain too, lined up with the window\'s', async () => {
               const GRAINY = { ...LIGHT, amount: 0.6 };
               const settled = () => page.waitForFunction((sel) => document.querySelector(sel)!.getAnimations().length === 0, floatGround);

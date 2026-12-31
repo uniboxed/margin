@@ -344,8 +344,7 @@ export function settingsFields(settings: any, features: any = {}, ui: SettingsCo
     }));
   }
   // Links from other apps in a quick window while the person is elsewhere (`features.quickWindows`, the Mac's own
-  // window: margin-core session/quick.rs `QUICK_SETTING`; docs/LINK-ROUTING.md): on unless turned off, as Arc's
-  // "Links from other apps open in Little Arc".
+  // window: margin-core session/quick.rs `QUICK_SETTING`; docs/LINK-ROUTING.md): on unless turned off.
   // (Safari's spaces only, decisions/2026-12-27-links-in-a-spaces-own-browser.md: with none, it's there and says why it does nothing.)
   if (f.quickWindows) {
     const spaces = Array.isArray(ui.airTraffic?.spaces) ? ui.airTraffic.spaces as { browser?: unknown }[] : [];
@@ -744,7 +743,7 @@ function saveMemoryField(s: any): SettingsField {
 
 /**
  * Settings as its own page, as macOS's System Settings: a sidebar of categories, the chosen one's fields beside it
- * (decided by Tirth, 2026-11-20). Every field is in one; a theme that draws the categories (it reads `settingsTab`)
+ * (decided 2026-11-20). Every field is in one; a theme that draws the categories (it reads `settingsTab`)
  * gets the chosen one's fields only, any other theme the whole form.
  */
 export const SETTINGS_CATEGORIES = Object.freeze(PAGES);
@@ -1080,7 +1079,7 @@ export function storeWords(msg: { key?: string, ok?: boolean, message?: unknown,
 function themeOwnFields(s: Record<string, any>, theme: { id: string; worn?: string; name: string; settings: Record<string, any>; layout?: Record<string, any> } | null) {
   const out: SettingsField[] = [];
   // (Not the sidebar's width: its edge sets it, dragged (ui/behaviors/resize.ts), and Settings has no field for it:
-  // Tirth, 2026-12-10. A theme with no other setting: no group.)
+  // 2026-12-10. A theme with no other setting: no group.)
   const specs = theme?.settings && typeof theme.settings === 'object' ? Object.entries(theme.settings).filter(([key]) => key !== SIDEBAR_WIDTH) : [];
   const side = theme ? themeSideField(s, theme) : null;
   if (!theme || (!specs.length && !side)) return out;

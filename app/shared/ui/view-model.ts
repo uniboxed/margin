@@ -88,7 +88,7 @@ export type UiState = {
     /** The rows down to the chosen one, as they were when it was chosen (shared/search.ts `keptRow`): they stay in their
      *  places, what comes late goes below them. None once something else is typed. */
     kept?: string[],
-    /** No completion in the field until the next character typed (a Backspace took it, as Arc's). */
+    /** No completion in the field until the next character typed (a Backspace took it). */
     noComplete?: boolean,
     /** Searching a site (shared/site-search.ts: its id; `actions`, shared/search.ts ACTIONS_SCOPE: Margin's commands
      *  only), and what was typed before Tab took it there (restored on leaving). */
@@ -191,13 +191,11 @@ export type UiState = {
    * visible Settings page in place until the switch.
    * */
   themeComing?: boolean,
-  /**
-   * Arc's Library (docs/ARC-SIDEBAR.md "The ends of the spaces"): a swipe past the first space or the sidebar's box
+  /** The Library (docs/SIDEBAR.md "The ends of the spaces"): a swipe past the first space or the sidebar's box
    * button opens it; `section` the rail's one shown (LIBRARY_SECTIONS), `query` its search field's text.
    * */
   library?: { open?: boolean, section?: string, query?: string, range?: string, filtering?: boolean, peek?: boolean, leaving?: boolean } | null,
-  /**
-   * Arc's Create a Space (a pull past the last space): what's typed so far; the space is made only by its Create
+  /** Create a Space (a pull past the last space): what's typed so far; the space is made only by its Create
    * Space. `color` the colour it'll get (its page drawn in it), `profile` the browser profile's id.
    * */
   newSpace?: { name: string, emoji: string, color: string, profile: string | null } | null,
@@ -249,7 +247,7 @@ export type FavoriteRow = Face & {
   drifted: boolean, rootUrl: string, hasCustomTitle: boolean,
   audible: boolean, muted: boolean, sound: RowSound, asleep: boolean, loading: boolean,
 };
-/** `columns`: how many tiles side by side, as Arc balances them; `few`: in a sidebar too narrow for that many. */
+/** `columns`: how many tiles side by side, balanced over the rows; `few`: in a sidebar too narrow for that many. */
 export type FavoritesView = { items: FavoriteRow[], hasItems: boolean, columns: number, few: number };
 export type FolderRow = {
   kind: 'folder', isFolder: true, id: string, name: string, emoji?: string, open: boolean,
@@ -298,12 +296,12 @@ export type SpaceChip = {
   id: string, name: string, emoji: string, color: string, abbr: string,
   index: number, number: number, active: boolean, tabCount: number,
   label: string,
-  /** No icon (its emoji removed, M2.10): Arc draws such a space as a dot. */
+  /** No icon (its emoji removed, M2.10): such a space is a dot. */
   iconless: boolean,
-  /** Its key (Margin.app's ⌃1–9: its first nine spaces), a cap each (`⌃`, `2`), for Arc's tooltip; none elsewhere. */
+  /** Its key (Margin.app's ⌃1–9: its first nine spaces), a cap each (`⌃`, `2`), for its dot's tooltip; none elsewhere. */
   keys: { id: string, label: string }[],
   hasKeys: boolean,
-  /** Its profile's name, for Arc's tooltip (Margin.app: the profiles' names it tells, M2.10); '' unknown. */
+  /** Its profile's name, for that tooltip (Margin.app: the profiles' names it tells, M2.10); '' unknown. */
   profile: string,
   hasProfile: boolean,
 };
@@ -334,7 +332,7 @@ export type ActiveTab = Face & {
 /** One part of an address drawn as a path: its site, then its page's folders (`last`: the page itself). */
 export type Crumb = { id: number, label: string, last: boolean };
 export type ArchiveRow = Face & { id: string, spaceId: string, closedAt: number, ago: string };
-/** An archived tab as the Library lists it: its address as Arc writes it (no scheme, no www). */
+/** An archived tab as the Library lists it: its address written short (no scheme, no www). */
 export type LibraryRow = ArchiveRow & { address: string };
 /**
  * The Library's list as one run (LibraryView.items): each day's heading, then that day's rows, as `groups` holds them.
@@ -351,17 +349,17 @@ export type LibraryView = {
   section: string, label: string,
   sections: ({ id: string, label: string, active: boolean, extra: boolean }
     & Record<(typeof LIBRARY_SECTIONS)[number], boolean>)[],
-  /** Its search field (none for Spaces, as Arc's): the placeholder ("Search Archive…") and the text. */
+  /** Its search field (none for Spaces): the placeholder ("Search Archive…") and the text. */
   search: boolean, searchLabel: string, query: string,
   /** The archive filter is local to the open Library. */
   filter: boolean, filtering: boolean, filtered: boolean, ranges: { id: string, label: string, active: boolean }[],
-  /** Archived Tabs: the rows found, by day as Arc heads them ("Today", "Yesterday", "3 days ago"…). */
+  /** Archived Tabs: the rows found, headed by day ("Today", "Yesterday", "3 days ago"…). */
   archive: boolean, groups: { label: string, rows: LibraryRow[] }[], hasGroups: boolean,
   /** The same, as one list: a day's heading (`day`, `label`) before its rows (`kind` 'archived'). */
   items: LibraryItem[],
   /**
-   * Nothing to list: the section's words, Arc's own (its title, if it has one, and its line; `x`: Arc's archive button
-   * drawn between `text` and `after`, as its "press the ✕ to archive it").
+   * Nothing to list: the section's words (its title, if it has one, and its line; `x`: the archive button drawn between
+   * `text` and `after`, as its "press the ✕ to archive it").
    * */
   boosts: boolean,
   empty: { title: string, text: string, x: boolean, after: string, /** Nothing found: the command bar can look further. */ search: boolean } | null,
@@ -369,7 +367,7 @@ export type LibraryView = {
   note: string,
   /** A space edited on its card (its `editing`): the sidebar, out of sight, draws no editor of its own meanwhile. */
   editing: boolean,
-  /** Spaces: Arc's space manager across the window (`wide`), a card per space (`spaces`) as its sidebar shows it. */
+  /** Spaces: the space manager across the window (`wide`), a card per space (`spaces`) as its sidebar shows it. */
   wide: boolean,
   spaces: LibrarySpaceCard[],
   /** How many cards Spaces has, shown or not: how wide it is, before they're drawn and as they go. */
@@ -385,7 +383,7 @@ export type LibrarySpaceCard = {
   /** This card's space is the one in the space editor. */
   editing: boolean,
 };
-/** Arc's Create a Space while it's open (NewSpaceView). */
+/** Create a Space while it's open (NewSpaceView). */
 export type NewSpaceView = {
   name: string, emoji: string, color: string, /** The colours it can have (`newSpace.color` with an id). */ colors: Swatch[],
   /** Margin.app's profiles of the space's browser (their names), the one chosen; none outside it. */
@@ -402,7 +400,7 @@ export type PaletteRow = {
   /** an installed app (Margin.app, hosting on): its icon is the app's own shape, drawn without a tile */
   isApp: boolean,
   /**
-   * One of Margin's commands (the core's, margin-core library/commands.rs), as Arc's: its icon (`icon`, a line drawing
+   * One of Margin's commands (the core's, margin-core library/commands.rs): its icon (`icon`, a line drawing
    * to put in a rounded box; `glyph`, its name, for a theme's own), its title in `parts` (words and capsules: a space's
    * name with its icon and colour, a folder's name), its key caps on the right (`keys`), greyed when it can't run now
    * (`disabled`).
@@ -410,11 +408,11 @@ export type PaletteRow = {
   isCommand: boolean, glyph: string, parts: CommandPartRow[], keys: string, hasKeys: boolean, disabled: boolean,
   /** The command's icon in white lines (`icon`'s are black): for a dark ground, drawn without a CSS filter. */
   iconLight: string | null,
-  /** `keys` as Arc draws them, a cap each: every modifier, then the key ("⌘", "D"). */
+  /** `keys`, a cap each: every modifier, then the key ("⌘", "D"). */
   keyCaps: { id: string, label: string }[],
   /**
    * A page of Margin's own history (margin-core library/history.rs; its `badge` "History"): `deletable`, a theme draws
-   * a ✕ in it with `palette.forget` and the row's id (Arc's "Delete Suggestion").
+   * a ✕ in it with `palette.forget` and the row's id ("Delete Suggestion").
    */
   isHistory: boolean, deletable: boolean,
 };
@@ -422,7 +420,7 @@ export type PaletteRow = {
  *  folder's (`isFolder`). */
 export type CommandPartRow = { id: string, text: string, isText: boolean, isSpace: boolean, isFolder: boolean, emoji: string, color: string };
 export type MenuRow = { id: string, label: string, separator: boolean, danger: boolean, confirming: boolean,
-  /** Drawn, doing nothing (Arc's Boost), `hint` saying so; its key (`⌘T`); its glyph's name. */
+  /** Drawn, doing nothing (Boost), `hint` saying so; its key (`⌘T`); its glyph's name. */
   inert: boolean, hint: string, keys: string, hasKeys: boolean, icon: string,
   /** A folder's or a space's own icon, '' for one with none; null for any other row (ui/behaviors/menu-items.ts). */
   mark: string | null };
@@ -550,18 +548,17 @@ export type ViewModel = {
   hasArchive: boolean,
   palette: {
     open: boolean, query: string, newTab: boolean, rows: PaletteRow[], hasRows: boolean, selected: string | null,
-    /**
-     * As Arc's command bar (docs/ARC-COMMAND-BAR.md): the rest of the selected row's completion after what's typed (a
+    /** The command bar's (docs/COMMAND-BAR.md): the rest of the selected row's completion after what's typed (a
      * site's domain, a suggestion's words), the field showing it selected after the typed text; '' for none (a row
      * whose text doesn't start with what's typed, a search, just after a Backspace). `fieldIcon`: the selected row's
      * picture for the field's icon (a site's), null for the magnifier.
      */
     completion: string, fieldIcon: string | null, darkInk: boolean,
-    /** The site searched (Arc's pill: its name, its brand colour, the text on it, "Search" or "Ask"), null: none. */
+    /** The site searched (a pill: its name, its brand colour, the text on it, "Search" or "Ask"), null: none. */
     site: { name: string, color: string, ink: string, verb: string } | null,
     /** "Search <site>" ("Ask ChatGPT") with Tab, while what's typed names a site and none is searched yet; null: none. */
     siteHint: { name: string, verb: string } | null,
-    /** "No matches": open, nothing found, and not a site search waiting for what to search (Arc's: an empty bar). */
+    /** "No matches": open, nothing found, and not a site search waiting for what to search (an empty bar). */
     noMatches: boolean,
   },
   menu: { kind: string, id: string | number | null, x: number, y: number, label: string, items: MenuRow[], panels: { id: string, label: string, items: MenuRow[], child: boolean }[], hasItems: boolean, /** The theme's creation menu. */ arc: boolean } | null,
@@ -656,7 +653,7 @@ function tabRow(state: State, t: any): TabRow {
   return {
     kind: 'tab',
     id: t.id,
-    // (A page of search results: named by what was searched for, as Arc names it, not by its page's title.)
+    // (A page of search results: named by what was searched for, not by its page's title.)
     ...face(state, t, custom || searchQueryOf(t.url) || t.title || t.url || 'New Tab'),
     active: !!t.active,
     behind: open && !!t.behind,
@@ -742,7 +739,7 @@ function favoriteRow(state: State, f: any): FavoriteRow {
   };
 }
 
-// How many favorites side by side, as Arc balances them: `columns` where the sidebar has the room, `few` where it doesn't
+// How many favorites side by side, balanced over the rows: `columns` where the sidebar has the room, `few` where it doesn't
 // (four go two by two).
 const favoriteFew = (count: number) => (count === 4 ? 2 : Math.min(favoriteColumns(count), 3));
 function favoriteColumns(count: number): number {
@@ -823,7 +820,7 @@ function fresh(input: ViewModelInput): ViewModel {
   const pageAlone = ui.fullPage === true && !ui.pageOutside;
   const pinnedOpen = !pageAlone && !!state?.settings?.sidebarPinnedOpen;
   // Every page leaves the sidebar as the person keeps it (Keep open), Margin's own (the launcher, Settings) too
-  // (Tirth, 2026-11-25: every tab has the sidebar's button and can hide it; until then the launcher always showed it
+  // (2026-11-25: every tab has the sidebar's button and can hide it; until then the launcher always showed it
   // beside it). With no page area of its own (Margin.app's window hosting another app's window beside it:
   // `pageOutside`), the sidebar is all there is: always docked (`sidebarDocked`, the host's). An app's window in the
   // page area leaves it as the person keeps it: Margin's window is in front of that window, so a hidden sidebar comes
@@ -879,9 +876,9 @@ function fresh(input: ViewModelInput): ViewModel {
   // (Margin's start, its default browser first: its own words, never "Opening Getting you started…".)
   // (Its item in another Margin window: its card, faded, saying where it is; brought in front or clicked, this window
   // takes it back.)
-  // (Its app has only minimized windows (Tirth, 2026-12-03): saying so, with Show it here when its window can be brought
+  // (Its app has only minimized windows (2026-12-03): saying so, with Show it here when its window can be brought
   // back, else that it can't be shown here.)
-  // (Its app open outside Margin, a window of the person's (Tirth, 2026-12-07); or it couldn't be shown: page-card.ts.)
+  // (Its app open outside Margin, a window of the person's (2026-12-07); or it couldn't be shown: page-card.ts.)
   const minimized = ui.pageOpening?.minimized === true;
   const restorable = minimized && ui.pageOpening?.restorable === true;
   const outside = ui.pageOpening?.outside === true;
@@ -968,7 +965,7 @@ function fresh(input: ViewModelInput): ViewModel {
   });
   const pinnedFlat: (FolderRow | PinRow)[] = (view.pinnedFlat ?? []).map(toFlatRow);
   const rawToday = view.tabs.map((t) => tabRow(state, t));
-  // Combined Split View rows (Arc's single capsule row in the sidebar for 2–4 panes):
+  // Combined Split View rows (a single capsule row in the sidebar for 2–4 panes):
   const splitMemberIds = new Set<string>();
   const splits: SplitRow[] = [];
   const listed = new Set(rawToday.map((t) => String(t.id)));
@@ -1058,7 +1055,7 @@ function fresh(input: ViewModelInput): ViewModel {
     }
   }
   const today = rawToday.filter((t) => !splitMemberIds.has(String(t.id)));
-  // The list as drawn (Arc's): today's tabs newest first with each split one row in its newest pane's place, so a tab
+  // The list as drawn: today's tabs newest first with each split one row in its newest pane's place, so a tab
   // opened after a split is above it (shared/view.ts withSplits: the order ⌘⌥↓ goes in too).
   const listRows: (TabRow | SplitRow)[] = V.withSplits(rawToday, (t) => String(t.id), splits, (sp) => membersOf.get(sp.id) ?? []);
   for (const [i, row] of listRows.entries()) {
@@ -1080,7 +1077,7 @@ function fresh(input: ViewModelInput): ViewModel {
     counts.set(s, (counts.get(s) ?? 0) + 1);
   }
   for (const k of Object.values(state.keptTabs ?? {})) counts.set(k.spaceId, (counts.get(k.spaceId) ?? 0) + 1);
-  // (Margin.app's keys for the first nine spaces, as Settings has them: Arc's tooltip shows each space's.)
+  // (Margin.app's keys for the first nine spaces, as Settings has them: a dot's tooltip shows each space's.)
   const keyCaps = input.platform?.app ? spaceKeyCaps(state.settings) : null;
   const keysOf = (index: number) => (keyCaps && index < 9 ? [...keyCaps, String(index + 1)].map((label, i) => ({ id: `k${i}`, label })) : []);
   // (Its profile's name, as Margin.app names its profiles: the one a space with none of its own opens in for null.)
@@ -1141,9 +1138,9 @@ function fresh(input: ViewModelInput): ViewModel {
     background: (chip ? state.spaces[chip.index]?.background : null) ?? null,
   };
 
-  // Arc's Create a Space while it's open: its page drawn in the colour the new space will get (the sidebar's ground is
+  // Create a Space while it's open: its page drawn in the colour the new space will get (the sidebar's ground is
   // the space's colour), and the switcher's chips none of them in front (the theme draws the one being made after them,
-  // in front, as Arc's dock does). Its profiles: Margin.app's for the browser the new space opens in (the window's
+  // in front). Its profiles: Margin.app's for the browser the new space opens in (the window's
   // space's, as the core's createSpace takes it), the one chosen else the space's own else the browser's default.
   let newSpace: NewSpaceView | null = null;
   const ns = ui.newSpace;
@@ -1264,7 +1261,7 @@ function fresh(input: ViewModelInput): ViewModel {
 
   // The new-tab page's launcher (Arcadia's newtab.ts renderLauncher): the
   // space's pins, folders' too, and the latest archived tabs. In Margin.app's own window it's the page area's card
-  // with nothing in it (2026-11-27, Tirth: no new-tab page, Arc's palette over the page): no field, pins or archive,
+  // with nothing in it (2026-11-27: no new-tab page, the palette over the page): no field, pins or archive,
   // only its Settings page.
   let launcher: ViewModel['launcher'] = null;
   const themeComing = !!ui.themeComing;
@@ -1492,18 +1489,18 @@ function gestureView(g: any): GestureView | null {
 
 const HEX_COLOR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
-// The Library (Arc's, docs/ARC-SIDEBAR.md "The ends of the spaces"): its rail's words, each section's search
-// placeholder (as Arc's), and the words of a section Margin has nothing for yet.
+// The Library (docs/SIDEBAR.md "The ends of the spaces"): its rail's words, each section's search placeholder, and the
+// words of a section Margin has nothing for yet.
 const LIBRARY_LABELS: Record<string, string> = { easels: 'Easels', routing: 'Link Rules', media: 'Media', downloads: 'Downloads', spaces: 'Spaces', boosts: 'Boosts', archive: 'Archived Tabs' };
 const LIBRARY_SEARCH: Record<string, string> = { easels: 'Search Easels…', routing: 'Find or add a site…', media: 'Search Media…', downloads: 'Search Downloads…', boosts: 'Search Boosts…', archive: 'Search Archive…' };
 /** Nothing found for what's typed, said alike in every section. */
 export const noResults = (typed: string) => `No results found for \u201c${typed.trim().slice(0, 60)}\u201d`;
-// (Arc's own words, read from its app: docs/ARC-SIDEBAR.md "The Library's sections". Media's names no app.)
+// (docs/SIDEBAR.md "The Library's sections".)
 const LIBRARY_EMPTY: Record<string, { title: string, text: string, x?: boolean, after?: string }> = {
-  media: { title: '', text: 'Save media to your Documents, Desktop, and Download Folders to see them here, alongside your Captures.' },
-  downloads: { title: 'Nothing here yet!', text: 'Come back after you\u2019ve found some cool stuff to save.' },
-  boosts: { title: 'Site Boosts', text: 'Adjust the look and motion of individual sites on this device.' },
-  archive: { title: 'Nothing here yet!', text: 'Hover your mouse over a tab and press the ', x: true, after: ' to archive it.' },
+  media: { title: '', text: 'Pictures and videos in your Desktop, Documents and Downloads folders show here.' },
+  downloads: { title: 'No downloads yet', text: 'Files you download show here.' },
+  boosts: { title: 'Site Boosts', text: 'Change a site\u2019s colors, text and motion.' },
+  archive: { title: 'Nothing archived yet', text: 'Point at a tab and press ', x: true, after: ' to archive it.' },
 };
 
 // The archive keeps this many (margin-core library/model/kept.rs ARCHIVE_CAP).
@@ -1563,7 +1560,7 @@ export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: 
   };
 }
 
-// The Library's Spaces cards (Arc's space manager): each space's sidebar as it'd show in this window (its folders and
+// The Library's Spaces cards (the space manager): each space's sidebar as it'd show in this window (its folders and
 // pins, its today's tabs), from the sidebar's own rules (shared/view.ts sidebar), only while the section is shown.
 function libraryCards(state: State, windowId: number | null, tabId: number | null, chips: { id: string, name: string, emoji: string, iconless: boolean, color: string, active: boolean, profile: string, hasProfile: boolean }[], edited?: string): LibrarySpaceCard[] {
   return chips.map((chip) => {
@@ -1590,7 +1587,7 @@ function libraryCards(state: State, windowId: number | null, tabId: number | nul
   });
 }
 
-// An address as Arc's Library writes it: no http(s):// and no www. (other schemes, file: and the like, kept).
+// An address as the Library writes it: no http(s):// and no www. (other schemes, file: and the like, kept).
 function addressOf(url: string) {
   return String(url ?? '').replace(/^https?:\/\//i, '').replace(/^www\./i, '');
 }
@@ -1613,8 +1610,8 @@ export function daysAgo(ts: number, now: number) {
   const startOf = (t: number) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
   return Math.round((startOf(now) - startOf(ts)) / 86_400_000);
 }
-// The day an archived tab is filed under, as Arc's Library heads them: today, yesterday (the calendar's), then the
-// whole days since ("1 day ago" for one two calendar days back but under 48 hours old, as Arc), weeks, months, years.
+// The day an archived tab is filed under, as the Library heads them: today, yesterday (the calendar's), then the
+// whole days since ("1 day ago" for one two calendar days back but under 48 hours old), weeks, months, years.
 export function dayLabel(ts: number, now: number) {
   if (!Number.isFinite(ts) || ts <= 0) return 'Earlier';
   const calendar = daysAgo(ts, now);
@@ -1675,11 +1672,11 @@ const MENU_LABELS = Object.freeze({ addOn: 'Add-on', tab: 'Tab', pin: 'Pin', fav
 const EDITOR_LABELS = Object.freeze({ title: 'Edit space', name: 'Space name', emoji: 'Space icon', addIcon: '+', colors: 'Space color', theme: 'Space theme', profile: 'Profile', save: 'Save', cancel: 'Cancel' });
 
 // Rows that go somewhere (Arcadia's arrow button).
-// The rows with Arc's arrow box on the right: those that switch to something (a tab, a pin, an app); none on a past
-// page, a search or a suggestion (Arc's).
+// The rows with an arrow box on the right: those that switch to something (a tab, a pin, an app); none on a past
+// page, a search or a suggestion.
 const GOES = new Set(['tab', 'pin', 'app']);
 
-// The Actions scope's pill (shared/search.ts ACTIONS_SCOPE: Arc's "Actions"), in the space's colour (a grey with none).
+// The Actions scope's pill (shared/search.ts ACTIONS_SCOPE: "Actions"), in the space's colour (a grey with none).
 const ACTIONS_GREY = '#6e6e73';
 function darkInkOn(color: string) {
   const rgb = hexToRgb(color);
@@ -1934,7 +1931,7 @@ export function updatePalette(vm: ViewModel, raw: ViewModelInput['state'], ui: U
   return palette === vm.palette ? vm : Object.freeze({ ...vm, palette });
 }
 
-/** (`fresh`: a new tab's bar with nothing typed, which keeps the magnifier, as Arc's.) */
+/** (`fresh`: a new tab's bar with nothing typed, which keeps the magnifier.) */
 function paletteField(row: PaletteRow, fresh: boolean) {
   const fieldIcon = fresh || row.isCommand || row.isOpen || row.isSearch ? null : row.icon;
   return { selected: row.id, completion: row.completion, fieldIcon };

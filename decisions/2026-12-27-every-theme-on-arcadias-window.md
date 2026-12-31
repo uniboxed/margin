@@ -1,6 +1,6 @@
 # Every built-in theme is a look on Arcadia's window (`feat/arcadia-details`, 2026-12-27)
 
-Tirth: "you haven't put the same effor in every other theme as you've put in arcadia".
+Every theme should be made with the same care as Arcadia.
 
 **What was wrong.** Liquid Glass, Material and Pixel were packages with a window of their own from before Arcadia's details: no Library
 swipe, no folder card, no Create a Space, an older command bar and older menus, another place for everything. Each fix to Arcadia had to

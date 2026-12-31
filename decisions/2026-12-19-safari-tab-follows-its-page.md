@@ -21,7 +21,7 @@ measured with log lines in the copy and the app:
   window, a popup, or one of the person's own), it is the tab Margin last showed there (`frontIn`, set by each show and
   each retag), while that tab is still an item's. Never for a tab a show is making (`showing`), a blank one a move
   leaves, or ⌘T's new-tab page. The rest is the existing path: `hostTabOpened`, the app's new item nested under its
-  opener as Arc does, `hostAdoptTab`, shown in place.
+  opener, `hostAdoptTab`, shown in place.
 - **Tags found again after a restart (`hostTags`):** once a new link's windows are looked for (relearn.rs), the app says
   what each of its windows holds: its items open there and the one it shows. For each item the copy keeps a tag still
   kept. Otherwise it takes:

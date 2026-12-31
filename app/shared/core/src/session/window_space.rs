@@ -1,5 +1,5 @@
-//! A Margin window's space as it opens and closes (2026-12-02, MacPro's: a new window shows the space of the window it
-//! came from, as Arc's; the library's `windows` collection kept for the next launch only for the windows Margin quit
+//! A Margin window's space as it opens and closes (2026-12-02: a new window shows the space of the window it came
+//! from; the library's `windows` collection kept for the next launch only for the windows Margin quit
 //! with):
 //!
 //! - opened (`windowOpened { window, from? }`): the space of the window it came from (`from`, else the window in front,

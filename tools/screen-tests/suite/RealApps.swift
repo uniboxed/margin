@@ -1,5 +1,5 @@
-// The opt-in part with the person's own apps (`--real-apps`, Tirth's OK of 2026-11-17: "yes you can test any apps you
-// want"). On top of every safety rule of the Chameleon parts:
+// The opt-in part with the person's own apps (`--real-apps`, 2026-11-17). On top of every safety rule of the Chameleon
+// parts:
 // - only the apps listed here (skipped if not installed);
 // - before: each one's state recorded (running or not, its pid, its windows' numbers, bounds and Spaces, its saved
 //   window state: its defaults' keys with a window frame, full screen or restoration in their names), and Margin's
@@ -33,7 +33,7 @@ let hostsMachine = RealApp(name: "HostsMachine", bundle: "local.hostsmachine.app
 func isInstalled(_ bundle: String) -> Bool { NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) != nil }
 // Safari only while it already runs (the person's session, its own windows left as they are: Margin asks its own
 // extension for a new window there). Not running, a launch of it restores the person's windows (and a full-screen one
-// into a Space of its own: 2026-11-17 23:28, a web push launched it so): never by a test (Tirth, 2026-11-18).
+// into a Space of its own: 2026-11-17 23:28, a web push launched it so): never by a test (2026-11-18).
 func installedRealApps() -> [RealApp] { realApps.filter { isInstalled($0.bundle) && ($0.bundle != "com.apple.Safari" || app($0.bundle) != nil) } }
 
 struct RealAppRecord: Codable {

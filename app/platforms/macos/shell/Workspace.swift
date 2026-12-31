@@ -96,7 +96,7 @@ final class Workspace {
         return ["revision": next, "invite": Self.invitation(origin, key: key)]
     }
 
-    // ---- Media, the Library's (Arc's: "Save media to your Documents, Desktop, and Download Folders to see them here") ----
+    // ---- Media, the Library's ----
     // The images and videos in those three folders, newest first, once the person has said yes in Media (kept until
     // they say stop); read when Media asks, never in the background. The UI receives opaque ids (a file's the same at every
     // reading) and small thumbnails, never a path, and the folders macOS didn't let Margin read.

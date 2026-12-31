@@ -1,6 +1,6 @@
 # A window-mode app Margin started, made a Dock app by the person's open, is quit and opened again with no Dock icon (`fix/redock-promoted-window-mode`, 2026-12-07)
 
-Tirth's call (2026-12-07), after the Dock's follow was found (`decisions/follow-ups.md`): LaunchServices makes a
+Decided 2026-12-07, after the Dock's follow was found (`decisions/follow-ups.md`): LaunchServices makes a
 running app with no Dock icon a Dock app when the person opens it (the Dock, Spotlight, Finder, `open -a`), and
 nothing outside the app can undo that. As a Dock app in window mode, each activation in Margin slid the display to the
 Desktop. Such an app Margin started is now quit and opened again with none, its item shown, as `HostStep.redock` does

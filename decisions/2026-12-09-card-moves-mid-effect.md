@@ -1,8 +1,8 @@
 # The card moves while an effect is under way: after it has visibly started, over before it ends (`fix/card-moves-mid-effect`, 2026-12-09)
 
-2026-12-09. Supersedes the timing in 2026-12-09-effects-card-after.md. Tirth, after trying #189 (the card moved only
-once the effect had ended): it looked as if the effect took apart part of the new space too. The cloth uncovered the
-new theme around a card still at the old place, and the resize came after the animation. What he wants:
+2026-12-09. Supersedes the timing in 2026-12-09-effects-card-after.md. Tried with #189 (the card moved only
+once the effect had ended), it looked as if the effect took apart part of the new space too. The cloth uncovered the
+new theme around a card still at the old place, and the resize came after the animation. What's wanted:
 
 1. The switch first in the old theme, nothing of the card or sidebar changed.
 2. The effect starts.

@@ -1,6 +1,6 @@
 # A space of another theme slides in on that theme's own ground (`fix/swipe-theme-ground`, 2026-12-09)
 
-Tirth: swiping to a space with another theme still didn't go to that theme's actual background colour and texture; it
+Swiping to a space with another theme still didn't go to that theme's actual background colour and texture; it
 worked for some themes and not others.
 
 - **Why some and not others:** while it slid, the space coming in was drawn by the theme on screen (2026-12-08's

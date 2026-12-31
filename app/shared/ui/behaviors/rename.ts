@@ -6,7 +6,7 @@
 // for the second, so nothing folds), the menu's Rename, or a folder
 // just made, edits it there: the element itself becomes editable (plain
 // text, the theme's own look, with the class `m-renaming`), its name
-// selected. Nothing moves and nothing comes round it (Arc's; ui/render.ts,
+// selected. Nothing moves and nothing comes round it (ui/render.ts,
 // tests/theme/rename.test.ts). Enter or leaving the field saves (renameFolder / renameSpace,
 // trimmed, not when empty or unchanged), and so does its row going away (another space shown); Escape
 // puts it back. It takes 40 characters, a tab's or pin's name 80, and no more: a page's title longer than that is there to

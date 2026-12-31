@@ -1,6 +1,6 @@
 # Liquid Glass lies over folds of silk (`feat/arcadia-details`, 2026-12-28)
 
-Tirth: it "isn't really a liquid glass looking like theme". The glass was the system's own already. Under it was one pale
+The theme didn't look like liquid glass. The glass was the system's own already. Under it was one pale
 colour with three soft lights, and glass over that is a white film.
 
 - **Margin draws what's under it** (`ui/ground-art.ts`): seven long folds with lit edges, in the space's colour and two

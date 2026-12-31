@@ -1,6 +1,6 @@
 # A page of Margin's own in the card moves with the card on a switch to another theme (`fix/card-content-follows`, 2026-12-09)
 
-2026-12-09. Tirth's recording (Settings shown, a space's theme from Neubrutalism to Arcadia and back) showed the left
+2026-12-09. A recording (Settings shown, a space's theme from Neubrutalism to Arcadia and back) showed the left
 of the new page cut off while the old theme came apart. The other way, the old card's page showed beside the new one.
 The two themes' cards differ: Arcadia's starts about 18 pt left of Neubrutalism's (their sidebar widths and frames
 differ).

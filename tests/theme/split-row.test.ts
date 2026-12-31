@@ -1,8 +1,8 @@
-// A split's row in the sidebar (docs/ARC-SIDEBAR.md "The split's row"), in all five built-in themes, in real engines
+// A split's row in the sidebar (docs/SIDEBAR.md "The split's row"), in all five built-in themes, in real engines
 // (Playwright's WebKit and Chromium, headless, every network request refused): one row, its panes side by side, each its
 // own part. A press on a part shows it; with ⌥ held it separates the whole split; a right-click opens that pane's menu;
 // dragged, the row goes among the tabs, or to another space, as one; a tab dropped beside it goes beside it. In
-// Arcadia, as Arc's: each part's × with the pointer over it, the parts staying where they are, and with ⌥ held the one
+// Arcadia: each part's × with the pointer over it, the parts staying where they are, and with ⌥ held the one
 // that takes it out of the split. `npm run test:theme`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

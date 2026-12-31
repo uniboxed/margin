@@ -1,6 +1,6 @@
 # Every control in the Library does something (`fix/library-downloads`, 2026-12-28)
 
-Some were drawn before they existed, as in Arc, and said "not in Margin yet" or nothing. A person who pressed them got
+Some were drawn before they existed, and said "not in Margin yet" or nothing. A person who pressed them got
 nothing, or the opposite of what was asked (an archived tab's ✕ opened the tab).
 
 - **Built:** ✕ on an archived tab deletes it (its menu too, with Clear Archive, which asks first); on the Spaces cards,
@@ -9,7 +9,7 @@ nothing, or the opposite of what was asked (an archived tab's ✕ opened the tab
 - **Taken out** until they exist: Zap and Code in the Boost editor, the gift in the Library's corner. This replaces that
   part of 2026-12-13-steady-controls.md. Code can't come while a page's styles are made only from fixed presets.
 - **Case** in a Boost is built: UPPERCASE, lowercase, Capitalize; never in a field; not in a shared style or code.
-- **A Boost is saved as it's changed**, so the page beside shows it, as in Arc. This replaces "save explicitly" of
+- **A Boost is saved as it's changed**, so the page beside shows it. This replaces "save explicitly" of
   2026-12-11-arcadia-sharing.md. Done, Escape and a press on the page only close it; Revert is how it was when it opened.
 - **The most exact link rule wins**, whatever order they were made in: a whole host before `*.`, a longer `*.` base before a
   shorter one, a longer path before a shorter one or none; as exact, the first made. "First match wins" made "Always Open

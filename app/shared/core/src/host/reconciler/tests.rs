@@ -1,4 +1,4 @@
-//! The rows the Mac's own tests had until 2026-12-23: one per case of the baseline real-screen run and of his
+//! The rows the Mac's own tests had until 2026-12-23: one per case of the baseline real-screen run and of real
 //! sessions, each with the corrections it must give, most urgent first.
 
 use super::*;
@@ -103,7 +103,7 @@ fn every_row() {
             vec![C::CloseItem],
         ),
         // A shown host placed again (its phase preparing again: the Mac out of full screen and back in), its window gone
-        // meanwhile: the person closed it, as when shown (MacPro, 2026-12-04; Windows saw its own form on the PC).
+        // meanwhile: the person closed it, as when shown (2026-12-04; Windows has its own form of it).
         (
             "shown, placed again, its window gone a moment ago: waited for",
             member(|s| {

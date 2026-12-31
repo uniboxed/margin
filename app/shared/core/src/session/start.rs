@@ -7,8 +7,8 @@
 //! not possible). Beside it a window's last item, a web item, gated on it (`resume_last`): behind its own loader in the
 //! page area, Margin usable meanwhile; held up (after `startupWait`) its loader says Safari is slow; the gate ends as
 //! the browser is ready or another item is picked, then the last item shown if nothing else was picked meanwhile.
-//! (Until 2026-12-10 a start screen covered the whole window meanwhile, with Try again and Continue without Safari;
-//! Tirth: "we shouldn't show the full screen loader". Its state stays, never shown: `StartScreen::shown`.)
+//! (Until 2026-12-10 a start screen covered the whole window meanwhile, with Try again and Continue without Safari; no
+//! full-screen loader is shown any more. Its state stays, never shown: `StartScreen::shown`.)
 
 use super::engine_op::EngineOp;
 use serde_json::{Value, json};
@@ -279,7 +279,7 @@ impl Core {
     }
 
     /// Held up: until Continue without Safari, a pick, Try again, or the browser ready after all. Re-checked only when
-    /// what it reads changes (the start screen's state, the window's item asked for: Tirth, 2026-11-23), never on a
+    /// what it reads changes (the start screen's state, the window's item asked for: 2026-11-23), never on a
     /// look: nothing wakes while it's up and idle.
     async fn held_up(&self, retries: i64, moved: &dyn Fn() -> bool) {
         let over = || {
@@ -321,7 +321,7 @@ impl Core {
 
     /// The first Margin window opened in a run (as it's made, before its page loads): the item it showed last shown
     /// again behind the loader from its first frame; a web item's waits behind its own loader, in the page area, while
-    /// the default browser gets ready (no start screen over the window since 2026-12-10, Tirth).
+    /// the default browser gets ready (no start screen over the window since 2026-12-10).
     pub(crate) fn resume_last(&self, w: i64) {
         if self.read(|s| s.resumed) || self.hosting().is_some() || self.ports.engine_shown().is_some() {
             return;
@@ -363,7 +363,7 @@ impl Core {
         }
         self.ports.window_set_hosting(w, true);
         if gate && let Some((item, target, name)) = &last {
-            // (No start screen over the whole window (Tirth, 2026-12-10: "we shouldn't show the full screen loader"):
+            // (No start screen over the whole window (2026-12-10):
             // Margin's window as it is, its sidebar usable at once, the web item's own loader in its page area while
             // the default browser gets ready behind it; another item picked meanwhile ends the wait.)
             self.set_start(|st| st.waiting = true);
@@ -553,7 +553,7 @@ impl Core {
 
     // ---- the default browser made ready at launch ----
 
-    /// The person's default browser made ready out of sight at Margin's launch (Tirth, 2026-11-16): started with no
+    /// The person's default browser made ready out of sight at Margin's launch (2026-11-16): started with no
     /// Dock icon if it isn't running, the copy of the profile the first item shown needs linked (the last item's when
     /// it's a web item, else the space's: docs/LINK-RESILIENCE.md §2 rule 2), Margin's window asked of it and taken to
     /// ready by the engine's early full screen, then parked out of sight: the window the first show uses. Other

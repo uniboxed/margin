@@ -15,7 +15,7 @@ this way: `decisions/2026-12-31-margin-updates-itself.md`.
 - **Check for Updates…** says what came of it: the newest already, coming (with how far), ready, no internet, no room on
   the disk, not from Margin and thrown away, a newer macOS needed, or that this copy can't be replaced where it is. There
   **Move to Applications** copies it over and opens that one.
-- **Stable** or **Nightly**, and **Download by itself**. Off, Margin still looks, says a version is there and waits for
+- **Stable** or **Nightly**, and **Download new versions by itself**. Off, Margin still looks, says a version is there and waits for
   **Download**. From Nightly back to Stable, Margin stays on the version it has until a stable one is newer.
 
 A build made on somebody's own Mac isn't a version Margin gave out, so it never updates itself.

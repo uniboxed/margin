@@ -6,7 +6,7 @@
 // gives way to it, from one to none it comes in over it; the copy of the space coming in is in its own light or dark
 // from the start. And the copies of a theme's light and dark the copy uses are the root's own.
 // `npm run test:theme`.
-// (Tirth, 2026-12-08: the ground changed sliding from Arcadia to Neubrutalism, never between the other themes: only
+// (2026-12-08: the ground changed sliding from Arcadia to Neubrutalism, never between the other themes: only
 // Arcadia drew the slide's colours.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -100,7 +100,7 @@ for (const theme of THEMES) {
       const groundNow = async () => { await still('.page'); return rgba((await read()).ground); };
       // What the docked sidebar draws of its own (itself and what holds it, up to the root): a fill there lies over the
       // card's spread, the ground, painted twice where the ground is see-through (a slide to or from a background), the
-      // sidebar a different colour from the card's other edges (Tirth, 2026-12-10, Material). Each one drawing, named.
+      // sidebar a different colour from the card's other edges (2026-12-10, Material). Each one drawing, named.
       const ownFill = () => ev((side) => {
         const root = (window as any).__rt.runtime.view.rootElement() as HTMLElement;
         const out: string[] = [];
@@ -179,7 +179,7 @@ for (const theme of THEMES) {
         await ev(() => T.unmountRuntime());
       });
 
-      // (Tirth, 2026-12-09: swiping in Neubrutalism, the rows cut short of the window's edge and the page card, an empty
+      // (2026-12-09: swiping in Neubrutalism, the rows cut short of the window's edge and the page card, an empty
       // strip each side: the slide was cut at its column's edges, inside the sidebar's slot.)
       await t.test('the slide shown across the sidebar\'s whole slot: out to the window\'s edge and the page card, or its own panel', async () => {
         // Where the moving part is cut, left and right (its clip-path's inset, else its overflow's padding box), and
@@ -196,14 +196,14 @@ for (const theme of THEMES) {
           return { cut, want };
         }, [theme.side, theme.panel, theme.float, out] as const);
         const near = (a: number[] | null, b: number[]) => !!a && Math.abs(a[0] - b[0]) <= 0.5 && Math.abs(a[1] - b[1]) <= 0.5;
-        // (Tirth, 2026-12-09, after: the space coming in drawn right against this one, its tab count against this
+        // (2026-12-09, after: the space coming in drawn right against this one, its tab count against this
         // one's name, its Clear button against this one's.) Each space its own page: the copy coming in a whole slot
         // further on, part for part, and at least 16 px clear of this space's parts.
         const apart = () => ev((side) => {
           const all = [...document.querySelectorAll(`${side} [data-swipe-pane], ${side} .space-pane, ${side} .swipes`)] as HTMLElement[];
           const own = all.filter((n) => !n.classList.contains('m-swipe-ghost')).map((n) => n.getBoundingClientRect());
           const copy = all.filter((n) => n.classList.contains('m-swipe-ghost')).map((n) => n.getBoundingClientRect());
-          // (And each copy laid out as its part: the same box, the same room inside it. Tirth, 2026-12-09, after: the
+          // (And each copy laid out as its part: the same box, the same room inside it. 2026-12-09, after: the
           // copy's Clear button nearer the page card than this space's, then jumping back as it landed: a padded
           // part, sized by its content box, drawn wider by its padding.)
           const ownEl = all.filter((n) => !n.classList.contains('m-swipe-ghost')), copyEl = all.filter((n) => n.classList.contains('m-swipe-ghost'));

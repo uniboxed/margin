@@ -1,6 +1,6 @@
 # One list for each thing that differs between browsers and OSes (`refactor/one-browser-table`, 2026-12-27)
 
-Tirth asked that Margin stay easy to extend: another OS, another browser, more browser abilities, more shared code. The folders already said so (`app/shared`, `app/engines`, `app/platforms`, `extension/engines`), but the code had drifted: the names of the browsers stood in dozens of places in the core, the connector, both apps and the page, and the page worked out from "is this the Mac" what the app could do. Firefox, added last, showed what that costs: it was missing from the two lists that wake Margin when a browser opens and from the one that says where Margin's browser keys work.
+Margin should stay easy to extend: another OS, another browser, more browser abilities, more shared code. The folders already said so (`app/shared`, `app/engines`, `app/platforms`, `extension/engines`), but the code had drifted: the names of the browsers stood in dozens of places in the core, the connector, both apps and the page, and the page worked out from "is this the Mac" what the app could do. Firefox, added last, showed what that costs: it was missing from the two lists that wake Margin when a browser opens and from the one that says where Margin's browser keys work.
 
 **Decided:**
 

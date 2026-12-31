@@ -175,8 +175,10 @@ export const reverse = (page: Page) => page.evaluate(async () => {
   const list = document.querySelector<HTMLElement>('.margin-sidebar [m-scroll="tabs"]')!;
   const knob = document.querySelector<HTMLElement>('.margin-sidebar [m-scroller="tabs"]');
   if (knob && list.scrollHeight > list.clientHeight) {
+    // (The browser's own event, before the fingers move: it comes with the next real frame, which the held clock can run ahead of.)
+    const own = new Promise((r) => list.addEventListener('scroll', r, { once: true }));
     list.scrollTop = Math.round((list.scrollHeight - list.clientHeight) / 2);
-    list.dispatchEvent(new Event('scroll'));
+    await own;
     await w.tick(80);
   }
   // Some layouts use the system's own scroll bar, leaving this one hidden even while scrolling.

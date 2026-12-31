@@ -1,6 +1,6 @@
 # A launch Margin can't place is quit or started again with its Dock icon, never left adrift (`feat/arcadia-library`, 2026-12-18)
 
-Tirth's report, the real Mac 2026-12-18 12:53–12:56: Antigravity "opened outside" Margin. ChatGPT didn't open, then
+Seen on the real Mac, 2026-12-18 12:53–12:56: Antigravity "opened outside" Margin. ChatGPT didn't open, then
 showed up in a window and stayed on top of every app. The log showed two failed first opens. In both, Margin had started
 the app and then left it running:
 

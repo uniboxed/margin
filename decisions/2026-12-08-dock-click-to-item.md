@@ -1,6 +1,6 @@
 # A Dock click on an app Margin hosts takes the person to its item, whatever Margin shows (`fix/dock-click-to-item`, 2026-12-08)
 
-Tirth, 2026-12-07: an app opened through Margin shows in the Dock. With its tab shown, a click on its Dock icon
+Asked for on 2026-12-07: an app opened through Margin shows in the Dock. With its tab shown, a click on its Dock icon
 brings Margin in front showing it. With another tab, space or profile shown instead, the click did nothing in
 Margin: it should take the person to that app's tab, in its space and profile.
 

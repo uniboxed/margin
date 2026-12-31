@@ -1,7 +1,6 @@
 //! Workstreams: the efforts the person's work falls into (a feature, an incident, a release, an investigation; never
 //! an area like "CI" or "Slack"), each with its members (events), an overview of where it stands and a log of what
-//! changed. Dia asks its models to keep to its thresholds; here a model (or a rule) only **proposes**, and the code
-//! decides:
+//! changed. A model (or a rule) only **proposes**, and the code decides:
 //!
 //! **Routing** ([`Workstreams::route`]): an attachment below [`CONF_FLOOR`] is dropped; into a large workstream
 //! ([`LARGE`] members or more) it needs [`LARGE_FLOOR`], since a broad one draws in what doesn't belong. A slug

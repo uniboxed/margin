@@ -61,6 +61,12 @@ pub enum Format {
     FirefoxPlaces,
     /// `Bookmarks.plist`.
     SafariBookmarks,
+    /// `session.json`.
+    ArdiaSession,
+    /// `sidebar.json`.
+    CraSidebar,
+    /// `Bookmarks.sqlite`.
+    DuckDuckGoBookmarks,
 }
 
 /// It on the Mac. (Windows' own comes beside this one with its part.)
@@ -70,7 +76,8 @@ pub struct SourceMac {
     pub bundles: &'static [&'static str],
     /// The folder its files are in, under ~/Library.
     pub folder: &'static str,
-    /// macOS keeps that folder shut.
+    /// macOS keeps that folder shut: one of the browsers it does that for (its own list: Safari, Chrome, Edge, Brave and
+    /// Firefox on 27.3), or an app that lives in a container.
     pub guarded: bool,
     /// Offered when only that folder is left of it: many throw the app away and keep what was in it.
     pub left_behind: bool,
@@ -128,6 +135,32 @@ pub const SOURCES: &[Source] = &[
         mac: SourceMac {
             bundles: &["app.zen-browser.zen"],
             folder: "Application Support/zen",
+            guarded: false,
+            left_behind: true,
+        },
+    },
+    Source {
+        id: "ardia",
+        name: "Ardia",
+        brings: Brings::Sidebar,
+        way: Way::File,
+        format: Format::ArdiaSession,
+        mac: SourceMac {
+            bundles: &["com.ardia.browser"],
+            folder: "Application Support/com.ardia.browser",
+            guarded: false,
+            left_behind: true,
+        },
+    },
+    Source {
+        id: "cra",
+        name: "Cra",
+        brings: Brings::Sidebar,
+        way: Way::File,
+        format: Format::CraSidebar,
+        mac: SourceMac {
+            bundles: &["dk.kildahl.cra"],
+            folder: "Application Support/Cra",
             guarded: false,
             left_behind: true,
         },
@@ -253,6 +286,97 @@ pub const SOURCES: &[Source] = &[
         mac: SourceMac {
             bundles: &["com.operasoftware.Opera"],
             folder: "Application Support/com.operasoftware.Opera",
+            guarded: false,
+            left_behind: false,
+        },
+    },
+    Source {
+        id: "operagx",
+        name: "Opera GX",
+        brings: Brings::Bookmarks,
+        way: Way::File,
+        format: Format::ChromiumBookmarks,
+        mac: SourceMac {
+            bundles: &["com.operasoftware.OperaGX"],
+            folder: "Application Support/com.operasoftware.OperaGX",
+            guarded: false,
+            left_behind: false,
+        },
+    },
+    Source {
+        id: "atlas",
+        name: "ChatGPT Atlas",
+        brings: Brings::Bookmarks,
+        way: Way::File,
+        format: Format::ChromiumBookmarks,
+        mac: SourceMac {
+            bundles: &["com.openai.atlas"],
+            folder: "Application Support/com.openai.atlas/browser-data/host",
+            guarded: false,
+            left_behind: false,
+        },
+    },
+    Source {
+        id: "duckduckgo",
+        name: "DuckDuckGo",
+        brings: Brings::Bookmarks,
+        way: Way::Folder,
+        format: Format::DuckDuckGoBookmarks,
+        mac: SourceMac {
+            bundles: &["com.duckduckgo.macos.browser"],
+            folder: "Containers/com.duckduckgo.macos.browser/Data/Library/Application Support",
+            guarded: true,
+            left_behind: false,
+        },
+    },
+    Source {
+        id: "chromium",
+        name: "Chromium",
+        brings: Brings::Bookmarks,
+        way: Way::File,
+        format: Format::ChromiumBookmarks,
+        mac: SourceMac {
+            bundles: &["org.chromium.Chromium", "io.ungoogled-software.ungoogled-chromium"],
+            folder: "Application Support/Chromium",
+            guarded: false,
+            left_behind: false,
+        },
+    },
+    Source {
+        id: "librewolf",
+        name: "LibreWolf",
+        brings: Brings::Bookmarks,
+        way: Way::File,
+        format: Format::FirefoxPlaces,
+        mac: SourceMac {
+            bundles: &["net.librewolf.librewolf"],
+            folder: "Application Support/librewolf",
+            guarded: false,
+            left_behind: false,
+        },
+    },
+    Source {
+        id: "waterfox",
+        name: "Waterfox",
+        brings: Brings::Bookmarks,
+        way: Way::File,
+        format: Format::FirefoxPlaces,
+        mac: SourceMac {
+            bundles: &["net.waterfox.waterfox"],
+            folder: "Application Support/Waterfox",
+            guarded: false,
+            left_behind: false,
+        },
+    },
+    Source {
+        id: "floorp",
+        name: "Floorp",
+        brings: Brings::Bookmarks,
+        way: Way::File,
+        format: Format::FirefoxPlaces,
+        mac: SourceMac {
+            bundles: &["app.floorp.Floorp"],
+            folder: "Application Support/Floorp",
             guarded: false,
             left_behind: false,
         },

@@ -5,8 +5,7 @@ the new one's first message").
 
 ## Seen
 
-Tirth: "why is it then safari is staying when the app is quit? … i see safari open after you installed the app". A
-regular Safari, with its Dock icon, ran on after installs and after Margin quit. The real Mac's log, 2026-12-18:
+A regular Safari, with its Dock icon, ran on after installs and after Margin quit. The real Mac's log, 2026-12-18:
 
 - **22:22:06, the install's quit.** Margin (pid 67615) gave 3 hosts back. Safari's window was a group member whose
   return was refused ("refused to close an unconfirmed group member"), so its app wasn't asked to quit (the quit's

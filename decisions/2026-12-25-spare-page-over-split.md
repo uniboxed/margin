@@ -1,6 +1,6 @@
 # A page made ready ahead stays out of a split beside an app (`feat/windowed-trial`, 2026-12-25)
 
-Tirth: with an app and a browser tab in a split, the app sometimes flickers and goes black. The black was no fault of the app's: it was
+With an app and a browser tab in a split, the app sometimes flickers and goes black. The black was no fault of the app's: it was
 the empty dark page Margin keeps ready for a split's second half, a window of the same Safari at the very place the app had.
 
 - **A click in the page brought it there.** The press tap made Safari the front app through Accessibility, which brings every window an app

@@ -5,12 +5,12 @@
 On the real Mac, 2026-12-18 at 15:04, Music opened in Margin, then vanished from the page area about 5 s later. The log
 shows how:
 
-1. **15:04:10.** Music's open was given up 1.5 s in, because Tirth moved on to another item. Margin had started that
+1. **15:04:10.** Music's open was given up 1.5 s in, because the person moved on to another item. Margin had started that
    Music, so it asked it to quit and didn't wait (`askQuitWatched`).
 2. **15:04:17.** Music still ran 6 s later (`quitWait`), with a small panel of its own up. Margin took it back as its
    own (`takeBack`, "didn't quit"). That rule assumes an app that ignores a quit is holding unsaved work.
 3. **15:04:21.** Music's row was shown again. The open reused that same process, and it was placed in 1.2 s.
-4. **15:04:28.** Music carried out the old quit, 17 s after it was asked. Tirth was in System Settings. Music's tab
+4. **15:04:28.** Music carried out the old quit, 17 s after it was asked. The person was in System Settings. Music's tab
    lost its app, and the row needed another click (15:04:36), which started a new Music.
 
 ## What changed

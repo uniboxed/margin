@@ -2,7 +2,7 @@
 // whether they can run and what they run): each one's icon, its key cap, its title's capsules. Drawing only: nothing
 // here decides what a command is or does.
 //
-// - Icons: one line drawing per icon name the core gives (Arc's SF Symbols, as Margin draws them), black strokes on
+// - Icons: one line drawing per icon name the core gives (Margin's own drawings), black strokes on
 //   nothing, as a `data:` image a theme's `<img m-icon>` takes; a theme tints it (its own colour, CSS `filter`) and
 //   puts it in its rounded box, or draws its own by the name (`glyph`).
 // - Key caps: the combination Margin's shortcut settings hold for the command now (ui/settings-form.ts

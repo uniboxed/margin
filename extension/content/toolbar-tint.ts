@@ -1,6 +1,6 @@
 import { rgb, rgba } from './page-color.ts';
 
-// The page's top right corner as it's drawn, as Arc's (docs/ARC-SIDEBAR.md "The page toolbar"): everything there from the
+// The page's top right corner as it's drawn (docs/SIDEBAR.md "The page toolbar"): everything there from the
 // top down to the first solid colour, see-through colours laid over it. A few points down: a thin line along the top is
 // not the page's colour. Null: a picture, a gradient or something see-through as a whole is there, or no colour at all.
 function cornerColor(doc: Document, win: Window, watchBand?: (element: Element) => void): string | null {
@@ -29,8 +29,8 @@ function cornerColor(doc: Document, win: Window, watchBand?: (element: Element) 
   return null;
 }
 
-// The corner's colour, then a site's explicit color, then the solid band adjoining the toolbar. (Arc never looks at the
-// explicit one: a site's own is often its brand's, or left light in its dark look.) Never infer white from a
+// The corner's colour, then a site's explicit color, then the solid band adjoining the toolbar. (The explicit one comes
+// second: a site's own is often its brand's, or left light in its dark look.) Never infer white from a
 // transparent page or use the loader's canvas default.
 export function toolbarTint(doc: Document, win: Window, watchBand?: (element: Element) => void): string | null {
   if (doc.body && win.innerWidth && win.innerHeight) {

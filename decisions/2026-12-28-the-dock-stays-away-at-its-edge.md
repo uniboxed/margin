@@ -1,6 +1,6 @@
 # The Dock stays away at the display's edge on Margin's Desktop (`feat/arcadia-library`, 2026-12-28)
 
-**What was asked:** "when i go to bottom edge, dock shouldn't be opening at all." Until now Margin only had the Dock hide itself on its
+**What was asked:** the Dock shouldn't come up at the bottom edge at all. Until now Margin only had the Dock hide itself on its
 Desktop, and it came up over the page whenever the pointer reached the edge, as any hidden Dock.
 
 **What's built** (`shell/DockEdge.swift`): while Margin's full-screen look is on the Desktop shown and the pointer is within 250 points

@@ -317,7 +317,7 @@ private func splitClosed(_ s: SplitRig) {
 }
 
 // An app that doesn't start stays in the split, its part saying so with a way to try again: never the end of a split made
-// (Tirth, 2026-11-29). Tried again as it's picked.
+// (2026-11-29). Tried again as it's picked.
 private func splitPaneFails() {
     let whys: [(String, (FakeHostWorld) -> Void, (FakeHostWorld) -> Void)] = [
         ("never starts", { $0.neverStarts.insert("com.apple.Notes") }, { $0.neverStarts = [] }),

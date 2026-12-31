@@ -1,6 +1,6 @@
 @layer margin-start {
   /* The picture fills the card. Give its name room above the rounded edge. */
   .ui-card { padding-bottom: 8px; }
-  .ui-card span { margin-inline-start: 10px; }
-  .ui-card img { border-radius: 12px 12px 0 0; }
+  .looks .ui-card span { margin-inline-start: 10px; }
+  .ui-card img:not(.icon) { border-radius: 12px 12px 0 0; }
 }

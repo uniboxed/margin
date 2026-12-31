@@ -1,7 +1,7 @@
 # The way back from the page alone (`feat/arcadia-details`, 2026-12-28)
 
-The third window button takes the sidebar and the frame away and leaves the page alone to the display's edges. Tirth pressed it and
-didn't know how to get back: nothing said so, and the button itself had gone with the sidebar. This replaces "back from the sidebar out
+The third window button takes the sidebar and the frame away and leaves the page alone to the display's edges. Pressed once,
+there was no telling how to get back: nothing said so, and the button itself had gone with the sidebar. This replaces "back from the sidebar out
 over the page or by the sidebar's own button" in `2026-12-28-window-buttons-by-each-theme.md`.
 
 - **It says so.** As the page fills the display, a line over the page for six seconds, where the theme puts its messages: "Full page. Press ⌃⌘F to go back.", with Go Back.

@@ -13,7 +13,7 @@
 //   quiet loader for this item's next show (issue #43). Never the card's.
 //   (Not the new-tab page sent there: Safari opens an empty window with the keys in its address field, and a page
 //   loaded into that tab leaves them there; in full screen Safari keeps its toolbar down while they are, so it showed
-//   half covered over the page until a click in it (Tirth, 2026-11-20 17:34, 17:35, 18:33: each a profile's new
+//   half covered over the page until a click in it (2026-11-20 17:34, 17:35, 18:33: each a profile's new
 //   window, its toolbar out from its first read; Margin's toolbar trace). A tab opened at an address has the keys in
 //   its page, as a link opened in a new tab does. A blank item (about:blank) keeps the new-tab page: blank either way.)
 // - `hostClose { itemId }`: the item's tab closed (closed from Margin's sidebar). Answers `{ closed }`.

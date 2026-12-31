@@ -1,5 +1,5 @@
-// On Margin's Desktop the Dock stays away at the display's edge too (Tirth, 2026-12-28: "when i go to bottom edge, dock shouldn't
-// be opening at all"). Hidden by Margin or by the person, it came up over the page whenever the pointer reached that edge.
+// On Margin's Desktop the Dock stays away at the display's edge too (2026-12-28). Hidden by Margin or by the person, it
+// came up over the page whenever the pointer reached that edge.
 //
 // macOS has no word for that while another app is in front, as the apps Margin shows mostly are (`.hideDock` counts for the
 // front app alone), and a person's own Dock settings aren't Margin's to change. Measured on 27.3: the Dock comes up after 0.28 s with

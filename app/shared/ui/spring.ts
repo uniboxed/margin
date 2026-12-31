@@ -1,5 +1,5 @@
-// A spring's progress, as Arc's own motion code and SwiftUI have one: `(response, dampingRatio)`, ω₀ = 2π / response,
-// released at rest from 0 toward 1 (docs/ARC-MOTION.md).
+// A spring's progress, as SwiftUI has one: `(response, dampingRatio)`, ω₀ = 2π / response,
+// released at rest from 0 toward 1 (docs/SIDEBAR.md).
 
 /** The spring's progress at `t` seconds (0 to 1, past 1 where it overshoots). */
 export function springAt(response: number, damping: number, t: number) {

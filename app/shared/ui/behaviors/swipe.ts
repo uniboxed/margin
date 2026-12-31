@@ -1,4 +1,4 @@
-// Two fingers sideways over the sidebar switch space (Arc; themes/arcadia/
+// Two fingers sideways over the sidebar switch space (themes/arcadia/
 // sidebar.js "swipe between spaces", the gesture itself shared/
 // space-swipe.ts): `m-swipe="spaces"` marks the part that swipes. While the
 // fingers move it has the class `m-swiping` and `--m-swipe-offset` (px, > 0
@@ -8,59 +8,59 @@
 // from the top of its list), else it goes back. Then `m-settling` for
 // SETTLE_MS, with the offset at its end (a whole width that way, or 0).
 // Not with a mouse wheel (or Shift), over something that scrolls sideways,
-// with one space (unless the theme has Arc's ends, below), while the sidebar
+// with one space (unless the theme has the ends, below), while the sidebar
 // is hidden or something is under way (renaming, a menu, a drag).
 //
-// A theme may ask for Arc's or Dia's own feel (`--m-swipe-feel: arc | dia` on
-// the swiping part; shared/space-swipe.ts ARC and FEELS, from their code): the
+// A theme may ask for a page that follows the fingers (`--m-swipe-feel: arc | dia` on
+// the swiping part, two feels of it; shared/space-swipe.ts PAGING and FEELS): the
 // sidebar at half the fingers' distance, their choice at the lift (the speed
-// over the last 100 ms, else the nearest space), their rubber band, the settle
-// their spring (Arc 0.4 s, Dia 0.25 s) played as one CSS animation the system
-// runs (`--m-swipe-settle`, its time and the `cubic-bezier()` nearest to it, from
+// over the last 100 ms, else the nearest space), a rubber band, the settle a
+// spring (`arc` 0.4 s, `dia` 0.25 s) played as one CSS animation the system runs
+// (`--m-swipe-settle`, its time and the `cubic-bezier()` nearest to it, from
 // `--m-swipe-from`, under `m-settling`: the theme's moving part plays its own
 // keyframes with them, its end held). For themes that enable trackpad feedback,
 // the user selects the cues in Appearance. The trackpad's own phases say when
 // the fingers touch and lift (`m-wheel-phase`, app/shared/host/overlay.ts):
 // let go at the lift, the momentum after it never moves the space, and fingers
-// resting mid-swipe keep it held, as in Arc. With Arc's or Dia's feel, fingers
-// touching while it settles catch it where it's drawn (`catchSettle`, as both
-// do), the space nearest that place the one swiped from.
+// resting mid-swipe keep it held. With either feel, fingers
+// touching while it settles catch it where it's drawn (`catchSettle`),
+// the space nearest that place the one swiped from.
 //
 // A space with a theme of its own slides in as any, in the theme on screen; that theme then comes in over the window
 // (ui/next-space.ts), from the last of the settle on (`COMES`).
 //
-// The space coming in changes the colour as far as it's drawn (Arc: docs/ARC-SIDEBAR.md "The space's colour in a
+// The space coming in changes the colour as far as it's drawn (docs/SIDEBAR.md "The space's colour in a
 // switch"): while the fingers move, and frame by frame as it settles (where the moving part is drawn, so the colour
 // keeps to the slide's own curve), the runtime's `blendSpace` (its background over this one's, its colour on the
 // theme's root); gone as it lands, the space's own then. Its copy beside this one is drawn in its own colours (the
 // custom properties its own theme root is drawn with).
 //
-// The ends, as Arc's (docs/ARC-SIDEBAR.md "The ends of the spaces"), for a theme that asks (`--m-swipe-ends: arc` on
-// the swiping part): past the first space its Library comes in (a swipe toward it, or the box button's `slideLibrary`):
+// The ends (docs/SIDEBAR.md "The ends of the spaces"), for a theme that asks (`--m-swipe-ends: arc` on
+// the swiping part): past the first space the Library comes in (a swipe toward it, or the box button's `slideLibrary`):
 // nothing of the space moves with the fingers; Margin gives the theme's root `--m-library-progress` (0 to 1, how far
 // it's come) and `m-library-swipe`, and the theme draws it (the Library sliding in, the space going, the sidebar as wide
 // as the Library where the page can make room); let go, it settles on the swipe's spring and the Library is open (or
 // not). A swipe toward the next space from the Library takes it back the same way. Past the last space, the rubber band
 // as before, and Margin gives the swiping part `m-pull`, `--m-pull` (px drawn) and `--m-pull-progress` (0 to 1 of
-// PULL_ARM), `m-pull-armed` past it (Arc's lit edge and "+" there, the theme's); let go armed, Create a Space opens
+// PULL_ARM), `m-pull-armed` past it (a lit edge and "+" there, the theme's); let go armed, Create a Space opens
 // (ui/behaviors/ends.ts); `m-pull-leaving` while the "+" goes. From Create a Space, a swipe toward the previous space
 // (the space it was opened from, drawn beside it) cancels it.
 import type { Rt } from '../runtime.ts';
 import { sidebarUnder, type ViewModel } from '../view-model.ts';
 import { canScrollX } from '../../../../extension/shared/gestures.ts';
-import { createSpaceSwipe, settle, rubberBand, settleArc, rubberBandArc, rubberBandArcInverse, springArc, springKeyframes, switchEasing, themedEasing, bezierOf, ARC, FEELS, DEFAULTS as SWIPE } from '../../../../extension/shared/space-swipe.ts';
+import { createSpaceSwipe, settle, rubberBand, settleSwipe, softBand, softBandInverse, springTo, springKeyframes, switchEasing, themedEasing, bezierOf, PAGING, FEELS, DEFAULTS as SWIPE } from '../../../../extension/shared/space-swipe.ts';
 import { createSwipeFeedback } from '../swipe-feedback.ts';
 import { View } from '../render.ts';
 import { spaceShowsSplit } from '../picks.ts';
 import { closeSlot, createSwaps, openSlot, panesOf, staysOf, swapsOf, type Swap, type SwipeSlot } from '../swipe-slot.ts';
 
 export const SETTLE_MS = 220;
-// (A theme's own settle, without Arc's or Dia's feel: about the ease-out themes give it, for what's drawn beside it.)
+// (A theme's own settle, with neither feel: about the ease-out themes give it, for what's drawn beside it.)
 const EASE_OUT = Array.from({ length: 23 }, (_, i) => Math.round((1 - (1 - i / 22) ** 3) * 1000) / 1000);
-// Past the last space, how far the space is drawn (px, its rubber band) before letting go makes a space: Arc's, read
-// from a recording (docs/ARC-SIDEBAR.md "The ends of the spaces": its "+" turns white 24–25 pt in).
+// Past the last space, how far the space is drawn (px, its rubber band) before letting go makes a space
+// (docs/SIDEBAR.md "The ends of the spaces": the "+" turns white there).
 export const PULL_ARM = 24;
-// How long the "+" takes to go once let go (Arc: three frames out of the sidebar's edge).
+// How long the "+" takes to go once let go.
 const PULL_LEAVE_MS = 160;
 // A settle's space asked of the app this long after it at the latest (`askShown`: two frames, usually).
 const ASK_MS = 80;
@@ -97,9 +97,8 @@ export const swipeTimes = { heldMaxMs: 2000 };
 // The trackpad's phases (Margin.app tells them: `m-wheel-phase`), the document's: known at all, the fingers down, the
 // momentum after a lift under way. Kept past a runtime (a theme drawn anew makes another): a swap to a space's other
 // theme lands as the swipe's settle ends, its momentum still coming (told once, as it begins); a new runtime that hadn't
-// heard it took that momentum for a swipe and slid on to the next space (2026-12-08, Tirth: "when I swipe one time it
-// slowly swipe 2 spaces ahead/behind"). Heard by the document's own listener, added before any runtime's (each
-// runtime's sees them already told).
+// heard it took that momentum for a swipe and slid on to the next space (2026-12-08: one swipe went two spaces on).
+// Heard by the document's own listener, added before any runtime's (each runtime's sees them already told).
 type Phases = { known: boolean, fingers: boolean, momentum: boolean, said: { at: number, phase: string }[] };
 const documentPhases = new WeakMap<Document, Phases>();
 export function wheelPhases(doc: Document): Phases {
@@ -154,10 +153,10 @@ export function installSwipe(rt: Rt) {
   // (its own switch as it lands takes it, never asking again: ui/runtime.ts switchSpace); `spring` and
   // `settledAt`: the settle under way (its curve, when it began, its `token`: a caught one's end never comes).
   let swiping: { el: HTMLElement, neighbours: Record<string, string | undefined>, width: number, base: { offset: number, events: number }, settling: boolean, frame: number, offset: number, panes: HTMLElement[], bases: { left: number, top: number, width: number, height: number }[], ghosts: Record<string, HTMLElement[] | null>, swaps: Record<string, Map<string, HTMLElement>>, turned: Turned | null, slot: SwipeSlot, target: string | null, dispatched: boolean, arc: boolean, scale: number, response: number, haptics: boolean, shown: number, feedback: ReturnType<typeof createSwipeFeedback>,
-    anchor: string | null, origin: number, rebase: boolean, caught: boolean, requested: string | null, asked: Promise<unknown> | null, spring: ReturnType<typeof springArc> | null, settledAt: number, token: number, blendFrame: number,
-    /** The ends (Arc's): `endsArc` the theme asks for them, `libEnd` the Library's end (-1: before the first space; 1,
+    anchor: string | null, origin: number, rebase: boolean, caught: boolean, requested: string | null, asked: Promise<unknown> | null, spring: ReturnType<typeof springTo> | null, settledAt: number, token: number, blendFrame: number,
+    /** The ends: `endsPull` the theme asks for them, `libEnd` the Library's end (-1: before the first space; 1,
      *  the sidebar on the right: past the last, the pull then past the first), `libOpen` swiped from the Library, `creating` from Create a Space; `armed` the pull past PULL_ARM; `libFrame` the Library's settle, `libTo` whether it's open once that's over; `libBase` the page's place before the Library moved it (its insets' left and right), `resizing` the host told the page area is moving (`setLibrary`). */
-    endsArc: boolean, libEnd: -1 | 1, libOpen: boolean, creating: boolean, armed: boolean, peeked: boolean, libFrame: number, libTo: boolean | null, libBase: [number, number] | null, resizing: boolean,
+    endsPull: boolean, libEnd: -1 | 1, libOpen: boolean, creating: boolean, armed: boolean, peeked: boolean, libFrame: number, libTo: boolean | null, libBase: [number, number] | null, resizing: boolean,
     // (A click's or a key's slide, `slideTo`: not a swipe's, its switch not told as one: `switched`.)
     slid: boolean } | null = null;
   // The trackpad's phases (the document's, `wheelPhases`), and when the last wheel event here happened: a touch since,
@@ -182,7 +181,7 @@ export function installSwipe(rt: Rt) {
     rt.host.perform?.('sidebar.resizing', { on, slide: true });
   }
 
-  // The neighbouring spaces drawn beside the one shown, as Arc does (requested 2026-11-07): the theme's own sidebar
+  // The neighbouring spaces drawn beside the one shown (since 2026-11-07): the theme's own sidebar
   // rendered off screen with that space shown (rt.spaceView), its moving part (`data-swipe-pane`, else
   // `.space-pane` or `.swipes`) copied, inert, beside the real one, so the theme's own swipe rule moves both.
   // (A theme may move several parts: the space's head and its list, each `.swipes`.)
@@ -216,8 +215,7 @@ export function installSwipe(rt: Rt) {
       return { sources, swaps, props };
     } catch { return null; }
   }
-  // The neighbours' copies made ahead, as Dia keeps its neighbour pages loaded (PagingContainerViewController's
-  // `loadedPages`): as the fingers touch the trackpad (`mayBegin`, before any move), so
+  // The neighbours' copies made ahead: as the fingers touch the trackpad (`mayBegin`, before any move), so
   // the first move only places them. Each good while nothing it's drawn from changed (the model and the app's state,
   // the very same objects: the runtime keeps its model while nothing in it changes), and taken once.
   let prepared: { vm: unknown, state: unknown, made: Map<string, Made | null> } | null = null;
@@ -229,7 +227,7 @@ export function installSwipe(rt: Rt) {
   }
   // Ahead, while nothing goes on: after the sidebar is drawn, once that frame is on screen and no swipe, slide or other
   // gesture is under way, the two spaces beside the one shown are made, so the touch finds them ready (made at the
-  // touch, they took the page 11-25 ms then: 2026-12-11, Tirth: "sure", to making them while Margin is idle). Asked
+  // touch, they took the page 11-25 ms then: 2026-12-11: "sure", to making them while Margin is idle). Asked
   // once however many drawings come before that frame; nothing made again while they're still good (`prepareNeighbours`). A theme
   // with no space swipe (no `m-swipe="spaces"`): nothing. In a space just come to (CAME_MS), at once: the next swipe may follow. After
   // any other change once nothing has changed for QUIET_MS: each one throws the copies away, and a page whose title goes on
@@ -249,7 +247,7 @@ export function installSwipe(rt: Rt) {
       }, wait());
     });
   }
-  // The Library's end of the spaces (Arc's ends): before the first space, toward the sidebar on the left; past the last
+  // The Library's end of the spaces: before the first space, toward the sidebar on the left; past the last
   // with the sidebar on the right (ui/sidebar-side.ts), so it comes in from its side with the fingers.
   const libEnd = (): -1 | 1 => (rt.vm?.window.side === 'right' ? 1 : -1);
   // Before a swipe (the fingers down, none under way): the two spaces beside the one shown.
@@ -324,7 +322,7 @@ export function installSwipe(rt: Rt) {
   // a space a swipe landed on while the fingers may swipe on (app/shared/host/overlay.ts), then draws it with the
   // transition chosen.
   // (Not a click's or a key's slide, `slideTo`: nothing to hold for. Told as a swipe's, a slide landed before its theme
-  // came was held and faded as a swipe's then was: 2026-12-11, Tirth, "it just fades now".)
+  // came was held and faded as a swipe's then was: 2026-12-11, "it just fades now".)
   function switched(spaceId: string) {
     if (swiping?.slid) return;
     doc.dispatchEvent(new CustomEvent('m-swipe-switch', { detail: { spaceId } }));
@@ -358,7 +356,7 @@ export function installSwipe(rt: Rt) {
     // Past the last space (none that way, nor from the Library or Create a Space): the pull, armed past PULL_ARM. (The
     // sidebar on the right: past the first space, the Library past the last: `libEnd`.)
     const pull = s.libEnd * shown;
-    setPull(s, s.endsArc && !s.libOpen && !s.creating && !s.neighbours[-s.libEnd] && pull > 0 ? pull : 0);
+    setPull(s, s.endsPull && !s.libOpen && !s.creating && !s.neighbours[-s.libEnd] && pull > 0 ? pull : 0);
     if (blend && lib === null) { blendAt(s, shown); markAt(s, shown); }
   }
   // The space marked where they're listed (the bar's icons): the one that has most of the sidebar, as the fingers move it over the middle
@@ -485,7 +483,7 @@ export function installSwipe(rt: Rt) {
     if (s.libOpen && under === 'peek') { root.style.setProperty('--m-library-progress', '1'); ontoSidebar(root); }
     else if (under !== 'open') overPage(s, root, under);
     root.style.setProperty('--m-library-progress', String(Math.round(Math.max(0, Math.min(1, p)) * 1000) / 1000));
-    // (The page moved with it (Arcadia's Library slides the page right in Margin's window, as Arc's): the host told
+    // (The page moved with it (Arcadia's Library slides the page right in Margin's window): the host told
     // once, as a drag of the sidebar's edge tells it, before the page's moved place is reported (just below), so
     // Margin.app's hosted window follows it live, moved, never placed again at every frame; over in `finish`. A theme
     // whose page stays (a tile beside the app) never tells it: nothing to follow, nothing to place again.)
@@ -518,8 +516,8 @@ export function installSwipe(rt: Rt) {
     el.style.setProperty('--m-pull', `${Math.round(px * 10) / 10}px`);
     el.style.setProperty('--m-pull-progress', String(Math.round(Math.min(1, px / PULL_ARM) * 1000) / 1000));
   }
-  // The "+" going out of the sidebar's edge (Arc's, once let go, armed or not; and back from Create a Space, Arc's flash
-  // of it): `m-pull-leaving` for PULL_LEAVE_MS, then nothing of the pull left. `full`: drawn all the way in first.
+  // The "+" going out of the sidebar's edge (once let go, armed or not; and back from Create a Space, a flash of it):
+  // `m-pull-leaving` for PULL_LEAVE_MS, then nothing of the pull left. `full`: drawn all the way in first.
   function pullLeave(el: HTMLElement, full = false) {
     if (full) {
       el.setAttribute('m-pull', '');
@@ -569,7 +567,7 @@ export function installSwipe(rt: Rt) {
   // Where the offset is drawn: as far as the neighbour that way, past the first or last space the rubber band.
   function shownFor(s: NonNullable<typeof swiping>, offset: number) {
     const toward = offset > 0 ? -1 : 1;
-    return s.neighbours[toward] ? Math.max(-s.width, Math.min(s.width, offset)) : s.arc ? rubberBandArc(offset) : rubberBand(offset, s.width * 0.2);
+    return s.neighbours[toward] ? Math.max(-s.width, Math.min(s.width, offset)) : s.arc ? softBand(offset) : rubberBand(offset, s.width * 0.2);
   }
   function place(offset: number) {
     const s = swiping;
@@ -585,19 +583,19 @@ export function installSwipe(rt: Rt) {
     const { panes, bases, width } = slot;
     const feel = FEELS[getComputedStyle(el).getPropertyValue('--m-swipe-feel').trim()] ?? null;
     const arc = !!feel;
-    const endsArc = arc && getComputedStyle(el).getPropertyValue('--m-swipe-ends').trim() === 'arc';
-    const libOpen = endsArc && !!rt.ui.library?.open;
-    const creating = endsArc && !libOpen && !!rt.ui.newSpace;
+    const endsPull = arc && getComputedStyle(el).getPropertyValue('--m-swipe-ends').trim() === 'arc';
+    const libOpen = endsPull && !!rt.ui.library?.open;
+    const creating = endsPull && !libOpen && !!rt.ui.newSpace;
     swiping = { el, neighbours: { [-1]: spaces[at - 1]?.id, [1]: spaces[at + 1]?.id }, width, base: { offset: 0, events: 0 }, settling: false, frame: 0, offset: 0,
-      slot, panes, bases, ghosts: {}, swaps: {}, turned: null, target: null, dispatched: false, arc, scale: arc ? ARC.SCALE : 1, response: feel?.response ?? ARC.RESPONSE, haptics: feel?.haptics ?? false, shown: 0, feedback: null,
+      slot, panes, bases, ghosts: {}, swaps: {}, turned: null, target: null, dispatched: false, arc, scale: arc ? PAGING.SCALE : 1, response: feel?.response ?? PAGING.RESPONSE, haptics: feel?.haptics ?? false, shown: 0, feedback: null,
       anchor: typeof rt.vm?.space?.id === 'string' ? rt.vm.space.id : null, origin: 0, rebase: false, caught: false, requested: null, asked: null, spring: null, settledAt: 0, token: 0, blendFrame: 0,
-      endsArc, libEnd: libEnd(), libOpen, creating, armed: false, peeked: false, libFrame: 0, libTo: null, libBase: null, resizing: false, slid: false };
+      endsPull, libEnd: libEnd(), libOpen, creating, armed: false, peeked: false, libFrame: 0, libTo: null, libBase: null, resizing: false, slid: false };
     // (The ends: from the Library, the space it covers the way back; from Create a Space, the space it was opened from;
     // else before the first space the Library.)
     const l = swiping.libEnd;
     if (libOpen) swiping.neighbours = { [l]: undefined, [-l]: LIBRARY_BACK };
     else if (creating) swiping.neighbours = { [l]: BACK, [-l]: undefined };
-    else if (endsArc && !swiping.neighbours[l]) swiping.neighbours[l] = LIBRARY;
+    else if (endsPull && !swiping.neighbours[l]) swiping.neighbours[l] = LIBRARY;
     el.classList.add('m-swiping');
     rt.next?.slides(true);
   }
@@ -635,9 +633,9 @@ export function installSwipe(rt: Rt) {
     if (s.resizing) { view.flushLayout?.(); pageMoving(false); }
   }
   // `time`: when it was let go (a lift's, from the trackpad's phases or by its momentum's first event: `lifted`), for
-  // Arc's speed; `overrun`: the offset momentum added before it was told apart (Arc's feel takes it back out);
-  // `cancelled`: the trackpad cancelled the gesture.
-  // `precise`: a trackpad's gesture, its touch told: no notch rule (MIN_EVENTS), as Arc has none.
+  // the speed; `overrun`: the offset momentum added before it was told apart (taken back out where the page follows the
+  // fingers); `cancelled`: the trackpad cancelled the gesture.
+  // `precise`: a trackpad's gesture, its touch told: no notch rule (MIN_EVENTS).
   function release({ offset, speed, events, time, lifted, overrun = 0, cancelled = false, precise = false, told = null }: { offset: number, speed: number, events: number, time?: number, lifted?: number, overrun?: number, cancelled?: boolean, precise?: boolean, told?: { offset: number, velocity: number | null, n: number } | null }) {
     const s = swiping;
     if (!s || s.settling) return;
@@ -647,14 +645,14 @@ export function installSwipe(rt: Rt) {
     if (s.arc) {
       const at = lifted ?? time ?? performance.now();
       const raw = s.origin + (fuller ? told!.offset : offset - overrun - s.base.offset) * s.scale;
-      const velocity = (told?.velocity ?? tracker.velocity(at, ARC.VELOCITY_MS)) * 1000 * s.scale; // px/s of the sidebar
+      const velocity = (told?.velocity ?? tracker.velocity(at, PAGING.VELOCITY_MS)) * 1000 * s.scale; // px/s of the sidebar
       // (A caught settle's gesture: no notch rule, it was a swipe already.)
-      return settleTo(s, settleArc({ offset: raw, velocity, width: s.width, events: s.caught || precise ? Infinity : events - s.base.events, cancelled, has: (d) => !!s.neighbours[d] }) as -1 | 0 | 1, velocity);
+      return settleTo(s, settleSwipe({ offset: raw, velocity, width: s.width, events: s.caught || precise ? Infinity : events - s.base.events, cancelled, has: (d) => !!s.neighbours[d] }) as -1 | 0 | 1, velocity);
     }
     settleTo(s, settle({ offset: fuller ? told!.offset : offset - s.base.offset, speed: told?.velocity ?? speed, events: precise || fuller ? Infinity : events - s.base.events, width: s.width, has: (d) => !!s.neighbours[d] }) as -1 | 0 | 1, 0);
   }
 
-  // Arc's or Dia's settle as the theme plays it: its time and curve (`--m-swipe-settle`, e.g. `250ms cubic-bezier(…)`; none:
+  // A spring's settle as the theme plays it: its time and curve (`--m-swipe-settle`, e.g. `250ms cubic-bezier(…)`; none:
   // at once) and where it starts (`--m-swipe-from`, the offset drawn now), the offset its end, under `m-settling`. The
   // theme's moving part plays its own keyframes from there, its end held (`forwards`) until the settle is over. A CSS
   // animation, not a transition, which can't hold its end: in WebKit one that just ended put the moving part near its
@@ -719,16 +717,16 @@ export function installSwipe(rt: Rt) {
     });
   }
 
-  // The settle toward the space `dir` that way (0: back), at `velocity` (px/s) for Arc's and Dia's spring; `curve`, a
-  // fixed easing instead (a click's or a key's switch: Arc's own, `slideTo`).
+  // The settle toward the space `dir` that way (0: back), at `velocity` (px/s) for the spring; `curve`, a fixed easing
+  // instead (a click's or a key's switch, `slideTo`).
   function settleTo(s: NonNullable<typeof swiping>, dir: -1 | 0 | 1, velocity: number, curve: { duration: number, points: number[] } | null = null) {
     let duration = SETTLE_MS;
     s.caught = false;
     // The Library (toward it, or back from it): its own settle.
     if (s.arc && (s.libOpen || (s.neighbours[s.libEnd] === LIBRARY && (dir === s.libEnd || -s.libEnd * s.shown > 0)))) return settleLibrary(s, dir, velocity, curve);
-    // Past the last space (the first, the sidebar on the right), let go armed: Create a Space, at once, as Arc's; the
-    // "+" goes either way.
-    if (s.endsArc && !s.libOpen && !s.creating && !s.neighbours[-s.libEnd] && s.libEnd * s.shown > 0 && dir === 0) {
+    // Past the last space (the first, the sidebar on the right), let go armed: Create a Space, at once; the "+" goes
+    // either way.
+    if (s.endsPull && !s.libOpen && !s.creating && !s.neighbours[-s.libEnd] && s.libEnd * s.shown > 0 && dir === 0) {
       const armed = s.armed;
       pullLeave(s.el);
       if (armed) { s.token++; finish(); rt.behaviors.ends?.openNewSpace(); return; }
@@ -747,17 +745,17 @@ export function installSwipe(rt: Rt) {
       playSettle(s, `${duration}ms ${bezierOf(curve.points)}`, dir ? -dir * s.width : 0);
       s.el.style.setProperty('--m-swipe-progress', dir ? '1' : '0');
     } else if (s.arc) {
-      // From where it's drawn (rubber band and all), at the lift's speed only when that heads where it goes (Arc).
+      // From where it's drawn (rubber band and all), at the lift's speed only when that heads where it goes.
       const to = dir ? -dir * s.width : 0;
       const v0 = Math.sign(velocity) === Math.sign(to - s.shown) ? velocity : 0;
       const reduced = !!doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      const spring = springArc(s.shown, v0, to, s.response);
+      const spring = springTo(s.shown, v0, to, s.response);
       const points = reduced ? null : springKeyframes(spring, s.shown, to);
       duration = points ? Math.round(spring.duration * 1000) : 0;
       if (points) curved = points;
       s.spring = points ? spring : null;
       s.settledAt = performance.now();
-      // As Dia plays it (Core Animation moves it, not the app each frame): one animation of the moving part, from where it's
+      // Moved by the system, not the page each frame: one animation of the moving part, from where it's
       // drawn to where it goes, its easing the spring's; the system runs it, whatever the page does (`bezierOf`).
       playSettle(s, points ? `${duration}ms ${bezierOf(points)}` : null, to);
       s.el.style.setProperty('--m-swipe-progress', dir ? '1' : '0');
@@ -773,8 +771,8 @@ export function installSwipe(rt: Rt) {
     followBlend(s, token);
     // (The colour by the same curve, the system's to play as the slide is: not where it turns round on its way.)
     if (s.arc && duration && at * -dir >= 0) rt.playSpace({ ms: duration, easing: bezierOf(curved), to: dir ? 1 : 0 });
-    // Asked for as it settles, not once the slide is in (reported 2026-11-07: "it takes a while for me to see that space
-    // is switching"): its tab asked of the copy now, Safari bringing it while the slide comes in; drawn here as before,
+    // Asked for as it settles, not once the slide is in (2026-11-07: it took a while to see that the space was
+    // switching): its tab asked of the copy now, Safari bringing it while the slide comes in; drawn here as before,
     // in the frame the slide ends (the space left kept shown till then, holdSpace), so nothing jumps. One asked for
     // already (a settle caught, then on to the same one): not asked again. Back to the space swiped from after another
     // was asked for: that one asked back at once.
@@ -822,7 +820,7 @@ export function installSwipe(rt: Rt) {
       if (swiping !== s || s.token !== token) return;
       if (held && rt.next?.theme && !rt.next.whole) return void rt.next.arrived().then(() => rt.later(land, 60));
       if (!s.target) return finish();
-      // Back from Create a Space: cancelled, nothing made (and Arc's "+" going out of the edge).
+      // Back from Create a Space: cancelled, nothing made (and the "+" going out of the edge).
       if (s.target === BACK) { const el = s.el; finish(); rt.behaviors.ends?.cancelNewSpace({ left: true }); pullLeave(el, true); return; }
       // (Deleted meanwhile: what's shown now, at once.)
       if (!rt.host.getState()?.spaces?.some((sp) => sp.id === s.target)) { rt.holdSpace(s.anchor ?? '', 0); return finish(); }
@@ -835,7 +833,7 @@ export function installSwipe(rt: Rt) {
   }
 
   // The Library's settle: toward it (open), back from it (closed), or back where it was, on the swipe's spring from
-  // where it's drawn (`curve`: a fixed easing instead, the box button's and the back arrow's: Arc's switch); its
+  // where it's drawn (`curve`: a fixed easing instead, the box button's and the back arrow's: the switch's); its
   // progress each frame (the theme draws it), then the Library open or closed (ui/behaviors/ends.ts) and the swipe done.
   function settleLibrary(s: NonNullable<typeof swiping>, dir: -1 | 0 | 1, velocity: number, curve: { duration: number, points: number[] } | null) {
     s.token++;
@@ -847,7 +845,7 @@ export function installSwipe(rt: Rt) {
     const from = s.shown;
     const reduced = !!doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const v0 = Math.sign(velocity) === Math.sign(to - from) ? velocity : 0;
-    const spring = curve || reduced ? null : springArc(from, v0, to, s.response);
+    const spring = curve || reduced ? null : springTo(from, v0, to, s.response);
     const duration = reduced ? 0 : curve ? curve.duration : Math.round(spring!.duration * 1000);
     s.spring = null;
     s.target = null;
@@ -894,10 +892,10 @@ export function installSwipe(rt: Rt) {
     return s.spring.at(Math.min(s.spring.duration, (performance.now() - s.settledAt) / 1000)).x;
   }
 
-  // Fingers on the trackpad while Arc's or Dia's settle is under way (as both do: Arc's PageSwipeController adopts the
-  // presentation's position at `mayBegin`): held where it's drawn, the space nearest there the one swiped from. Still
-  // nearest the space it set out from: that one, from there (the space asked for, if it ends back here, asked back).
-  // Nearer the one it headed for (or past it): that one is shown now, in the same frame, the swipe on from there.
+  // Fingers on the trackpad while a spring's settle is under way: held where it's drawn, the space nearest there the
+  // one swiped from. Still nearest the space it set out from: that one, from there (the space asked for, if it ends
+  // back here, asked back). Nearer the one it headed for (or past it): that one is shown now, in the same frame, the
+  // swipe on from there.
   function catchSettle() {
     const s = swiping;
     if (!s || !s.settling || !s.arc) return;
@@ -941,7 +939,7 @@ export function installSwipe(rt: Rt) {
     void getComputedStyle(s.panes[0] ?? s.el).transform;
     // (Nearest where it set out from, or that switch not drawn: from here, as it is. Past the first or last space, drawn
     // with the rubber band: the offset it stands for, so the band isn't applied twice.)
-    const raw = s.neighbours[x > 0 ? -1 : 1] ? x : rubberBandArcInverse(x);
+    const raw = s.neighbours[x > 0 ? -1 : 1] ? x : softBandInverse(x);
     s.origin = raw;
     s.offset = raw;
     s.caught = true;
@@ -958,7 +956,7 @@ export function installSwipe(rt: Rt) {
     endTimer = setTimeout(() => { if (swiping === s && s.caught && !s.settling) settleAgain(s); }, swipeTimes.heldMaxMs);
   }
   function settleAgain(s: NonNullable<typeof swiping>) {
-    settleTo(s, settleArc({ offset: s.shown, velocity: 0, width: s.width, has: (d) => !!s.neighbours[d] }) as -1 | 0 | 1, 0);
+    settleTo(s, settleSwipe({ offset: s.shown, velocity: 0, width: s.width, has: (d) => !!s.neighbours[d] }) as -1 | 0 | 1, 0);
   }
 
   // The trackpad's phases, from Margin.app (app/shared/host/overlay.ts): the fingers touched (`mayBegin`, `began`),
@@ -986,13 +984,13 @@ export function installSwipe(rt: Rt) {
   // The fingers' last lift (`at`, the page's clock), and their moves since their touch as Margin.app saw them (null:
   // not told): WebKit merges a busy page's wheel events and hands them on after a lift told meanwhile, so a short flick's
   // came here as one or two, or after the lift. Its swipe decided from the app's (its sideways sum, and its speed over
-  // its last ARC.VELOCITY_MS, Arc's) when the page saw fewer of its moves than the app did (2026-12-11, traced: one
+  // its last PAGING.VELOCITY_MS) when the page saw fewer of its moves than the app did (2026-12-11, traced: one
   // back-to-back swipe in three sprang back, its speed read as 0 from a single merged event).
   let lift: { at: number, cancelled: boolean, moves: { dx: number, dy: number, n: number, up: number, tail: [number, number][] } | null } | null = null;
   function toldMoves(l: NonNullable<typeof lift>) {
     const m = l.moves;
     if (!m || m.n < 1 || Math.abs(m.dx) < Math.abs(m.dy)) return null;
-    const run = m.tail.filter(([t]) => t <= m.up && t >= m.up - ARC.VELOCITY_MS);
+    const run = m.tail.filter(([t]) => t <= m.up && t >= m.up - PAGING.VELOCITY_MS);
     const first = run[0], last = run[run.length - 1];
     // (Offset px/ms, signed as the swipe's: its wheel deltaX taken away.)
     const velocity = run.length >= 2 && last[0] > first[0] ? -(last[1] - first[1]) / (last[0] - first[0]) : null;
@@ -1033,13 +1031,13 @@ export function installSwipe(rt: Rt) {
       if (tracker.isSwipe() && e.cancelable) e.preventDefault(); // (its whole momentum: it isn't fed to the tracker)
       return;
     }
-    // (One space: nothing to swipe to, unless the theme has Arc's ends: its Library and Create a Space are still there.)
+    // (One space: nothing to swipe to, unless the theme has the ends: the Library and Create a Space are still there.)
     const ends = vm?.spaces.length === 1 && getComputedStyle(el).getPropertyValue('--m-swipe-ends').trim() === 'arc';
     const usable = !!vm?.ready && (vm.spaces.length > 1 || ends) && vm.window.sidebar !== 'hidden' && !rt.busy(api) && !!hit && !scrollsSideways(e, el);
     // (Phases known: a touch starts a new gesture, fingers still down continue it however long they rested.)
     const fresh = phases.known ? (touchedBetween(phases, lastWheel, t) ? true : at === 'fingers' ? false : undefined) : undefined;
     lastWheel = Math.max(lastWheel, t);
-    // (The fingers down on a trackpad, told: decided as Arc's, its first move, and no notch rule at its release.)
+    // (The fingers down on a trackpad, told: decided by its first move, and no notch rule at its release.)
     const result = tracker.wheel({ deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, mouse: mouseWheel(e), time: e.timeStamp, usable, fresh, decay: !phases.known, precise: phases.known && at === 'fingers' });
     if (tracker.swiping(e.timeStamp) && e.cancelable) e.preventDefault(); // not the list, not the browser's back/forward
     if (swiping?.settling && rt.next?.theme && swiping.arc && at === 'fingers' && result.phase === 'tracking') catchSettle(); // (the next swipe)
@@ -1068,7 +1066,7 @@ export function installSwipe(rt: Rt) {
       }
       if (!s.frame) s.frame = requestAnimationFrame(() => { if (!swiping) return; swiping.frame = 0; place(swiping.offset); });
       // No events for the gap: the fingers stopped (let go now: no speed at the lift). Phases known, only a lift lets
-      // go (fingers resting mid-swipe keep it held, as in Arc); a lift never told, after HELD_MAX_MS.
+      // go (fingers resting mid-swipe keep it held); a lift never told, after HELD_MAX_MS.
       endTimer = setTimeout(() => {
         const end = tracker.end(performance.now());
         if (end.phase === 'release') release(end);
@@ -1091,8 +1089,8 @@ export function installSwipe(rt: Rt) {
     finish();
   });
 
-  // A space switched to by a click or a key, slid in as Arc does (M2.10, docs/ARC-SIDEBAR.md "Motion", measured: its page
-  // beside this one, on the side it lies in the list, both sliding together on Arc's switch spring, about 251 ms;
+  // A space switched to by a click or a key, slid in (M2.10, docs/SIDEBAR.md "Motion": its page beside this one, on the
+  // side it lies in the list, both sliding together on the switch's spring, about 251 ms;
   // its tab asked for at once and the space drawn as it lands, as a swipe's settle does): for a theme that moves its
   // space with a feel (`--m-swipe-feel`: Arcadia), the sidebar docked or out over the page, nothing under way, motion allowed. From rest instead
   // (`themedEasing`) for one that asks (`--m-swipe-click: soft`), and to a space of another theme. False:
@@ -1122,7 +1120,7 @@ export function installSwipe(rt: Rt) {
     begin(el);
     const s = swiping!;
     s.slid = true;
-    s.neighbours[dir] = target; // (Arc: the space it goes to beside this one, however far it is in the list)
+    s.neighbours[dir] = target; // (the space it goes to beside this one, however far it is in the list)
     ghost(s, String(dir));
     if (!s.ghosts[String(dir)]) { finish(); return false; }
     if (!soft) { settleTo(s, dir, 0, switchEasing()); return true; }
@@ -1140,7 +1138,7 @@ export function installSwipe(rt: Rt) {
   }
 
   // The Library opened or closed by a click (the sidebar's box button, its back arrow), slid as a swipe's would be on
-  // Arc's switch spring, from any space; for a theme with Arc's ends, nothing under way, motion allowed (the sidebar
+  // the switch's spring, from any space; for a theme with the ends, nothing under way, motion allowed (the sidebar
   // hidden or brought out too: `overPage`). False: nothing slid (the caller opens or closes it at once).
   function slideLibrary(open: boolean) {
     const vm = rt.vm;
@@ -1162,9 +1160,9 @@ export function installSwipe(rt: Rt) {
     return true;
   }
 
-  // Spaces (Arc's space manager across the window, the view model's `library.wide`) opened or left while the Library is
-  // open: the panel and the page beside it slide to their new place on Arc's switch curve (Tirth, 2026-11-26: "Arc does
-  // that"), not at once. Started before the section changes (the runtime's `library.section`), from where it is drawn,
+  // Spaces (the space manager across the window, the view model's `library.wide`) opened or left while the Library is
+  // open: the panel and the page beside it slide to their new place on the switch's curve (2026-11-26), not at once.
+  // Started before the section changes (the runtime's `library.section`), from where it is drawn,
   // so nothing jumps: the root's `m-library-wide-slide` and `--m-library-wide-progress` (0 a section beside the page,
   // 1 Spaces) frame by frame, read by the theme for both; each frame the page's place reported in it and the host told
   // once that it moves, as the Library's own slide (`setLibrary`), so a hosted window follows it live; over, both taken
@@ -1176,8 +1174,8 @@ export function installSwipe(rt: Rt) {
   const placeNow = () => { const g = view.measure(); return g ? [g.insets.left, g.insets.right] as [number, number] : null; };
   function wideAt(w: Wide, now: number) {
     // (Its clock from its first frame: the section's own first draw (Spaces' cards) can take a frame or more, and a
-    // clock started before it had the hosted window run ahead of the panel still drawing the old section: Tirth's
-    // screen, 2026-11-26, a frame with Maps at ~1100 pt and the Archive still drawn at 417.)
+    // clock started before it had the hosted window run ahead of the panel still drawing the old section: seen
+    // 2026-11-26, a frame with Maps at ~1100 pt and the Archive still drawn at 417.)
     if (!w.at) return w.from;
     const t = (now - w.at) / Math.max(1, w.curve.duration);
     return t >= 1 ? w.to : w.from + (w.to - w.from) * easeAt(w.curve.points, t);

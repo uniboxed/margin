@@ -1,6 +1,7 @@
 # Material
 
-Google's Material 3 in its Expressive form, as Android and Chrome have it on a tablet: one bar across the window with the search
+Drawn for Margin after Google's Material 3 in its Expressive form, as Android and Chrome have it on a tablet; not made by
+Google. Its symbols are Material's open set (`icons/SOURCES.txt`). One bar across the window with the search
 bar in it, a narrow navigation rail with New Tab over the spaces, lists as groups of soft cards, the page a large card beside them. The colour
 is all the space's; the character is in shape, and in how shapes answer a press.
 

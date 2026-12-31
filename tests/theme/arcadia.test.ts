@@ -307,7 +307,7 @@ for (const [name, engine] of ENGINES) {
         assert.ok(await page.evaluate(() => T.rtCount('.audible-icon')) > 0, 'playing tabs show a speaker');
         assert.ok(await page.evaluate(() => T.rtCount('.tab.asleep')) > 0, 'sleeping tabs are marked');
         assert.equal(await page.evaluate(() => T.rtCount('[m-action], m-for, m-if')), 0, 'no template syntax left');
-        // Keep open: the page's card beside the 260 px sidebar, in the 8 px frame, its corners Arc's 6 px.
+        // Keep open: the page's card beside the 260 px sidebar, in the 8 px frame, its corners 6 px.
         assert.deepEqual(await layout(), { left: 260, top: 8, right: 8, bottom: 8, radius: 6, width: 1280, height: 800, windowId: 1, mode: 'inpage' });
       });
 
@@ -326,9 +326,10 @@ for (const [name, engine] of ENGINES) {
         assert.equal((await page.evaluate(() => T.rtLayouts())).at(-1)!.left, 0, 'out over the page, the sidebar moves nothing');
       });
 
-      // On the page card (decisions/2026-12-29-the-panel-on-the-page-card.md), its corner a point tighter; with no frame Arc's
-      // floating panel (docs/ARC-SIDEBAR.md, the peek): 5 pt from the window's left, top and bottom, its corner 12 pt.
-      for (const [frameWhenHidden, round, out] of [[true, [8, 8, 8, 6], { left: 8, top: 8, bottom: 8, radius: '5px', corners: 1 }], [false, [0, 0, 0, 0], { left: 5, top: 5, bottom: 5, radius: '12px', corners: 1 }]] as const) await t.test(`out over the page, the sidebar ${frameWhenHidden ? 'on the page card' : 'with no frame as Arc\'s floating panel'}`, async () => {
+      // On the page card (decisions/2026-12-29-the-panel-on-the-page-card.md), its corner a point tighter; with no
+      // frame a floating panel (docs/SIDEBAR.md "The sidebar, top to bottom"): 5 pt from the window's left, top and
+      // bottom, its corner 12 pt.
+      for (const [frameWhenHidden, round, out] of [[true, [8, 8, 8, 6], { left: 8, top: 8, bottom: 8, radius: '5px', corners: 1 }], [false, [0, 0, 0, 0], { left: 5, top: 5, bottom: 5, radius: '12px', corners: 1 }]] as const) await t.test(`out over the page, the sidebar ${frameWhenHidden ? 'on the page card' : 'with no frame, a floating panel'}`, async () => {
         await page.evaluate((frameWhenHidden) => T.mountRuntime({ width: 1280, height: 800, mode: 'inpage', container: 'document', settings: { sidebarPinnedOpen: false, frameWhenHidden } }), frameWhenHidden);
         const card = (await layout())!;
         await page.evaluate(() => T.rtSetUi({ sidebar: 'peek' }));
@@ -484,13 +485,13 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => T.unmountRuntime());
       });
 
-      // Dia's own feel for the space swipe (Tirth, 2026-11-20: Arc's first, then Dia's, its haptic "exactly";
-      // shared/space-swipe.ts ARC and FEELS, from their code): half the fingers' distance; with the trackpad's phases
-      // (Margin.app), held while the fingers rest and let go at the lift, never by a pause; Dia's tick past halfway; its
+      // The quick feel for the space swipe (2026-11-20; shared/space-swipe.ts PAGING and FEELS): half the fingers'
+      // distance; with the trackpad's phases
+      // (Margin.app), held while the fingers rest and let go at the lift, never by a pause; a tick past halfway; its
       // spring (0.25 s) played as one transition the browser runs; the next space shown as it lands.
-      await t.test('space swipe, Dia\'s feel: half the distance, held while the fingers rest, let go at the lift, a tick past halfway, its spring as one animation, its end held', async (st) => {
+      await t.test('space swipe, the quick feel: half the distance, held while the fingers rest, let go at the lift, a tick past halfway, its spring as one animation, its end held', async (st) => {
         await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, settings: { swipeFeedback: 'subtle' }, replies: { setSpace: { shown: null } } }));
-        assert.equal((await page.evaluate(() => T.rtComputed('.margin-sidebar', '--m-swipe-feel')))?.trim(), 'dia', 'Arcadia asks for Dia\'s feel');
+        assert.equal((await page.evaluate(() => T.rtComputed('.margin-sidebar', '--m-swipe-feel')))?.trim(), 'dia', 'Arcadia asks for the quick feel');
         // (Its switch told as a swipe's (`m-swipe-switch`): Margin's page holds the space's theme while a run of swipes goes on.)
         await page.evaluate(() => { (window as any).__swipeSwitches = []; document.addEventListener('m-swipe-switch', (e) => (window as any).__swipeSwitches.push((e as CustomEvent).detail?.spaceId)); });
         const width = (await page.evaluate(() => T.rtRect('.margin-sidebar')))!.width;
@@ -499,7 +500,7 @@ for (const [name, engine] of ENGINES) {
         const held = await page.evaluate(() => T.rtSwipeTrace('.margin-sidebar', 400)); // the fingers resting, still down
         assert.ok(held.length > 0 && held.every((f) => f.swiping && !f.settling && f.offset === -60), `half of 120 px, held while they rest: ${JSON.stringify(held.slice(-2))}`);
         await motion(st, 'held over more than five frames of the fingers\' 400 ms rest', () => assert.ok(held.length > 5, `${held.length} frames`));
-        // The next space's colour mixed in as far as it's drawn while the fingers hold it (Arc: the colour with the swipe).
+        // The next space's colour mixed in as far as it's drawn while the fingers hold it (the colour goes with the swipe).
         const mixed = await page.evaluate(() => { const r = (window as any).__rt.runtime.view.rootElement() as HTMLElement; return { blend: T.rtSlide().p, color: r.style.getPropertyValue('--m-space-blend-color'), work: (window as any).__rt.mock.state.spaces.find((s: any) => s.id === 'work').color }; });
         assert.ok(Math.abs(parseFloat(mixed.blend) - 60 / width) < 0.002 && mixed.color === mixed.work, `the next space's colour 60 px of ${width} in: ${JSON.stringify(mixed)}`);
         assert.deepEqual(await page.evaluate(() => T.rtPerformed().filter((n) => n === 'haptic.alignment')), [], 'no tick short of halfway');
@@ -507,7 +508,7 @@ for (const [name, engine] of ENGINES) {
         const more = Math.ceil(width / 20) + 2;
         await page.evaluate((n) => T.rtTrackpadRun('.space-title .title', Array(n).fill(20)), more);
         assert.deepEqual(await page.evaluate(() => T.rtPerformed().filter((n) => n === 'haptic.alignment')), ['haptic.alignment'], 'one tick past halfway');
-        // (Dia checks its detent at each of the trackpad's events: back across halfway, the tick in that event's own task,
+        // (The tick is checked at each of the trackpad's events: back across halfway, the tick in that event's own task,
         // never a frame later.)
         const back = await page.evaluate((n) => T.rtTrackpadNow('.space-title .title', Array(n).fill(-20)), Math.ceil(width / 20) + 4);
         assert.equal(back.ticks, 2, `back across halfway: its tick at that event, before any frame (${JSON.stringify(back)})`);
@@ -548,10 +549,9 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => T.unmountRuntime());
       });
 
-      // The spaces beside the one shown drawn ahead, once the sidebar is drawn and nothing goes on (2026-12-11, Tirth:
-      // "sure", to making them while Margin is idle; made at the touch, they took the page 11-25 ms then), as Dia keeps its
-      // neighbour pages loaded: the touch finds them ready, the swipe's first move only places them. Drawn again if
-      // anything changed since.
+      // The spaces beside the one shown drawn ahead, once the sidebar is drawn and nothing goes on (2026-12-11, made
+      // while Margin is idle; made at the touch, they took the page 11-25 ms then): the touch finds them ready, the
+      // swipe's first move only places them. Drawn again if anything changed since.
       await t.test('space swipe: the next space drawn ahead, nothing at the touch, the first move only places it; drawn again if it changed since', async () => {
         // (Every sidebar drawn off screen for a swipe: an open shadow root on a div not in the document, ui/behaviors/swipe.ts.)
         await page.evaluate(() => {
@@ -584,7 +584,7 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(first.cues, ['haptic.alignment'], 'one light tick before lift by default');
         assert.equal(first.drawn, touched, 'nothing more drawn as they move: the next space placed as it was drawn');
         assert.match(first.ghost, /Work/, 'the next space beside the one shown');
-        // Let go still moving: on to Work (Dia's, a short swipe's speed enough). Then, touched again, the space beyond it
+        // Let go still moving: on to Work (a short swipe's speed enough). Then, touched again, the space beyond it
         // (Studio) changed before the fingers move: drawn anew, as it is now.
         await page.waitForFunction(() => T.rtCount('.m-swiping, .m-settling') === 0 && T.rtVmFull().space === 'work', null, { timeout: scaled(2000) });
         // Both sides of Work become ready even if no state message or redraw
@@ -608,7 +608,7 @@ for (const [name, engine] of ENGINES) {
 
       // A theme drawn anew as a swipe's settle ends (a space with another theme: app/shared/host/overlay.ts swapTheme) makes
       // another runtime while the trackpad's momentum still comes, told once as it began: none of it a swipe of the new
-      // runtime's (2026-12-08, Tirth: "when I swipe one time it slowly swipe 2 spaces ahead/behind").
+      // runtime's (2026-12-08: one swipe went two spaces on).
       await t.test('space swipe, a theme drawn anew during its momentum: the new runtime takes none of it for a swipe', async () => {
         await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, replies: { setSpace: { shown: null } } }));
         const width = (await page.evaluate(() => T.rtRect('.margin-sidebar')))!.width;
@@ -642,7 +642,7 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => T.unmountRuntime());
       });
 
-      // A settle caught by the fingers touching again (as Arc and Dia do; 2026-11-20): held where it's drawn, never a jump;
+      // A settle caught by the fingers touching again (2026-11-20): held where it's drawn, never a jump;
       // nearer the space it headed for, that one shown at once and swiped on from (a third space in two quick swipes);
       // nearer the one it set out from, swiped back there and that space asked back of the copy; a touch with no swipe
       // after it, settled again to the nearest space.
@@ -744,14 +744,14 @@ for (const [name, engine] of ENGINES) {
       });
 
       // What takes the pointer over the page, measured mid-swipe as Margin.app's overlay does (host-app.ts hitRects):
-      // the list slid sideways under the page area, clipped by the sidebar, is nothing there (2026-11-20, his recording:
-      // swiping back, its rows counted, and Margin.app's pointer catcher, alpha 0.01 a box, drew a sidebar-shaped grey
-      // band over the page and took its clicks).
+      // the list slid sideways under the page area, clipped by the sidebar, is nothing there (2026-11-20, from a
+      // recording: swiping back, its rows counted, and Margin.app's pointer catcher, alpha 0.01 a box, drew a
+      // sidebar-shaped grey band over the page and took its clicks).
       await t.test('space swipe: nothing more takes the pointer over the page than at rest, held and settling', async () => {
         await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, replies: { setSpace: { shown: null } } }));
         await page.evaluate(() => T.rtSettings({ sidebarPinnedOpen: true }));
         await page.waitForFunction(() => __rt.runtime.vm.window.sidebar === 'open', null, { timeout: scaled(2000) });
-        // (From the second space: back is a space's list too, not Arc's Library before the first.)
+        // (From the second space: back is a space's list too, not the Library before the first.)
         await page.evaluate(() => { const rt = __rt as any; rt.mock.state = { ...rt.mock.state, activeSpaceByWindow: { 1: rt.mock.state.spaces[1].id } }; rt.host.setState(rt.mock.state); });
         await page.waitForFunction(() => (__rt.runtime.vm as any).space.id === (__rt as any).mock.state.spaces[1].id, null, { timeout: scaled(2000) });
         const l = (await layout())!;
@@ -769,7 +769,7 @@ for (const [name, engine] of ENGINES) {
         const within = (now: { rects: number[][], all: boolean }) => !now.all && now.rects.every(([x, y, w, h]) =>
           rest.rects.some(([X, Y, W, H]) => x >= X && y >= Y && x + w <= X + W && y + h <= Y + H));
         const width = (await page.evaluate(() => T.rtRect('.margin-sidebar')))!.width;
-        // Both ways: back (the list sliding right, toward the page: his recording) and on (away from it, the next
+        // Both ways: back (the list sliding right, toward the page: the recording) and on (away from it, the next
         // space's list coming in under the page area).
         for (const dx of [-20, 20]) {
           await page.evaluate(() => T.rtWheelPhase('began'));
@@ -1080,15 +1080,15 @@ for (const [name, engine] of ENGINES) {
   });
 }
 
-// Arcadia as Arc's sidebar (M2.10, docs/ARC-SIDEBAR.md: every number below was measured in Arc 1.174.2), in WebKit
-// and Chromium through the runtime: the page card (8 pt in, Arc's 6 pt corner, its one shadow, no hairline); the
+// Arcadia's sidebar (M2.10, docs/SIDEBAR.md: every number below is from there), in WebKit
+// and Chromium through the runtime: the page card (8 pt in, a 6 pt corner, its one shadow, no hairline); the
 // sidebar's sizes (32 pt top buttons, the 36 pt address pill and title row, rows 41 pt apart with 36 pt fills, a
 // folder's 22 × 16 glyph and its pins 16 pt in, titles 35 pt into their row, the 48 pt bottom bar under its edge, its buttons level with the card's bottom);
 // a row's hover (black at 5%, at once); what shows only under the pointer (the space's chevron and •••, the address
 // pill's tools, "↓ Clear" while the pointer is anywhere in the sidebar); the inert controls doing nothing; and the
 // space's ••• opening the space's own menu under it.
 for (const [engineName, engine] of ENGINES) {
-  test(`Arcadia as Arc's sidebar in ${engineName}`, { skip: absent(engine) }, async (t) => {
+  test(`Arcadia's sidebar in ${engineName}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
       const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -1115,7 +1115,7 @@ for (const [engineName, engine] of ENGINES) {
         assert.ok(ok, `the "+"'s popover in and settled (there: ${await ev(() => !!document.querySelector('m-menu .tab-menu'))}, running: ${JSON.stringify(await running())})`);
       };
 
-      // (8 pt on every side, Tirth's, 2026-12-18; Arc's inset is 10 pt. Arc's 6 pt corner.)
+      // (8 pt on every side, 2026-12-18; a 6 pt corner.)
       await t.test('the page card: 8 pt in on every side (its top level with the top row\'s buttons, its left 8 pt past the rows), its 6 pt corner, one shadow and no hairline', async () => {
         const card = (await rect('.card-edge'))!;
         assert.deepEqual([card.top, 1280 - card.right, 800 - card.bottom], [8, 8, 8], 'its top level with the top row\'s buttons, its right and bottom as much');
@@ -1128,17 +1128,17 @@ for (const [engineName, engine] of ENGINES) {
         assert.ok(Math.abs((line.left + line.right) / 2 - (card.left + card.right) / 2) < 0.5, 'over the card\'s middle');
         assert.equal(await ev(() => T.rtComputed('.card-edge', 'border-top-left-radius')), '6px');
         const shadow = await ev(() => T.rtComputed('.card-edge', 'box-shadow'));
-        assert.match(shadow!, /^rgba\(0, 0, 0, 0\.25\) 0px 1px 7px( 0px)?$/, `Arc's one shadow (${shadow})`);
+        assert.match(shadow!, /^rgba\(0, 0, 0, 0\.25\) 0px 1px 7px( 0px)?$/, `one shadow (${shadow})`);
       });
 
-      await t.test('the sizes Arc measures: top buttons, the address pill, the title row, rows, folders, the bottom bar', async () => {
+      await t.test('the sizes: top buttons, the address pill, the title row, rows, folders, the bottom bar', async () => {
         const toggle = (await rect('.keep-open'))!;
         assert.deepEqual([toggle.width, toggle.height, toggle.top], [32, 32, 8], 'the top bar\'s buttons: 32 pt, 8 pt down');
         assert.equal(toggle.top, (await rect('.card-edge'))!.top, 'the page card\'s top level with them');
-        // The window's buttons: Arc's 12 pt dots, 20 apart from 17, centred on the bar (each drawn inside its button, 20 by 32).
+        // The window's buttons: 12 pt dots, 20 apart from 17, centred on the bar (each drawn inside its button, 20 by 32).
         const dots = await ev(() => [...document.querySelectorAll('.window-button')].map((b) => { const r = b.querySelector('svg')!.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; }));
         assert.deepEqual(dots, [[23, 24, 12, 12], [43, 24, 12, 12], [63, 24, 12, 12]], 'the window\'s buttons');
-        assert.equal(toggle.left, 77, 'the sidebar toggle at 77 pt, as Arc\'s');
+        assert.equal(toggle.left, 77, 'the sidebar toggle at 77 pt');
         const pill = (await rect('.address'))!;
         assert.deepEqual([pill.left, pill.top, pill.height], [8, 46, 36], 'the address pill');
         const title = (await rect('.space-title'))!;
@@ -1167,15 +1167,15 @@ for (const [engineName, engine] of ENGINES) {
         await page.mouse.move(row.x, row.y);
         await page.waitForTimeout(30);
         assert.equal(await ev(() => getComputedStyle(document.querySelectorAll('.pin.nested')[1]).backgroundColor), 'rgba(0, 0, 0, 0.05)');
-        // Its ×: Arc's 24 pt, 6.5 pt in from the fill's right; the title ending before it.
+        // Its ×: 24 pt, 6.5 pt in from the fill's right; the title ending before it.
         const x = await ev(() => { const p = document.querySelectorAll('.pin.nested')[1]; const r = p.getBoundingClientRect(), i = p.querySelector('.icon')!.getBoundingClientRect(), t = p.querySelector('.title')!.getBoundingClientRect(); return { w: i.width, inset: Math.round((r.right - i.right) * 10) / 10, mid: Math.round((i.top + i.height / 2 - r.top) * 10) / 10, before: t.right <= i.left }; });
         assert.deepEqual(x, { w: 24, inset: 6.5, mid: 18, before: true }, 'the ×');
-        // Dark (Arc's, measured in a dark space): white at 10%.
+        // Dark: white at 10%.
         await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
         await page.waitForTimeout(30);
         assert.equal(await ev(() => getComputedStyle(document.querySelectorAll('.pin.nested')[1]).backgroundColor), 'rgba(255, 255, 255, 0.1)', 'dark');
         await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
-        // (At once: no fade of its fill; its one transition the press's spring on its transform, Arc's 0.992.)
+        // (At once: no fade of its fill; its one transition the press's spring on its transform, 0.992.)
         assert.deepEqual(await ev(() => { const cs = getComputedStyle(document.querySelectorAll('.pin.nested')[1]); return [cs.transitionProperty, cs.transitionDuration]; }), ['transform', '0.4s']);
         await away();
       });
@@ -1203,12 +1203,11 @@ for (const [engineName, engine] of ENGINES) {
         await away();
       });
 
-      // Clear as Arc's (Tirth's screenshot beside Arcadia's, 2026-11-27: Arcadia's sat on a patch of the space's flat
+      // Clear (2026-11-27: it sat on a patch of the space's flat
       // colour, over the grain, the line running under it): no fill; its words 6 pt in from the rows' right edge
-      // (Tirth, 2026-12-18: a bit further right than Arc's 10); the
-      // line stopping 8 pt before its arrow while it shows, to 10 pt in while it doesn't (the pointer elsewhere, or no
-      // tabs today), as Arc's.
-      await t.test('"↓ Clear" as Arc\'s: no fill, the line stopping 8 pt before its arrow; hidden or none, the line to 10 pt in', async () => {
+      // (2026-12-18); the line stopping 8 pt before its arrow while it shows, to 10 pt in while it doesn't (the pointer
+      // elsewhere, or no tabs today).
+      await t.test('"↓ Clear": no fill, the line stopping 8 pt before its arrow; hidden or none, the line to 10 pt in', async () => {
         await ev(() => document.querySelector('.today-split')!.scrollIntoView({ block: 'center' }));
         const look = () => ev(() => {
           const rule = document.querySelector('.today-split .rule')!.getBoundingClientRect();
@@ -1246,7 +1245,7 @@ for (const [engineName, engine] of ENGINES) {
         await page.waitForFunction(() => !!document.querySelector('.clear'), null, { timeout: scaled(2000) });
       });
 
-      // The command bar open, the sidebar stays the person's, as Arc's (Tirth, 2026-11-27: neither its hover nor its
+      // The command bar open, the sidebar stays the person's (2026-11-27: neither its hover nor its
       // scrolling worked under the bar's backdrop): the backdrop starts at its edge; a row there is under the pointer
       // and hovered, the wheel scrolls its list, a press on a tab closes the bar and shows the tab; a press over the
       // page still closes it.
@@ -1258,7 +1257,7 @@ for (const [engineName, engine] of ENGINES) {
         const edge = await ev(() => [document.querySelector('.margin-sidebar')!.getBoundingClientRect().right, document.querySelector('.palette-layer .backdrop')!.getBoundingClientRect().left]);
         assert.equal(edge[1], edge[0], `the backdrop from the sidebar's edge (${edge})`);
         const panel = await ev(() => { const r = document.querySelector('.palette')!.getBoundingClientRect(); return [r.left + r.width / 2, r.width, innerWidth / 2, Math.min(766, innerWidth - 32)]; });
-        assert.ok(Math.abs(panel[0] - panel[2]) < 0.5 && Math.abs(panel[1] - panel[3]) < 0.5, `the panel centred on the window, as wide as Arc's (${panel})`);
+        assert.ok(Math.abs(panel[0] - panel[2]) < 0.5 && Math.abs(panel[1] - panel[3]) < 0.5, `the panel centred on the window, 766 wide (${panel})`);
         const id = (await ev(() => T.rtTodayIds(1)))[0];
         const box = await ev((tid) => { const el = [...document.querySelectorAll<HTMLElement>('.margin-sidebar .tab')].find((t) => (window as any).__rt.runtime.view.subjectOf(t)?.id === tid) ?? document.querySelector<HTMLElement>('.margin-sidebar .tab')!; el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, id);
         await page.mouse.move(box.x, box.y);
@@ -1318,11 +1317,10 @@ for (const [engineName, engine] of ENGINES) {
         await away();
       });
 
-      // The command bar as Arc's (docs/ARC-COMMAND-BAR.md, Arc 1.174 measured in a 1512 × 949 window: its top at 305.5 pt;
-      // Cra's readings of Arc 1.178 at 520, 684 and 900 pt tall: 168.5 pt above the window's middle at any height), 766 pt
+      // The command bar (docs/COMMAND-BAR.md: its top 168.5 pt above the window's middle at any height), 766 pt
       // wide, centred on the window; a 64 pt header, the field's text 18 px; rows 46 pt, 4 pt apart, 10 pt in, corner 6;
       // the selected row the space's colour at 86% with contrasting text.
-      await t.test('the command bar as Arc\'s: top 168.5 pt above the window\'s middle, 766 wide and centred, a 64 pt header, 46 pt rows 4 apart and 10 in, the selected one the space\'s colour', async () => {
+      await t.test('the command bar: top 168.5 pt above the window\'s middle, 766 wide and centred, a 64 pt header, 46 pt rows 4 apart and 10 in, the selected one the space\'s colour', async () => {
         const was = page.viewportSize();
         await page.setViewportSize({ width: 1512, height: 949 });
         await ev(() => T.mountRuntime({ width: 1512, height: 949, container: 'document', mode: 'windowed' }));
@@ -1366,7 +1364,7 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'windowed' }));
       });
 
-      // The field completes what's typed with the selected row's site, selected after it (Arc's); a Backspace takes the
+      // The field completes what's typed with the selected row's site, selected after it; a Backspace takes the
       // completion and none comes back until the next character; → takes it; the field's icon the row's.
       await t.test('the command bar\'s field: what\'s typed completed with the selected row\'s site, a Backspace taking it, → keeping it', async () => {
         await away();
@@ -1389,7 +1387,7 @@ for (const [engineName, engine] of ENGINES) {
         await away();
       });
 
-      await t.test('site search as Arc\'s: what\'s typed naming a site offers it with Tab; Tab puts its pill in, the bar its colour; a Backspace on nothing leaves it (what was typed back), Escape too (the field emptied), Escape then closes', async () => {
+      await t.test('site search: what\'s typed naming a site offers it with Tab; Tab puts its pill in, the bar its colour; a Backspace on nothing leaves it (what was typed back), Escape too (the field emptied), Escape then closes', async () => {
         await away();
         await ev(() => T.rtDispatch('palette.open'));
         await page.waitForFunction(() => document.activeElement?.classList.contains('query'), null, { timeout: scaled(2000) });
@@ -1431,7 +1429,7 @@ for (const [engineName, engine] of ENGINES) {
         await page.keyboard.press('Escape');
         await page.waitForFunction(() => !document.querySelector('.palette .site-pill'), null, { timeout: scaled(2000) });
         f = await field();
-        assert.deepEqual([f.open, f.query, f.value], [true, '', ''], 'Escape: off the site first, the bar kept, its field emptied (Arc 1.174.3\'s, seen 2026-12-05)');
+        assert.deepEqual([f.open, f.query, f.value], [true, '', ''], 'Escape: off the site first, the bar kept, its field emptied (2026-12-05)');
         await page.keyboard.press('Escape');
         await page.waitForFunction(() => !(window as any).__rt.runtime.ui.palette.open, null, { timeout: scaled(2000) });
         // ChatGPT asked, not searched ("Ask ChatGPT", "Ask…"); Ecosia's pill its dark green on its lime.
@@ -1456,9 +1454,9 @@ for (const [engineName, engine] of ENGINES) {
         await away();
       });
 
-      // (Seen on Arc 1.174.3's command bar, 2026-12-05: docs/ARC-COMMAND-BAR.md "Step 8"; the rule
+      // (2026-12-05: docs/COMMAND-BAR.md §8; the rule
       // extension/shared/palette-ways.ts, each way's request ui/actions.ts paletteWayRequest.)
-      await t.test('⏎ with modifiers, as Arc\'s: ⌥⏎ a split, ⌘⏎ a tab behind (the bar kept open, what\'s typed too), ⌥⌘⏎ the preview card, ⇧⌘⏎ private where offered', async () => {
+      await t.test('⏎ with modifiers: ⌥⏎ a split, ⌘⏎ a tab behind (the bar kept open, what\'s typed too), ⌥⌘⏎ the preview card, ⇧⌘⏎ private where offered', async () => {
         // (The Mac's keys: elsewhere Ctrl is ⌘, tests/command-bar-modifiers.test.ts.)
         await ev(() => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'windowed', platform: { browser: 'safari', os: 'mac' } }));
         await away();
@@ -1493,7 +1491,7 @@ for (const [engineName, engine] of ENGINES) {
         await page.keyboard.press('Control+Enter');
         assert.equal(await isOpen(), true, '⇧⌘⏎, ⌃⏎: the bar kept');
         assert.deepEqual((await since(n)).filter(([k]) => k === 'newTab' || k === 'search' || k === 'private.open' || k === 'addToSplit'), [], '⇧⌘⏎, ⌃⏎: nothing asked');
-        // ⌥⌘⏎: the preview card at it (Arc's Little Arc: Margin.app's card, `peek.go`), the bar closed.
+        // ⌥⌘⏎: the preview card at it (Margin.app's card, `peek.go`), the bar closed.
         await page.keyboard.press('Alt+Meta+Enter');
         await page.waitForFunction(() => !(window as any).__rt.runtime.ui.palette.open, null, { timeout: scaled(2000) });
         const asked = (await ev(() => T.rtPerformedFull())).slice(performed).filter(([k]) => k === 'peek.go');
@@ -1517,7 +1515,7 @@ for (const [engineName, engine] of ENGINES) {
         await away();
       });
 
-      await t.test('the space switcher, as Arc\'s with ten spaces: slots, icons while each gets 24 pt, else dots; a dot under the pointer swaps with the front one', async (st) => {
+      await t.test('the space switcher with ten spaces: slots, icons while each gets 24 pt, else dots; a dot under the pointer swaps with the front one', async (st) => {
         await ev(() => {
           const rt = (window as any).__rt;
           const extra = Array.from({ length: 10 - rt.mock.state.spaces.length }, (_, i) => ({ id: `extra${i}`, name: `Extra ${i}`, emoji: '😀', color: '#0a84ff' }));
@@ -1534,7 +1532,7 @@ for (const [engineName, engine] of ENGINES) {
           });
         };
         await away();
-        // (Arc, measured: 36 pt slots centred at 500; 33.5 at 400; icons at 310; dots at 300, the front one 24 pt.)
+        // (36 pt slots centred at 500; 33.5 at 400; icons at 310; dots at 300, the front one 24 pt.)
         let d = await at(500);
         assert.deepEqual([d.crowded, d.chips[0].left, d.chips[0].width, d.chips[1].left - d.chips[0].left], [false, 79, 36, 34], 'at 500: 36 pt slots, 2 pt overlap, centred');
         d = await at(400);
@@ -1549,7 +1547,7 @@ for (const [engineName, engine] of ENGINES) {
         assert.deepEqual([d.crowded, front.width], [true, 24], 'at 300: the front one 24 pt, the others dots');
         near(other.width, 23.6, 'at 300: a dot\'s slot');
         d = await at(260);
-        near(d.chips.find((c) => !c.active)!.width, 19.1, 'at 260: 19 pt each, as Arc\'s');
+        near(d.chips.find((c) => !c.active)!.width, 19.1, 'at 260: 19 pt each');
         const look = (i: number) => ev((n) => { const c = document.querySelectorAll('.spaces .chip')[n]; const face = c.querySelector('.chip-face')!; return { icon: getComputedStyle(c.querySelector('.chip-icon')!).opacity, dot: getComputedStyle(face, '::after').opacity, dotSize: getComputedStyle(face, '::after').width }; }, i);
         const frontIndex = d.chips.findIndex((c) => c.active), dotIndex = d.chips.findIndex((c) => !c.active);
         assert.deepEqual([await look(frontIndex), await look(dotIndex)], [{ icon: '1', dot: '0', dotSize: '5px' }, { icon: '0', dot: '1', dotSize: '5px' }], 'the front one\'s icon, the others\' 5 pt dots');
@@ -1562,13 +1560,13 @@ for (const [engineName, engine] of ENGINES) {
         assert.deepEqual([await look(dotIndex), await look(frontIndex)], [{ icon: '1', dot: '0', dotSize: '5px' }, { icon: '0', dot: '1', dotSize: '5px' }], 'icon and dot swapped');
         await away();
         assert.deepEqual(await look(frontIndex), { icon: '1', dot: '0', dotSize: '5px' }, 'back once the pointer leaves');
-        // Arc's tooltip over a dot: after 470 ms (its declared delay; the real wait read against it is a motion check), at
+        // The tooltip over a dot: after 470 ms (its declared delay; the real wait read against it is a motion check), at
         // once; its name; none over the icons (roomy).
-        // (Above the dots: Arc's tooltip's bottom 3 pt over them, which start 8 pt into the bar.)
+        // (Above the dots: the tooltip's bottom 3 pt over them, which start 8 pt into the bar.)
         const tip = (i: number) => ev((n) => { const t = document.querySelectorAll('.spaces .chip')[n].querySelector('.chip-tip')!; const b = t.getBoundingClientRect(); return { shown: getComputedStyle(t).visibility === 'visible', name: t.querySelector('.tip-name')!.textContent, keys: [...t.querySelectorAll('.tip-key')].map((k) => k.textContent), left: Math.round(b.left), above: b.bottom <= document.querySelector('.bar')!.getBoundingClientRect().top + 5.5 }; }, i);
-        assert.equal(await ev(() => document.querySelector('.spaces .chip')!.hasAttribute('title')), false, 'no title: Arc shows none over its icons');
+        assert.equal(await ev(() => document.querySelector('.spaces .chip')!.hasAttribute('title')), false, 'no title: none shown over the icons');
         await page.mouse.move(dot.x, dot.y);
-        assert.equal(await ev((n) => getComputedStyle(document.querySelectorAll('.spaces .chip')[n].querySelector('.chip-tip')!).transitionDelay, dotIndex), '0.47s', 'shown after Arc\'s 470 ms');
+        assert.equal(await ev((n) => getComputedStyle(document.querySelectorAll('.spaces .chip')[n].querySelector('.chip-tip')!).transitionDelay, dotIndex), '0.47s', 'shown after 470 ms');
         await page.waitForTimeout(300);
         const at300 = (await tip(dotIndex)).shown;
         await page.waitForTimeout(260);
@@ -1640,7 +1638,7 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => { const rt = (window as any).__rt; rt.mock.state = { ...rt.mock.state, settings: { ...rt.mock.state.settings, themes: { arcadia: { sidebarWidth: 260 } } } }; rt.host.setState(rt.mock.state); });
       });
 
-      await t.test('a click\'s or a key\'s switch slides the space in as Arc\'s (its spring, 251 ms); a switch mid-slide wins; none with reduced motion', async (st) => {
+      await t.test('a click\'s or a key\'s switch slides the space in (its spring, 251 ms); a switch mid-slide wins; none with reduced motion', async (st) => {
         // (A host that answers a space's switch, as the swipe's test's does.)
         await ev(() => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'windowed', replies: { setSpace: { shown: null } } }));
         await page.waitForFunction(() => T.rtLayouts().length > 0);
@@ -1660,7 +1658,7 @@ for (const [engineName, engine] of ENGINES) {
         const during = await ev((id) => { T.rtDispatch('space.switch', id); return (window as any).__sliding() as Sliding; }, next);
         const later = await ev(() => (window as any).__sliding() as Sliding);
         assert.deepEqual(during.classes, ['m-settling', 'm-swiping'], 'sliding');
-        assert.match(during.settle, /^251ms cubic-bezier\([\d., ]+\)$/, `Arc's switch spring (${during.settle.slice(0, 60)})`);
+        assert.match(during.settle, /^251ms cubic-bezier\([\d., ]+\)$/, `the switch's spring (${during.settle.slice(0, 60)})`);
         assert.ok(during.ghosts >= 1, 'the space it goes to drawn beside this one');
         assert.ok(parseFloat(during.offset) < -200, `sliding toward it (${during.offset})`);
         assert.equal((await ev(() => T.rtSent())).slice(sentBefore).filter(([k]) => k === 'setSpace').at(0)?.[1].spaceId, next, 'its tab asked for at once');
@@ -1737,7 +1735,7 @@ for (const [engineName, engine] of ENGINES) {
         // (A slide back between tries, the whole slide still to run: a longer bound, never used for a landing checked.)
         const slidBack = (id: string) => page.waitForFunction((s) => (window as any).__rt.runtime.vm.space.id === s && !document.querySelector('.margin-sidebar')!.classList.contains('m-swiping'), id, { timeout: scaled(3000) });
         const off = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
-        // The slide is Arc's switch spring in real time (251 ms), most of the way in its first 50 ms: a frame part of the
+        // The slide is the switch's spring in real time (251 ms), most of the way in its first 50 ms: a frame part of the
         // way needs one drawn then, which a slow machine can miss. Each slide is checked frame by frame; one without a
         // frame part of the way is slid back and made again, up to five times. What holds on any frame (0 to 1, never
         // back; the colour coming in) is the behaviour's; what needs frames drawn part of the way, or the blend keeping
@@ -1749,7 +1747,7 @@ for (const [engineName, engine] of ENGINES) {
           before = await ground();
           const slid = await slide(next);
           frames = slid.frames;
-          assert.ok(slid.ms >= 240, `slid for Arc's 251 ms (${slid.ms.toFixed(1)} ms, ${frames.length} frames)`);
+          assert.ok(slid.ms >= 240, `slid for its 251 ms (${slid.ms.toFixed(1)} ms, ${frames.length} frames)`);
           blends = frames.filter((f) => f.blend !== '').map((f) => parseFloat(f.blend));
           // Given on every frame the space is drawn moved: none where it hasn't moved yet (the colour is where it's drawn;
           // under load Chromium's compositor can hold a transition's start for frames, at 0: a virtual Mac's run
@@ -1824,7 +1822,7 @@ for (const [engineName, engine] of ENGINES) {
         assert.equal((await ev(() => T.rtBackground())).sets.length, 1, 'no cross-fade after it');
       });
 
-      // Tirth, 2026-12-08: a space in dark mode slid in with the light ground's colour, and one with no colour of its own
+      // 2026-12-08: a space in dark mode slid in with the light ground's colour, and one with no colour of its own
       // (the theme's default) didn't change the ground at all. The space coming in is drawn as it will be once it lands:
       // its colour (the default for none), its light or dark (its own, else the system's), its background; its copy's
       // text in its own; what doesn't slide takes them past halfway. Held part of the way (the fingers resting), each
@@ -1858,7 +1856,7 @@ for (const [engineName, engine] of ENGINES) {
             bar: getComputedStyle(document.querySelector('.margin-sidebar .address-bar') ?? r).color,
           };
         });
-        // Held as far as `f` of the way (Arcadia's Dia feel: half the fingers' distance), the fingers resting, then let go
+        // Held as far as `f` of the way (Arcadia's feel: half the fingers' distance), the fingers resting, then let go
         // short of halfway (back to the space it was on) or past it (on to the next).
         // (Held further: the same fingers, on from where they rest.)
         let moved = 0;
@@ -1877,7 +1875,7 @@ for (const [engineName, engine] of ENGINES) {
           await page.waitForFunction((s) => (window as any).__rt.runtime.vm.space.id === s && !document.querySelector('.margin-sidebar')!.classList.contains('m-swiping') && !(window as any).__rt.runtime.view.rootElement().hasAttribute('m-space-blend-appearance'), to, { timeout: scaled(3000) });
         };
         const groundNow = async () => rgba((await read()).ground);
-        // Arc's words: in light the space's colour at 13.5% of its brightness (dark, every channel under 40); in dark white
+        // Its words: in light the space's colour at 13.5% of its brightness (dark, every channel under 40); in dark white
         // at 92% (white, drawn at 92%).
         const darkWords = (c: number[]) => Math.max(...c.slice(0, 3)) <= 40 && c[3] === 255;
         const lightWords = (c: number[]) => Math.min(...c.slice(0, 3)) >= 254 && Math.abs(c[3] - 235) <= 1;
@@ -1955,7 +1953,7 @@ for (const [engineName, engine] of ENGINES) {
         assert.ok(both.length >= 25 && both.every(([, , v]) => v.includes('light-dark(')), both.map(([, k]) => k).join(' '));
       });
 
-      await t.test('a folder folded and unfolded: Arc\'s curves, its pins out from under it (not faded)', async (st) => {
+      await t.test('a folder folded and unfolded: its two curves, its pins out from under it (not faded)', async (st) => {
         await ev(() => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'windowed' }));
         await page.waitForFunction(() => T.rtLayouts().length > 0);
         await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
@@ -1981,17 +1979,17 @@ for (const [engineName, engine] of ENGINES) {
         const fold = (open: boolean) => ev(([id, o]) => { const rt = (window as any).__rt; rt.mock.state = { ...rt.mock.state, folders: rt.mock.state.folders.map((f: any) => (f.id === id ? { ...f, open: o } : f)) }; rt.host.setState(rt.mock.state); return (window as any).__rowAnims() as RowAnim[]; }, [folderId, open] as const);
         const still = async () => { const from = Date.now(); await until(async () => (await anims()).length === 0, { what: 'the rows\' motion over' }); return Date.now() - from; };
         const closing = await fold(false);
-        assert.ok(closing.length > 0 && closing.every((a) => a.duration === 250 && a.easing === 'cubic-bezier(0.25, 0, 0.25, 1)'), `folded: the rows after it close up on Arc's closing curve (${JSON.stringify(closing.slice(0, 2))})`);
+        assert.ok(closing.length > 0 && closing.every((a) => a.duration === 250 && a.easing === 'cubic-bezier(0.25, 0, 0.25, 1)'), `folded: the rows after it close up on the closing curve (${JSON.stringify(closing.slice(0, 2))})`);
         await still();
         const opening = await fold(true);
-        assert.ok(opening.length > 0 && opening.every((a) => a.duration === 210 && a.easing === 'cubic-bezier(0.5, 0.8, 0.75, 1)'), `unfolded: Arc's opening curve (${JSON.stringify(opening.slice(0, 2))})`);
+        assert.ok(opening.length > 0 && opening.every((a) => a.duration === 210 && a.easing === 'cubic-bezier(0.5, 0.8, 0.75, 1)'), `unfolded: the opening curve (${JSON.stringify(opening.slice(0, 2))})`);
         const pins = opening.filter((a) => a.first.clip);
         assert.ok(pins.length >= 1, 'its pins come out from under it');
         assert.ok(pins.every((a) => /^translateY\(-\d/.test(String(a.first.transform)) && /^inset\(\d/.test(String(a.first.clip)) && a.first.opacity == null), `slid and clipped, not faded (${JSON.stringify(pins[0])})`);
         const unfoldedIn = await still();
         assert.deepEqual(await anims(), [], 'nothing left running');
         await motion(st, 'unfolded, nothing left running within 300 ms (its 210 ms curve)', () => assert.ok(unfoldedIn < 300, `${unfoldedIn} ms`));
-        // A tab closed: where it was, fading (Arc's closing curve), under the rows closing up over it; gone after.
+        // A tab closed: where it was, fading (the closing curve), under the rows closing up over it; gone after.
         const closing2 = await ev(() => {
           const rt = (window as any).__rt;
           const today = rt.runtime.vm.space.today;
@@ -2007,7 +2005,7 @@ for (const [engineName, engine] of ENGINES) {
         assert.ok(closing2.ghost, 'a copy of the closed row');
         assert.equal(await ev(() => [...document.querySelectorAll('.m-row-ghost, .m-row-ghost *')].some((n) => [...n.attributes].some((a) => a.name.startsWith('data-')))), false, 'none of its ids: nothing takes it for a row');
         assert.deepEqual([closing2.ghost!.text.startsWith(closing2.title.slice(0, 10)), closing2.ghost!.top, closing2.ghost!.inert, closing2.ghost!.z], [true, closing2.top, true, '-1'], 'where it was, inert, under the rest');
-        assert.deepEqual(closing2.timing, [250, 'cubic-bezier(0.25, 0, 0.25, 1)'], 'fading on Arc\'s closing curve');
+        assert.deepEqual(closing2.timing, [250, 'cubic-bezier(0.25, 0, 0.25, 1)'], 'fading on the closing curve');
         const fadeFrom = Date.now();
         await until(() => ev(() => document.querySelectorAll('.m-row-ghost').length === 0), { what: 'the copy gone once faded' });
         const faded = Date.now() - fadeFrom;
@@ -2043,7 +2041,7 @@ for (const [engineName, engine] of ENGINES) {
         await away();
       });
 
-      await t.test('"+" as Arc\'s: its popover over the button, its items; Boost and New Tab open', async () => {
+      await t.test('the "+" menu: its popover over the button, its items; Boost and New Tab open', async () => {
         await ev(() => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'windowed', platform: { browser: 'safari', os: 'mac', features: { newSplit: true } } }));
         await page.waitForFunction(() => T.rtLayouts().length > 0);
         const add = (await rect('.bar .add'))!;
@@ -2054,7 +2052,7 @@ for (const [engineName, engine] of ENGINES) {
         const menu = await ev(() => { const m = document.querySelector('.tab-menu')!; const b = m.getBoundingClientRect(); return { arc: m.classList.contains('arc'), labels: [...m.querySelectorAll('.menu-label')].map((l) => l.textContent), keys: [...m.querySelectorAll('.menu-item')].map((i) => i.querySelector('.menu-keys')?.textContent ?? ''), right: Math.round(b.right), bottom: Math.round(b.bottom), width: Math.round(b.width) }; });
         assert.equal(menu.arc, true);
         assert.equal(await page.locator('.bar .add').getAttribute('aria-expanded'), 'true');
-        assert.deepEqual(menu.labels, ['New Space', 'New Folder', 'New Easel', 'New Boost', 'New Split', 'New Tab', 'Settings…'], 'Arc\'s items, in its order, and Margin\'s Settings');
+        assert.deepEqual(menu.labels, ['New Space', 'New Folder', 'New Easel', 'New Boost', 'New Split', 'New Tab', 'Settings…'], 'its items, in order, Settings last');
         assert.deepEqual(menu.keys, ['', '', '', '', '⌃⇧=', '⌘T', '']);
         assert.deepEqual([menu.width, menu.right], [210, Math.round(add.right)], 'its right edge on the button\'s');
         assert.ok(menu.bottom <= add.top - 10, `over the button, its arrow between (${menu.bottom}, ${add.top})`);
@@ -2084,9 +2082,9 @@ for (const [engineName, engine] of ENGINES) {
         await page.keyboard.press('Escape');
       });
 
-      // Arc's motion (docs/ARC-MOTION.md): "+"'s popover in from 0.95 about its arrow and out to it; the right-click menus
-      // in at once and faded out (macOS's); the peek on Arc's springyFast both ways.
-      await t.test('motion as Arc\'s: "+"\'s popover in and out; the menus faded out, inert meanwhile; the peek\'s spring both ways', async () => {
+      // The motion (docs/SIDEBAR.md "Motion"): "+"'s popover in from 0.95 about its arrow and out to it; the
+      // right-click menus in at once and faded out (macOS's); the peek on a quick spring both ways.
+      await t.test('the menus\' motion: "+"\'s popover in and out; the menus faded out, inert meanwhile; the peek\'s spring both ways', async () => {
         await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
         await ev(() => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'windowed' }));
         await page.waitForFunction(() => T.rtLayouts().length > 0);
@@ -2172,7 +2170,8 @@ for (const [engineName, engine] of ENGINES) {
         await watch();
         await ev(() => T.rtSetUi({ menu: null }));
         await gone([]);
-        // The peek: Arc's spring out and back in, one cubic-bezier() a little past its end (236 ms); on the page card not past it.
+        // The peek: its spring out and back in, one cubic-bezier() a little past its end (236 ms); on the page card not
+        // past it.
         const feel = () => ev(() => { const s = getComputedStyle(document.querySelector('.margin-sidebar')!); return [s.transitionDuration.split(', ')[0], s.transitionTimingFunction.split(/, (?=[a-z])/)[0]]; });
         for (const [frameWhenHidden, curve] of [[true, 'cubic-bezier(0.3, 0.45, 0.1, 1)'], [false, 'cubic-bezier(0.324, 0.59, 0.09, 1.144)']] as const) {
           await ev((frameWhenHidden) => T.mountRuntime({ width: 1280, height: 800, mode: 'inpage', container: 'document', settings: { sidebarPinnedOpen: false, frameWhenHidden } }), frameWhenHidden);
@@ -2221,8 +2220,8 @@ for (const [engineName, engine] of ENGINES) {
         await page.keyboard.press('Escape');
       });
 
-      // The ends of the spaces, as Arc's (docs/ARC-SIDEBAR.md "The ends of the spaces": read from Tirth's recordings and
-      // Arc's own tree): its Library before the first space, its pull and Create a Space after the last.
+      // The ends of the spaces (docs/SIDEBAR.md "The ends of the spaces"): the Library before the first space, the pull
+      // and Create a Space after the last.
       const ends = () => ev(() => {
         const root = document.querySelector('.arcadia') as HTMLElement;
         const sb = document.querySelector('.margin-sidebar') as HTMLElement;
@@ -2262,11 +2261,11 @@ for (const [engineName, engine] of ENGINES) {
         await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
       };
 
-      await t.test('past the first space, Arc\'s Library: drawn as far as the fingers take it (the space stays, its page beside it to 417 pt), open at the lift past half; back the same way', async () => {
+      await t.test('past the first space, the Library: drawn as far as the fingers take it (the space stays, its page beside it to 417 pt), open at the lift past half; back the same way', async () => {
         await fresh();
         const ids = await ev(() => (window as any).__rt.mock.state.spaces.map((s: any) => s.id) as string[]);
         assert.equal((await ends()).space, ids[0], 'the first space in front');
-        assert.equal(await ev(() => getComputedStyle(document.querySelector('.margin-sidebar')!).getPropertyValue('--m-swipe-ends').trim()), 'arc', 'Arcadia asks for Arc\'s ends');
+        assert.equal(await ev(() => getComputedStyle(document.querySelector('.margin-sidebar')!).getPropertyValue('--m-swipe-ends').trim()), 'arc', 'Arcadia asks for the ends');
         const width = (await rect('.margin-sidebar'))!.width;
         await ev(() => T.rtWheelPhase('began'));
         await ev(() => T.rtTrackpadRun('.space-title .title', Array(8).fill(-20)));
@@ -2312,7 +2311,7 @@ for (const [engineName, engine] of ENGINES) {
         assert.ok(back2, `short of half: back (${JSON.stringify(await ends())})`);
       });
 
-      await t.test('one space: its ends still there (the Library before it, Create a Space after it), as Arc\'s', async () => {
+      await t.test('one space: its ends still there (the Library before it, Create a Space after it)', async () => {
         await fresh();
         await ev(() => { const rt = (window as any).__rt; const one = rt.mock.state.spaces[0]; rt.mock.state = { ...rt.mock.state, spaces: [one], activeSpaceByWindow: { 1: one.id } }; rt.host.setState(rt.mock.state); });
         await page.waitForFunction(() => (window as any).__rt.runtime.vm.spaces.length === 1, null, { timeout: scaled(2000) });
@@ -2419,7 +2418,7 @@ for (const [engineName, engine] of ENGINES) {
       });
 
       await t.test('a space\'s background cut out where the page card is at every frame of the Library\'s slide, both ways (the card never shown over the background\'s old cut-out)', async (st) => {
-        // (2026-11-26, Tirth's recordings: the slide moved the card without resizing it, so the view never reported its
+        // (2026-11-26, from recordings: the slide moved the card without resizing it, so the view never reported its
         // place until the slide's end, and the background stayed cut out at the old place: a band of background over
         // the page, its border missing, the page "stuck" until the jump.)
         await fresh();
@@ -2485,7 +2484,7 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => { const r = document.querySelector('.arcadia')!; r.removeAttribute('m-page-state'); r.removeAttribute('m-page-slides'); });
       });
 
-      await t.test('the Library\'s rail and section apart as Arc\'s: a hairline and a shadow into the section from 112 pt, the rail lighter by the edge (measured on Arc)', async () => {
+      await t.test('the Library\'s rail and section apart: a hairline and a shadow into the section from 112 pt, the rail lighter by the edge', async () => {
         await fresh();
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await ev(() => T.rtDispatch('library.open'));
@@ -2515,7 +2514,7 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => T.rtDispatch('library.close'));
       });
 
-      await t.test('into Spaces and out, the Library open: the panel and the page slide there together on Arc\'s switch curve (the background cut where the card is, the host told), never at once', async (st) => {
+      await t.test('into Spaces and out, the Library open: the panel and the page slide there together on the switch\'s curve (the background cut where the card is, the host told), never at once', async (st) => {
         await fresh();
         await ev(() => { const r = document.querySelector('.arcadia')!; r.setAttribute('m-page-state', 'shown'); r.setAttribute('m-page-slides', ''); });
         await ev((b) => T.rtChange('setBackground', 'personal', b), { colors: ['#f7c7d3', '#cfe8f7'], intensity: 0.6, texture: 'grain', amount: 0, appearance: 'light' });
@@ -2601,7 +2600,7 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => { const r = document.querySelector('.arcadia')!; r.removeAttribute('m-page-state'); r.removeAttribute('m-page-slides'); });
       });
 
-      await t.test('the Library\'s Spaces as Arc\'s: each card on its own space\'s background (Margin draws it), its text in that space\'s colours, Arc\'s shadow; a space with none the theme\'s colour', async () => {
+      await t.test('the Library\'s Spaces: each card on its own space\'s background (Margin draws it), its text in that space\'s colours, its shadow; a space with none the theme\'s colour', async () => {
         await fresh();
         const ids = await ev(() => (window as any).__rt.mock.state.spaces.map((sp: any) => sp.id) as string[]);
         const DARK = { colors: ['#1b2a4a', '#3a2b5c'], intensity: 0.8, texture: 'grain', amount: 0.3, appearance: 'dark' };
@@ -2638,7 +2637,7 @@ for (const [engineName, engine] of ENGINES) {
         assert.ok(under(dark, 110) > 0.85, `the dark space's card drawn dark (${under(dark, 110)} of it)`);
         assert.ok(under(plain, 150) < 0.15, `the plain one light (${under(plain, 150)} of it dark)`);
         // (0.155 as the browser keeps an alpha: in 255ths, 40/255 = 0.157.)
-        assert.ok(cards.every((c) => /^rgba\(0, 0, 0, 0\.15[5-7]\d*\) 0px 0\.5px 16px 0px$/.test(c.shadow)), `Arc's shadow (${cards[0].shadow})`);
+        assert.ok(cards.every((c) => /^rgba\(0, 0, 0, 0\.15[5-7]\d*\) 0px 0\.5px 16px 0px$/.test(c.shadow)), `the shadow (${cards[0].shadow})`);
         // Its background gone: the card the theme's again.
         await ev(([id]) => T.rtChange('setBackground', id, null), [ids[1]] as const);
         await page.waitForTimeout(100);
@@ -2690,11 +2689,11 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => { const r = document.querySelector('.arcadia')!; r.removeAttribute('m-page-state'); r.removeAttribute('m-page-slides'); });
       });
 
-      await t.test('the box button slides the Library in (Arc\'s switch spring), its back arrow out; while an app is hosted it\'s the sidebar\'s width and the page stays', async (st) => {
+      await t.test('the box button slides the Library in (the switch\'s spring), its back arrow out; while an app is hosted it\'s the sidebar\'s width and the page stays', async (st) => {
         await fresh();
         const box = (await rect('.bar .archive'))!;
         // The slide runs on its own clock (from the click, swipe.ts settleLibrary), so each frame's progress is checked
-        // against Arc's switch curve at that frame's own time: a slow machine changes only which times get a frame. Each
+        // against the switch's curve at that frame's own time: a slow machine changes only which times get a frame. Each
         // frame is read with its time from before the click till the Library is open, and the press's time is kept.
         const curve = switchEasing();
         const ease = (ms: number) => { // (swipe.ts easeAt: the linear() points evenly spaced in time)
@@ -2745,10 +2744,10 @@ for (const [engineName, engine] of ENGINES) {
           got = fit(slid);
         }
         assert.ok(got.ps.every((p, i) => i === 0 || p >= got.ps[i - 1] - 0.01), `slid in, never back (${got.ps.join(' ')})`);
-        assert.ok(slid.open - slid.press >= 240, `over Arc's 251 ms (open ${(slid.open - slid.press).toFixed(1)} ms after the press)`);
+        assert.ok(slid.open - slid.press >= 240, `over its 251 ms (open ${(slid.open - slid.press).toFixed(1)} ms after the press)`);
         // A frame drawn part of the way, and each frame's time against the curve (the frames' own times: a loaded machine's
         // late callbacks blur them).
-        await motion(st, 'the Library slid in part of the way, each frame on Arc\'s switch curve at its own time', () => {
+        await motion(st, 'the Library slid in part of the way, each frame on the switch\'s curve at its own time', () => {
           assert.ok(got.ps.some((p) => p > 0 && p < 1), `a frame part of the way (${got.ps.join(' ')})`);
           assert.ok(got.lo <= got.hi + 2, `from one start after the press (between ${(got.lo - slid.press).toFixed(1)} and ${(got.hi - slid.press).toFixed(1)} ms; [ms from the press, progress] ${JSON.stringify(got.drawn)})`);
         });
@@ -2772,10 +2771,10 @@ for (const [engineName, engine] of ENGINES) {
         assert.equal(await ev(() => getComputedStyle(document.querySelector('.lib-label')!).display), 'none', 'icons only');
         await page.locator('.lib-back').first().click();
         await ev(() => document.querySelector('.arcadia')!.removeAttribute('m-sidebar-fixed'));
-        // Margin.app's own window (m-page-state; shown: Safari full screen in its page area): the page slides right as
-        // Arc's does, its width kept, the rest past the window's edge, so the hosted window is only moved, followed live
+        // Margin.app's own window (m-page-state; shown: Safari full screen in its page area): the page slides right,
+        // its width kept, the rest past the window's edge, so the hosted window is only moved, followed live
         // (the host told once, before the first moved place); never resized at every frame (each width placed Safari
-        // again, out of full screen and back: 2026-11-26). The Library Arc's 417 pt, its labels shown.
+        // again, out of full screen and back: 2026-11-26). The Library 417 pt, its labels shown.
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await ev(() => { const r = document.querySelector('.arcadia')!; r.setAttribute('m-page-state', 'shown'); r.setAttribute('m-page-slides', ''); });
         const card0 = (await rect('.card-edge'))!;
@@ -2802,14 +2801,14 @@ for (const [engineName, engine] of ENGINES) {
         const open = (await rect('.card-edge'))!;
         assert.deepEqual([Math.round(open.left), Math.round(open.width)], [417, Math.round(card0.width)], 'open: beside the Library\'s 417 pt, as wide as before');
         assert.ok(open.right > vw, `past the window's right edge (${open.right} of ${vw})`);
-        assert.equal((await rect('.library'))!.width, 417, 'Arc\'s Library');
+        assert.equal((await rect('.library'))!.width, 417, 'the Library');
         assert.equal(await ev(() => getComputedStyle(document.querySelector('.lib-label')!).display) !== 'none', true, 'its labels');
         assert.equal(await ev(() => document.scrollingElement!.scrollLeft), 0, 'nothing scrolled');
         const places = await ev(() => T.rtPlaces());
         assert.ok(places.length > 1 && places.every(([l, r]: number[]) => l + r === places[0][0] + places[0][1] && Number.isInteger(l) && Number.isInteger(r)), `each place as wide, at whole points (${JSON.stringify(places)})`);
         assert.deepEqual(await ev(() => T.rtResizing().slice((window as any).__resized0)), [[true, null], [false, 417]], 'over once open, after its last place (417) was reported');
         // The Library's Spaces (as wide as its cards need): the page slides on to the panel's edge,
-        // its width kept (slid there on Arc's switch curve: the next test).
+        // its width kept (slid there on the switch's curve: the next test).
         await page.locator('.lib-section[data-icon="spaces"]').first().click();
         await page.waitForFunction(() => { const r = document.querySelector('.arcadia')!; return r.classList.contains('library-wide') && !r.hasAttribute('m-library-wide-slide'); }, null, { timeout: scaled(2000) });
         await page.waitForTimeout(50);
@@ -2842,7 +2841,7 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => { const r = document.querySelector('.arcadia')!; r.removeAttribute('m-page-state'); r.removeAttribute('m-page-slides'); });
       });
 
-      await t.test('the Library\'s rail, as Arc\'s: Archived Tabs Margin\'s archive by day (searched, a row restores it); the sections Margin hasn\'t got say so', async () => {
+      await t.test('the Library\'s rail: Archived Tabs Margin\'s archive by day (searched, a row restores it); the sections Margin hasn\'t got say so', async () => {
         await fresh();
         await page.emulateMedia({ reducedMotion: 'reduce' });
         const now = Date.now();
@@ -2864,7 +2863,7 @@ for (const [engineName, engine] of ENGINES) {
         assert.deepEqual(a.sections.find(([, on]) => on)?.[0], 'Archived Tabs', 'Archived Tabs first');
         assert.deepEqual([a.placeholder, a.filter], ['Search Archive…', true]);
         assert.deepEqual(a.days, ['Today', '1 week ago']);
-        assert.deepEqual(a.rows, [['Today\'s page', 'today.example/a'], ['An older page', 'old.example/b']], 'newest first, the address as Arc writes it');
+        assert.deepEqual(a.rows, [['Today\'s page', 'today.example/a'], ['An older page', 'old.example/b']], 'newest first, the address short');
         await page.locator('.lib-filter').click();
         await page.locator('.lib-range').filter({ hasText: '7 days' }).click();
         assert.deepEqual((await read()).days, ['Today']);
@@ -2875,7 +2874,7 @@ for (const [engineName, engine] of ENGINES) {
         await page.fill('.lib-search input', 'older');
         assert.deepEqual((await read()).rows.map(([t]) => t), ['An older page'], 'searched');
         await page.fill('.lib-search input', 'nothing like it');
-        assert.deepEqual([(await read()).empty, (await read()).line], [null, 'No results found for \u201cnothing like it\u201d'], 'Arc\'s words');
+        assert.deepEqual([(await read()).empty, (await read()).line], [null, 'No results found for \u201cnothing like it\u201d'], 'its words');
         await page.keyboard.press('Escape');
         assert.equal((await read()).rows.length, 2, 'Escape clears the search first');
         // A row restores its tab.
@@ -2886,7 +2885,7 @@ for (const [engineName, engine] of ENGINES) {
         const e = await read();
         assert.deepEqual([e.empty, e.placeholder, e.rows.length], [null, 'Search Boosts…', 0]);
         assert.ok(await page.locator('[data-library-content=boosts]').isVisible());
-        // Arc's words for each (read from its app), its icons: the one shown whole, white inside.
+        // The words for each, its icons: the one shown whole, white inside.
         await page.locator('.lib-section').nth(1).click();
         await page.locator('[data-activity]').waitFor({ state: 'attached' });
         await page.keyboard.press('Escape');
@@ -2895,9 +2894,9 @@ for (const [engineName, engine] of ENGINES) {
         assert.ok(await page.locator('[data-library-content=boosts]').isVisible());
         const fills = await ev(() => [...document.querySelectorAll('.lib-section:not(:has(.lib-symbol))')].map((b) => getComputedStyle(b.querySelector('.li:not([style*="none"]) .s, .li .s')!).fill));
         assert.ok(fills[3] !== fills[0] && fills[3] === 'rgb(255, 255, 255)', `the one shown white inside (${fills.join(' / ')})`);
-        // Spaces: Arc's space manager across the window, a card per space as its sidebar has it.
+        // Spaces: the space manager across the window, a card per space as its sidebar has it.
         await page.locator('.lib-section[data-icon="spaces"]').click();
-        assert.equal((await read()).placeholder, null, 'Spaces: no search, as Arc\'s');
+        assert.equal((await read()).placeholder, null, 'Spaces: no search');
         await page.waitForTimeout(300);
         const cards = await ev(() => [...document.querySelectorAll('.lib-card')].map((c) => ({ name: c.querySelector('.lc-name')!.textContent!.trim(), rows: c.querySelectorAll('.lc-row').length, width: c.getBoundingClientRect().width })));
         const names = await ev(() => (window as any).__rt.runtime.vm.spaces.map((s: any) => s.name));
@@ -2913,7 +2912,7 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => T.rtDispatch('library.close'));
       });
 
-      await t.test('past the last space, Arc\'s pull: the rubber band, its "+" white past 24 pt; let go then, Create a Space at once (nothing made yet); short of it, back', async () => {
+      await t.test('past the last space, the pull: the rubber band, its "+" white past 24 pt; let go then, Create a Space at once (nothing made yet); short of it, back', async () => {
         await fresh();
         const ids = await ev(() => (window as any).__rt.mock.state.spaces.map((s: any) => s.id) as string[]);
         await ev((id) => T.rtDispatch('space.switch', id), ids.at(-1)!);
@@ -2951,7 +2950,7 @@ for (const [engineName, engine] of ENGINES) {
         assert.equal((await ends()).pull, false, 'the "+" gone');
       });
 
-      await t.test('Create a Space, as Arc\'s: its name focused; Create Space makes it (its name, icon, colour); Cancel and Escape make nothing; a swipe back takes it away; `newSpace.theme` (a theme\'s own button) makes it and opens Edit Theme Color', async () => {
+      await t.test('Create a Space: its name focused; Create Space makes it (its name, icon, colour); Cancel and Escape make nothing; a swipe back takes it away; `newSpace.theme` (a theme\'s own button) makes it and opens Edit Theme Color', async () => {
         await fresh({ platform: { browser: 'safari', os: 'mac', app: true, features: { profileNames: { names: { safari: { 's-default': 'Personal', 's-work': 'Work' } }, fallback: { safari: 's-default' } } } } });
         await ev(() => T.rtSentClear());
         await ev(() => T.rtDispatch('newSpace.open'));
@@ -3005,7 +3004,7 @@ for (const [engineName, engine] of ENGINES) {
         await page.waitForFunction(() => T.rtPanel().open, null, { timeout: scaled(2000) }).catch(() => {});
         assert.equal((await ev(() => T.rtPanel())).open, true, 'Edit Theme Color opened for it');
         assert.equal((await ev(() => T.rtUi())).menu, null);
-        // Arc's "+" New Space opens it too.
+        // "+" New Space opens it too.
         await page.keyboard.press('Escape');
         await page.waitForFunction(() => !T.rtPanel().open, null, { timeout: scaled(2000) }).catch(() => {});
         await ev(() => T.rtDispatch('menu.open', 'add'));
@@ -3021,13 +3020,13 @@ for (const [engineName, engine] of ENGINES) {
   });
 }
 
-// Arcadia's split row in the sidebar as Arc draws it (Tirth's picture, 2026-11-29), light and dark: not in front,
+// Arcadia's split row in the sidebar (2026-11-29), light and dark: not in front,
 // nothing behind it (no pill, no edge) and a tab row's size, corner, type and icon place, a short line between its
 // panes; in front, the tab's pill.
 const nearPx = (a: number, b: number, e = 1) => Math.abs(a - b) <= e;
 const isClear = (c: string) => c === 'rgba(0, 0, 0, 0)' || c === 'transparent';
 for (const [name, engine] of ENGINES) {
-  test(`arcadia: a split row as Arc's, not in front and in front, light and dark, in ${name}`, { skip: absent(engine) }, async () => {
+  test(`arcadia: a split row, not in front and in front, light and dark, in ${name}`, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {
       const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -3044,7 +3043,7 @@ for (const [name, engine] of ENGINES) {
       for (const scheme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme: scheme });
         // Not in front (another tab is): nothing behind it, a tab row's size and type, its line; its first icon in from
-        // the row's edge as Arc's (the part's 4 pt and 6 more; a tab's icon 10 pt, the same place).
+        // the row's edge (the part's 4 pt and 6 more; a tab's icon 10 pt, the same place).
         await ev(({ t, f }) => T.rtSplit(t, { front: f }), { t: tabs.slice(0, 2), f: tabs[2] });
         await page.mouse.move(1000, 400);
         await frames(page);
@@ -3065,7 +3064,7 @@ for (const [name, engine] of ENGINES) {
         const tabOn = (await ev(() => T.rtSplitRow())).activeTab;
         assert.ok(on.active && on.row && tabOn, `${scheme}: in front: ${JSON.stringify([on, tabOn])}`);
         assert.equal(on.row!.background, tabOn!.background, `${scheme}: the pill a tab in front has`);
-        // Each pane a box of its own on it, 28 pt, both alike (the pane in front is the ring's to say: Arc's).
+        // Each pane a box of its own on it, 28 pt, both alike (the pane in front is the ring's to say).
         assert.ok(on.parts.length === 2 && on.parts.every((p) => !isClear(p.background) && nearPx(p.height, 28) && p.radius === '8px') && on.parts[0].background === on.parts[1].background, `${scheme}: a box for each pane: ${JSON.stringify(on.parts)}`);
       }
       assert.deepEqual(errors, []);

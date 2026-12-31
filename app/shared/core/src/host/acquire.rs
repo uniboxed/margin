@@ -364,7 +364,7 @@ impl AcquireRun {
 }
 
 /// An open given up for another item: its app asked to quit (not waited for) when Margin started it and nothing of it
-/// is hosted (Tirth, 2026-11-20: an app only passed over holds no memory). The person's own is left as it is.
+/// is hosted (2026-11-20: an app only passed over holds no memory). The person's own is left as it is.
 pub fn quits_given_up(launched_by_margin: bool, pid_hosted: bool) -> bool {
     launched_by_margin && !pid_hosted
 }

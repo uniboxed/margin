@@ -1,4 +1,4 @@
-//! Auto-archive (MacPro, 2026-12-02: the feature kept, as one rule in the core): a web item that isn't pinned, isn't a
+//! Auto-archive (2026-12-02: the feature kept, as one rule in the core): a web item that isn't pinned, isn't a
 //! favorite and isn't in use, unused for more than `archiveAfterHours` (Settings › Tabs; 12 when unset or not a number
 //! of hours, 0: never), goes to the archive the same way a close does (the library's `closeTab`: its archive entry, its
 //! live page closed by the close's own request).
@@ -121,7 +121,7 @@ impl Core {
         let Some(c) = self.rc() else { return };
         self.exec.spawn(async move {
             while c.archive_run.get() == run {
-                // (The start screen held up: nothing wakes while it's up and idle (Tirth, 2026-11-23): no pass and no
+                // (The start screen held up: nothing wakes while it's up and idle (2026-11-23): no pass and no
                 // deadline until it's gone, `start_screen_released`.)
                 if c.start(|st| st.shown && st.stuck.is_some()) {
                     c.archive_held.set(true);

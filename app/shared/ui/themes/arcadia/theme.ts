@@ -6,9 +6,8 @@
 // background needs before anything draws it: its settings, and its sidebar's
 // width. UI-free: the background, the state model and the build import it.
 
-// Sidebar width: resizable by dragging its right edge. Range measured from
-// Arc (screenshots of it): 160–500 CSS px. Stored widths snap to 10px
-// (theme.json's step).
+// Sidebar width: resizable by dragging its right edge. Range:
+// 160–500 CSS px. Stored widths snap to 10px (theme.json's step).
 const WIDTH = Object.freeze({ min: 160, max: 500, default: 260, step: 10 });
 const clampWidth = (w: number) => Math.min(WIDTH.max, Math.max(WIDTH.min, Number.isFinite(w) ? w : WIDTH.default));
 const snapWidth = (w: number) => clampWidth(Math.round(clampWidth(w) / WIDTH.step) * WIDTH.step);

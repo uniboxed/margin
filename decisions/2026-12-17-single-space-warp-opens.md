@@ -2,13 +2,13 @@
 
 ## What happened
 
-Tirth opened Margin at 16:51 with Warp still running from an earlier failed open (the real Mac, 27.3).
+Margin was opened at 16:51 with Warp still running from an earlier failed open (the real Mac, 27.3).
 
 1. **The first open worked, but the screen shifted.** Margin showed its "open outside Margin" card. Open in
    Margin took Warp in through its own full-screen Space, which took 1990 ms. Only the freeze held the screen,
    and its watchdog reveals after ~1.7 s, so the slide back from Warp's own Space was seen.
 2. **Closing the row gave Warp back to the Desktop.** It was a window taken in with Open in Margin, so this is
-   the rule (decisions/2026-12-13-app-window-handoffs.md). Tirth chose to keep that rule. The cause is
+   the rule (decisions/2026-12-13-app-window-handoffs.md). That rule is kept. The cause is
    upstream: Margin forgot the launch it had started. Its open had failed, Margin's quit didn't ask it to quit,
    and the next session met it as the person's.
 3. **The second open failed** (17:05:22, a fresh launch, pid 874). Warp was in front at its launch, so the

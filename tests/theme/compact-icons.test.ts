@@ -173,7 +173,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
     } finally { await browser.close(); }
   });
 
-  test('drifted pins: the icon is the way back (⌘: separate), Arc\'s, beside working rename and close targets in ' + name, { skip: absent(engine) }, async () => {
+  test('drifted pins: the icon is the way back (⌘: separate), beside working rename and close targets in ' + name, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {
       const page = await browser.newPage({ viewport: { width: 1100, height: 820 }, reducedMotion: 'reduce' });
@@ -198,7 +198,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.equal(await pin.locator('.m-renaming').count(), 0);
         await pin.locator('.title').hover();
         const reset = pin.locator('.reset'), close = pin.locator('.close');
-        // Arc's: the icon is the way back (the button under it, to the title's start), then the title, then the close.
+        // The icon is the way back (the button under it, to the title's start), then the title, then the close.
         const targets = await pin.evaluate(el => ['.reset', '.title', '.close'].map(selector => {
           const node = el.querySelector(selector)!, box = node.getBoundingClientRect();
           return [box.left, box.right, node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))];
@@ -225,7 +225,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.equal(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'separatePin').at(-1)?.[1].pinId), 'pin-1000', '⌘-click: separated');
         await reset.click();
         assert.equal(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'resetPin').at(-1)?.[1].pinId), 'pin-1000');
-        await pin.locator('.title').hover(); // (the close hides while the pointer is on the icon, as Arc's)
+        await pin.locator('.title').hover(); // (the close hides while the pointer is on the icon)
         await close.click();
         assert.equal(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'closeTab').at(-1)?.[1].tabId), 1000);
       }

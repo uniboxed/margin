@@ -73,12 +73,17 @@ test('no code names a browser that\'s only brought from: it asks the sources wha
   const only = brought.filter((s) => !ids.includes(s.id));
   assert.ok(only.length >= 5 && ids.every((id) => brought.some((s) => s.id === id)), 'the sources are read whole here');
   // A theme's own word for a way of moving or of drawing a menu (`--m-swipe-feel: arc`): no browser is asked for.
-  // Words of a wish a ready look answers to (`opera`, `zen`), and an AI's model (`helium`), are none either.
+  // Words of a wish a ready look answers to (`opera`, `zen`), an AI's model (`helium`) and a search engine (`duckduckgo`)
+  // are none either.
   const allowed = ['app/shared/ui/view-model.ts', 'app/shared/ui/row-motion.ts', 'app/shared/ui/behaviors/menus.ts',
-    'app/shared/ui/behaviors/menu-items.ts', 'app/shared/ui/behaviors/swipe.ts', 'app/shared/ui/ready-looks.ts', 'app/shared/core/src/chat/models.rs'];
+    'app/shared/ui/behaviors/menu-items.ts', 'app/shared/ui/behaviors/swipe.ts', 'app/shared/ui/ready-looks.ts', 'app/shared/core/src/chat/models.rs',
+    'app/shared/core/src/session/suggest.rs', 'extension/shared/site-search.ts'];
   const what = named(only.map((s) => ({ ...s, tabbed: false })) as typeof rows);
   const files = ['app/shared', 'app/platforms/macos', 'app/platforms/windows/src', 'extension'].flatMap((d) => sources(ROOT, d));
-  assert.equal(said(find(ROOT, files, what).filter((f) => !allowed.includes(f.file))), '', 'ask margin_core::browsers::sources');
+  const found = find(ROOT, files, what).filter((f) => !allowed.includes(f.file))
+    // The engine of that name, whose own module the Mac's app asks (app/engines/chromium), not the browser.
+    .filter((f) => !(f.file === 'app/platforms/macos/shell/Host.swift' && f.text.startsWith('case "chromium": ChromiumBrowser.')));
+  assert.equal(said(found), '', 'ask margin_core::browsers::sources');
 });
 
 test('the extension\'s shared code asks its engine\'s capabilities', () => {

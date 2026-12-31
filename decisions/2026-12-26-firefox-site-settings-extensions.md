@@ -1,7 +1,6 @@
 # A site's settings, extensions and developer tools for Firefox's pages (`feat/firefox`, 2026-12-26)
 
-What [2026-12-26-firefox-pages.md](2026-12-26-firefox-pages.md) had left. The page toolbar's buttons do for a Firefox page what they do for Safari's, Chrome's and Edge's. Tirth: "fix the remaining things
-properly as well please".
+What [2026-12-26-firefox-pages.md](2026-12-26-firefox-pages.md) had left. The page toolbar's buttons do for a Firefox page what they do for Safari's, Chrome's and Edge's.
 
 ## How
 

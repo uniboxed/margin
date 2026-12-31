@@ -1,8 +1,8 @@
 # A hosted app's buttons and corners are covered at every moment (`feat/arcadia-library`, 2026-12-23)
 
-Tirth, 2026-12-23: "we need to hide those 3 buttons in realtime cuz when i resize the apps, the buttons show up sometimes", and
-"i see a black dot on top left of hostmachine so i don't think we are covering all the apps properly?" Adds to
-`2026-12-21-windowed-splits-and-colors.md`, whose way of taking the app's own live colours (`AppColorPatch`) stays.
+Seen 2026-12-23: a hosted app's three window buttons showed for a moment as it was resized, and one app had a black dot
+at its top left. Adds to `2026-12-21-windowed-splits-and-colors.md`, whose way of taking the app's own live colours
+(`AppColorPatch`) stays.
 
 ## The three buttons
 

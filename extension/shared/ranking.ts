@@ -1,4 +1,4 @@
-// The command bar's ranking, as the page runs it on every keystroke (docs/ARC-COMMAND-BAR.md Part 3 step 6). The rule
+// The command bar's ranking, as the page runs it on every keystroke (docs/COMMAND-BAR.md §6). The rule
 // and its weights are margin-core's (app/shared/core/src/library/ranking.rs, its one copy, where every feature, boost
 // and the order are described); this is that rule in TypeScript, because the page can't ask the core between keys.
 // The two never drift: the core's tests write and check tests/fixtures/ranking.json (its WEIGHTS and its answer for

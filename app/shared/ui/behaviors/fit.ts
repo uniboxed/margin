@@ -1,7 +1,7 @@
-// Whether a bar's items fit (M2.10, docs/ARC-SIDEBAR.md "The space switcher"): `m-fit="items"` marks the bar, and
+// Whether a bar's items fit (M2.10, docs/SIDEBAR.md "The space switcher"): `m-fit="items"` marks the bar, and
 // Margin sets `m-crowded` on it while its items, laid out without it (the theme's roomy rules: Arcadia gives each space
-// at least 24 pt, as Arc does), would overflow its width (its height, where the theme lays them out in a column). The
-// theme draws the crowded bar its own way (Arcadia, as Arc: the space in front's icon, the others as dots).
+// at least 24 pt), would overflow its width (its height, where the theme lays them out in a column). The
+// theme draws the crowded bar its own way (Arcadia: the space in front's icon, the others as dots).
 // - Read with `m-crowded` taken off for the measurement and put back at once, in the same task: nothing is painted in
 //   between, so the bar never shows its roomy layout while it's crowded.
 // - Read when the bar is first drawn, when its items change (spaces came or went, one renamed or switched to: what's

@@ -108,7 +108,7 @@ export const ACTIONS = Object.freeze({
   // Its icon, picked in Margin's own panel (ui/behaviors/icon-picker.ts; a folder's: `folder.icon`).
   'space.icon': 'space',
   'space.setName': Object.freeze({ space: 'space', name: 'name' }),
-  // (`emoji: null` removes the space's icon: Arc's space with none, a dot in the switcher; M2.10.)
+  // (`emoji: null` removes the space's icon: a dot in the switcher; M2.10.)
   'space.update': Object.freeze({ space: 'space', name: 'name', emoji: 'emoji?', color: 'hex?', theme: 'theme?', painted: [true, false, null] }),
   // A space's theme (ui/space-theme.ts; null: none, the profile's): chosen in the theme store.
   'space.setTheme': Object.freeze({ space: 'space', theme: 'theme?' }),
@@ -134,7 +134,7 @@ export const ACTIONS = Object.freeze({
   'nav.back': 'none',
   'nav.forward': 'none',
   'nav.reload': 'none',
-  // The load under way stopped; and the one button for both (Arc's): Stop while the tab in front loads, else Reload.
+  // The load under way stopped; and the one button for both: Stop while the tab in front loads, else Reload.
   'nav.stop': 'none',
   'nav.reloadOrStop': 'none',
   'palette.open': 'none',
@@ -142,7 +142,7 @@ export const ACTIONS = Object.freeze({
   'palette.run': 'row',
   // The hint at the field's end pressed (`palette.siteHint`): what Tab does, the site searched or Margin's commands.
   'palette.scope': 'none',
-  // A history row's ✕ ("Delete Suggestion", Arc's; ⇧⌫ on it): its page gone from Margin's history (Margin.app's).
+  // A history row's ✕ ("Delete Suggestion"; ⇧⌫ on it): its page gone from Margin's history (Margin.app's).
   'palette.forget': 'row',
   'menu.open': 'menu',
   'menu.run': 'item',
@@ -162,7 +162,7 @@ export const ACTIONS = Object.freeze({
   // One archived tab gone from the archive, or all of them (its menu's, which asks first).
   'archive.remove': 'archive',
   'archive.clear': 'none',
-  // Arc's Library (ui/behaviors/ends.ts): opened (the box button, a swipe past the first space), closed (its back
+  // The Library (ui/behaviors/ends.ts): opened (the box button, a swipe past the first space), closed (its back
   // arrow), a section of its rail shown (LIBRARY_SECTIONS).
   // Ask's panel over the page, opened or closed (behaviors/ask.ts); the controls of the theme shown, and the list of its
   // changes, in the same panel. Each only where the app has it (`features.ask`, `features.themeChanges`).
@@ -189,7 +189,7 @@ export const ACTIONS = Object.freeze({
   'library.section': 'library-section',
   // What's typed in the archive's search, looked for in the command bar (the history's pages too).
   'library.searchHistory': 'none',
-  // Arc's Create a Space (a pull past the last space, Arc's "+"): opened, cancelled, its colour (one of
+  // Create a Space (a pull past the last space, "+"): opened, cancelled, its colour (one of
   // `newSpace.colors`), its space made (Create Space), made and its Edit Theme Color opened, the profile it opens in (its
   // `profile` menu's items).
   'newSpace.open': 'none',
@@ -243,12 +243,12 @@ export const ACTIONS = Object.freeze({
   // A pin's or favorite's row dropped there: its page, open or not (as `split.addPin` and `split.addFavorite` take it).
   'split.dropPin': Object.freeze({ pin: 'pin', split: 'split?', nextTo: 'tab?', pane: 'pane-index?', side: Object.freeze(['left', 'right', 'top', 'bottom', 'middle']) }),
   'split.dropFavorite': Object.freeze({ favorite: 'favorite', split: 'split?', nextTo: 'tab?', pane: 'pane-index?', side: Object.freeze(['left', 'right', 'top', 'bottom', 'middle']) }),
-  // (A new Split View as the host's ⌃⇧= makes one: Arc's "+" New Split; only a host that gives the runtime `addSplit`.)
+  // (A new Split View as the host's ⌃⇧= makes one: "+" New Split; only a host that gives the runtime `addSplit`.)
   'split.new': 'none',
   'split.open': 'split',
   'split.focus': 'tab',
   'split.breakOut': 'tab',
-  // (All of its panes out, each a tab of its own again, this one shown: Arc's Separate All Tabs.)
+  // (All of its panes out, each a tab of its own again, this one shown: Separate All Tabs.)
   'split.separate': 'tab',
   // Out of its split, the rest of it shown (split.breakOut: shown alone).
   'split.remove': 'tab',
@@ -314,7 +314,7 @@ export const BEHAVIOR_ONLY = Object.freeze(new Set([
 ]));
 
 // The menus a button can open (`menu.open`): "add" is New Folder and New Space; "space" is the space in front's own
-// menu (the one its name's right-click opens: Arc's `•••` beside the space's name); "tab" is that of the
+// menu (the one its name's right-click opens: the `•••` beside the space's name); "tab" is that of the
 // tab, pin or favorite in front.
 // "profile": Create a Space's profiles, or Edit Space's while it's open (Margin.app's, for the space's browser).
 export const MENUS = Object.freeze(['add', 'space', 'tab', 'profile', 'preview']);
@@ -568,10 +568,10 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // | archive.restore    | archive id        | restoreArchive                | { archiveId, windowId }                 |
 // | archive.remove     | archive id        | removeArchive                 | { archiveId }                           |
 // | archive.clear      | none              | removeArchive                 | { all: true }                           |
-// | library.open, .close | none            | local: Arc's Library open or not (behaviors/ends.ts)                    |
+// | library.open, .close | none            | local: the Library open or not (behaviors/ends.ts)                      |
 // | library.section    | section id        | local: the rail's section shown                                         |
 // | library.searchHistory | none           | local: the archive's search in the command bar                          |
-// | newSpace.open, .cancel | none          | local: Arc's Create a Space shown or not                                |
+// | newSpace.open, .cancel | none          | local: Create a Space shown or not                                      |
 // | newSpace.create    | none              | createSpace                   | { windowId, name, emoji?, color, profile? } |
 // | newSpace.theme     | none              | createSpace, then Edit Theme Color for it                               |
 // | newSpace.color     | a colour's id     | local: the colour it'll have                                            |
@@ -618,8 +618,8 @@ const NAV = { 'nav.back': 'goBack', 'nav.forward': 'goForward', 'nav.reload': 'r
 /**
  * A palette row's request for a way other than `plain` (extension/shared/palette-ways.ts), null: the row has none of
  * its own for it (it runs as with ⏎ alone: an app, a command, a page of Margin's own, the tab in front for a split).
- * - `split`: a tab's row (open or not), or a pin's with its tab, that item into the split of the item in front (Arc moves
- *   an open tab in); any other page or search, a new item there (`newTab`/`search` with `split`: the core makes the
+ * - `split`: a tab's row (open or not), or a pin's with its tab, that item into the split of the item in front (an open
+ *   tab is moved in); any other page or search, a new item there (`newTab`/`search` with `split`: the core makes the
  *   item and puts it in the split as one change, never shown alone first).
  * - `tab`: a page or search the edited address would go to, in a new tab in front instead (the page kept).
  * - `background`: the page, or the search, in a new tab behind (`background`: the core keeps it, not shown).
@@ -803,7 +803,7 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
       // A command (the core's: shared/search.ts commandItems): its steps, each one of these actions (the runtime runs
       // each through its checks, as Margin's own); greyed, nothing.
       if (Array.isArray(action.run)) return action.disabled || !action.run.length ? { kind: 'none', reason: 'palette.run: not available now' } : { kind: 'local', name: 'palette.command', arg: action.run };
-      // Taken with a modifier (Arc's, extension/shared/palette-ways.ts): in a split, behind, or in the preview card.
+      // Taken with a modifier (extension/shared/palette-ways.ts): in a split, behind, or in the preview card.
       if (way === 'none') return { kind: 'none', reason: 'palette.run: nothing for these keys' };
       const other = way === 'plain' ? null : paletteWayRequest(way, row, { state, windowId: windowId ?? null, front: ui.tabId ?? null });
       if (other) return other;

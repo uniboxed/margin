@@ -1,4 +1,4 @@
-// The command bar's ⏎ with modifiers (docs/ARC-COMMAND-BAR.md "Step 8", seen on Arc 1.174.3 on 2026-12-05): which keys
+// The command bar's ⏎ with modifiers (docs/COMMAND-BAR.md §8): which keys
 // open a row how (extension/shared/palette-ways.ts), and each way's request from each kind of row (ui/actions.ts
 // paletteWayRequest). The core's side (newTab's `background` and `split`, search passing them on) is margin-core's
 // tests (library/actions_tests.rs, session/routing_tests.rs).
@@ -12,7 +12,7 @@ import { smallState, W } from './ui/fixtures.ts';
 
 const keys = (s: string) => ({ metaKey: s.includes('⌘'), ctrlKey: s.includes('⌃'), altKey: s.includes('⌥'), shiftKey: s.includes('⇧') });
 
-test('the keys: Arc\'s ⏎, ⇧⏎ plain; ⌥⏎ (⇧ too) a split; ⌘⏎ behind; ⌥⌘⏎ the card; ⇧⌘⏎ a private window; ⌃ nothing', () => {
+test('the keys: ⏎, ⇧⏎ plain; ⌥⏎ (⇧ too) a split; ⌘⏎ behind; ⌥⌘⏎ the card; ⇧⌘⏎ a private window; ⌃ nothing', () => {
   const mac: [string, string][] = [
     ['', 'plain'], ['⇧', 'plain'], ['⌥', 'split'], ['⌥⇧', 'split'], ['⌘', 'background'], ['⌥⌘', 'card'],
     ['⇧⌘', 'private'], ['⌥⇧⌘', 'none'], ['⌃⇧⌘', 'none'], ['⌃', 'none'], ['⌃⌥', 'none'], ['⌃⌘', 'none'], ['⌃⇧', 'none'],
@@ -73,10 +73,10 @@ test('each way\'s request, from each kind of row', () => {
   const tab12 = rows('').find((i) => i.id === 'tab:12');
   // (The tab in front isn't offered with nothing typed: its row as the bar makes it.)
   const tab13 = { id: 'tab:13', kind: 'tab', url: 'https://docs.example/x', action: { type: 'activateTab', tabId: 13 } };
-  // A tab's row: into the split (Arc moves an open tab in); the tab in front: as ⏎ alone.
+  // A tab's row: into the split (an open tab moves in); the tab in front: as ⏎ alone.
   assert.deepEqual(run(tab12, 'split'), { kind: 'send', type: 'addToSplit', payload: { tabId: 12, windowId: W } });
   assert.deepEqual(run(tab13, 'split'), { kind: 'send', type: 'activateTab', payload: { tabId: 13 } }, 'the tab in front: switched to, as ⏎');
-  // …behind, or in the card: its page (Arc's ⌘⏎ on a Switch to Tab row opens the page again behind).
+  // …behind, or in the card: its page (⌘⏎ on a Switch to Tab row opens the page again behind).
   assert.deepEqual(run(tab12, 'background'), { kind: 'send', type: 'newTab', payload: { windowId: W, url: 'https://mail.example/', background: true } });
   assert.deepEqual(run(tab12, 'card'), { kind: 'local', name: 'palette.card', arg: { url: 'https://mail.example/' } });
   assert.deepEqual(run(tab12, 'none'), { kind: 'none', reason: 'palette.run: nothing for these keys' });

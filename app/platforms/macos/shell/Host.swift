@@ -165,7 +165,7 @@ nonisolated enum HostStep: String, Sendable, Codable {
     case place
     case quit
     case superseded // its first open given up while its window was awaited: another item was picked in the meantime
-    // Its app open outside Margin with a window of the person's own that the open would take (Tirth, 2026-12-07): asked
+    // Its app open outside Margin with a window of the person's own that the open would take (2026-12-07): asked
     // first, nothing taken; Margin's window says so, with Open in Margin (margin-core session/outside.rs).
     case outside
     // A private window the browser doesn't open: turned off in it, by Screen Time, or not for that address (margin-core

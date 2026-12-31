@@ -1,7 +1,7 @@
 # A space's light or dark is kept with no colour: Light and Dark work before a colour is picked (`fix/theme-appearance-edit`, 2026-12-08)
 
-**The bug.** Tirth, on the build with the new Neubrutalism and Pixel looks: "not able to edit theme to light/dark
-mode and it's not reflecting in the theme". Edit Theme Color on a space with no background (every new space, and any
+**The bug.** On the build with the new Neubrutalism and Pixel looks, a space's light or dark couldn't be changed. Edit
+Theme Color on a space with no background (every new space, and any
 space never given colours) showed Automatic, Light and Dark, and a press on Light or Dark lit the button, but nothing
 was saved and nothing changed. The picker saves `backgroundFrom(state)`, read by the model's `backgroundOf`, and that
 rule (extension/shared/space-background.ts, and margin-core's twin `library/state.rs background_of`) read a value with

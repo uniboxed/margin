@@ -5,9 +5,9 @@
 // least 2 px wide, and its outer edge at least 3:1 against the gap it's drawn over (WCAG 2.1's 1.4.11, non-text
 // contrast), its alpha composited over the gap's colour (Arcadia's frame takes the space's colour: an accent ring alone
 // fell to 1.9:1 there, so its ring had an edge in the frame's own text colour). A ring drawn inside the focused pane,
-// over its app's edge (Arcadia's since 2026-11-28, Arc's own: Tirth's ask), is checked as Arc draws it instead: inset,
+// over its app's edge (Arcadia's since 2026-11-28), is checked as it's drawn there instead: inset,
 // at least 2 px, on the focused pane only, in the space's own colour (`--space-shown`); the 3:1 rule is the outside
-// rings'. (Arc's look over Arcadia's frame: about 3:1 light, 2.5:1 dark, the frame being the space's colour mixed.)
+// rings'. (Over Arcadia's frame: about 3:1 light, 2.5:1 dark, the frame being the space's colour mixed.)
 // `npm run test:theme`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -108,7 +108,7 @@ for (const [name, engine] of ENGINES) {
           assert.ok(look.others.every((s) => s !== look.shadow), `${scheme}: the ring on the focused pane only: ${look.others}`);
           assert.ok(Math.max(...look.rings.map((r) => r.spread)) >= 2, `${scheme}: the ring at least 2 px wide: ${look.shadow}`);
           if (look.inside) {
-            // (Arc's: inset over the app's edge, in the space's shade, its hue's: dark in light, light in dark, so it's
+            // (Inset over the app's edge, in the space's shade, its hue's: dark in light, light in dark, so it's
             // seen on the page beside it, 3:1 at least on a white one and on a dark one. The space's own colour isn't: a
             // yellow one's ring was lost on a white page.)
             assert.ok(/inset/.test(look.shadow), `${scheme}: drawn inside the pane: ${look.shadow}`);

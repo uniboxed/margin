@@ -1,8 +1,7 @@
 # A question up holds nothing, and an app that starts itself again stays in Margin (`feat/arcadia-library`, 2026-12-18)
 
-Follows `decisions/2026-12-18-activation-space-reclaim.md`. Tirth, 2026-12-18: "we don't want to restrict apps/users
-from doing anything … it should be able to show prompts and it should be able to self update and show up again in
-margin".
+Follows `decisions/2026-12-18-activation-space-reclaim.md`. An app in Margin isn't held back from
+anything: it can ask its questions, update itself and come back in Margin.
 
 ## What went wrong
 

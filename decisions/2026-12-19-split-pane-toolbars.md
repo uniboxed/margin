@@ -1,11 +1,11 @@
 # Each pane of a split has its own toolbar; with the toolbar off, the sidebar shows the focused pane's (`feat/arcadia-library`, 2026-12-19)
 
-**Asked (Tirth).** "If the toolbar is on, every split window should have its own toolbar on top. If the toolbar is
-off, whichever is in focus should be shown." Before this, a split had one page toolbar across all its panes, and each
+**Asked.** With the toolbar on, every pane of a split has its own on top; with it off, the focused pane's is shown.
+Before this, a split had one page toolbar across all its panes, and each
 top pane a 12 pt strip under it (Margin's cover over the rest of Safari's toolbar; Arcadia's 52 − 40). The strip's
 title and site were cramped in it.
 
-**Tried first: panes as full-screen tiles side by side.** Tirth asked why a split isn't the full-screen tiles a single
+**Tried first: panes as full-screen tiles side by side.** Why isn't a split the full-screen tiles a single
 item is, only resized. The hosting lab (`tools/hosting-lab/run.sh --group-side`) tried it on a test display. Margin's
 group puts every guest in one frame (negative spacing), and only the divider next to the base tile moves on 26C62. A
 positive spacing and a divider moved with other spacer arguments (`SLSSpaceMoveSpacersToPoint(…, 2, 0, …)`) did put
@@ -21,9 +21,9 @@ their toolbar under Margin's window.
   bar drawn for their own page (`m-face`: back, forward, reload, the address, copy, site controls). A press on one
   focuses its pane (`split.focus`), then does what was pressed once that pane's tab is in front (forgotten after 3 s).
   A press on the bar itself, not on a button, only focuses its pane.
-- **The toolbar off:** no bar over the panes. Tirth, after the first try drew the focused pane's bar in its strip:
-  "when toolbar is off, we are showing it on the sidebar right so in the sidebar we show the info of focus pane". The
-  sidebar's address and site controls are the tab in front's, which in a split is the focused pane's
+- **The toolbar off:** no bar over the panes. The first try drew the focused pane's bar in its strip; with the toolbar off
+  that belongs in the sidebar, which shows the focused pane's. The sidebar's address and site controls are the tab in
+  front's, which in a split is the focused pane's
   (`split.focus` activates its tab; a press on a pane's page does too), so they follow the focus as they do for a
   single page. Each pane keeps the strip Margin draws over Safari's toolbar, with its title and site. A developer
   site in front still gets the one bar above the page area, as before.

@@ -1,7 +1,7 @@
 # ⇧⌘N opens a private window of Margin's own (`feat/arcadia-library`, 2026-12-30)
 
-Tirth: "cmd+shift+n should open the private window in a new window right with our ui as opposed to keeping safari's ui when
-margin has access to extension inside the private browsing". The Mac only. Changes `2026-12-29-private-windows.md`, whose
+⌘⇧N opens a private window with Margin's own interface, not Safari's, when Margin's extension may run in private browsing.
+The Mac only. Changes `2026-12-29-private-windows.md`, whose
 whole browser window stays for a browser that doesn't let Margin's extension into private windows.
 
 - **A window of its own.** ⇧⌘N, File › New Private Window, the command bar and "Open in Private Window" open a Margin window that

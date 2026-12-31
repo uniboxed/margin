@@ -1,6 +1,8 @@
 # Phase 6: Pixel, Neubrutalism, and user themes
 
-Plan, 2026-11-06, on `feat/pixel-user-themes` (from `feat/margin-app`). `PLAN.md` §3, §4, §9 and §10 say what Phase 6 is. This file says how, checked against the code as it is today. Nothing in it is built yet.
+Plan, 2026-11-06, on `feat/pixel-user-themes` (from `feat/margin-app`). `PLAN.md` §3, §4, §9 and §10 say what Phase 6 is. This file says how, checked against the code of that day.
+
+**History.** The plan as it was written. Themes from a file came of it; Neubrutalism was taken out on 2026-12-27, and `app/shared/ui/themes/README.md` says how a theme works now.
 
 ## Sources
 

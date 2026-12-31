@@ -200,7 +200,7 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
             }
 
             // ---- a row the keyboard goes to at either end of the list: its name seen as in the middle, nothing the theme draws over the
-            // list's ends on it (their `scroll-padding`; the round arrow to the tab in front floats there, as in Arc) ----
+            // list's ends on it (their `scroll-padding`; the round arrow to the tab in front floats there) ----
             await page.evaluate(() => { const { mock, host, runtime } = (window as any).__rt; mock.activate(runtime.vm.space.today.at(1).id); host.setState(mock.state); });
             // (Liquid Glass on its plain colour: a fold of its silk under the one place and not the other isn't the name's.)
             if (id === 'liquid-glass') await page.evaluate(() => { const { mock, host } = (window as any).__rt; mock.state = { ...mock.state, settings: { ...mock.state.settings, themes: { ...mock.state.settings?.themes, 'liquid-glass': { marginLights: 'off' } } } }; host.setState(mock.state); });

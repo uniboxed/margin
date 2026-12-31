@@ -891,7 +891,7 @@ fn its_extension_never_linked_with_no_start_screen_nothing_said_on_one() {
 
 #[test]
 fn held_up_it_rechecks_only_on_events() {
-    // (Tirth, 2026-11-23: no looks while the start screen is held up; each thing it reads changes in an input, an
+    // (2026-11-23: no looks while the start screen is held up; each thing it reads changes in an input, an
     // answer, a tick or the facade's edit, and it re-checks then.)
     for event in ["skip", "retry", "over", "edit", "library", "closed"] {
         let (s, world, out) = start_screen(0.1);
@@ -1115,7 +1115,7 @@ fn the_preparations_window_asked_while_the_start_screen_waits_for_the_item_shown
 
 #[test]
 fn a_split_shown_last_drawn_at_once_each_pane_its_own_loader() {
-    // (Tirth, 2026-12-01: "When it first loads, it shows one loader with no split view and then loads the split view."
+    // (2026-12-01: "When it first loads, it shows one loader with no split view and then loads the split view."
     // Margin's launch with a split of two apps shown last: its panes covered from the first frame, never the page area's
     // loader; over once its show is.)
     let (s, world, lib) = session();
@@ -1139,7 +1139,7 @@ fn a_split_shown_last_drawn_at_once_each_pane_its_own_loader() {
     assert_eq!(named(&acts(&world), "setPanesCover").last(), Some(&json!(["setPanesCover", 1, []])), "over after");
 }
 
-// ---- a new Margin window's space (2026-12-02: the space of the window it came from, as Arc's) ----
+// ---- a new Margin window's space (2026-12-02: the space of the window it came from) ----
 
 fn two_spaces(lib: &TestLibrary) {
     put(lib, "spaces", "a", json!({ "name": "A", "order": 0 }));
@@ -1270,7 +1270,7 @@ fn the_last_window_closed_by_the_person_keeps_its_space_and_the_next_window_open
     assert_eq!(window_space(&lib, 3).as_deref(), Some("b"), "the last closed window's space, not the stale one");
 }
 
-// ---- an app with only minimized windows (minimized.rs; Tirth, 2026-12-03) ----
+// ---- an app with only minimized windows (minimized.rs; 2026-12-03) ----
 
 #[test]
 fn an_app_with_only_minimized_windows_gets_its_card_and_its_click_brings_it_back() {
@@ -1326,7 +1326,7 @@ fn an_app_with_only_minimized_windows_gets_its_card_and_its_click_brings_it_back
     assert!(s.core().minimized.borrow().is_empty(), "a closed window's card forgotten");
 }
 
-// ---- an app the person has open outside Margin (outside.rs; Tirth, 2026-12-07) ----
+// ---- an app the person has open outside Margin (outside.rs; 2026-12-07) ----
 
 #[test]
 fn an_app_open_outside_margin_gets_its_card_and_open_in_margin_takes_it_in() {
@@ -1368,7 +1368,7 @@ fn an_app_open_outside_margin_gets_its_card_and_open_in_margin_takes_it_in() {
     assert!(s.core().outside.borrow().is_empty(), "a closed window's card forgotten");
 }
 
-// Tirth, 2026-12-08: Music open outside Margin, its tab picked: the card came, its tab not the one in front.
+// 2026-12-08: Music open outside Margin, its tab picked: the card came, its tab not the one in front.
 #[test]
 fn an_items_card_makes_it_the_tab_in_front_and_its_close_shows_what_comes_next() {
     let (s, world, lib) = session();

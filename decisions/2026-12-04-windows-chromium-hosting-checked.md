@@ -10,6 +10,6 @@
 - **Margin starting Edge itself can't be checked on a throwaway:** the test's copy is unpacked, loaded with
   `--load-extension`, and Edge disables it at its profile's next start (`disable_reasons` 1 << 24 in Secure
   Preferences; developer mode on changes nothing; seen with a fresh throwaway folder of its own, outside Margin). Only a
-  profile's first start loads it, and the run's Edge already made that start. The starter's items stay Tirth's, on his
-  own Edge and Chrome with Margin's copy installed; 2026-12-01's "seen" was a first start.
-- **Chrome** isn't used by the checks (throwaway Edge only); its items stay Tirth's.
+  profile's first start loads it, and the run's Edge already made that start. The starter's items stay for a person to
+  check, in their own Edge and Chrome with Margin's copy installed; 2026-12-01's "seen" was a first start.
+- **Chrome** isn't used by the checks (throwaway Edge only); its items stay for a person to check.

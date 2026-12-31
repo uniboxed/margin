@@ -3,7 +3,7 @@
 //! `stateOf` sorted by `order` then the ids' `localeCompare`), M:1594-1624 `addAirTrafficRule` (`AIR_TRAFFIC_CAP` 100, a same pattern
 //! replaced), `removeAirTrafficRule`, `toggleAirTrafficRule`.
 //!
-//! **Addresses are parsed as the browsers' copies parse them** (`js::RULES_PARSE_URLS`, Tirth's answer 11): Margin.app's
+//! **Addresses are parsed as the browsers' copies parse them** (`js::RULES_PARSE_URLS`, answer 11): Margin.app's
 //! rules in a bare JSContext had no `URL`, so `patternMatchesUrl`'s `new URL(url)` threw, it answered false, and a link
 //! rule never routed a new tab or `routeUrl` in the app. Here [`pattern_matches_url`] and [`match_air_traffic_rule`]
 //! take the address through `js::rules_url` (WHATWG), then [`pattern_matches_parts`]: the link rules route as in Safari,

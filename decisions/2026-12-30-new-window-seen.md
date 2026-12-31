@@ -2,8 +2,8 @@
 
 - **What was wrong.** Each Margin window lies exactly over its display (since 2026-11-15), so ⌘N's new one covered the one it came
   from to the pixel, in the same space and theme. All there was to see of it was its command bar: it looked as if ⌘N opened only
-  that, and pressed again it opened another one exactly over the first. Tirth: ⌘N "should open a new window not just open command
-  pallet".
+  that, and pressed again it opened another one exactly over the first. ⌘N should be
+seen to open a window, not only the command bar.
 - **Now** a new one with another Margin window in view opens smaller than the display, with round corners and a shadow, a step
   down and right of the last. The one it came from stays as it is behind it, its app live. Its command bar is open in it, as before.
 - **Over the display as soon as something's picked in it**, or its third button is pressed, or its top is double-clicked. A

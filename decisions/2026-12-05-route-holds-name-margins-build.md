@@ -1,6 +1,6 @@
 # A hosted app's step down names the build of Margin that made it (`fix/route-holds-margin-build`, 2026-12-05)
 
-Seen on Tirth's Mac (2026-12-05): a test build of the quick window made Margin adopt one of his Safari profile's
+Seen on a real Mac (2026-12-05): a test build of the quick window made Margin adopt one of the person's Safari profile's
 windows again and again; the loop guard stepped that profile down from tiles to members ("adopt 148902 3 times within
 5 s") and routes.json kept it for Safari 27.2. The members route then failed for that profile (its window not found,
 its full screen failed, Safari quit and started again) on every build after, though the fault was Margin's, not

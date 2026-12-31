@@ -1,7 +1,7 @@
 # Apps that aren't Margin's open on the person's Desktop (`feat/windowed-trial`, 2026-12-24)
 
-Tirth, 2026-12-24: "sometimes when i click on notifications, apps from dock and if it's windowed app it opens on margin's desktop, it
-shouldn't open there cuz we want to make it feel like a fullscreen app it should all open in the main desktop". macOS opens a new
+Seen 2026-12-24: an app opened from a notification or the Dock sometimes came up on Margin's Desktop. Margin should feel like a
+full-screen app, so other apps belong on the person's own Desktop. macOS opens a new
 window on whichever Desktop is shown, so one opened from Margin's lay over its page.
 
 **Decided:** while Margin's own Desktop is shown, an app that isn't Margin's is told the person's Desktop as it's opened, and the

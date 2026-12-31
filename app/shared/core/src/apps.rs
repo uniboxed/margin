@@ -7,7 +7,7 @@
 //! and the list's JSON for the page (docs/PROTOCOL.md "Installed apps"): `[{ bundleId, icon, name }]`, its keys sorted,
 //! `/` not escaped (JSONSerialization's `.sortedKeys` and `.withoutEscapingSlashes`), `icon` a data URL or null.
 //!
-//! The Mac's AppCatalog makes these in Swift until it switches (MacPro, after this merges).
+//! The Mac's AppCatalog makes these in Swift until it switches.
 
 use std::cmp::Ordering;
 use std::collections::HashSet;

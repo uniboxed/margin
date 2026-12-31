@@ -306,7 +306,7 @@ export async function pageLoaderChecks(t: TestContext, browser: Browser, o: Load
     const unpictured = await ev(() => T.rtPagePicture(false));
     assert.deepEqual([unpictured.attr, unpictured.el], [false, null], 'elsewhere: the picture gone with it, nothing of it left');
 
-    // ---- minimized: its item's app has only minimized windows (Tirth, 2026-12-03): the theme's card seen, still, with
+    // ---- minimized: its item's app has only minimized windows (2026-12-03): the theme's card seen, still, with
     // Margin's words; Margin's own Show it here over it when the window can be brought back, its click asked of the app ----
     const mini = await ev(() => T.rtPageState('minimized', 'TextEdit', 'com.apple.TextEdit', null, true));
     assert.equal(mini.attr, 'minimized');
@@ -348,7 +348,7 @@ export async function pageLoaderChecks(t: TestContext, browser: Browser, o: Load
     assert.equal(stuck.loader?.text.trim(), 'TextEdit is minimized and can’t be shown here.');
     assert.equal(await ev(() => !!document.querySelector('m-page-restore')), false, "can't be brought back: no Show it here");
 
-    // ---- outside: its item's app is open outside Margin (Tirth, 2026-12-07): the theme's card seen, still, with
+    // ---- outside: its item's app is open outside Margin (2026-12-07): the theme's card seen, still, with
     // Margin's words; Margin's own Open in Margin under them, its click asked of the app ----
     const out = await ev(() => T.rtPageState('outside', 'TextEdit', 'com.apple.TextEdit'));
     assert.equal(out.attr, 'outside');

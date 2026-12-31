@@ -1,6 +1,6 @@
 # A space's background belongs to its theme (`feat/background-per-theme`, 2026-12-29)
 
-Tirth: a space given another theme kept the background made for the one before, so a new theme was seen under old paint.
+A space given another theme kept the background made for the one before, so a new theme was seen under old paint.
 
 - **A theme new to the space shows its own ground.** The background a space has goes in under the theme it leaves. Given that
   theme again, it has it back as it was: colors, wheel, intensity, texture and amount, light or dark, picture with its fit and

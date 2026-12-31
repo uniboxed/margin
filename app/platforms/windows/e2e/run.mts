@@ -258,12 +258,12 @@ async function pressButton(words: string) {
     for (const type of ['mousePressed', 'mouseReleased']) await s.call('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
   } finally { s.close(); }
 }
-// The minimized card drawn in each built-in theme (Tirth, 2026-12-03): the theme's words ("… is minimized.") seen,
+// The minimized card drawn in each built-in theme (2026-12-03): the theme's words ("… is minimized.") seen,
 // nothing over them (the launcher drew over every theme's card before 2026-12-03), and Margin's Show it here on top,
 // under them; both inside Margin's window; a picture of each kept in the run's folder (`--keep`) for a look by eye. The
-// theme in use before is used again after.
+// theme in use before is used again after (Arcadia where none was ever chosen: never the last one looked at).
 async function minimizedCardInEachTheme() {
-  const before = (await drawnSettings()).theme;
+  const before = (await drawnSettings()).theme ?? 'arcadia';
   // (The built-in themes, as the build bundles them: each folder of app/shared/ui/themes with its theme.json.)
   const themes = join(ROOT, 'app/shared/ui/themes');
   const ids = readdirSync(themes).filter((d) => existsSync(join(themes, d, 'theme.json')));
@@ -401,9 +401,10 @@ async function menuListed() {
   }, 60);
 }
 // (The Start menu's folder removed whatever happened; Explorer may hold it a moment: tried again, then by PowerShell.)
-// A theme to import, the run's own: a built-in theme's folder copied under another id and name.
+// A theme to import, the run's own: the theme kit's example copied under another id and name (a built-in theme's folder
+// has more files than an import takes, `MAX_FILES` in app/shared/core/src/data/themes.rs, with its icons in it).
 function testTheme() {
-  cpSync(join(ROOT, 'app/shared/ui/themes/pixel'), themeDir, { recursive: true });
+  cpSync(join(ROOT, 'skills/margin-theme/template'), themeDir, { recursive: true });
   const manifest = JSON.parse(readFileSync(join(themeDir, 'theme.json'), 'utf8'));
   manifest.id = THEME_ID;
   manifest.name = 'E2E Theme';
@@ -933,7 +934,7 @@ async function apps() {
     }, 20);
     hostedUnder(wa); hostedUnder(wb);
   });
-  // (Tirth, 2026-12-06: Ctrl+W on a split closes all of it, decisions/2026-12-06-close-whole-split.md; a pane alone is
+  // (2026-12-06: Ctrl+W on a split closes all of it, decisions/2026-12-06-close-whole-split.md; a pane alone is
   // closed from its row.)
   await check('Ctrl+W in Margin\'s page with a split in front: its Close Tab closes the whole split, both its apps gone', async () => {
     const a = await appItem('a');
@@ -979,7 +980,7 @@ async function apps() {
     await send('closeTab', { tabId: item.id });
     await until('TWO gone (its process ended)', () => !running('two'), 20);
   });
-  await check("an app whose only window opens minimized: its card says so with Show it here (Tirth, 2026-12-03), its window left minimized, its app never quit; Show it here: the same window restored and hosted", async () => {
+  await check("an app whose only window opens minimized: its card says so with Show it here (2026-12-03), its window left minimized, its app never quit; Show it here: the same window restored and hosted", async () => {
     await openApp('minimized');
     const first = await until('its minimized window', () => { const w = testApp('minimized'); return w?.minimized ? w : undefined; }, 10);
     // (Watched until the card is up: never restored or hosted meanwhile; the open ends at its window wait, 12 s.)
@@ -1317,9 +1318,14 @@ const frameHosts = (): number[] => execFileSync('tasklist', ['/FI', 'IMAGENAME e
 const packagedApp = (name: string) => until(`${name} among Margin's apps`, async () =>
   ((await hello())?.apps ?? []).find((x: any) => String(x?.bundleId ?? '').toLowerCase().startsWith(`win.${name}-5f`)), 20);
 // A packaged app's frame (ApplicationFrameHost's ApplicationFrameWindow) hosted under Margin's window, waited for.
-const hostedFrame = (what: string) => until(`${what}'s frame hosted`, () => windows('--class', 'ApplicationFrameWindow')
-  .find((w) => { try { hostedUnder(w); return true; } catch { return false; } }), 30)
-  .catch((e) => { throw new Error(`${e.message}: ${since().slice(-600)}`); });
+// (Margin's own word that it's shown first: a frame that comes up inside Margin's window and behind it looks hosted before
+// Margin has it, and an item closed then has its open given up instead, seen on GitHub's runner, 2026-12-31.)
+const hostedFrame = async (what: string) => {
+  await waitLog(/the engine answered: \{"shown":"app:/, 30);
+  return until(`${what}'s frame hosted`, () => windows('--class', 'ApplicationFrameWindow')
+    .find((w) => { try { hostedUnder(w); return true; } catch { return false; } }), 30)
+    .catch((e) => { throw new Error(`${e.message}: ${since().slice(-600)}`); });
+};
 const itemNamed = (name: string) => until(`${name}'s item`, async () => (await items()).find((t) => String(t?.title ?? '').includes(name)), 10);
 
 // An open right after ApplicationFrameHost restarted: Margin keeps its pids between opens (hosted/frame_host.rs), read
@@ -1652,7 +1658,8 @@ async function edge() {
 
 // (Margin starting Edge itself isn't checked here: Edge disables an unpacked copy loaded from the command line at its
 // profile's next start (disable reason 1 << 24 in its Secure Preferences, seen 2026-12-04), so only a profile's first
-// start, the run's own, can load the test's copy. docs/windows/UNVERIFIED.md says what's left for Tirth's own Edge.)
+// start, the run's own, can load the test's copy. docs/windows/UNVERIFIED.md says what's left to try in a person's own
+// Edge.)
 const titled = (title: string) => windows('--title', title)[0];
 
 async function chromiumHosting() {

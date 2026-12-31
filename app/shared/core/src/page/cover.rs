@@ -1,9 +1,8 @@
 //! A split's panes covered by their own loaders while its windows come (`fix/split-first-open-panes`, 2026-12-01;
-//! the session's decision: session/screen.rs `PickHold::Panes`). Tirth: "When it first loads, it shows one loader with
-//! no split view and then loads the split view." A split picked whose windows aren't all open yet showed the page
-//! area's one loader ("Opening …") until every window was in; now its page draws the split at once, its frames and
-//! dividers at their ratios, and each pane its own loader (its item's name and icon, the theme's look), and each pane's
-//! window is let through as soon as it's in place, pane by pane.
+//! the session's decision: session/screen.rs `PickHold::Panes`). A split picked whose windows aren't all open yet
+//! showed the page area's one loader ("Opening …") until every window was in; now its page draws the split at once, its
+//! frames and dividers at their ratios, and each pane its own loader (its item's name and icon, the theme's look), and
+//! each pane's window is let through as soon as it's in place, pane by pane.
 //!
 //! What the page core does while a split's panes are covered:
 //!

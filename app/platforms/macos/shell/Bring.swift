@@ -81,16 +81,20 @@ final class Bring {
     private func sources(_ shell: Shell, _ window: Int?) {
         let catalog = shell.library.bring("catalog")
         let system = systemDefault
-        var rows = [JSONObject](), first = 0
+        var rows = [JSONObject](), others = [JSONObject](), first = 0
         for source in catalog["rows"] as? [JSONObject] ?? [] {
             guard var row = source["row"] as? JSONObject, let id = row["id"] as? String,
                   let bundles = source["bundles"] as? [String] else { continue }
             let url = bundles.lazy.compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }.first
             // A past installation of a sidebar browser can leave just the folder. Its contents stay closed.
             guard url != nil || (source["left"] as? Bool == true && source["guarded"] as? Bool != true &&
-                  FileManager.default.fileExists(atPath: sourceFolder(source).path)) else { continue }
+                  FileManager.default.fileExists(atPath: sourceFolder(source).path)) else {
+                // Not here: the page still shows it, so a person sees that theirs is one Margin knows.
+                others.append(["id": id, "name": row["name"] ?? id])
+                continue
+            }
             if let url {
-                if images[id] == nil, let data = AppCatalog.renderIcon(path: url.path, pixels: 72) {
+                if images[id] == nil, let data = AppCatalog.renderIcon(path: url.path, pixels: 256) {
                     images[id] = "data:image/png;base64," + data.base64EncodedString()
                 }
                 row["icon"] = images[id]
@@ -101,7 +105,7 @@ final class Bring {
             else if let system, bundles.contains(system) { rows.insert(row, at: first) }
             else { rows.append(row) }
         }
-        var answer: JSONObject = ["type": "import", "step": "sources", "rows": rows, "busy": busy != nil,
+        var answer: JSONObject = ["type": "import", "step": "sources", "rows": rows, "others": others, "busy": busy != nil,
             "mark": shell.library.startMark, "opensIn": preferred(shell), "older": ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27]
         answer["reading"] = busy
         answer["just"] = just

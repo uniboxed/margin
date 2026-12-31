@@ -263,7 +263,7 @@ fn restore_args(app: &str) -> Map<String, Value> {
     json!({ "target": { "kind": "app", "bundle": app } }).as_object().cloned().unwrap()
 }
 
-// Tirth (2026-12-03): an app with only minimized windows isn't a failed open: the card says so, with a way back.
+// (2026-12-03) An app with only minimized windows isn't a failed open: the card says so, with a way back.
 #[test]
 fn only_a_minimized_window_is_answered_minimized_never_hosted_or_quit_and_its_cards_click_restores_it() {
     let mut e = engine();
@@ -917,7 +917,7 @@ fn a_browser_window_whose_band_isnt_read_is_shown_as_it_is() {
 }
 
 // An item's popup (feat/item-popups): made around the item's own tab, so its title is the page's, never the mark; bound
-// only by MacPro's strict evidence (chromium.rs `bind_popup`): exactly one new popup of that browser at the bounds the
+// only by strict evidence (chromium.rs `bind_popup`): exactly one new popup of that browser at the bounds the
 // copy answered, titled as its tab was. Several, or none by the cap: never a guess, the open fails saying how many.
 fn popup_window(hwnd: i64, title: &str, outer: Rect) -> crate::chromium::Candidate {
     crate::chromium::Candidate { outer, ..edge_window(hwnd, title) }

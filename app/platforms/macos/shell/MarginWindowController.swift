@@ -19,7 +19,7 @@
 //   `window.minimize`; `window.fullscreen` in a window that can be one), macOS's three out of sight (`syncButtons`).
 // - Where it is: over the display's whole full-screen area, on Margin's own Desktop (`onDesktop`: OwnDesktop.swift; the
 //   Dock, the menu bar and the strip at the top: DesktopLook.swift). On macOS before 27, where nothing is hosted, always in
-//   full screen (decided by Tirth, 2026-11-15, `alwaysFullScreen`): shown only once it's in, asked again at each event that
+//   full screen (decided 2026-11-15, `alwaysFullScreen`): shown only once it's in, asked again at each event that
 //   can make it so and at a look of its own (`tryFullScreen`, `FullScreenRetry`), and nothing of Margin's leaves it.
 // - Hosting (HostedSession.swift): the page draws its own layout with the sidebar docked and no launcher in the page area
 //   (`pageHosted`, ui/host-app.ts), and the page area from that layout is the hosted window's placement. The hosted
@@ -31,7 +31,7 @@
 //   page area (`hits`). While an item is opened, made ready or placed again (`loading`) the page card is opaque, with the
 //   theme's loader, and the pointer is Margin's: whatever the engine does meanwhile is behind it. Nothing shown (`empty`):
 //   the launcher. Another window of an app shown (its settings, a dialog) is let in front until it's gone (`yield`).
-// - Margin's UI never makes the hosted app inactive (Tirth, 2026-11-17: his recording, Messages flickering between its
+// - Margin's UI never makes the hosted app inactive (2026-11-17: Messages flickering between its
 //   active and inactive look at every use of the sidebar). A press in the panel leaves the hosted app the active app; once
 //   it's over the keys go back to that app (`afterPress`: a press in a non-activating panel moves the keyboard to Margin
 //   without making it active, DECISIONS.md 2026-11-08). A field of Margin's that wants the keys (the page's `focus`: the
@@ -589,7 +589,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         Diagnostics.note("Margin's window \(id): into full screen before it's seen (\(why))")
         // Asked before it's ever ordered in: macOS makes its full-screen Space at once and the window zooms into it,
         // nothing of it on the Desktop first. Ordered in first (see-through), Margin's activation had Stage Manager
-        // move the person's windows aside into its strip before the slide (Tirth, 2026-11-25). AppKit takes the ask
+        // move the person's windows aside into its strip before the slide (2026-11-25). AppKit takes the ask
         // for a window never ordered in even before Margin is active (measured 2026-11-25, an app starting as an
         // agent made regular as Margin is: will-enter 11-25 ms after the ask, from the Desktop and over another
         // window; nothing moved by Stage Manager; Margin itself, recorded: the Desktop left as it was, the slide,
@@ -2008,7 +2008,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // it. `empty`: nothing to show: the theme's launcher. From `shown` or `empty` to something not known to be slow (the
     // session's show of a prepared item: tens of ms), what's drawn stays for `loaderGrace`; the engine's own slow step
     // (`setLoading`) is `loading` at once. From `elsewhere` (its card, the theme's loader faded and still), the loader
-    // at once: the card brightens and turns as its item comes back (Tirth, 2026-11-20: the launcher was drawn for the
+    // at once: the card brightens and turns as its item comes back (2026-11-20: the launcher was drawn for the
     // grace in between).
     private func settlePage() {
         graceTimer?.invalidate()
@@ -3708,7 +3708,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     // Its Space shown again (back from another app's full screen by a swipe, ⌘-Tab or Mission Control): macOS makes the
     // Space's owner, Margin, the active app, never the app shown in it (it has no Dock icon), so that app looked
-    // inactive and its keys were Margin's until a click (Tirth, 2026-11-20). The keys go back to it, as after macOS's
+    // inactive and its keys were Margin's until a click (2026-11-20). The keys go back to it, as after macOS's
     // menu bar. Looked at `backLooks` after the change (the activation can come after it), once at most per change;
     // never while a field or menu of Margin's wants them, another window of Margin's has them (the quit prompt, a file
     // picker, a sheet), or the menu bar's own watch runs.
@@ -3774,7 +3774,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // Its display changed (a monitor connected or gone, the lid closed, another resolution; or its window moved to another
     // display): the backdrop at that display's frame, its page measured again, and its page area told to the session even
     // if its rect reads the same, so the one shown is placed again for the new display: the placement carries the
-    // display. Before (Tirth, 2026-11-25):
+    // display. Before (2026-11-25):
     // on a bigger monitor Margin's window stayed at the laptop's size, the rest of the display blank.
     // Only when its display's frame changed since it last looked (macOS says it several times for one change, the first
     // still with the old display, and for changes that leave its display as it was); another display of the same size
@@ -4071,7 +4071,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         push(json, kept: true)
     }
     // What the tests' list keeps of a push: a small one whole, as they read it (a toast, a peek, a note); a large one (a
-    // state, a theme: 168 kB and 298 kB on Tirth's library) as its head, its type in it, and its size. 2026-12-06, the
+    // state, a theme: 168 kB and 298 kB with a large library) as its head, its type in it, and its size. 2026-12-06, the
     // memory pass: the list held 27 whole states, 4.9 MB of Margin's own memory, for nothing the tests read.
     nonisolated static func pushedNote(_ json: String) -> String {
         let size = json.utf8.count
@@ -4565,7 +4565,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // (`now`, the same clock): the page places the phase among its wheel events by when it happened, never by when the
     // message came. Told as the event comes, WebKit's wheel events can come after it: the page busy at a swipe's start,
     // WebKit holds the moves back and hands them on merged after it, and a lift told first took the swipe's moves for
-    // its momentum (2026-12-11, Tirth: back-to-back swipes springing back).
+    // its momentum (2026-12-11: back-to-back swipes springing back).
     // A lift's (`ended`, `cancelled`) with the fingers' moves since their touch as the page's wheel events would have
     // them (`moves`: -scrollingDeltaX, as WebKit's deltaX): their sums, their count and their last 150 ms (when, and how
     // far by then), the page's swipe deciding from them when its own came merged (WebKit merges a busy page's wheel
@@ -4582,7 +4582,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         }
     }
     // The trackpad's tick, at once (NSHapticFeedbackManager, .now): its alignment for a space swipe's detent
-    // (ui/behaviors/swipe.ts, Arc's feel, as Arc does it), a split's snap and Edit Theme Color's detents; a level's
+    // (ui/behaviors/swipe.ts), a split's snap and Edit Theme Color's detents; a level's
     // change for its texture (M2.9 step 6, ui/picker/feedback.ts). Only a Force Touch trackpad being touched plays it.
     private(set) var haptics = 0
     private(set) var hapticLevels = 0 // (of `haptics`, the level's changes: the tests read them)
@@ -4868,7 +4868,7 @@ final class MarginWindows {
         var singleSpace = false
         var harness = false
         var installsMenu = true
-        var alwaysFullScreen = true // (Tirth, 2026-11-15) every Margin window full screen, never leaving it
+        var alwaysFullScreen = true // (2026-11-15) every Margin window full screen, never leaving it
         var hostsWindowed: Bool {
             !alwaysFullScreen && (harness || HostDestination.hostsAppsHere)
         }
@@ -4915,7 +4915,7 @@ final class MarginWindows {
     var themePackage: (String) -> String? = { _ in nil }
     var cleanTheme: (String) -> String? = { _ in nil } // (a package `theme` gives, one of Margin's own: BuiltinThemes `clean`)
     // The profiles' names (JSON: `{ names: { browser: { id: name } }, fallback: { browser: id } }`; "null": none known),
-    // for a space's tooltip (M2.10, Arc's: its profile's chip; ui/view-model.ts): told to each page as it's drawn and
+    // for a space's tooltip (M2.10: its profile's chip; ui/view-model.ts): told to each page as it's drawn and
     // again as they change (`tellProfiles`).
     var profiles: () -> String = { "null" }
     var apps: () -> String = { "null" } // the installed apps (ShellApps.swift), null with none read

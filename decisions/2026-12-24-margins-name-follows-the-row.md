@@ -1,7 +1,7 @@
 # "Desktop 2" is never seen as Mission Control opens (`feat/arcadia-library`, 2026-12-24)
 
-Tirth, 2026-12-24: "in the 3 finger swipe up the marign lable style is still not the same as other apps exactly like i can style
-see some shadow", and "when i swipe up it renames deskktop 2 to marign after sometime, i shouldn't see desktop 2 at all".
+Seen 2026-12-24 in Mission Control: Margin's label didn't look quite like the others' (a shadow), and it said Desktop 2 for a
+moment before it said Margin.
 
 macOS lets nobody name a Desktop, so Margin draws its name over macOS's number (`shell/DesktopName.swift`). It came once the row
 was at rest, half a second late, and on glass a little darker than the row.

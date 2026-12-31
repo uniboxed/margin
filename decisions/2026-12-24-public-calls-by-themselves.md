@@ -1,7 +1,7 @@
 # Hosting goes over to public calls by itself where macOS drops a private one (`feat/arcadia-library`, 2026-12-24)
 
-Tirth, 2026-12-24: "yes, do both properly without breaking anything please", to: remove the four private functions nothing
-used, and "make Margin switch to the public stand-ins by itself if macOS ever drops one of the 7 it needs for hosting".
+Decided 2026-12-24: remove the four private functions nothing
+used, and go over to the public stand-ins by itself if macOS ever drops one of the seven Margin needs for hosting.
 Before, the stand-ins came only with `MarginPublicOnly`: one of the seven gone, and Margin hosted nothing.
 
 **Now** Margin looks once as it starts (`StandIns`, `shell/PublicOnly.swift`, about a millisecond). What hosting needs is in

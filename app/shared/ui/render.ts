@@ -131,9 +131,9 @@ m-site-panel button[data-tool="pin"]{justify-content:center;width:32px;padding:0
 m-site-panel [data-tool="pin"][aria-pressed=true] svg{fill:currentColor}
 /* (These looks give the pin on a card a ground of their own, which the hover above is under. Darker by its filter, with its mark as clear.) */
 .arcadia:is(.airbnb,.fluent,.linear,.luna,.material,.shadcn,.ubuntu) m-site-panel .site-tiles [data-tool="pin"]:enabled:hover{filter:brightness(.87) contrast(1.15)}
-/* The compact bar (docs/ARC-SIDEBAR.md "The page toolbar"): the address in the middle of the bar, not between its buttons, moved
-   only as far as they make it (each side takes the same room, never less than its buttons and a gap); Copy URL hangs off
-   the address's left, so it's the address that's centred. */
+/* The compact bar (docs/SIDEBAR.md "The page toolbar"): the address in the middle of the bar, not between its buttons,
+   moved only as far as they make it (each side takes the same room, never less than its buttons and a gap); Copy URL
+   hangs off the address's left, so it's the address that's centred. */
 [m-page-toolbar=compact] m-page-toolbar{gap:0;padding:1px 0 0}
 [m-page-toolbar=compact] m-page-toolbar>div{display:flex;align-items:center;min-width:max-content;gap:0;flex:1 1 0}
 [m-page-toolbar=compact] m-page-toolbar>div:last-child{justify-content:flex-end;gap:4px;padding:0}

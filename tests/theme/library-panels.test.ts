@@ -83,7 +83,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.notEqual(shades[0], shades[1]);
         await page.locator('.tabs-section').evaluate(el => el.scrollTo(0, 0));
       });
-      // Arc's: an arrow only while the tab shown has scrolled out of the list, on its side; a click brings it back.
+      // An arrow only while the tab shown has scrolled out of the list, on its side; a click brings it back.
       await t.test('the arrows show only while the tab shown is scrolled out of sight, on its side, and bring it back', async () => {
         const up = page.locator('.scroll-jump.up'), down = page.locator('.scroll-jump.down');
         const list = page.locator('.tabs-section');
@@ -149,7 +149,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await page.mouse.wheel(0, 200);
         await shows(1);
         const [shown] = await page.evaluate(() => (window as any).__knob.shown as { right: number, width: number, size: number, native: string }[]);
-        assert.deepEqual([shown.right, shown.width, shown.native], [3, 4, 'none'], 'Arc\'s knob, 4 pt, 3 pt in; macOS\'s none');
+        assert.deepEqual([shown.right, shown.width, shown.native], [3, 4, 'none'], 'Arcadia\'s knob, 4 pt, 3 pt in; macOS\'s none');
         assert.ok(shown.size >= 24, 'a knob of its length: ' + shown.size);
         await gone();
         const edge = (await page.locator('.resizer').boundingBox())!;
@@ -320,7 +320,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           assert.ok(await page.evaluate(() => T.rtSent().some(([k]) => k === 'folderPrivacy')));
           await page.evaluate(() => { (window as any).__downloads.refused = false; });
         }
-        // Media, Arc's: the pictures and videos in Desktop, Documents and Downloads, once allowed; a grid, each its
+        // Media: the pictures and videos in Desktop, Documents and Downloads, once allowed; a grid, each its
         // thumbnail, its name as its tooltip; opened in its app, ⌘: shown in the Finder. Never a page from history.
         await page.evaluate(() => {
           const m = (window as any).__media ??= { allowed: false, sent: [] };

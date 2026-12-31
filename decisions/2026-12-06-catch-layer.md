@@ -1,6 +1,6 @@
 # Margin's click catcher is a shape layer, not a window-sized bitmap (`perf/catch-layer`, 2026-12-06)
 
-The memory pass (Tirth's Mac, 2026-12-06): the largest item in Margin's own process (107 MB) was one IOSurface of
+The memory pass (a real Mac, 2026-12-06): the largest item in Margin's own process (107 MB) was one IOSurface of
 44.5 MB, a 3040 × 1920 half-float "CA Whippet Drawable". That's the bitmap AppKit keeps for `CatchView`
 (`PassThrough.swift`), the window-sized view under the page. It draws an alpha 0.01 fill everywhere but the page's hole,
 so the window server sends the pointer to Margin there and through to the hosted app in the hole.

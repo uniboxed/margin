@@ -21,10 +21,10 @@ Margin is a new interface for the browser you already use. It's not a new browse
 • Pinned tabs and folders in each space, kept between sessions.
 • A command palette on ⌘T: open a page, search, jump to any tab or space, or run any action.
 • Sleeping tabs that free their memory, and an archive of tabs closed for being idle, so a long day doesn't pile up.
-• Themes: 25 built in, from Arcadia to Liquid Glass and 8-Bit, with pictures and options in a theme store, and themes of your own (HTML and CSS, sandboxed: no scripts, no network).
-• Private: no accounts, no analytics, no servers. Everything stays on your Mac.
+• Themes: 31 built in, from Arcadia to Liquid Glass and 8-Bit, with pictures and options in a theme store, and themes of your own (HTML and CSS, sandboxed: no scripts, no network).
+• Private: no account, no analytics, no ads. Your tabs, spaces, history and settings stay on your Mac. Search suggestions come from your own search engine, and you can turn them off.
 
-Margin needs its free companion app, Margin.app, for macOS 14 or later: it draws the interface around the browser window. Download it from https://github.com/uniboxed/margin/releases.
+Margin needs its free companion app, Margin.app: it draws the interface around your pages. Download it from https://github.com/uniboxed/margin/releases. Pages show inside Margin's window on macOS 27 or later. On macOS 14 to 26 they open in your browser's own window.
 
 Margin is free software under the GNU GPL, version 3 or later: https://github.com/uniboxed/margin
 
@@ -44,7 +44,7 @@ Margin replaces the browser's tab interface with its own: a sidebar of spaces, p
 - `scripting`: To lay out an open page beside Margin's sidebar when it's installed or updated (tabs that were open before the content script could run), and to check whether a tab is asleep before switching to it.
 - `webNavigation`: To know when a tab moves to a new page, so its row in the sidebar and its layout beside the sidebar follow at once.
 - `search`: The palette's "Search for …" runs the search with the user's own default search engine.
-- `nativeMessaging`: To talk to Margin.app, the companion app on the same Mac that draws Margin's interface around the browser window. Nothing leaves the computer.
+- `nativeMessaging`: To talk to Margin.app, the companion app on the same Mac that draws Margin's interface around the browser window. The two talk on this computer only.
 - Host permission (all sites): Margin's content script lays each page out beside the sidebar, on every site the user visits; that's the extension's purpose. To fit a page, it may fetch that page's own style sheets again, without cookies.
 - New tab page: Margin's new tab is its launcher: a search field, the space's pinned tabs and recently archived tabs.
 
@@ -52,7 +52,7 @@ Margin replaces the browser's tab interface with its own: a sidebar of spaces, p
 
 **Data usage** (Chrome counts data handled on the device too):
 
-- Tick **Web history** (the addresses of open, pinned and archived tabs) and **Website content** (their titles and icons). Both stay on the user's Mac: in the extension's storage and in Margin.app, over native messaging. Nothing is sent to any server.
+- Tick **Web history** (the addresses of open, pinned and archived tabs) and **Website content** (their titles and icons). Both are kept on the user's Mac: in the extension's storage and in Margin.app, over native messaging. None of it comes to us. If the user chooses an AI for Margin's Ask, what they ask it can include site names and shortened tab titles, once they've agreed (PRIVACY.md).
 - Tick all three certifications: not sold or transferred to third parties (outside the approved use cases), not used for purposes unrelated to the single purpose, not used for creditworthiness or lending.
 
 **Privacy policy:** https://github.com/uniboxed/margin/blob/main/PRIVACY.md

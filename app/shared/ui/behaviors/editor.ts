@@ -121,7 +121,7 @@ export function installEditor(rt: Rt) {
       const moved = !!e.profile && e.profile === profile.id && e.profile !== (spacePlaces(setup, space)?.id ?? space?.profile ?? profilesOf(space, features()).id);
       const undo = { group: `edit:${Date.now()}` };
       close({ saved: true });
-      // (Its icon cleared: removed, Arc's space with none, a dot in the switcher; M2.10.)
+      // (Its icon cleared: removed, a space with none, a dot in the switcher; M2.10.)
       // (A color pressed here is the space's own: its theme is drawn in it, whatever that color was picked for before.)
       const done = rt.dispatch('space.update', { space: spaceId, name: String(name).slice(0, 40), emoji: oneIcon(emoji) || null, color: HEX.test(e.color) ? e.color : null, theme, painted: colored ? false : null }, 'behavior', { undo });
       // (The colours it's drawn in, where it has its own: else the window would stay in the old ones.)

@@ -307,7 +307,7 @@ extension Shell {
     // chosen in Margin's own Settings, else the profile's set), an imported one or a built-in Margin carries; with none
     // chosen, a linked copy's package; nil: Arcadia, bundled with the page.
     // A window's (`spaceTheme`: the theme of the space it shows, the library's `spaceTheme(window:)`): that one first
-    // (2026-11-20, Tirth: a theme per space), when Margin has that theme (an imported one removed since: the next one
+    // (2026-11-20: a theme per space), when Margin has that theme (an imported one removed since: the next one
     // down).
     func hostedTheme(spaceTheme own: String? = nil) -> String? {
         // (The choice is the core's: session/window_source.rs `hosted_theme`; its package read here.)

@@ -12,6 +12,7 @@ import { buildSync } from 'esbuild';
 import { chromium, webkit, type Page } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { elapse } from '../support/wait.ts';
+import { motion as motionCheck } from '../support/motion.ts';
 import { harnessScript, themeForPage, themeDir } from './package.ts';
 import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness } from './harness.ts';
@@ -61,7 +62,7 @@ async function pixels(page: Page, points: [number, number][]): Promise<number[][
 const close = (got: number[], want: number[], eps = 10) => got.every((v, i) => Math.abs(v - want[i]) <= eps);
 
 for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
-  test('the live toolbar shares every Space switch frame with the page in ' + name, { skip: absent(engine) }, async () => {
+  test('the live toolbar shares every Space switch frame with the page in ' + name, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -74,7 +75,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         id, pkg: themeForPage(themeDir(id)), bar: arcadiaBuilt(id) ? 32 : 40,
       }));
       const result = await page.evaluate(async themes => {
-        const errors: string[] = [], looks: string[] = [];
+        const errors: string[] = [], looks: string[] = [], jumped: string[] = [];
         const mount = async (i: number) => {
           const { pkg, id } = themes[i];
           if (!(await T.loadBuiltin(pkg, id)).ok) throw Error(id);
@@ -121,16 +122,17 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           T.rtMoveGround(null);
           T.rtGroundHoles([]);
           if (T.rtBackground().clip.match(/M/g)?.length !== 1) errors.push('window closure left an open cut');
-          if (!mid) errors.push('no intermediate frame');
+          if (!mid) jumped.push(themes[i].id);
           const bar = document.querySelector('m-page-toolbar')!;
           const url = getComputedStyle(bar.querySelector('.m-tool-url')!);
           looks.push([url.borderRadius, url.fontFamily, url.borderWidth, url.boxShadow, url.backgroundColor].join('/'));
           if (document.querySelector('[m-card-moving], [style*="--m-tools-"], #m-theme-card')) errors.push('leftover motion');
         }
-        return { errors: errors.slice(0, 5), looks };
+        return { errors: errors.slice(0, 5), looks, jumped };
       }, themes);
       assert.deepEqual(result.errors, []);
       assert.equal(new Set(result.looks).size, 5, 'each installed theme styles the toolbar');
+      await motionCheck(t, 'every switch drawn between its two ends', () => assert.deepEqual(result.jumped, []));
     } finally { await browser.close(); }
   });
 
@@ -537,7 +539,7 @@ body:not(.new) main::before{content:"";position:absolute;left:250px;top:200px;wi
       assert.equal(held.cls, 'new', 'the new theme drawn');
       assert.deepEqual(held.cut, [300, 120, 500, 300], 'cut at the old card');
       assert.deepEqual(held.slot, [306, 126, 488, 288], 'the new page at the old card, its own 6 px in');
-      // (Its corners the old card's, less its inset, not the new theme's square ones from the start: Tirth, 2026-12-10,
+      // (Its corners the old card's, less its inset, not the new theme's square ones from the start: 2026-12-10,
       // Material's rounded page in Pixel's square card, black between the two.)
       assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.slot')!).borderTopLeftRadius), '16px', 'its corners the old card\'s, less its inset');
       assert.deepEqual(held.mark.slice(0, 2), [306, 126], 'its left edge where the cut shows it');
@@ -566,7 +568,7 @@ body:not(.new) main::before{content:"";position:absolute;left:250px;top:200px;wi
       assert.equal(await page.evaluate(() => (globalThis as any).begin('cloth')), true);
       await page.waitForFunction(() => (globalThis as any).grow && (globalThis as any).under, null, { timeout: 5000 });
       assert.deepEqual(await page.evaluate(() => (globalThis as any).box('.slot')), [246, 86, 608, 388], 'the smaller new page at the bigger old card');
-      // (The new theme's own ground, drawn by its root outside its own card only, not drawn in the card in between: Tirth,
+      // (The new theme's own ground, drawn by its root outside its own card only, not drawn in the card in between:
       // 2026-12-10, Pixel's dots over the left of the page before the card had moved.)
       const [ground] = await pixels(page, [[270, 220]]);
       assert.ok(!close(ground, [255, 0, 255], 40), `the root's ground not drawn in the card in between: ${ground}`);
@@ -597,7 +599,7 @@ body:not(.new) main::before{content:"";position:absolute;left:250px;top:200px;wi
       const [fill] = await pixels(page, [[265, 450]]);
       assert.ok(!close(fill, OLD_FILL, 40) && !close(fill, NEW_FILL, 40), `the new card's fill not drawn in the card in between either: ${fill}`);
       // (Nor in its own box's corners, outside its rounded ones (22 px), where its fill is drawn too: those stood in the
-      // card in between as the new card's corners, over the page, until it had moved. Tirth, 2026-12-11: Arcadia to
+      // card in between as the new card's corners, over the page, until it had moved. 2026-12-11: Arcadia to
       // Liquid Glass, "border radius coming through".)
       const wedges = await pixels(page, [[301, 419], [799, 419], [799, 121]]);
       for (const w of wedges) assert.ok(!close(w, OLD_FILL, 40) && !close(w, NEW_FILL, 40), `the new card's fill not drawn in its corners in the card in between: ${w}`);

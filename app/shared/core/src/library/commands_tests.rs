@@ -83,7 +83,7 @@ fn the_catalogue() {
             let named = if key == "space-{}" { "space-1".to_owned() } else { key.to_owned() };
             assert!(AppCommand::parse(&named).is_some(), "{}: its key {key} is one of Margin's", spec.id);
         }
-        // (No Arc names in the product.)
+        // (None of the features' first names in the product.)
         for text in std::iter::once(&spec.title).chain(spec.aliases) {
             let t = text.to_lowercase();
             assert!(!["little arc", "peek", "air traffic", "top apps", "arc "].iter().any(|n| t.contains(n)), "{text}");

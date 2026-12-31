@@ -103,7 +103,7 @@ fn forgetting_and_archiving_an_item() {
         ("a-new", "https://x.com/", "a", "i.png", 9.0, true),
         "its title the address, its space gone: the first space's; no target (LT:239 gives it)"
     );
-    // Addresses as the browsers parse them (Tirth's answer 11): `https://x.com` is `https://x.com/`, both dropped.
+    // Addresses as the browsers parse them (answer 11): `https://x.com` is `https://x.com/`, both dropped.
     assert_eq!(a.archive.iter().map(|e| &*e.id).collect::<Vec<_>>(), ["a-new"], "one entry per address");
     assert_eq!(a.archive[0].url.as_ref(), "https://x.com/", "the address kept as it was given, not rewritten");
 
@@ -176,7 +176,7 @@ fn an_item_by_its_address() {
     assert_eq!(found(&bound, Some(ForWhom { pin_id: Some("p-2"), favorite_id: None })).as_deref(), Some("t-2"));
     assert_eq!(found(&bound, None).as_deref(), Some("t-2"), "for no one: any");
     assert!(kept_for_url(&s, "https://y/", "a", None).is_none());
-    // Addresses as the browsers parse them (Tirth's answer 11): no trailing slash, the host's case, the scheme's default
+    // Addresses as the browsers parse them (answer 11): no trailing slash, the host's case, the scheme's default
     // port and a fragment are the same address; a path isn't.
     for same in ["https://x", "HTTPS://X:443/#top", "https://x/./"] {
         assert_eq!(kept_for_url(&s, same, "a", None).map(|k| &*k.id), Some("t-2"), "{same}");

@@ -169,7 +169,7 @@ test('the palette: shared/search.ts ranks its rows; ids, the selection, no actio
   assert.equal(vm.palette.selected, items[0].id);
   assert.equal(vm.palette.rows.filter((r) => r.selected).length, 1);
   assert.ok(vm.palette.rows.every((r) => !('action' in r)), 'what a row does stays in Margin');
-  assert.equal(vm.palette.rows.find((r) => r.id === 'go')!.title, 'docs', 'the search: what\'s typed, as Arc\'s');
+  assert.equal(vm.palette.rows.find((r) => r.id === 'go')!.title, 'docs', 'the search: what\'s typed');
   const last = build(state, { ...ui, palette: { ...ui.palette, selected: 99 } });
   assert.equal(last.palette.rows.at(-1)!.selected, true, 'the selection stays on a row');
   // Opened for a new tab: "+ New Tab" is the row highlighted.
@@ -223,7 +223,7 @@ test('sharing: the same state builds the same model, and a pin is one object whe
   assert.equal(a.space.folders[0].shown, a.space.folders[0].pins, 'open: shown is its list');
 });
 
-test('a page of search results: its row named by what was searched for (as Arc), a name of its own still first', () => {
+test('a page of search results: its row named by what was searched for, a name of its own still first', () => {
   const state = smallState();
   const google = 'https://www.google.com/search?client=safari&rls=en&q=margin+browser&ie=UTF-8&oe=UTF-8';
   state.tabs[14] = { ...state.tabs[14], url: google, title: 'margin browser - Google Search' };
@@ -240,8 +240,8 @@ test('a page of search results: its row named by what was searched for (as Arc),
   assert.equal(row(14).title, 'Google Maps');
 });
 
-test('the tab list as drawn: each split one row in its newest pane\'s place, so a tab opened after a split is above it (Arc)', () => {
-  // Tabs 1–6 (6 the newest); 2 and 3 a split, 4 and 1 another (Tirth's, 2026-12-06: new tabs drawn under his splits).
+test('the tab list as drawn: each split one row in its newest pane\'s place, so a tab opened after a split is above it', () => {
+  // Tabs 1–6 (6 the newest); 2 and 3 a split, 4 and 1 another (2026-12-06: new tabs were drawn under the splits).
   const state = plainState({
     tabs: [1, 2, 3, 4, 5, 6].map((id) => ({ id, url: `https://t${id}.com`, title: `t${id}`, index: id, order: id - 1, active: id === 6 })),
     splits: [
@@ -464,7 +464,7 @@ test('dedicated Settings shows its controls without start-page sections in every
   assert.ok(vm.settingsForm?.fields.length);
 });
 
-// A space switch to a space with another theme (2026-12-10, Tirth): its Settings waits for that theme (`themeComing`,
+// A space switch to a space with another theme (2026-12-10): its Settings waits for that theme (`themeComing`,
 // ui/runtime.ts), never drawn first in the theme before, nor that theme's card with nothing in it (the ground of the theme
 // to come is drawn there meanwhile: ui/runtime.ts groundWhole).
 test('Settings in a space switched to waits for that space\'s theme, never drawn in the theme before', () => {
@@ -545,7 +545,7 @@ test('the page card\'s loader: the opening item\'s icon (the app\'s, Safari\'s f
   assert.deepEqual(loader({ name: 'Notes', bundleId: 'com.apple.Notes', elsewhere: true }), { name: 'Notes', label: 'Notes is in another window. Click to show it here.', icon: notes },
     'its item in another Margin window: its card\'s words, the app\'s icon');
   assert.equal(loader({ name: 'Notes', bundleId: 'com.apple.Notes' }, { ...state, apps: [{ bundleId: 'com.apple.Notes', name: 'Notes', icon: 'data:text/html;base64,PHA+' }] })?.icon, null, 'never anything but a data: image');
-  // Its app has only minimized windows (Tirth, 2026-12-03): the card says so, with Show it here when its window can be
+  // Its app has only minimized windows (2026-12-03): the card says so, with Show it here when its window can be
   // brought back, else that it can't be shown here; the keys an app reads as it starts never asked of it.
   assert.deepEqual(loader({ name: 'Notes', bundleId: 'com.apple.Notes', minimized: true, restorable: true }),
     { name: 'Notes', label: 'Notes is minimized.', icon: notes, minimized: true, restorable: true }, 'minimized, its window can be brought back');
@@ -568,7 +568,7 @@ test('the page card\'s loader: the opening item\'s icon (the app\'s, Safari\'s f
   assert.equal(letGoWords({ keys: ['⌘'], app: null }, ''), 'Let go of ⌘ to open it');
 });
 
-// A space with its icon removed (M2.10: `emoji` ''; Arc draws it as a dot): `iconless`, on its chip and as the space.
+// A space with its icon removed (M2.10: `emoji` ''; drawn as a dot): `iconless`, on its chip and as the space.
 test('view model: a space without an icon is iconless', () => {
   const s = smallState();
   const bare = { ...s, spaces: s.spaces.map((sp, i) => (i === 1 ? { ...sp, emoji: '' } : i === 2 ? { ...sp, emoji: '  ' } : sp)) };
@@ -577,7 +577,7 @@ test('view model: a space without an icon is iconless', () => {
   assert.equal(model.space.iconless, model.spaces.find((c) => c.active)!.iconless);
 });
 
-// A space's key for Arc's tooltip (M2.10): Margin.app's ⌃1–9 as Settings has them, a cap each, for its first nine
+// A space's key for its tooltip (M2.10): Margin.app's ⌃1–9 as Settings has them, a cap each, for its first nine
 // spaces; none past nine, with the keys off, or outside Margin.app (a browser's extension has no such keys).
 test('view model: each space\'s key as caps, in Margin.app', () => {
   const s = smallState();
@@ -593,7 +593,7 @@ test('view model: each space\'s key as caps, in Margin.app', () => {
   assert.equal(caps(moved, { browser: 'safari', os: 'mac', app: true })[1], '⌥ ⌘ 2', 'as Settings has them');
 });
 
-// A space's profile for Arc's tooltip (M2.10): named as Margin.app names its profiles (`profileNames`, told by the app);
+// A space's profile for its tooltip (M2.10): named as Margin.app names its profiles (`profileNames`, told by the app);
 // a space with none of its own: the one it opens in (`fallback`); unknown, nothing.
 test('view model: each space\'s profile named, as Margin.app tells them', () => {
   const s = smallState();

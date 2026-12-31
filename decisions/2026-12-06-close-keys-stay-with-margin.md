@@ -1,7 +1,6 @@
 # A ⌘W after a pane's close goes to Margin, never to the closing app (`fix/close-hidden-window-is-closed`, 2026-12-06)
 
-Tirth, 2026-12-06: "one time when i presses cmd+w, it made a sound and did nothing like that command was invalid and i
-had to focus on that tab conten view again to press cmd+w again and then it worked". The log (pid 17123):
+Seen 2026-12-06: ⌘W beeped and did nothing until the page was clicked. The log (pid 17123):
 
 - 18:26:11.320: ⌘W in Music, a pane of a split with Reminders: Music's row closed (hidden first, its close going on in
   the background), and Reminders was shown alone.
@@ -12,7 +11,7 @@ had to focus on that tab conten view again to press cmd+w again and then it work
   Margin's with its keys" as if a prompt held it. Music hides its main window at that press and keeps it (at 17:40 the
   same press left the window's Accessibility element destroyed, the window still in the window server's list). The
   close's `open` read was the window server's bounds, which a hidden window still has, so it read open.
-- Music in front with no window on screen until 13.939, when he clicked the page: his ⌘W in between beeped.
+- Music in front with no window on screen until 13.939, when the page was clicked: a ⌘W in between beeped.
 
 **Decided:**
 

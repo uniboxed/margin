@@ -15,9 +15,8 @@ so nothing changes for the apps that do. One that doesn't is asked without waiti
 `SWP_ASYNCWINDOWPOS`, and `SetWindowPlacement` split into those two. The change takes effect once the app runs again.
 Until then the reconciler reads its window as it is and treats it as any window that refused (its retries, then window
 mode). Each window's answer is kept for 250 ms (`Answers`), so the calls of one switch (show, place, z-order) ask it
-once. The log says it once as the window stops answering and once as it answers again, not at every call (MacPro's
-review). A browser's start window, hidden as it's found, is now always hidden with `ShowWindowAsync`, since nothing
-reads it back.
+once. The log says it once as the window stops answering and once as it answers again, not at every call. A browser's
+start window, hidden as it's found, is now always hidden with `ShowWindowAsync`, since nothing reads it back.
 
 What a window was asked without waiting is remembered (`Owed`: its last show and its last place), and once it
 answers again it's asked again, waiting. Windows' facts are read at every pass, and a window that owes something is
@@ -25,8 +24,8 @@ asked then, at most once per 250 ms. Without this, a window only busy for a mome
 where its own start-up put it. Seen on GitHub's runner: Edge's new popup, placed without waiting as it started, was
 read back outside Margin's window, and the e2e's two Edge popup checks failed (`not responding`, then `answering
 again` a second later). The hosting adapter re-places a window found off its rect only on the framed route, so
-nothing else would have put it back. A first fix counted only Windows' own `IsHungAppWindow`; MacPro's review turned
-it down, since it would hold Margin through a hang's first 5 s again.
+nothing else would have put it back. A first fix counted only Windows' own `IsHungAppWindow`; that was turned down,
+since it would hold Margin through a hang's first 5 s again.
 
 Checked by the e2e: the hung test app hosted, another app shown over it at once (before Windows calls it hung) and
 again once Windows does, it shown again, Margin's page answering throughout, its "not responding" said once. The

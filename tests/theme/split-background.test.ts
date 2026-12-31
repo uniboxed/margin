@@ -1,4 +1,4 @@
-// A split's gaps and its panes' inner corners while a space's background shows (Tirth, 2026-12-20: "between tab/app
+// A split's gaps and its panes' inner corners while a space's background shows (2026-12-20: "between tab/app
 // windows aren't you showing the same color+texture+etc, it just looks like solid color"): the background itself
 // there, its colour, grain and picture, as in the frame around the panes, never the theme's flat colour over it
 // (ui/render.ts: no divider colour, no --m-pane-ground; ui/background.ts `roundAtPanes`: the layer rounds each pane's
