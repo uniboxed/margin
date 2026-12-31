@@ -42,14 +42,19 @@ the band, or past the display's top edge where there is none.
   the pull is let go of 0.05 s later (0.25 s after a drag's last step). The pointer doesn't move and nothing comes in front.
 - **A pull is delivered with the display's next frame**, unless something follows it: subtype 20 again. A browser that's busy hears it later:
   its own word for where it has the window says so at once, and it's pulled again with twice the time, which it's given from then on.
+  Its place and size are looked at for 26 ms after they were last asked for: a browser that was late can go back to where it was
+  pulled from, or to the height it had then, a frame after it was right.
 - **Brought forward** (`AXRaise`, `AXMain`) its app has it at the line again, and lower too where it's higher than the room there.
-  `HostAX.forward` puts it back in the same pull and looks at the window server's own bounds for 26 ms, the screen held still
+  `HostAX.forward` puts it back in the same pull and looks in the same way, the screen held still
   meanwhile (`HostEngine.rises`), as it is for a size a busy browser took late. A real click, another app in front and back, and the one step of `fronts` leave it up. So a press in a split's other
   pane gives that window the keys with nothing raised (`PaneFocusing.isUp`), and one with the person's button held in it is left alone.
 - **Not lifted** (`HostEngine.lifts`): an app's own window, a card, a page with its browser's toolbar in for a moment, one that Stage Manager
   hides, and under another display with one Desktop over both.
 - **Where it doesn't work** the window is at the line, and its title bar is painted over as before. That page isn't asked again while
   it's shown (`Host.flat`), nor any of that browser's after three in a row. One that comes down four times in 20 s is left there too.
+  Down once by itself, its title bar is painted over at once and it's put up again (`HostEngine.putBack`).
+- **Posted to one app, these events count as input for macOS's idle timer** (`HIDIdleTime`), and for nothing else: no event tap, no monitor,
+  no button's state and no "last click" hears them (measured, 27.3). So a test can't tell by that timer whether somebody's at the Mac.
 - **What it costs** (27.3, processor time of the browser with its helpers): 1.5 to 7 ms more for a new size, 5 to 15 ms more as it's
   brought forward, nothing while it's up there.
 - `defaults write <Margin's id> MarginNoLift -bool YES` turns it off.

@@ -3303,7 +3303,12 @@ final class HostEngine {
         h.looking?.cancel()
         h.looking = Task {
             defer { if !Task.isCancelled { h.looking = nil } }
-            repeat { await sys.sleep(0.15) } while !Task.isCancelled && (sys.buttonsDown || sys.now() < h.sizing)
+            // (One whose title bar was out of its page, down at the screen's line: at once, nobody dragged it there. Only being
+            // brought forward, it's up again by then.)
+            var fell: Bool { h.asked.map { isLifted(h, $0) && (sys.bounds(window: h.window)?.minY ?? 0) > $0.minY + 1 } == true }
+            let falls = fell
+            repeat { await sys.sleep(falls ? 0.02 : 0.15) } while !Task.isCancelled && (sys.buttonsDown || (falls ? rising[h.window] != nil : sys.now() < h.sizing))
+            if falls, near(sys.bounds(window: h.window), h.asked ?? .zero) { return }
             // (Not while another Desktop is shown: with the Dock up there macOS cuts it above that, and it's put right on the way back, `straighten`.)
             let there = stage(of: h.id).flatMap { stages[$0]?.window }
             guard !Task.isCancelled, hosts[h.id] === h, h.phase == .shown, !following, !isAway(there ?? marginWindow) else { return }

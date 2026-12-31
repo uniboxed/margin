@@ -73,9 +73,10 @@ nonisolated final class PageLifts: @unchecked Sendable {
     var falls: ((Int, Bool) -> Void)? // one that was up there is about to be seen at the line as it's put elsewhere; and it's up again
     // A pull ends that long after its last step (s): let go of before its place was the window server's, it went down again.
     static let dragged = 0.25, settles = 0.05
-    // As it's put there: looked at until it is. As it's brought forward: for longer than a frame, it's down again in the next.
+    // Looked at for longer than a frame after it was last put there, and for so long at most in all. Brought forward, it's down again
+    // in the next one; and given another size, now and then: 1 of 30 in a test Edge, 24 ms after (2026-12-31).
+    static let looks = 0.026, atMost = 0.2
     private var told = -1.0, beat = PageLift.beat // when its app last heard any of it, and how long this one takes: more once it came late, less again by and by (under `one`)
-    static let placing = (looks: 0.0, atMost: 0.2), raising = (looks: 0.026, atMost: 0.12)
 
     init(wait: @escaping (Double) -> Void = { usleep(useconds_t($0 * 1e6)) }, clock: @escaping () -> Double = { ProcessInfo.processInfo.systemUptime },
          after: @escaping (Double, @escaping @Sendable () -> Void) -> Void = { DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + $0, execute: $1) }) {
@@ -110,9 +111,11 @@ nonisolated final class PageLifts: @unchecked Sendable {
         Self.up.says(lift.window, true)
         let hears = was?.pulled == true || begins(lift, hand)
         let its = does()
-        if hears, was?.pulled != true {
+        if hears, !goesOn || was?.pulled != true {
             var fell = false
-            stays(lift, frame, hand, Self.placing, sized: was == nil) { if was != nil, !fell { fell = true; falls?(lift.window, true) } }
+            stays(lift, frame, hand, looks: goesOn ? 0 : Self.looks) { // (a drag's next step is there at once)
+                if was != nil, !fell { fell = true; falls?(lift.window, true) }
+            }
             if fell { falls?(lift.window, false) }
         }
         rests(lift.window, goesOn ? Self.dragged : Self.settles)
@@ -131,7 +134,7 @@ nonisolated final class PageLifts: @unchecked Sendable {
         let was = CGRect(origin: up.frame.origin, size: hand.says()?.size ?? up.frame.size)
         does()
         hand.puts(was, hand.says().map { abs($0.height - was.height) > 1 } ?? false)
-        stays(up.lift, was, hand, Self.raising)
+        stays(up.lift, was, hand)
         ends(window, hand)
         return true
     }
@@ -150,31 +153,32 @@ nonisolated final class PageLifts: @unchecked Sendable {
     // Its app says at once where it has it: at the line still, it hadn't heard the pull, busy, so it's pulled once more, with more
     // time for it. The window server has it there a frame later, 6 to 22 ms, or never, both places in one frame: now and then it
     // kept the lower one, its app sure of the upper. It's moved by a point and back then.
-    // (`sized`: asked for its size once more as well. While it was at the line it was as high as from there to the display's edge
-    // at most, and a pull heard late takes the edge along.)
-    private func stays(_ lift: PageLift, _ frame: CGRect, _ hand: PageLift.Hand, _ how: (looks: Double, atMost: Double), sized: Bool = false, _ late: () -> Void = {}) {
+    // Its size as well, asked for once more: while it was at the line it was as high as from there to the display's edge at most,
+    // and a pull heard late takes the edge along, back to where that was (a test Chrome, 1 of 4 first places). (`its`: what its
+    // app made of it then, a size of its own: left at that.)
+    private func stays(_ lift: PageLift, _ frame: CGRect, _ hand: PageLift.Hand, looks: Double = PageLifts.looks, _ late: () -> Void = {}) {
         let t0 = clock()
-        var last = t0, sized = sized, pace = beat, missed = false
+        var last = t0, its: CGSize?, pace = beat, missed = false
+        func differs(_ a: CGSize, _ b: CGSize) -> Bool { abs(a.height - b.height) > 1 || abs(a.width - b.width) > 1 }
         func puts() {
             hand.puts(frame.offsetBy(dx: 0, dy: 1), false)
             hand.puts(frame, false)
             last = clock()
         }
-        while clock() - t0 < how.atMost {
+        while clock() - t0 < Self.atMost {
             guard let says = hand.says() else { return }
             if abs(says.minY - frame.minY) > 1 {
                 late()
                 lift.ends(says.size)
-                (pace, missed) = (min(pace * 2, 0.04), true)
+                (pace, missed) = (min(pace * 2, 0.06), true)
                 guard begins(lift, hand, pace) else { return }
                 puts()
-                sized = true
-            } else if sized {
-                if abs(says.height - frame.height) > 1 || abs(says.width - frame.width) > 1 { hand.puts(frame, true) }
-                sized = false
-            } else if let its = bounds?(lift.window), abs(its.minY - frame.minY) > 1 {
+            } else if differs(says.size, frame.size), its.map({ differs(says.size, $0) }) ?? true {
+                hand.puts(frame, true)
+                (its, last) = (hand.says()?.size, clock())
+            } else if let at = bounds?(lift.window), abs(at.minY - frame.minY) > 1 {
                 if clock() - last > 0.02 { puts() }
-            } else if clock() - t0 >= how.looks {
+            } else if clock() - last >= (missed ? Self.looks : looks) {
                 beat = missed ? min(beat * 1.5, PageLift.first) : max(beat * 0.95, PageLift.beat)
                 return
             }

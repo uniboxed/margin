@@ -8,6 +8,7 @@ private let safari = FakeHostWorld.safari
 
 func pageLiftTests() {
     told()
+    followed()
     dragged()
     doesNotWork()
     broughtForward()
@@ -20,10 +21,13 @@ func pageLiftTests() {
 // ---- one browser's AppKit, as measured on 27.3 (2026-12-31) ----
 
 // It hears what's posted `late` s after, has a window at the line unless its edge is pulled, and the window server has it where
-// it is a frame later.
+// it is a frame later. Its edge let go of within a frame of its last place, it's put at the line again. (`follows`: pulled at the line, it
+// goes back there with the pull's next step, a frame later. `slips`: put there, it's at the line again by itself, once: 1 of 30 new
+// sizes in Edge, 24 ms after. `edges`: the pull's next step gives it the height it was pulled at, once: 1 of 4 first places in Chrome.)
 nonisolated private final class OneBrowser: @unchecked Sendable {
-    var clock = 100.0, late = 0.003, busyTill = 0.0, answers = true, hears = true
-    var frame = CGRect(x: 0, y: 300, width: 800, height: 600), server = CGRect(x: 0, y: 300, width: 800, height: 600)
+    var clock = 100.0, late = 0.003, wakes = false, busyTill = 0.0, answers = true, hears = true, follows = false, slips = false, edges = false // (`wakes`: late only until it has heard something)
+    var placed = 0.0, frame = CGRect(x: 0, y: 300, width: 800, height: 600), server = CGRect(x: 0, y: 300, width: 800, height: 600)
+    var least: CGFloat = 0, asked = 0 // no lower than that; how often it was asked for a size
     var told: [String] = [], kept = false, pulled = false, held = false, dragged = false, tops: [CGFloat] = []
     var later: [(at: Double, does: () -> Void)] = []
     static let line: CGFloat = 34, high: CGFloat = 1000
@@ -39,11 +43,23 @@ nonisolated private final class OneBrowser: @unchecked Sendable {
         }
     }
     private func heard(_ step: PageLift.Step, _ size: CGSize) {
+        if wakes { late = 0.002 }
         switch step {
         case .dragBegins: dragged = true
         case .press: held = size == frame.size // (its lower edge: only where that is)
-        case .pull: pulled = held
-        case .letGo: (pulled, held) = (false, false)
+        case .pull:
+            pulled = held
+            if held, edges {
+                edges = false
+                let high = frame.height
+                later.append((clock + 0.03, { [unowned self] in if pulled { puts(CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: high)) } }))
+            }
+            guard held, follows, frame.minY == Self.line else { break }
+            later.append((clock + 0.0166, { [unowned self] in if pulled { puts(CGRect(x: frame.minX, y: Self.line, width: frame.width, height: frame.height)) } }))
+        case .letGo:
+            let was = pulled
+            (pulled, held) = (false, false)
+            if was, clock - placed < 0.0166 { puts(frame) }
         case .dragEnds: dragged = false
         }
     }
@@ -58,15 +74,20 @@ nonisolated private final class OneBrowser: @unchecked Sendable {
     }
     func puts(_ f: CGRect) {
         var f = f
+        f.size.height = max(f.height, least)
         if !pulled { f = CGRect(x: f.minX, y: max(f.minY, Self.line), width: f.width, height: min(f.height, Self.high - Self.line)) }
-        frame = f
+        (frame, placed) = (f, clock)
         later.append((clock + 0.012, { [unowned self] in server = f; tops.append(f.minY) }))
+        if slips, pulled {
+            slips = false
+            later.append((clock + 0.012, { [unowned self] in puts(CGRect(x: f.minX, y: Self.line, width: f.width, height: f.height)) }))
+        }
     }
     var hand: PageLift.Hand {
-        .init(puts: { [unowned self] f, size in puts(CGRect(origin: f.origin, size: size ? f.size : frame.size)) },
+        .init(puts: { [unowned self] f, size in if size { asked += 1 }; puts(CGRect(origin: f.origin, size: size ? f.size : frame.size)) },
               says: { [unowned self] in clock = max(clock, busyTill); passes(0.0005); return answers ? frame : nil })
     }
-    func goes(_ f: CGRect, on: Bool = false) { lifts.puts(lift, at: f, goesOn: on, hand) { puts(f) } }
+    func goes(_ f: CGRect, on: Bool = false) { lifts.puts(lift, at: f, goesOn: on, hand) { asked += 1; puts(f) } }
     func comes() -> Bool { lifts.again(7, hand) { puts(CGRect(origin: CGPoint(x: frame.minX, y: Self.line), size: CGSize(width: frame.width, height: min(frame.height, Self.high - Self.line)))) } }
     static let up = CGRect(x: 0, y: 2, width: 800, height: 990)
 }
@@ -113,6 +134,42 @@ private func told() {
         }
         b.lifts.gone(7)
     }
+}
+
+// Put elsewhere while it's late, its app going back to the line with the pull's next step: looked at for as long, and up in the end.
+private func followed() {
+    for late in [0.012, 0.02, 0.03] {
+        let b = OneBrowser()
+        b.goes(OneBrowser.up)
+        b.passes(0.5)
+        (b.late, b.wakes, b.follows, b.tops, b.told) = (late, true, true, [], [])
+        let t0 = b.clock, to = CGRect(x: 0, y: 2, width: 700, height: 990)
+        b.goes(to)
+        let took = b.clock - t0
+        b.passes(0.2)
+        check("title bar: another size, \(Int(late * 1000)) ms late, back at the line with the pull: up in the end", b.server == to && b.frame == to, "\(b.server) \(b.tops)")
+        check("title bar: ...in good time, every press let go of", took < 0.25 && b.told.last == "letGo" && b.told.filter { $0 == "press" }.count == b.told.filter { $0 == "letGo" }.count, "\(took) s, \(b.told)")
+        b.lifts.gone(7)
+    }
+    let b = OneBrowser(), to = CGRect(x: 0, y: 2, width: 700, height: 990)
+    b.edges = true
+    b.goes(OneBrowser.up)
+    b.passes(0.5)
+    check("title bar: as high as before again with the pull's next step: at its full size in the end", b.server == OneBrowser.up && b.frame == OneBrowser.up, "\(b.server)")
+    // One with a size of its own: asked for that once more, no longer.
+    let own = OneBrowser(), t0 = own.clock
+    own.least = 995
+    own.goes(OneBrowser.up)
+    check("title bar: a window with a size of its own: up, asked for the size once more only", own.frame.minY == 2 && own.frame.height == 995 && own.asked == 2 && own.clock - t0 < 0.08, "\(own.frame) \(own.asked) times \(own.clock - t0) s")
+    own.passes(0.1)
+    own.lifts.gone(7)
+    (b.slips, b.tops, b.told) = (true, [], [])
+    b.lifts.falls = { [unowned b] _, down in b.told.append(down ? "falls" : "is up") }
+    b.goes(to)
+    b.passes(0.2)
+    check("title bar: another size, at the line again by itself a moment later: put up once more", b.server == to && b.frame == to && b.tops.contains(34), "\(b.server) \(b.tops)")
+    check("title bar: ...with the screen held still for it", b.told.contains("falls") && b.told.contains("is up"), "\(b.told)")
+    b.lifts.gone(7)
 }
 
 // The page area dragged: one pull for all of its steps, let go of a moment after the last.
@@ -168,12 +225,15 @@ private func broughtForward() {
     let b = OneBrowser()
     check("title bar: one that isn't up there: brought forward as ever", !b.comes() && b.told.isEmpty)
     b.goes(OneBrowser.up)
-    for late in [0.003, 0.02] {
+    for (late, wakes) in [(0.003, false), (0.02, false), (0.03, false), (0.02, true), (0.03, true), (0.05, true)] {
         b.passes(0.5)
-        (b.told, b.tops, b.late) = ([], [], late)
+        (b.told, b.tops, b.late, b.wakes) = ([], [], late, wakes)
         let t0 = b.clock
-        check("title bar: brought forward, \(Int(late * 1000)) ms late: up again, as high as it was", b.comes() && b.server == OneBrowser.up, "\(b.server) \(b.tops)")
-        check("title bar: ...in good time", b.clock - t0 < 0.13, "\(b.clock - t0) s")
+        check("title bar: brought forward, \(Int(late * 1000)) ms late\(wakes ? " at first" : ""): up again, as high as it was", b.comes() && b.server == OneBrowser.up, "\(b.server) \(b.tops)")
+        let took = b.clock - t0
+        b.passes(0.1)
+        check("title bar: ...and it stays there once let go of", b.server == OneBrowser.up, "\(b.server) \(b.tops)")
+        check("title bar: ...in good time", took < 0.17, "\(took) s")
         check("title bar: ...every press let go of", b.told.last == "letGo" && b.told.filter { $0 == "press" }.count == b.told.filter { $0 == "letGo" }.count, "\(b.told)")
     }
     // The person's button held in it: nothing told, nothing asked (what they select would end with the pull).
@@ -184,13 +244,15 @@ private func broughtForward() {
     b.lifts.pressed = { _ in false }
     // The window server keeping the lower place, its app sure of the upper one: moved by a point and back.
     b.passes(0.5)
-    b.late = 0.003
+    (b.late, b.wakes) = (0.003, false)
     b.lifts.bounds = { [unowned b] _ in
         if !b.kept, b.server.minY == 2, b.tops.count > 1 { b.kept = true; b.server.origin.y = OneBrowser.line }
         return b.server
     }
     b.tops = []
     check("title bar: brought forward, down on the screen alone: up again", b.comes() && b.kept && b.server.minY == 2, "\(b.kept) \(b.server)")
+    b.passes(0.1)
+    check("title bar: ...and it stays there once let go of", b.server.minY == 2, "\(b.server) \(b.tops)")
     b.lifts.down(7)
 }
 
@@ -306,6 +368,8 @@ private func engineKeeps() {
     r.shows("title bar out of the page: Margin hidden and back", "page")
     // Down by itself: put back up.
     w.moves(n, to: r.frame("page")!.offsetBy(dx: 0, dy: 34))
+    r.waits(0.1)
+    check("title bar out of the page: down by itself: up again in a moment", r.top("page") < FakeHostWorld.bar, r.at("page"))
     r.waits(2)
     r.shows("title bar out of the page: down by itself: up again", "page")
     // Again and again: left there and covered, not fought over.
