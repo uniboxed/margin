@@ -111,6 +111,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     windowedEngineTests() // windowed-engine-tests.swift: the windowed engine on a stand-in window manager (fake-host-world.swift)
     engineAppsTests() // engine-apps-tests.swift: the engine with other apps as they are: slow, stuck, asking, quitting, the person's own, other Desktops; Margin's quit and a crash
     engineBrowsersTests() // engine-browsers-tests.swift: the engine with Safari's, Chrome's and Edge's windows: made ahead, popups, questions, links' small windows, a browser gone
+    pageLiftTests() // page-lift-tests.swift: a page's title bar out of its page: what its app is told, in which order; the engine with it, and where it doesn't work
     privateWindowTests() // private-window-tests.swift: a browser's private window: asked for, known, closed, never a normal one in its place; one nobody asked for; the keys in it; a private window of Margin's own, its pages, what its page may ask
     outsideAppsTests() // outside-apps-tests.swift: other apps opened while Margin's own Desktop is shown
     engineViewsTests() // engine-views-tests.swift: what a person sees of splits, a card, drags, other apps in front, hiding, attached windows, Stage Manager

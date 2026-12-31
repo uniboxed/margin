@@ -49,6 +49,7 @@ final class HostEngine {
         // given. Chromium reads a word without a dash as an address, and with no window at its start opens none. Where macOS
         // doesn't take it the windows are round, seen by `rounded`, and covered as before.)
         var squareArguments = PublicOnly.on ? [] : ["-NSConvolutionOverride1", "0.01"]
+        var lifts = PageLift.on // a page's title bar really out of its page, past the line macOS keeps windows below (PageLift.swift)
     }
     struct QuitApp: Equatable { let app: HostApp; let byMargin: Bool }
     enum KeyWindow: Equatable { case hosted(HostID), other(Int), unread }
@@ -65,7 +66,7 @@ final class HostEngine {
         var inFull = false // left in a full screen of its own, a film's (`leavesFull`)
         var leaves: Task<Void, Never>? // watched for a full screen of its own, just started, and taken out of it (`leavesFull`)
         var resizable: Bool
-        var phase: Phase = .parked
+        var phase: Phase = .parked { didSet { if phase == .parked { flat = false } } }
         var rect: CGRect? // its pane (nil: the page area)
         var asked: CGRect?
         var original: CGRect? // the person's app: its frame before
@@ -101,6 +102,7 @@ final class HostEngine {
         var mindedUntil = 0.0, minded = false // its bounds read off the main thread until then (`minds`)
         var over: [Int] = [] // its app's other windows that lay over it as it went out of sight, the front one first
         var cut = 0, cutAt = 0.0 // macOS made it lower than asked (what it keeps clear for the Dock): how often, and when last
+        var flat = false, drops: [Double] = [] // its title bar didn't stay out of its page: covered there, as long as it's shown; and when it came down by itself
         // (Its windows are drawn by a browser's engine. Read once: a folder looked into.)
         lazy var web = StayPut.isWeb(bundle())
         var bundle: () -> URL? = { nil }
@@ -997,8 +999,46 @@ final class HostEngine {
             f = CGRect(x: page.minX - side - h.frame, y: page.minY - above, width: page.width + 2 * (side + h.frame), height: above + page.height + low + h.frame)
         }
         let top = screenTop(page)
-        if f.minY < top { f = CGRect(x: f.minX, y: top, width: f.width, height: f.maxY - top) }
+        if f.minY < top, !lifts(h, page) { f = CGRect(x: f.minX, y: top, width: f.width, height: f.maxY - top) }
         return f.integral
+    }
+    // ---- a page's title bar out of its page (PageLift.swift, docs/WINDOWED-HOSTING.md) ----
+    //
+    // Whether its window goes higher than macOS lets one be put, behind the band over Margin or past the screen's edge. Only on
+    // Margin's own Desktop, where that band is. Not with its browser's toolbar in for a moment, which is to be seen. Not one
+    // Stage Manager hides, down again each time it's shown. Not where another display lies above with one Desktop over both: it
+    // would be seen there. And not where it didn't work: its title bar is covered then, as it is below that line (`titleInView`).
+    private func lifts(_ h: Host, _ page: CGRect) -> Bool {
+        guard options.lifts, h.isCopys, !h.card, h.resizable, !h.flat, (flats[h.pid] ?? 0) < Self.flatAfter, h.top > 0, h.top <= Self.liftedTop,
+              ownDesktop?() ?? 0 != 0, !(hides && staged(h.pid)) else { return false }
+        if let usual = h.isSafari ? safari?.title : h.popupTop, usual > 0, h.top > usual { return false }
+        guard sys.spansDisplays, case let all = sys.screens().map(\.all), let mine = all.first(where: { $0.intersects(page) }) else { return true }
+        return !all.contains { $0.maxY <= mine.minY + 1 && $0.maxX > page.minX && $0.minX < page.maxX }
+    }
+    private static let liftedTop: CGFloat = 90 // a title bar, with a line for the address under it at most (Firefox's: 73)
+    private static let flatAfter = 3
+    private var flats: [pid_t: Int] = [:] // browsers whose windows didn't go up, that many in a row: not asked any more
+    private func isLifted(_ h: Host, _ frame: CGRect) -> Bool { frame.minY < screenTop(placement(of: h).page) - 0.5 }
+    // It's below the place it was put up to: its title bar is covered there, as long as this page is shown.
+    private func staysFlat(_ h: Host, _ want: CGRect, _ why: String) {
+        h.flat = true
+        flats[h.pid, default: 0] += 1
+        count("a title bar covered instead")
+        note("\(h.id): \(why), at \(r(sys.bounds(window: h.window))), asked \(r(want)): its title bar covered\(flats[h.pid]! >= Self.flatAfter ? ", and so of all its browser's pages" : "")")
+    }
+    // One up there about to be brought forward, or just so (HostAX `forward`): its app has it down at the line for a moment,
+    // and the screen is held still for that long.
+    private var rising: [Int: (times: Int, hold: Int?)] = [:]
+    private func rises(_ window: Int, _ begins: Bool) {
+        if begins {
+            if rising[window] == nil { rising[window] = (0, desktopAway || hidden ? nil : hold()) }
+            rising[window]!.times += 1
+        } else if let its = rising[window] {
+            guard its.times < 2 else { rising[window]!.times -= 1; return }
+            rising[window] = nil
+            boundsChanged?(window)
+            if let token = its.hold { letGo(token) }
+        }
     }
     // While the sidebar's edge is dragged the page area is where Margin's page has it before that's on the screen, a few
     // frames: the sidebar made wider, the window had left its place first, and the bare ground stood between them
@@ -1030,10 +1070,10 @@ final class HostEngine {
               visible.contains(where: { id, v in id != h.id && v.rect.map { $0.maxY <= page.minY + 1 && $0.minX < page.maxX - 1 && $0.maxX > page.minX + 1 } == true }) else { return nil }
         return usual + 1
     }
-    // How much of a page's window is its title bar: in view over the page with Margin's toolbar off (macOS lets no window lie
-    // higher, out of sight). Where it is now is the window controller's to look at (`titleShown`). Nil: it has none.
+    // How much of a page's window is its title bar: in view over the page with Margin's toolbar off, where its window isn't put
+    // higher, out of sight (`lifts`). Where it is now is the window controller's to look at (`titleShown`). Nil: it has none.
     func titleInView(_ number: Int) -> CGFloat? {
-        guard let h = hosts.values.first(where: { $0.window == number }), h.isPage, h.top > 0 else { return nil }
+        guard let h = hosts.values.first(where: { $0.window == number }), h.isPage, h.top > 0, rising[number] == nil else { return nil }
         return title(h)
     }
     // The page in a window whose browser draws a frame round it, its corners round (Edge's, with its toolbar; Chrome's beside an
@@ -1073,6 +1113,7 @@ final class HostEngine {
         let want = aim(h), last = h.kept
         guard want.width > 40, want.height > 40 else { return false }
         defer { if h.isCopys, h.asked == want { short(h, want) } }
+        let up = isLifted(h, want)
         if near(sys.bounds(window: h.window), want, exactly ? 0.4 : 1) { (h.asked, h.small, h.kept, h.refused) = (want, false, nil, 0); learnFloor(h, want.size, want); return true }
         // (It ended short of this very place before, and is there still. Asked again each time, a switch to it took 0.1 s
         // more, and one a few points short of its page, a terminal's, went to the page's corner and back.)
@@ -1131,12 +1172,18 @@ final class HostEngine {
                 if e == .invalidUIElement || e == .cannotComplete { _ = await h.ax.refresh(pid: h.pid, window: h.window) }
                 if await settled(h, want, or: cut) {
                     (h.small, h.refused) = (false, 0)
+                    if up { flats[h.pid] = nil }
                     guard h.asked == want else { return false }
                     guard its != want.size, let b = sys.bounds(window: h.window), !fits(b.size, want) else { learnFloor(h, want.size, want); return true }
                     h.kept = (want, b, sys.now())
                     learnFloor(h, b.size, want)
                     learnLater(h, b.size, want) // (an app slow to answer)
                     return true
+                }
+                // (Down at the screen's line still, asked several times over by then: PageLift.)
+                if up, took, h.asked == want, let b = sys.bounds(window: h.window), b.minY > want.minY + 1 {
+                    staysFlat(h, want, "not taken past the screen's line")
+                    return await place(h, keepsSize: keepsSize, exactly: exactly)
                 }
                 if attempt == 0, took { break }
                 await sys.sleep(0.1)
@@ -1270,8 +1317,9 @@ final class HostEngine {
         defer { if seen { h.mindedUntil = sys.now() + 0.3 } }
         // (There as soon as its place is asked for: its app's new layout can take a few frames more.)
         let there: @Sendable () -> Void = { [weak self] in Task { @MainActor [weak self] in if seen { self?.moved?(number) } } }
-        let from = live ? sys.bounds(window: number) : nil
-        let e = await h.ax.setFrame(pid: h.pid, window: number, frame, size: size, live: live, from: from, placed: there)
+        let from = live ? sys.bounds(window: number) : nil, lift = isLifted(h, frame) ? PageLift(pid: h.pid, window: number) : nil
+        if lift != nil, h.ax.rises == nil { h.ax.rises = { [weak self] n, begins in self?.rises(n, begins) } }
+        let e = await h.ax.setFrame(pid: h.pid, window: number, frame, size: size, live: live, from: from, lift: lift, placed: there)
         if seen { moved?(number) }
         return e
     }
@@ -3267,6 +3315,11 @@ final class HostEngine {
                 keeps = h.ownSizes.count > 2 // (it wants a size of its own: let it, in the middle)
                 if let w = await h.ax.window(pid: h.pid, number: h.window), w.resizable != h.resizable { (h.resizable, h.kept) = (w.resizable, nil) }
             }
+            // (Its app has it down at the screen's line again and again: left there, its title bar covered.)
+            if let b = sys.bounds(window: h.window), let a = h.asked, isLifted(h, a), b.minY > a.minY + 1 {
+                h.drops = h.drops.filter { now - $0 < 20 } + [now]
+                if h.drops.count > 3 { staysFlat(h, a, "down at the screen's line \(h.drops.count) times in 20 s") }
+            }
             count("put back")
             await serial { guard h.phase == .shown else { return }; await place(h, keepsSize: keeps, exactly: true); if there != nil { return }; if visible.count > 1 { hostedWindows?(shownList()) }; hostedWindow?(shownWindow) }
         }
@@ -3939,6 +3992,11 @@ final class HostEngine {
         parking?.cancel()
         // (Before Margin's Desktop goes, and with it the windows on it, wherever macOS likes.)
         for h in hosts.values where !h.isPage && (!h.byMargin || keeping.contains(h.pid)) { goesHome(h.app, h.cameFrom, forGood: false) }
+        // (A browser that runs on keeps its pages' windows: their title bars where the person can reach them.)
+        for h in hosts.values where h.isPage && keeping.contains(h.pid) {
+            guard let a = h.asked, isLifted(h, a), case let top = screenTop(placement(of: h).page) else { continue }
+            _ = await h.ax.setFrame(pid: h.pid, window: h.window, CGRect(x: a.minX, y: top, width: a.width, height: a.maxY - top), size: true)
+        }
         _ = await safariStarting?.value
         for s in browserStarts.values { _ = await s.value }
         while launching > 0 { await sys.sleep(0.005) }

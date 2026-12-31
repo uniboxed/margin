@@ -526,9 +526,11 @@ final class FakeHostWorld: HostSystem, HostObservation {
     }
     var unmovable: Set<Int> = [] // ...or where they were put by their app
     var unraisable: Set<Int> = [] // windows that stay where they are, whatever is asked
+    private func drops(_ n: Int) { if lifted.contains(n), let at = wins[n]?.frame.origin { puts(n, at: at) } }
     fileprivate func raises(_ n: Int) -> Bool {
         guard wins[n]?.out == false else { return false }
         calls.append("raise \(n)")
+        drops(n)
         if !unraisable.contains(n), clock >= raiseDeaf { lift(n) }
         return true
     }
@@ -536,6 +538,7 @@ final class FakeHostWorld: HostSystem, HostObservation {
     fileprivate func makesMain(_ n: Int) {
         guard let w = wins[n] else { return }
         calls.append("main \(n)")
+        drops(n)
         let its = group(n)
         if let first = stack.first(where: { wins[$0]?.pid == w.pid && level($0) == w.layer }), !its.contains(first), !unraisable.contains(n), clock >= raiseDeaf {
             stack.removeAll(where: its.contains)
@@ -565,7 +568,7 @@ final class FakeHostWorld: HostSystem, HostObservation {
         offStage.remove(pid)
         // (With Stage Manager on macOS has each whole on the display then, one that was past its edge: measured 2026-12-24.)
         if staged(pid) { for n in windows(of: pid) where wins[n]!.frame.width <= Self.screen.width { wins[n]!.frame.origin.x = min(wins[n]!.frame.minX, Self.screen.maxX - wins[n]!.frame.width) } }
-        for n in windows(of: pid).reversed() { lift(n) }
+        for n in windows(of: pid).reversed() { drops(n); lift(n) }
         if front != pid { toStrip(pid) }
         note(.shown, pid, nil)
         after(0.005) { [self] in onUnhide?() }
@@ -587,10 +590,16 @@ final class FakeHostWorld: HostSystem, HostObservation {
     // macOS lets no window's top go above the menu bar's band. A size is the app's to take: its own limits, and cut at the
     // display's edges (at the Dock's strip while it keeps one: `dock`) from where the window is.
     var dock: CGFloat = 0
-    fileprivate func puts(_ n: Int, at p: CGPoint) {
+    // (`lifted`: its app takes it as pulled, PageLift: as high as asked, unless `flat` has its app; down at the band again as it's
+    // brought forward or shown, or put anywhere without that.)
+    var flat: Set<String> = [] // apps this does nothing with
+    fileprivate(set) var lifted: Set<Int> = []
+    fileprivate func puts(_ n: Int, at p: CGPoint, lifted up: Bool = false) {
         guard !unmovable.contains(n) else { return }
         guard let w = wins[n] else { return }
-        let to = CGPoint(x: p.x, y: w.layer == 0 && w.pid != Self.own ? max(p.y, Self.bar) : p.y)
+        let free = up && !flat.contains(apps[w.pid]?.bundle ?? "")
+        if free { lifted.insert(n) } else { lifted.remove(n) }
+        let to = CGPoint(x: p.x, y: w.layer == 0 && w.pid != Self.own && !free ? max(p.y, Self.bar) : p.y)
         guard to != w.frame.origin else { return }
         wins[n]?.frame.origin = to
         for (child, its) in attachments where its.to == n { if let was = wins[child]?.frame { wins[child]?.frame = was.offsetBy(dx: to.x - w.frame.minX, dy: to.y - w.frame.minY) } }
@@ -636,6 +645,7 @@ final class FakeHostWorld: HostSystem, HostObservation {
     }
     func screens() -> [HostScreen] { [HostScreen(all: Self.screen, free: CGRect(x: 0, y: Self.bar, width: Self.screen.width, height: Self.screen.height - Self.bar - dock), bar: Self.bar)] + otherScreens }
     var otherScreens: [HostScreen] = []
+    var spansDisplays = false
 
     // ---- Spaces ----
 
@@ -863,6 +873,7 @@ final class FakeHostWorld: HostSystem, HostObservation {
     // ---- Accessibility ----
 
     var raiseTakes = 0.02 // (14 to 30 ms)
+    var rises = true // one brought forward goes back up where it was (`forward`)
     var raiseDeaf = -1.0 // till when macOS raises nothing asked for
     var buttons: [Int: [CGRect]] = [:] // a window's three, where they aren't AppKit's own ([]: it has none)
     func accessibility() -> HostAX { FakeHostAX(Line(self)) }
@@ -932,22 +943,37 @@ final class FakeHostWorld: HostSystem, HostObservation {
             let late = world.clock + 1.5
             return await queue { [self] in
                 guard world.clock < late, finds(pid, n), allowed() else { return false }
-                let raised: Bool? = await answer(pid, takes: world.raiseTakes, fails: nil) { $0.raises(n) }
-                if raised == true { then?() }
-                guard let raised, allowed() else { return false }
-                await answer(pid, takes: 0.002, fails: ()) { $0.makesMain(n) }
-                return raised
+                return await forward(n) {
+                    let raised: Bool? = await answer(pid, takes: world.raiseTakes, fails: nil) { $0.raises(n) }
+                    if raised == true { then?() }
+                    guard let raised, allowed() else { return false }
+                    await answer(pid, takes: 0.002, fails: ()) { $0.makesMain(n) }
+                    return raised
+                }
             }
         }
+        func makeMain(_ pid: pid_t, _ n: Int) async { await queue { [self] in await forward(n) { await answer(pid, takes: 0.002, fails: ()) { $0.makesMain(n) } } } }
+        // As HostAX `forward`: one whose title bar is past the band's edge is down as it's brought forward, and up again a frame or
+        // two later, the engine told of both.
+        weak var ax: HostAX?
+        private func forward<T>(_ n: Int, _ does: () async -> T) async -> T {
+            guard world.lifted.contains(n), let was = world.wins[n]?.frame.origin else { return await does() }
+            ax?.rises?(n, true)
+            let its = await does()
+            await world.sleep(0.02)
+            if world.rises { world.puts(n, at: was, lifted: true) }
+            ax?.rises?(n, false)
+            return its
+        }
         func raiseNow(_ pid: pid_t, _ n: Int, _ allowed: @escaping () -> Bool) {
-            add { [self] in if allowed(), finds(pid, n) { _ = await answer(pid, takes: world.raiseTakes, fails: false) { $0.raises(n) } } }
+            add { [self] in if allowed(), finds(pid, n) { _ = await forward(n) { await answer(pid, takes: world.raiseTakes, fails: false) { $0.raises(n) } } } }
         }
         func frontmost(_ pid: pid_t, _ allowed: @escaping () -> Bool) async -> Bool {
             await queue { [self] in allowed() ? await answer(pid, takes: pid == FakeHostWorld.own ? 0.002 : 0.015, fails: false) { w in w.calls.append("frontmost \(pid)"); w.comesFront(pid); w.along(pid); return w.processRuns(pid: pid) } : false }
         }
         // As HostAX has it (`FrameTarget`): its place, then its size and its place again; one that grows to the left sized
         // first, moved, and sized again. `placed`: as soon as its place is asked for.
-        func setFrame(_ pid: pid_t, _ n: Int, _ f: CGRect, size: Bool, from: CGRect?, _ placed: (() -> Void)?) async -> AXError {
+        func setFrame(_ pid: pid_t, _ n: Int, _ f: CGRect, size: Bool, from: CGRect?, lifted: Bool, _ placed: (() -> Void)?) async -> AXError {
             guard finds(pid, n) else { return .invalidUIElement }
             var said = false
             func step(_ takes: Double, _ does: @escaping (FakeHostWorld) -> Void) async -> AXError {
@@ -959,7 +985,7 @@ final class FakeHostWorld: HostSystem, HostObservation {
                     return .success
                 }
             }
-            let at: (FakeHostWorld) -> Void = { $0.puts(n, at: f.origin) }, sizes: (FakeHostWorld) -> Void = { $0.sizes(n, to: f.size) }
+            let at: (FakeHostWorld) -> Void = { $0.puts(n, at: f.origin, lifted: lifted) }, sizes: (FakeHostWorld) -> Void = { $0.sizes(n, to: f.size) }
             let takes = world.apps[pid].flatMap { world.sizeTakes[$0.bundle] } ?? 0.004, grows = size && from.map { $0.width < f.width - 0.5 && $0.minX > f.minX } == true
             var first = AXError.success
             if from?.origin != f.origin, !grows { first = await step(0.003, at); if first == .cannotComplete { return first } }
@@ -1050,7 +1076,7 @@ final class FakeHostWorld: HostSystem, HostObservation {
 // One app's Accessibility (the engine asks for one with `accessibility()`), played by the world: see `FakeHostWorld.Line`.
 nonisolated final class FakeHostAX: HostAX, @unchecked Sendable {
     let line: FakeHostWorld.Line
-    init(_ line: FakeHostWorld.Line) { self.line = line; super.init() }
+    init(_ line: FakeHostWorld.Line) { self.line = line; super.init(); MainActor.assumeIsolated { line.ax = self } }
     override func launching(pid: pid_t, for seconds: Double) { MainActor.assumeIsolated { line.launching(pid, seconds) } }
     override func forget(pid: pid_t) { MainActor.assumeIsolated { line.forget(pid) } }
     override func window(pid: pid_t, number: Int) async -> HostWindow? { await line.window(pid, number) }
@@ -1064,17 +1090,17 @@ nonisolated final class FakeHostAX: HostAX, @unchecked Sendable {
     override func mainWindow(pid: pid_t) async -> Int? { await line.ask(pid, fails: nil) { $0.main[pid] } }
     override func focusedWindow(pid: pid_t) async -> Int? { await line.ask(pid, fails: nil) { $0.focused[pid] } }
     override func titleButtons(pid: pid_t, window: Int) async -> [CGRect]? { await line.titleButtons(pid, window) }
-    override func setFrame(pid: pid_t, window: Int, _ frame: CGRect, size: Bool, live: Bool = false, from: CGRect? = nil, placed: (@Sendable () -> Void)? = nil) async -> AXError {
+    override func setFrame(pid: pid_t, window: Int, _ frame: CGRect, size: Bool, live: Bool = false, from: CGRect? = nil, lift: PageLift? = nil, placed: (@Sendable () -> Void)? = nil) async -> AXError {
         guard frame.width.isFinite, frame.height.isFinite, frame.minX.isFinite, frame.minY.isFinite else { return .cannotComplete }
         // (A drag's: on no queue, its newest never behind what else is asked.)
-        if live { return await line.setFrame(pid, window, frame, size: size, from: from, placed) }
-        return await line.queue { [line] in await line.setFrame(pid, window, frame, size: size, from: nil, placed) }
+        if live { return await line.setFrame(pid, window, frame, size: size, from: from, lifted: lift != nil, placed) }
+        return await line.queue { [line] in await line.setFrame(pid, window, frame, size: size, from: nil, lifted: lift != nil, placed) }
     }
     override func refresh(pid: pid_t, window: Int) async -> Bool { await line.refresh(pid, window) }
     override func frontmost(pid: pid_t, allowed: @escaping @Sendable () -> Bool) async -> Bool { await line.frontmost(pid, allowed) }
     override func raiseNow(pid: pid_t, window: Int, allowed: @escaping @Sendable () -> Bool) { MainActor.assumeIsolated { line.raiseNow(pid, window, allowed) } }
     override func raise(pid: pid_t, window: Int, allowed: @escaping @Sendable () -> Bool, then: (@Sendable () -> Void)? = nil) async -> Bool { await line.raise(pid, window, allowed, then) }
-    override func makeMain(pid: pid_t, window: Int) async { await line.ask(pid, takes: 0.002, fails: ()) { $0.makesMain(window) } }
+    override func makeMain(pid: pid_t, window: Int) async { await line.makeMain(pid, window) }
     override func setHidden(_ hidden: Bool, for launch: HostApp) async -> Bool { await line.setHidden(hidden, launch) }
     override func inPlace(_ now: [pid_t], front: pid_t, out: [pid_t]) async -> Bool { await line.inPlace(now, front, out) }
     override func close(pid: pid_t, window: Int) async -> AXError { await line.close(pid, window) }
@@ -1152,6 +1178,7 @@ final class FakeMargin {
     // What the engine said: every event; the window shown and the split's, each time; how often the page's least size changed;
     // the window let in front of Margin; what's seen through it.
     private(set) var events: [HostEvent] = []
+    var lifts = false // a page's title bar is to be past the band's edge (PageLift), not covered
     var filled: Set<Int> = [] // the panes drawn over with their app out of view
     var base = FakeHostWorld.marginWindow // its window in use, on the Desktop of its own that the engine is on
     var hosted: [Int?] = [], several: [[HostShownWindow]] = [], minimums = 0, letIn: Int?, through: [CGRect] = []
@@ -1278,7 +1305,7 @@ final class FakeMargin {
             let square = world.corners(window: h.window) == [0, 0, 0, 0], side: CGFloat = h.card ? 0 : square ? 1 : 2, low = h.card ? 0 : square ? 1 : HostEngine.low(radius: radius), top = world.pageTop(h.window) + 1
             f = CGRect(x: pane.minX - side, y: pane.minY - top, width: pane.width + 2 * side, height: pane.height + top + low)
         }
-        if f.minY < FakeHostWorld.bar + 1 { f = CGRect(x: f.minX, y: FakeHostWorld.bar + 1, width: f.width, height: f.maxY - FakeHostWorld.bar - 1) }
+        if f.minY < FakeHostWorld.bar + 1, !(page && lifts && !h.card) { f = CGRect(x: f.minX, y: FakeHostWorld.bar + 1, width: f.width, height: f.maxY - FakeHostWorld.bar - 1) }
         let its = world.takes(h.window, f.size, at: f.origin)
         guard its != f.size else { return f }
         func at(_ low: CGFloat, _ all: CGFloat, _ its: CGFloat) -> CGFloat { page || its > all ? low : (low + (all - its) / 2).rounded() }

@@ -25,8 +25,34 @@ full screen of its own.
 `MarginWindowController.stand()` puts them in this order and `settle()` looks again until it holds. `HostEngine` raises
 what's shown; nothing is moved or resized for a switch.
 
-No ordinary window can have its top above the menu bar's height (34 pt on a Mac with a camera): macOS puts it back. With
-Margin's toolbar off, a page's own title bar is therefore in view over the page, and is painted over.
+An ordinary window whose place is asked for has its top no higher than the menu bar's height (34 pt on a Mac with a camera):
+its own app puts it back. With Margin's toolbar off a page's title bar is really taken out of its page all the same (next
+section), and painted over where that doesn't work.
+
+## The title bar out of the page
+
+With Margin's toolbar hidden the page area starts right under the band, and a page's window has its title bar above its page: 33 pt
+in Safari, 33 to 65 in Chrome's, Edge's and Brave's popups, 73 in Firefox's. `PageLift.swift` puts the window that much higher, behind
+the band, or past the display's top edge where there is none.
+
+- **Who keeps it down.** The browser's own AppKit, never the window server (27.3): as a place is asked for, as it hears that the
+  window moved, and each time the window is ordered. Not for a window whose edge is being pulled, nor for one being dragged.
+- **How.** Its app is told both, by events posted to that app alone (`CGEvent.postToPid`): the drag's beginning (AppKit-defined,
+  subtype 20), a press a point above the window's lower edge, a pull of a point. Its place is then asked for by Accessibility as ever, and
+  the pull is let go of 0.05 s later (0.25 s after a drag's last step). The pointer doesn't move and nothing comes in front.
+- **A pull is delivered with the display's next frame**, unless something follows it: subtype 20 again. A browser that's busy hears it later:
+  its own word for where it has the window says so at once, and it's pulled again with twice the time, which it's given from then on.
+- **Brought forward** (`AXRaise`, `AXMain`) its app has it at the line again, and lower too where it's higher than the room there.
+  `HostAX.forward` puts it back in the same pull and looks at the window server's own bounds for 26 ms, the screen held still
+  meanwhile (`HostEngine.rises`), as it is for a size a busy browser took late. A real click, another app in front and back, and the one step of `fronts` leave it up. So a press in a split's other
+  pane gives that window the keys with nothing raised (`PaneFocusing.isUp`), and one with the person's button held in it is left alone.
+- **Not lifted** (`HostEngine.lifts`): an app's own window, a card, a page with its browser's toolbar in for a moment, one that Stage Manager
+  hides, and under another display with one Desktop over both.
+- **Where it doesn't work** the window is at the line, and its title bar is painted over as before. That page isn't asked again while
+  it's shown (`Host.flat`), nor any of that browser's after three in a row. One that comes down four times in 20 s is left there too.
+- **What it costs** (27.3, processor time of the browser with its helpers): 1.5 to 7 ms more for a new size, 5 to 15 ms more as it's
+  brought forward, nothing while it's up there.
+- `defaults write <Margin's id> MarginNoLift -bool YES` turns it off.
 
 ## The parts
 
@@ -35,6 +61,7 @@ Margin's toolbar off, a page's own title bar is therefore in view over the page,
 | Opening, switching, splits, cards, closing, giving back, quitting | `shell/HostEngine.swift` |
 | Web pages: a Safari of Margin's own, its windows with no toolbar | `shell/HostSafari.swift`, `shell/SafariWaker.swift`, `engines/webkit/safari/SafariBare.swift` (under `app/`) |
 | Web pages of Chrome and Edge: a popup window per page | `shell/HostBrowser.swift` |
+| A page's title bar out of its page | `shell/PageLift.swift`, and in the engine `lifts`, `staysFlat`, `rises` |
 | What the engine asks of macOS, and a test's stand-in for it | `shell/HostSystem.swift` |
 | What a hosted app does by itself: a window moved, closed, opened, resized | `shell/HostObserver.swift` |
 | One window in front with the keys, no other of its app's raised | `shell/PanesActive.swift`, `private/PaneRecords.swift` |

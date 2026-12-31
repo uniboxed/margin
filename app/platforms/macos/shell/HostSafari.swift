@@ -348,7 +348,7 @@ extension HostEngine {
     // it hidden, the menu's own press for those did nothing (27.3, 2026-12-25). So the toolbar is there for as long as what
     // `press` opened is: the other Tab Layout, whose toolbar isn't hidden (SafariBare `lent`), then the person's again.
     // Margin draws over it as over the title bar (`titleInView`): from before it's there until after it's gone. Its page
-    // starts lower meanwhile, as macOS lets no window lie higher. Nil: no toolbar came (a Safari started by an older Margin).
+    // starts lower meanwhile: that toolbar is to be seen (`lifts`). Nil: no toolbar came (a Safari started by an older Margin).
     func overToolbar(_ window: Int, _ press: @escaping () async -> Bool) async -> Bool? {
         guard let run = safari, run.pinned, let h = hosts.values.first(where: { $0.window == window && $0.isSafari }) else { return nil }
         return await withCheckedContinuation { c in

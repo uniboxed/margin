@@ -228,6 +228,7 @@ nonisolated protocol PaneFocusing: AnyObject, Sendable {
     func free(_ panes: [PaneClickScene.Pane], ours: Bool, until: Double) -> Bool
     // Another app's ordinary window in front of it, wherever that one is (`besides`: the split's own apps).
     func strange(above window: Int, besides: Set<pid_t>) -> Bool
+    func isUp(_ window: Int) -> Bool // a page's whose title bar is above the screen's line (PageLift): a raise puts it down
     // A window that stays put (StayPut.swift): its bounds now; what lies at a press in it, asked beside the press; its app
     // asked anything at all, for when it answers; and its frame given back to it, nobody waiting.
     func windowBounds(_ window: Int) -> CGRect?
@@ -240,6 +241,7 @@ extension PaneFocusing {
     nonisolated func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool { false }
     nonisolated func deliver(_ event: CGEvent, pid: pid_t, window: Int, origin: CGPoint) -> Bool { false }
     nonisolated func strange(above window: Int, besides: Set<pid_t>) -> Bool { false }
+    nonisolated func isUp(_ window: Int) -> Bool { false }
     nonisolated func free(_ panes: [PaneClickScene.Pane], ours: Bool, until: Double) -> Bool { false }
     nonisolated func windowBounds(_ window: Int) -> CGRect? { nil }
     nonisolated func look(at point: CGPoint, _ its: PaneClickScene.Stay, top: CGFloat) -> GroundLook? { nil }
@@ -679,7 +681,10 @@ nonisolated final class PaneClickCore: @unchecked Sendable {
             let state = focuser.keyState(pid: pane.pid, until: until)
             if let state, state.front, state.window == pane.window { return given(pane, p, t0, already: true, crossApp: false) }
             let crossApp = state?.front != true
-            _ = focuser.focus(pid: pane.pid, window: pane.window, frontmost: crossApp, until: until)
+            let its = scene?.panes.filter { $0.pid == pane.pid && $0.window != pane.window }.map(\.window) ?? []
+            if !focuser.isUp(pane.window) || !focuser.keysOnly(pid: pane.pid, window: pane.window, from: its) {
+                _ = focuser.focus(pid: pane.pid, window: pane.window, frontmost: crossApp, until: until)
+            }
             while focuser.now() < until {
                 if let s = focuser.keyState(pid: pane.pid, until: until), s.front, s.window == pane.window {
                     return given(pane, p, t0, already: false, crossApp: crossApp)

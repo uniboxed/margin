@@ -64,6 +64,8 @@ final class FakePaneFocus: PaneFocusing, @unchecked Sendable {
     // A window that lies under another pane's (docs/PEEK-SPLIT.md §4b): the keys without a raise (its window key `keyAfter` later, as a focus), each
     // event delivered as a record (`delivers` false: no records, routed as before), the window's top left.
     var delivers = true
+    var up: Set<Int> = [] // pages' windows with their title bars past the screen's line
+    func isUp(_ window: Int) -> Bool { up.contains(window) }
     var origins: [Int: CGPoint] = [:]
     var hit: Bool? // what the pointer really goes to at a press, under a window listed over the whole pane (nil: no answer)
     func paneHit(at point: CGPoint, window: Int, own: [Int]) -> Bool? { hit }
@@ -297,6 +299,19 @@ private func paneClickHoldTests() {
         let r = c.pressed(press(inRight))
         check("pane click hold: across apps: its app made the front app, its window made key, then let go", f.log == ["focus 20 frontmost"] && r?.outcome == .delivered(already: false) && r?.crossApp == true,
               "\(f.log) \(String(describing: r))")
+    }
+    // ---- its title bar out of its page (PageLift): made its app's main one it would come down under the press, so the keys alone ----
+    do {
+        let f = FakePaneFocus(), said = PaneBox<[PaneClickResult]>([])
+        f.up = [20]
+        let c = core(f, said), r = c.pressed(press(inRight))
+        check("pane click hold: a page whose title bar is out of view: the keys with nothing raised, then let go", f.log == ["keys only 20"] && r?.outcome == .delivered(already: false), "\(f.log) \(String(describing: r))")
+    }
+    do { // (no records here: as ever, and put back up by the engine)
+        let f = FakePaneFocus(), said = PaneBox<[PaneClickResult]>([])
+        (f.up, f.delivers) = ([20], false)
+        let c = core(f, said), r = c.pressed(press(inRight))
+        check("pane click hold: ...with no way to: made the main one as ever", f.log == ["focus 20"] && r?.outcome == .delivered(already: false), "\(f.log) \(String(describing: r))")
     }
     // ---- key already (Margin's word behind): let go at once, nothing asked ----
     do {

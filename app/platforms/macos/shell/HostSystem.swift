@@ -556,18 +556,48 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
         }
     }
 
-    func setFrame(pid: pid_t, window: Int, _ frame: CGRect, size: Bool, live: Bool = false, from: CGRect? = nil, placed: (@Sendable () -> Void)? = nil) async -> AXError {
+    // (`lift`: a place macOS lets none be put, a page's title bar out of it: PageLift. Nil for one that's up there: down again.)
+    func setFrame(pid: pid_t, window: Int, _ frame: CGRect, size: Bool, live: Bool = false, from: CGRect? = nil, lift: PageLift? = nil, placed: (@Sendable () -> Void)? = nil) async -> AXError {
         guard !refuses, SafariAX.trusted, frame.width.isFinite, frame.height.isFinite, frame.minX.isFinite, frame.minY.isFinite else { return .cannotComplete }
         return await withCheckedContinuation { c in
             queue.async {
                 guard let e = self.element(pid, window) else { return c.resume(returning: .invalidUIElement) }
                 let target = FrameTarget(element: e)
-                guard live else { return c.resume(returning: target.apply(frame, size: size, from: nil, placed: placed)) }
-                DispatchQueue.global(qos: .userInitiated).async {
-                    c.resume(returning: target.apply(frame, size: size, from: from, placed: placed))
+                @Sendable func puts() -> AXError {
+                    func asks() -> AXError { target.apply(frame, size: size, from: live ? from : nil, placed: placed) }
+                    if let lift { return self.lifts.puts(lift, at: frame, goesOn: live, self.hand(e), asks) }
+                    let said = asks()
+                    self.lifts.down(window) // (after: its app has it at the line with that, a step more on the way)
+                    return said
                 }
+                guard live else { return c.resume(returning: puts()) }
+                DispatchQueue.global(qos: .userInitiated).async { c.resume(returning: puts()) }
             }
         }
+    }
+    // The windows of its app whose title bar is above the screen's line. As one is brought forward its app has it at that line
+    // again: put back up in the same moment, the screen held still for it (`rises`, waited for `held` at most).
+    // One that's down for a moment as it's sized is held still for the same way.
+    let lifts = PageLifts()
+    var rises: (@MainActor @Sendable (Int, Bool) -> Void)? { didSet { lifts.falls = { [weak self] n, down in DispatchQueue.main.async { self?.rises?(n, down) } } } }
+    private static let held = 0.015
+    private func hand(_ e: AXUIElement) -> PageLift.Hand {
+        .init(puts: { frame, size in
+            var at = frame.origin, its = frame.size
+            func puts(_ name: String, _ v: AXValue?) { if let v { AXUIElementSetAttributeValue(e, name as CFString, v) } }
+            puts(kAXPositionAttribute, AXValueCreate(.cgPoint, &at))
+            if size { puts(kAXSizeAttribute, AXValueCreate(.cgSize, &its)) } // (after: cut at the line)
+        }, says: { self.frame(of: e) })
+    }
+    private func forward(_ e: AXUIElement, _ window: Int, _ asks: () -> Void) {
+        guard lifts.frame(window) != nil else { return asks() }
+        let went = lifts.again(window, hand(e)) {
+            let still = DispatchSemaphore(value: 0)
+            DispatchQueue.main.async { self.rises?(window, true); still.signal() }
+            _ = still.wait(timeout: .now() + Self.held)
+            asks()
+        }
+        if went { DispatchQueue.main.async { self.rises?(window, false) } } else { asks() }
     }
 
     // The window found again by its number (its windows, its main and focused ones, its children: as a first look), the
@@ -602,7 +632,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
     func raiseNow(pid: pid_t, window: Int, allowed: @escaping @Sendable () -> Bool) {
         queue.async {
             guard !self.refuses, allowed(), let e = self.element(pid, window) else { return }
-            _ = AXUIElementPerformAction(e, kAXRaiseAction as CFString)
+            self.forward(e, window) { _ = AXUIElementPerformAction(e, kAXRaiseAction as CFString) }
         }
     }
     // The window raised and made its app's main one (actions and attributes, never a click). (`then`: the moment its app
@@ -614,11 +644,15 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
             queue.async {
                 // (Asked long ago, behind others its app never answered: a dozen of them held the next placing of its window.)
                 guard DispatchTime.now() < late, let e = self.element(pid, window), allowed() else { return c.resume(returning: false) }
-                let said = AXUIElementPerformAction(e, kAXRaiseAction as CFString), raised = said == .success
+                var raised = false, went = true
+                func raises() { let said = AXUIElementPerformAction(e, kAXRaiseAction as CFString); (raised, went) = (said == .success, said != .cannotComplete) }
+                func main() { if went, allowed() { _ = AXUIElementSetAttributeValue(e, kAXMainAttribute as CFString, kCFBooleanTrue) } else { went = false } }
+                // (One whose title bar is up there: both at once, either puts it down.)
+                let up = self.lifts.frame(window) != nil
+                if up { self.forward(e, window) { raises(); main() } } else { raises() }
                 if raised { then?() }
-                guard said != .cannotComplete, allowed() else { return c.resume(returning: false) }
-                _ = AXUIElementSetAttributeValue(e, kAXMainAttribute as CFString, kCFBooleanTrue)
-                c.resume(returning: raised)
+                if !up { main() }
+                c.resume(returning: raised && went)
             }
         }
     }
@@ -630,7 +664,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
         guard !refuses, SafariAX.trusted else { return }
         await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
             queue.async {
-                if let e = self.element(pid, window) { _ = AXUIElementSetAttributeValue(e, kAXMainAttribute as CFString, kCFBooleanTrue) }
+                if let e = self.element(pid, window) { self.forward(e, window) { _ = AXUIElementSetAttributeValue(e, kAXMainAttribute as CFString, kCFBooleanTrue) } }
                 c.resume()
             }
         }
@@ -776,7 +810,12 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
             }
         }
     }
-    func forget(pid: pid_t) { queue.async { self.elements = self.elements.filter { $0.value.pid != pid } } }
+    func forget(pid: pid_t) {
+        queue.async {
+            for (n, its) in self.elements where its.pid == pid { self.lifts.gone(n) }
+            self.elements = self.elements.filter { $0.value.pid != pid }
+        }
+    }
 }
 
 // The quick focus of the pane click tap (PaneClickTap.swift), on the tap's own thread while a press waits: a pane's
@@ -801,6 +840,8 @@ nonisolated final class AXPaneFocus: PaneFocusing, @unchecked Sendable {
     func deliver(_ event: CGEvent, pid: pid_t, window: Int, origin: CGPoint) -> Bool {
         !refuses && activator?.deliver(event, pid: pid, window: window, origin: origin) == true
     }
+
+    func isUp(_ window: Int) -> Bool { PageLifts.up.contains(window) }
 
     // A press on Margin's own panel: an event made afresh, put in AppKit's own queue in Margin (public calls only: no
     // records, nothing to another app, the window server never told).
@@ -967,6 +1008,8 @@ nonisolated final class AXPaneFocus: PaneFocusing, @unchecked Sendable {
         }
         // (Its app the front one by then with no key window yet: that one has the keys, its element found or not.)
         defer { if alone { activator?.takesKeys(pid: pid, window: window) } }
+        // (Its title bar above the screen's line: made the main one or raised its app puts it down there, under the press.)
+        if alone, isUp(window) { return true }
         guard let w = element(pid: pid, window: window, until: until) else { return asked }
         if let t = timeout(until) {
             AXUIElementSetMessagingTimeout(w, t)
@@ -1103,7 +1146,8 @@ final class RealHostSystem: HostSystem {
     private let freezer: Freezer?
     private let input = InputTimes()
     private let sidebarMenu: () -> SidebarMenu?
-    private let ax = HostAX()
+    private lazy var ax = accessibility()
+    func accessibility() -> HostAX { let ax = HostAX(), sky = sky; ax.lifts.bounds = { sky.modelBounds(of: $0) }; return ax }
     private var listeners: [pid_t: UnsafeRawPointer] = [:]
     private var quitObserver: NSObjectProtocol?
     var onAppQuit: ((pid_t) -> Void)?
