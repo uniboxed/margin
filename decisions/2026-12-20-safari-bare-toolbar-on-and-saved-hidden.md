@@ -19,7 +19,7 @@ This follows [Safari's windows in Margin are made with no toolbar at all](2026-1
 
 - **Seen:** after one run, Safari's saved `NSToolbar Configuration BrowserToolbarIdentifier-v6` had `TB Is Shown` = 0. Once it was the argument's own value (its numbers as text), once Safari's typed `false`. The items stayed the person's.
 - **The trigger reproduced:** opening Margin's site controls, which lists Safari's extension buttons by reading the window's toolbar through Accessibility (`SafariChromeAX.toolbar`). The hidden toolbar was saved 2 s later. Quitting Margin and its Safari wrote nothing.
-- **Why it matters:** saved hidden, a window Safari opens in full screen outside Margin would start with no toolbar. A normal window shows it again (Safari's `_ensureLocationBarIsVisibleIfWindowIsNotInFullScreen`) and saves it shown.
+- **Why it matters:** saved hidden, a window Safari opens in full screen outside Margin would start with no toolbar. A normal window shows it again and saves it shown.
 - **Done:**
   - Margin no longer reads or presses a bare Safari's toolbar (`SafariTool.onToolbar`: the extension list and buttons). The site controls show no extension buttons, as before.
   - `SafariBare.repair` puts `TB Is Shown` back to true (and the argument's text modes back to numbers) for each identifier Margin pinned whose saved value is hidden. It writes through the preferences daemon (`CFPreferences`, Safari's container domain), as Safari's own writes go, never the file. It runs:

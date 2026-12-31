@@ -29,7 +29,7 @@
 import Foundation
 
 nonisolated enum SafariBare {
-    // The toolbar identifiers Safari 27.3 gives a browser window (`_toolbarIdentifierForBrowsingMode:profileServerID:`):
+    // The toolbar identifiers Safari 27.3 gives a browser window:
     // the default profile's for each Tab Layout (Compact, Separate, Vertical), and each other profile's, its server id after
     // them. (Private browsing's three, `PrivateBrowsingCompactTabBar…-v3`, `…StandaloneTabBar…-v3` and `…VerticalTabBar…-v2`,
     // aren't among them: a private window is shown whole, its address field and its tabs are its own, HostPrivate.swift.)

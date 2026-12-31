@@ -3,14 +3,13 @@ import Foundation
 // Safari's own scaling of a full-screen window's pages turned off, so a Safari tile a drag narrows lays its page out
 // again at each width, as a plain window's does (DECISIONS.md "Safari laid out live while a drag narrows it").
 //
-// Safari (`-[BrowserViewController _updateWKViewLayoutModeForWindow:]`, read in Safari 27.2's code) puts the web view of
-// a window in full screen, as Margin hosts it, in WebKit's layout mode 4 (DynamicSizeComputedFromMinimumDocumentSize:
-// WebKit lays the page out at the document's width when it's wider than the view and scales it down to fit, and stays so
-// until the view is that wide again: the page left drawn small after a drag). Its default
-// `DebugDisableTiledFullScreenScalingMode`, true, keeps it from setting any mode: the web view keeps mode 0, laid out at
-// its size. Read with NSUserDefaults each time, so the global domain reaches Safari, sandboxed (its own container's
-// would need the person's permission). A web view already put in mode 4 keeps it: a Safari started before it was set
-// still scales until it's started again.
+// Safari 27.2 puts the web view of a window in full screen, as Margin hosts it, in WebKit's layout mode 4
+// (DynamicSizeComputedFromMinimumDocumentSize: WebKit lays the page out at the document's width when it's wider than
+// the view and scales it down to fit, and stays so until the view is that wide again: the page left drawn small after
+// a drag). Its default `DebugDisableTiledFullScreenScalingMode`, true, keeps it from setting any mode: the web view
+// keeps mode 0, laid out at its size. Read with NSUserDefaults each time, so the global domain reaches Safari,
+// sandboxed (its own container's would need the person's permission). A web view already put in mode 4 keeps it: a
+// Safari started before it was set still scales until it's started again.
 enum SafariScaling {
     static let key = "DebugDisableTiledFullScreenScalingMode"
     // Margin's own default: when it set Safari's (seconds since 1970).

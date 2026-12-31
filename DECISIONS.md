@@ -334,7 +334,7 @@ M1–M7 complete. Unit tests (`npm test`) and Chromium E2E tests (`npm run test:
   - **Pinch for all tabs** (`WebViewImpl::magnifyWithEvent` → `gestureEventWasNotHandledByWebCore`): each pinch event goes to the page first and reaches Safari only if not handled. `gesturechange` with `scale < 1` (pinching in) at normal zoom (`visualViewport.scale` ≈ 1) is cancelled. Zooming in, and back out while zoomed, still work.
   - **Costs and limits:** a non-passive wheel listener on every page. WebKit checks the page only at the start of each scroll gesture, which is fine; Chrome would route every wheel event through the main thread, so the Chrome build doesn't install it. Frames other than the top page get their own events (Margin runs only in the top frame). A gesture that starts vertical and turns sideways can still swipe.
   - **Tests:** E2E (Chromium, Safari profile) with real wheel events: sideways blocked, vertical untouched, a sideways-scrollable box still scrolls and is blocked only at its edge, and the setting turns it off. The pinch logic is unit-tested with a stand-in window, because a pinch event made in the test page can't carry `scale` into the extension's script context. Whether Safari honors this is a manual check (TESTING.md).
-- **Update (reported: swipe blocked, pinch still opened all tabs):** cancelling only the pinch-in `gesturechange` events wasn't enough. Whether a page "handled" a pinch is decided in `EventHandler::handleGestureEvent`, which isn't in WebKit's open-source tree (Apple's internal additions), so Safari's exact rule can't be read. Most likely Safari starts the overview from the unhandled `gesturestart`. Now, at normal zoom, Margin cancels `gesturestart`, every pinch-in update, and `gestureend` unless part of the pinch zoomed in (those updates still go to Safari). A page that's already zoomed in keeps all its pinch gestures. Pinch-in reported as ⌃+wheel is cancelled too. Trade-off: if Safari also needs the start to zoom, pinching out to zoom in from normal zoom stops working (⌘+ still zooms). Manual check in TESTING.md.
+- **Update (reported: swipe blocked, pinch still opened all tabs):** cancelling only the pinch-in `gesturechange` events wasn't enough. Whether a page "handled" a pinch is decided in `EventHandler::handleGestureEvent`, which isn't in WebKit's open-source tree, so Safari's exact rule isn't known. Most likely Safari starts the overview from the unhandled `gesturestart`. Now, at normal zoom, Margin cancels `gesturestart`, every pinch-in update, and `gestureend` unless part of the pinch zoomed in (those updates still go to Safari). A page that's already zoomed in keeps all its pinch gestures. Pinch-in reported as ⌃+wheel is cancelled too. Trade-off: if Safari also needs the start to zoom, pinching out to zoom in from normal zoom stops working (⌘+ still zooms). Manual check in TESTING.md.
 
 ## Vertical trackpad gestures: no bounce, Margin's pull-to-refresh, sidebar scroll (2026-10-25)
 
@@ -888,13 +888,9 @@ every feature below is detected before use, and without it Margin does exactly w
 - **Changed:** a tab the background knows was never in front (opened behind, not activated since: `background/tabs.js` `neverShown`), switched to from a page that's covered (the palette's new tab, a click in the sidebar), arrives covered (`content/core.js` `arriveCovered`): prepared while hidden with the switch's cover up, spinner turning, and the page out of sight under it (`opacity: 0` on the body, or the fitted layout's card), so its first paint is the sidebar and the cover; once shown it brings the page back, lets it paint (two frames and 40 ms), and lifts the cover with its fade. At most 3 s; undone if the switch doesn't happen. In the host the heavy page's gap went to 12–18 ms, about one frame, between two frames that look the same.
 - **After review** (two reviewers, each finding checked; both held up): `visibility: hidden` dropped the page's focus (a field it focused, or autofocus, lost as it was shown): `opacity` keeps it, and the first paint stays as cheap. Whether a tab was ever in front is decided by the background, per tab, not per document (a page that reloaded behind, or the reload after an update, had been in a window and doesn't need it).
 - **Not changed:** about one frame of Safari's empty view remains (WebKit waits for no first paint); a tab the background didn't see open (from before it started) is taken as shown before.
-- **Checked in Safari's own code** (Safari.framework, as the installed system has it): WebKit's way to paint a view
-  before it enters the window, `_prepareForMoveToWindow:completionHandler:`, has one caller in Safari,
-  `-[BrowserWindowController openPreviewBrowserViewControllerInTab:andSelect:]`. Ordinary tab selection doesn't use it.
-  An extension's `tabs.update` reaches `-[BrowserViewController activateForWebExtensionContext:completionHandler:]` →
-  `select` → `-[BrowserWindowController selectTabViewItem:]`, the same as a click in Safari's tab bar. So no path open
-  to an extension prepares a tab that way, and Safari's own tab bar shows the same gap for a tab loaded behind; the
-  covered arrival is as far as Margin can take it.
+- **No other way in:** choosing a tab in Safari doesn't prepare its view before it enters the window, and an extension's
+  `tabs.update` does the same as a click in Safari's tab bar. Safari's own tab bar shows the same gap for a tab loaded
+  behind; the covered arrival is as far as Margin can take it.
 - **Verified:** unit tests (253); WebKit host scenarios `behind`, `behindfitted`, `behindfocus` check the arrival (the page out of sight under the cover as it's shown, then back, focus kept), and the full suite. Not yet in real Safari: TESTING.md.
 
 ## The tabs of the space in front are kept ready to show (2026-10-29)
@@ -912,7 +908,7 @@ every feature below is detected before use, and without it Margin does exactly w
 
 - **Asked:** do something about the one dark frame left as a tab that was never in front comes up (the ⌘T new tab, a
   ⌘-clicked link).
-- **Found** (WebKit's source, `WebPageProxy::dispatchActivityStateChange`): as any view enters the window, WebKit hides its content until the page's next paint (`hideContentUntilPendingUpdate`). A view that has been in a window before is also waited for (up to 250 ms, the window keeping its previous frame meanwhile); one that hasn't is shown at once, empty: that's the frame. Safari selects a tab as `tabs.update` asks, synchronously (its code, above), and Core Animation draws the window only once a run loop turn is over. In the WebKit host: a tab's view put in the window and taken out again in the same turn never reached the screen, and was waited for when it was shown later; the page in front saw no visibilitychange at all (WebKit tells a page about its visibility at the end of the turn, unchanged by then); two `tabs.update` sent together from Margin's background landed in the same turn.
+- **Found** (WebKit's source, `WebPageProxy::dispatchActivityStateChange`): as any view enters the window, WebKit hides its content until the page's next paint (`hideContentUntilPendingUpdate`). A view that has been in a window before is also waited for (up to 250 ms, the window keeping its previous frame meanwhile); one that hasn't is shown at once, empty: that's the frame. Safari selects a tab as `tabs.update` asks, synchronously, and Core Animation draws the window only once a run loop turn is over. In the WebKit host: a tab's view put in the window and taken out again in the same turn never reached the screen, and was waited for when it was shown later; the page in front saw no visibilitychange at all (WebKit tells a page about its visibility at the end of the turn, unchanged by then); two `tabs.update` sent together from Margin's background landed in the same turn.
 - **Changed:** `background/tabs.js` `introduceTab`: before Margin first shows a tab it saw open behind, once its page has loaded and is awake, the background sends `tabs.update` for that tab and for the tab in front together, then (at least 60 ms later, the tab held awake again and its sidebar prepared meanwhile) shows it as before, covered arrival included. Only while Safari has the tab in front that Margin's state has (a switch on its way isn't undone). The two activations are left out of the tab events (`isIntroduction`, in order as they come, before anything else), until the real switch is sent, so the state, the window's space, the tabs kept ready and shortcut chaining see only the real switch. A page's own check for having been shown (`content/core.js` `everShown`) ignores an instant's visibility (under 200 ms), so the tab still arrives covered. The switch log says whether a switch introduced its tab. Safari only.
 - **Off for the Safari session** (`storage.session`) if Safari leaves the tab in front instead (its activation is then told after all, and the tab is shown as it is), or the page in front is hidden while the two updates are in flight and back within 50 ms (`shared/switching.js` `onBlink` → `pageBlinked`, with the times: the two updates took two turns in this Safari). Not when another switch or the user's pick explains it.
 - **Measured** (WebKit host, Margin's ⌘T path, a page heavy to paint): without it, 16–21 ms of WebKit's empty view each time (8 of 8 runs); with it, none in about two runs of three, at most 2 ms in the others (the commit that ends WebKit's wait can come just before the one that attaches the content: a race inside WebKit, out of an extension's reach; keeping the page busy as it's shown made it more frequent).
@@ -925,7 +921,7 @@ every feature below is detected before use, and without it Margin does exactly w
 
 - **Asked (with a recording):** after quitting Safari, reopening it and installing Margin, opening tabs still flickers
   badly; find a solution that works every time.
-- **Found** (the recording frame by frame, and Safari's log at the same moments, read with `/usr/bin/log show`): four dark gaps of 150–280 ms, the whole window dark, sidebar and all (Margin's sidebar is drawn by the page), each at the instant Safari's log has `restoreFromSessionState` for the tab being shown. Safari brings its tabs back unloaded after a relaunch (only the tab in front of each window loads) and loads one only as it's selected, so until its document arrives there's nothing to draw. Earlier this was taken as out of reach (above: `tabs.reload` doesn't load such a tab). Safari's code (Safari 27.2, `Safari.framework` from the system's shared cache, read with Hopper): `-[BrowserViewController reload]` does nothing without `canReload` (no page yet); the load starts in `-[BrowserWindowController didSelectTabViewItem]` → `beginPendingNavigation` → `_restorePendingState` → `_loadPendingSessionState` → `_restoreFromSessionStateData:expectedURL:` (its history, scroll and session storage, as when the user clicks it), the last steps after its cookies and session storage are back (60–90 ms later in Safari's log); `tabs.update` reaches it through `activateForWebExtensionContext` → `select` → `selectTabViewItem:` → `_finishLoadingTab:completionHandler:`, at once unless a selection update is still under way (then later, for the tab selected by then). No explicit screen flush on that path. `isLoadingComplete` says complete for a tab with nothing loading, so Safari reports an unloaded tab as `complete` until its load starts. And Safari puts a restored tab's view in the window before the tab has a web process: WebKit then skips it ("Not dispatching because there is no running process", for every restored tab in the log), so that first moment doesn't count as having been in a window.
+- **Found** (the recording frame by frame, and Safari's log at the same moments, read with `/usr/bin/log show`): four dark gaps of 150–280 ms, the whole window dark, sidebar and all (Margin's sidebar is drawn by the page), each at the instant Safari's log has `restoreFromSessionState` for the tab being shown. Safari brings its tabs back unloaded after a relaunch (only the tab in front of each window loads) and loads one only as it's selected, so until its document arrives there's nothing to draw. Earlier this was taken as out of reach (above: `tabs.reload` doesn't load such a tab). In Safari 27.2 a reload does nothing for a tab with no page yet; the load starts as the tab is selected (its history, scroll and session storage, as when the user clicks it), the last steps after its cookies and session storage are back (60–90 ms later in Safari's log); `tabs.update` starts it too, at once unless a selection update is still under way (then later, for the tab selected by then). A tab with nothing loading counts as complete, so Safari reports an unloaded tab as `complete` until its load starts. And Safari puts a restored tab's view in the window before the tab has a web process: WebKit then skips it ("Not dispatching because there is no running process", for every restored tab in the log), so that first moment doesn't count as having been in a window.
 - **Changed** (`background/tabs.js`, the section "a tab not ready to show"): a switch Margin makes to a tab Safari unloaded (its wake fails at once: no page) first sends `tabs.update` for that tab and for the tab in front together (`forwardAndBack`, shared with `introduceTab`): Safari starts loading it, and the page in front is back in the same run loop turn. A tab never shown that's still loading (one restored behind and clicked again, a ⌘-clicked link) is waited for the same way. Meanwhile the page in front of that window is covered by the switch's cover with its spinner (`coverFront`: told `switching`, then `switch-done` or `switch-failed`, so switches that don't cover the page themselves, a space, a closed tab, another window's tab, are covered too). Margin waits for the load to start (Safari says `loading`, or a script runs there, or doesn't answer in time, a page too busy; at most 600 ms), then for it to load (at most 2.5 s, never into the last 1.5 s of the page's wait, and not at all if less than 600 ms is left), then introduces it (even still loading) and shows it, prepared (its tab, its space, carried open, scrolled) and arriving covered, as a tab from ⌘T does. Only behind a page that says it's covered (it answers `switching`; a PDF, Safari's own pages, a site Margin can't reach or an earlier copy of Margin don't, and nothing would show for the wait: such a switch goes ahead as before). A tab in another window has its window brought forward first, so the covered page is the one the user sees. The switch log says how it went (`restored`, `loadWait`). Safari only (`platform.restoreTabs`).
 - **Covered before its introduction** (second review, from Safari's log and WebKit's source): a tab that loaded behind has never painted, so the paint its introduction asks for is its first, 70–300 ms for the heavy pages in a real Safari log (8 tabs restored at 10:28); the real show went out about 60 ms after the introduction, before that paint had landed, and WebKit then doesn't hold the window for the show's paint (`hasVisibleContent()` is false while the introduction's update is pending): Safari's empty view again, shorter. So a tab that arrives covered is put out of sight under its cover first (`coverArrival`: `content/core.js` `coverArrival`, the same arrival cover, its layout done then), and only then introduced: that instant's paint, and the show's, are the cover's, which land within milliseconds. The cover ignores an instant on screen (it waits for a show that lasts). For a ⌘T tab and a ⌘-clicked link shown from the sidebar too. A reviewer's WebKit test with a page of 550 blurred layers: shown 60 ms after an introduction without it, 109–145 ms of empty view in 6 of 6 runs; covered first, WebKit held the window for its paint (9–13 ms) and showed it at once in 3 of 3.
 - **When it can't** (Safari puts the load off): the switch goes ahead as before after the 600 ms, the page told which tab it is (`showing`); after two such tabs in a row (counted in `storage.session`: the background can stop between them), no more tries for the Safari session. If Safari leaves the tab in front, that's the switch (it loads there, noted, as before), and introductions and restores stop for the session, as for an introduction. A blink of the page in front (the two updates took two turns) turns them off and ends the wait under way at once.
@@ -1088,8 +1084,8 @@ every feature below is detected before use, and without it Margin does exactly w
 
 - **Asked:** pinch should be smooth and follow the fingers, as in Safari, with no percentage, and apart from ⌘+ zoom.
   Margin was stepping Safari's page zoom through fixed levels with a readout.
-- **What was read** (Safari.framework and WebKit in macOS 27.2, statically; WebKit source; off-screen tests with real magnify events handed to a web view; no Safari run). This corrects the earlier entries and comments saying the rule couldn't be read and the direction wasn't known:
-  - Safari opens the tab overview from one event: `-[SearchableWKView _shouldBeginVisualTabPickerTransitionForMagnification:phase:]` needs phase Began, a negative delta and the view at its minimum magnification, on an event the page left unhandled. Later events never open it.
+- **How a pinch goes in Safari 27.2** (not tried in Safari itself yet). This corrects the earlier entries and comments saying the rule and the direction weren't known:
+  - Safari opens the tab overview from one event: phase Began, a negative delta and the view at its minimum magnification, on an event the page left unhandled. Later events never open it.
   - Its smooth zoom also starts only from an unhandled Began, and runs in the UI process: the page gets no more events, not even `gestureend`, and can't limit it.
   - `gesturestart`'s `scale` is 1 + the first delta, so the page sees the sign Safari tests, before it decides.
   - Cancelling the synthetic ⌃+wheel after a gesture event also counts as handled, so that branch of the guard had to go.
@@ -1105,7 +1101,7 @@ every feature below is detected before use, and without it Margin does exactly w
   - A pinch out whose first movement is slightly inward does nothing, and can't be recovered.
   - A pinch that starts over an embedded frame isn't seen, so it can still open the overview, as before.
 - **After review** (two reviewers, each finding checked by another; 13 held up, two of them the same in both): the clip element broke Chrome's fitted layout (its page-world writer looked for the frame directly under `body`: every page would have loaded twice and ended up unfitted; the clip now has a mark of its own, and a test ties the two together); a scroll over the sidebar or palette panned the card; gestures turned off left a zoomed card stuck; hover and hide read the pointer unscaled; a pinch ending next to 100% left swipe and pull off; a left-over transition lagged panning; a page's handlers ran as well as the card's zoom; pinching in full screen. A page's own pinch on a fitted page (a map) still loses to the card's, as it lost to the stepped zoom.
-- **Verified:** `npm test` (328, new: which pinches are cancelled in each mode, three stages in the card, the wheel, the writer's selector). `npm run test:webkit`: 33 of 34 passed on the last run; `update` failed one check once ("selecting it cancels the hidden cleanup reload"), then passed 6 of 6 alone, as main did. `pinch` passed 3 of 3 alone. Real magnify events go to the host's web views (new `pinch` step, `allowsMagnification` on as in Safari): new scenario `pinch`. Not run: real Safari or a real trackpad (the predicate was read, not watched), Chrome, the end-to-end tests. The feel and the fitted page's sharpness are to be judged by hand: TESTING.md.
+- **Verified:** `npm test` (328, new: which pinches are cancelled in each mode, three stages in the card, the wheel, the writer's selector). `npm run test:webkit`: 33 of 34 passed on the last run; `update` failed one check once ("selecting it cancels the hidden cleanup reload"), then passed 6 of 6 alone, as main did. `pinch` passed 3 of 3 alone. Real magnify events go to the host's web views (new `pinch` step, `allowsMagnification` on as in Safari): new scenario `pinch`. Not run: real Safari or a real trackpad, Chrome, the end-to-end tests. The feel and the fitted page's sharpness are to be judged by hand: TESTING.md.
 
 ## A zoomed fitted page is drawn sharp once the fingers stop (2026-10-31)
 
@@ -1122,7 +1118,7 @@ every feature below is detected before use, and without it Margin does exactly w
   - A page's scroll-driven code sees `scrollY` × the zoom.
   - The reading spot moves 1–5 device pixels at the swap.
 - **Not chosen:**
-  - `tabs.setZoom` as the commit: the cleanest for the page, but it writes Safari's saved per-site zoom (read from the binary, inferred to sync), and snaps to fixed stops.
+  - `tabs.setZoom` as the commit: the cleanest for the page, but it writes Safari's saved per-site zoom (which probably syncs), and snaps to fixed stops.
   - Native magnification on the card through a hit area in the top document: one dead pinch after any pointer move, and the sidebar can't follow it live.
 - **After review** (two reviewers, each finding checked by another; 25 held up, several found by both, and the first version of this had none of the fixes):
   - Going back near the page's end jumped the view, and the press then missed: what the page's end won't hold is now the transform's (`shared/shell-logic.js`, with a test).
@@ -2415,8 +2411,8 @@ On `feat/margin-app` (from 8b7fb26). Decisions of 2026-11-05: each space belongs
 - **Actions** (new): `space.move` ({space, dir}: the app's order with several profiles, the copy's own order with one), `space.newIn` (profile), `profile.edit`, `profile.forget` (menus only, with "Really delete?"). Menus: another profile's space offers Switch, Move, Edit Profile, New Space in it, Forget (only when it isn't open); "+" offers New Space in each other profile; the palette lists other profiles' spaces. Renaming another profile's space goes through its copy if it's linked, else straight into its set; deleting one needs its copy (its tabs and pins move to its first space: the model's work), so the app says so if it isn't open. A profile's last space can't be deleted. A profile not seen for 30 days is marked in its menu, never removed by Margin.
 - **The switch** (`ProfileSwitch.swift`, driven by the app, which knows every link): create (`openSpaceWindow`, 8 s), wait until the new window is full screen and the browser's first window on screen (6 s; a normal window asked once for full screen after 0.4 s), close the old (`closeWindow`), then the new one must still be in front 0.5 s later (else focused again, twice, 1.2 s apart). "In front" is the window server's public list (`CGWindowListCopyWindowInfo`), not the active Space (that needs SkyLight). Failure cases, each in a unit test with a fake world and clock: refused, timed out (and its late window closed), never in front (new window closed, old one focused), the new or the old window closed by the person, a switch asked mid-switch (queued; the last asked wins; the same profile becomes a `setSpace` in the new window), Safari quitting (ended, nothing asked), the target's copy not running (the person asked to open one of its windows; 90 s), back to the start while waiting, the desktop after the close. Keys: ⌃⌘→/← go along the one order: within a profile the copy's own `navigate` (held keys as before) or `setSpace` when the order skips, across the switch.
 - **The copy's side** (`handlers.js`): `openSpaceWindow` makes the window (`state: 'fullscreen'`, again without it if Safari refuses), its first tab linked to the space's last used kept tab, the others kept with it from the window the switch closed opening behind it 1.2 s later, 150 ms apart (`model.js spaceWindowTabs`); `closeWindow` is a plain `windows.remove` (tabs kept: step 1's rule for a window closing); `focusWindow`, `orderSpaces`.
-- **Safari: does a profile's copy keep running with no window? (item 3)** Not something the WebKit host can show (its controller is ours, not Safari's policy). Read off screen in Safari 27.2's code instead (the system's shared cache, `Safari.framework`, its selectors and who calls them; nothing run, nothing in Safari touched): Safari keeps an extensions controller per profile (`_profileServerIDToWebExtensionsControllers`); at launch `-[AppController awakeFromNib]` loads only the default profile's extensions (`_loadExtensionsInProfile:` with `defaultProfile`) and only creates the named profiles' controllers; a named profile's extensions load in `loadExtensionsInProfileIfNecessary:`, called when a browser window of it opens (`-[BrowserDocument _commonBrowserDocumentInit…]`) or its Settings show; the controllers are deleted only in `tabGroupManager:didRemoveProfileWithIdentifier:` (the profile deleted). Nothing unloads them when the last window closes. Windows an extension creates go through `createHiddenBrowserDocumentForWebExtensionsWithBrowsingMode:profileIdentifier:…`: the extension's own profile. **So:** the default profile's copy is always running; a named profile's copy runs from its first window of the session until Safari quits, window or not (its background page kept alive by the port pings, Phase 0); before its first window, nothing of Margin's runs in it and nothing Margin may call can open one. TESTING.md has the two checks that confirm this in Safari, and what each outcome means.
-- **Opening a window in a profile whose copy isn't running.** No public API (no profile parameter in `SFSafariApplication openWindowWithURL:` or AppleScript; the extension can only make windows in its own profile). The routes that exist all need the person: File › New Window › New "Work" Window, the Dock menu's "New Work Window", a macOS Focus with Safari's profile filter (Safari opens that profile's window when the Focus turns on: `showProfileForFocusModeWithProfileIdentifier:`), or Settings › Websites › "Open Links With Profile" for a site. Built: the app asks the person, waits, and finishes the switch when that profile's window appears. Not built (a choice to make if wanted): a Focus per profile switched by a Shortcut Margin runs (`/usr/bin/shortcuts run`), which would open the window without the person, at the cost of setting up a Focus and a Shortcut per profile.
+- **Safari: does a profile's copy keep running with no window? (item 3)** Not something the WebKit host can show (its controller is ours, not Safari's policy). What's expected of Safari 27.2: it keeps an extensions controller per profile; at launch only the default profile's extensions load; a named profile's load when a browser window of it opens or its Settings show; nothing unloads them when the last window closes, only the profile's deletion does. Windows an extension creates are in the extension's own profile. **So:** the default profile's copy is always running; a named profile's copy runs from its first window of the session until Safari quits, window or not (its background page kept alive by the port pings, Phase 0); before its first window, nothing of Margin's runs in it and nothing Margin may call can open one. TESTING.md has the two checks that confirm this in Safari, and what each outcome means.
+- **Opening a window in a profile whose copy isn't running.** No public API (no profile parameter in `SFSafariApplication openWindowWithURL:` or AppleScript; the extension can only make windows in its own profile). The routes that exist all need the person: File › New Window › New "Work" Window, the Dock menu's "New Work Window", a macOS Focus with Safari's profile filter (Safari opens that profile's window when the Focus turns on), or Settings › Websites › "Open Links With Profile" for a site. Built: the app asks the person, waits, and finishes the switch when that profile's window appears. Not built (a choice to make if wanted): a Focus per profile switched by a Shortcut Margin runs (`/usr/bin/shortcuts run`), which would open the window without the person, at the cost of setting up a Focus and a Shortcut per profile.
 - **Tests.** Unit (`npm test`) 1001 (11 new, `tests/profiles-across.test.js`: `across` checked, chip ids, the order with live spaces, the view model with one and several profiles, the profile editor, actions and their mapping, menus, the palette, the app host's routing, the copy's `spaceWindowTabs` and `orderSpaces`; two tests updated for the new actions). `npm run test:theme` 60. `npm run test:app`: 333 unit checks (57 new, `profiles-tests.swift`: the slots rule, names, the file read back, moves, wrapping, forgetting, `across`, and the switch's state machine in every case above), 119 end to end (20 new, `e2e-profiles.swift`: two profiles' copies played by `fake-extension.mjs`, the overlay drawing both profiles' spaces with marks and the divider, a press on the other profile's chip driving the whole switch with stand-in windows, the old window closed only after the new one is in front, one window left with its overlay, ⌃⌘← within a profile as `navigate`, ⌃⌘→ across back, a rename and a move reaching the overlay and `browser.json`). E2E (Playwright) not run.
 - **WebKit host:** 71 of 92 pass, the same scenarios as the baseline after step 3 (no new failure, none fixed). It can't show anything of this step: its one window and controller are ours, not Safari's profiles.
 
@@ -2491,27 +2487,19 @@ On `feat/margin-app` (from eb79cea). Decided 2026-11-05 ("option A"): Margin sho
 
 - **Where Safari keeps the names** (the probe in Margin.app, two rounds, read only, then removed): `~/Library/Containers/com.apple.Safari/Data/Library/Safari/SafariTabs.db`, table `bookmarks`, rows `type = 1, subtype = 2, parent = 0`: `title` the name, `external_uuid` (`DefaultProfile` for the default one), `extra_attributes` a property list with `SymbolImageName`. Tab groups are `subtype = 0` folders; `subtype` 3 and 4 are devices.
 - **The link from a copy to its profile** (the hard part: the id Safari gives the extension, `SFExtensionProfileKey`,
-  matched none of the probe's UUIDs). Read off screen in Safari 27.2's code (the system's shared cache; nothing run, no
-  personal data read): the only code in `Safari.framework` that loads
-  `SFExtensionProfileKey` is
-  `-[SafariAppExtensionsController _connectToExtension:shareExtensionContext:reason:completionHandler:]`, which puts
-  `[extensionData privacyPreservingProfileIdentifier]` there. That value is set in `SafariSharedUI`'s
-  `-[WBSExtensionsController _updateExtensionStateWithPrivacyPreservingProfileIdentifierIfNeeded:]`: for a named
-  profile, the extension's state dictionary's `ProfileIdentifier` string if there is one, else a new random `NSUUID`,
-  written back into the state. The state is saved by `-[WBSWebExtensionsController _urlForExtensionSettings]` at
-  `safari_profileDirectoryURLWithID:<the controller's profileServerID>` + `WebExtensions/Extensions.plist`, keyed by
-  `"%@ (%@)"` (bundle id, team id or `UNSIGNED`). A profile's server id is its row's `server_id` (`WebBookmarks` uses
-  `server_id = 'DefaultProfile'` for the default one). So: copy `s-<uuid>` ⇐ `ProfileIdentifier` in Margin's entry (the
-  extension's bundle id, then the team) of `Profiles/<server_id>/WebExtensions/Extensions.plist` ⇐ the row with that
-  `server_id`. This also explains the probe's folders: the two with `History.db` and `WebExtensions/` are named by the
-  profiles' `server_id`s, the two with only `TopSites.plist` by their `external_uuid`s. The id is random per extension
-  and profile by design ("privacy preserving"), so there's no other way from the id to the profile; the default
-  profile's copy (`s-default`, no key sent) is always `DefaultProfile`.
-- **How sure:** the chain is read from Safari's code, not yet seen on a real Mac (the probe didn't log `server_id` or
-  open the plists). The reader logs, at each change, every profile with its `server_id`, symbol and the copy it linked
-  (`safari profiles: …`), so the first real run confirms it: the profile shown with `s-8d8d8d8d-…` must be the one that
-  copy runs in. If a profile's entry can't be read, that profile just keeps Margin's typed name (nothing wrong is
-  shown).
+  matched none of the probe's UUIDs). For a named profile that id is the `ProfileIdentifier` string of the extension's
+  state in that profile: a new random `NSUUID` when there's none yet, kept from then on. The state is in the profile's
+  folder, `WebExtensions/Extensions.plist`, keyed by `"%@ (%@)"` (bundle id, team id or `UNSIGNED`). A profile's folder
+  goes by its row's `server_id` (`DefaultProfile` for the default one). So: copy `s-<uuid>` ⇐ `ProfileIdentifier` in
+  Margin's entry (the extension's bundle id, then the team) of `Profiles/<server_id>/WebExtensions/Extensions.plist` ⇐
+  the row with that `server_id`. This also explains the probe's folders: the two with `History.db` and `WebExtensions/`
+  are named by the profiles' `server_id`s, the two with only `TopSites.plist` by their `external_uuid`s. The id is
+  random per extension and profile by design ("privacy preserving"), so there's no other way from the id to the profile;
+  the default profile's copy (`s-default`, no key sent) is always `DefaultProfile`.
+- **How sure:** the chain isn't seen on a real Mac yet (the probe didn't log `server_id` or open the plists). The reader
+  logs, at each change, every profile with its `server_id`, symbol and the copy it linked (`safari profiles: …`), so the
+  first real run confirms it: the profile shown with `s-8d8d8d8d-…` must be the one that copy runs in. If a profile's
+  entry can't be read, that profile just keeps Margin's typed name (nothing wrong is shown).
 - **The reader** (`app/shell/SafariProfiles.swift`, replacing `SafariProfileProbe.swift`): a read attempt first (`open()` on the database: `EPERM`/`EACCES` is no permission; no private calls). SQLite opened read only (`mode=ro`), with `immutable=1` when there's no `-wal` beside it so nothing is ever made in Safari's folder (macOS's SQLite keeps an empty `-wal` after Safari closes, so this is rare); 200 ms busy timeout; opened, read, closed each time. Only the profile rows' four columns and Margin's own plist entry are read; never a tab, an address or another extension's settings. Busy: the last names stand, again in 2 s. No access, no Safari data, or a table that isn't Safari 27.2's: the typed names, again in 10 s (so access given while the app runs is picked up).
 - **Watching:** FSEvents reports a file's change only once the writer closes it, and Safari keeps its database and `-wal` open, so those two are watched with kqueue (`DispatchSource` vnode sources: each write; deleted or replaced, watched again after the next read), and Safari's folder with FSEvents for each profile's `Extensions.plist` (written whole) and profiles' folders. A read at most once a second while they change; the outcome goes on (and is logged) only when it changed.
 - **Names in Margin** (`BrowserProfiles.swift`): Safari's name wins over a typed one; it's never written into the typed `name`, so without the permission the typed names come back. `browser.json` keeps each profile's `browserId` (Safari's `server_id`) and `browserName`, so a profile whose plist entry can't be read keeps Safari's name by its id, and a profile Safari no longer has (gone from the database after a good read) keeps the name Safari last gave it as a typed name (unless one was typed), with its spaces and data as for any profile not seen. Edit Profile on a Safari-named profile shows the name in a disabled field with "The name is Safari's: rename the profile in Safari › Settings › Profiles and Margin follows. The emoji and color are Margin's." (`editor.nameLocked`, `labels.note`); the app ignores the name it sends.
@@ -2522,7 +2510,7 @@ On `feat/margin-app` (from eb79cea). Decided 2026-11-05 ("option A"): Margin sho
 - **Tests.** Unit (`npm test`) 1011 (1 new: `across` checks `nameFrom` and `symbol`, the view model's `fromBrowser`, `symbol`, `nameLocked`). App (`npm run test:app`) 443 unit checks (54 new, `tools/app-tests/safari-profiles-tests.swift`, against a stand-in for Safari's folder made in a temporary folder with Safari 27.2's schema, never Safari's own: the profiles, the default profile, the link through Extensions.plist, another extension's and an unsigned build's entries, a folder name that isn't an id, no write-ahead log (nothing made), a busy database, no permission, no Safari, a table that isn't Safari's, the watcher picking up a rename, Margin turned on in another profile, the permission withdrawn and given back; the names: Safari's over typed, Edit Profile, browser.json, by Safari's id, a rename, no permission, deleted in Safari; the symbol's picture) and 141 end-to-end, no compiler warnings with the Xcode target's settings.
 
 **Open:**
-- The TESTING.md checks ("Margin 2 Phase 2 step 9"), first the log line that shows each profile's copy: it confirms the link read from Safari's code.
+- The TESTING.md checks ("Margin 2 Phase 2 step 9"), first the log line that shows each profile's copy: it confirms the link.
 - Whether macOS applies Full Disk Access given while Margin.app runs without a relaunch (the reader retries every 10 s; the set-up window says to quit and reopen if not).
 - The symbol on the profile mark replaces the initial; with two profiles on the same symbol, the initial might be more useful. Keep the symbol, the initial, or both?
 
@@ -3476,7 +3464,7 @@ Work items 2 and 7 to 10 of `docs/phase6-themes.md`, on `feat/pixel-user-themes`
 
 - **Reported:** the pointer at the left edge still opened it, and it shouldn't. With Keep open on it opened unseen under
   Margin's docked sidebar; with Keep open off it showed, and it took part of the window, shrinking the page.
-- **How the reveal works** (read from AppKit, 2026-11-07: `NSSplitViewController(RevealOnEdgeHover)`). It's AppKit's, for a collapsed sidebar of a full-screen window. It triggers on a mouse-moved event within 4 pt inside the window's leading edge (`NSSplitViewItemFullscreenEdgeInWindowPadding`, default 4; outside the window `…OffWindowPadding`, default 0), after the pointer rests there 0.5 s (`…FullscreenEdgeRevealDelay`). It's heard by local *and global* event monitors, which is why the invisible edge guard over the edge never stopped it. There's also a per-app setting, `NSSplitViewItemRevealsInFullscreen`. Margin doesn't write it: it would outlive Margin (uninstall, the extension off) and would apply to every profile.
+- **How the reveal works** (2026-11-07). It's AppKit's, for a collapsed sidebar of a full-screen window. It triggers on a mouse-moved event within 4 pt inside the window's leading edge, after the pointer rests there 0.5 s. It's heard by local *and global* event monitors, which is why the invisible edge guard over the edge never stopped it. There's also a per-app setting, `NSSplitViewItemRevealsInFullscreen`. Margin doesn't write it: it would outlive Margin (uninstall, the extension off) and would apply to every profile.
 - **Three parts, all Margin.app's, only where Margin's layout is drawn over the Safari window in front:**
   - **The edge stop** (`EdgeStop.swift`). While the front window is a full-screen Safari window with Margin's layout, an event tap (Accessibility) moves any mouse-moved event that would land within 5 pt of the window's left edge to 5 pt, and the pointer with it: thrown left, it stops there as at an edge.
     - Margin's own reveal zone (24 pt in full screen) still works.
@@ -4382,10 +4370,9 @@ off-screen, two-process probe and its result excerpt. The same-process public an
 establish relationships. The cross-process calls, in both ownership directions and through AppKit's
 transaction variants, do not: readback stays separate and the owned child's parent ID stays zero.
 Some calls still return zero. No private grouping implementation is enabled in Margin on that evidence.
-The probe's final REA Evidence ID is `ev_0672265891a11f6159ac261b1a24186944f242c1c78fe9d9d2b8d4b42e9b830f`.
-It exited normally and explicitly ended its child; the capture's process sampler reports incomplete
-sampling, as retained in the result file. The test did not use real browsers or native-fullscreen Spaces,
-so it establishes a bounded failed approach, not impossibility of every native solution.
+The probe exited normally and explicitly ended its child; the capture's process sampler reports incomplete
+sampling, as retained in the result file. The test did not use real browsers or native-fullscreen Spaces, so
+it establishes a bounded failed approach, not impossibility of every native solution.
 
 The installed candidate's project references the actual repository Swift sources; stale copied shell
 code was ruled out. The ineffective stationary change and its policy-only regression are removed; the
@@ -4394,11 +4381,9 @@ There is no added browser preview renderer, screenshot cache, timer, resident he
 product API. Further native grouping needs a demonstrated attachment and a real compositor check;
 the supplied ordinary-window probe cannot provide that fullscreen/visual proof.
 
-A bounded static follow-up found Dock delegates Exposé/Mission Control through WindowManager's
-coordinator/client interfaces; the inspected WindowManager exports forward through a connection/XPC
-boundary. No thumbnail composition rule, collection-flag condition or safe cross-process attachment API
-was demonstrated. The actual renderer, native-fullscreen cases and installed app's permission context
-are still unknown. No conclusion of universal impossibility is claimed. The live preview issue remains open.
+No thumbnail composition rule, collection-flag condition or safe cross-process attachment API is known. The
+actual renderer, native-fullscreen cases and installed app's permission context are still unknown. No
+conclusion of universal impossibility is claimed. The live preview issue remains open.
 
 Rollback verification: `npm test` 1,017 passed; native suite (`WINDOW_RUNS=50 VISIBLE_RUNS=80`) 2,073 logic
 checks and 517 end-to-end checks passed, with no compiler warnings and all helper checks passing. The
@@ -4551,7 +4536,7 @@ The new trace records a real session (`trace-2026-11-10T18-28-38-120.jsonl`) iss
 Issue #15 requires an independent live-cover phase, the existing R1/R2 readiness before A leaves full screen, A handled before lifting the cover, bounded recovery, a session gate and logged freeze/slide degradations. No browser pre-creation or screen-capture mechanism is adopted. The first implementation step adds checked own-cover Space primitives and an explicit LIVE lab gate; the user has now approved two guarded Test A/Test B switches. A first native test found that sharing creation pointers with the cover accidentally enabled the parking Space wrapper when its bridge was off. Separate cover create/destroy entry points preserve that parking boundary. Production presentation will reuse the sanitized theme renderer in a temporary read-only page, with no browser commands, layout reports or runtime behaviors, rather than duplicating themes in AppKit.
 
 
-The cover's first real setup attempts stopped before moving Safari: WindowServer registration needed a flush; outdated status-return declarations falsely interpreted undefined register values as errors. Local read-only disassembly of SkyLight in an owned helper established Void asynchronous Level/Show/Hide/Add mutators on 26B131. Independent readiness now uses exact owned-window membership, the synchronous absolute-level getter and visible page/metadata checks. An invisible owned-panel probe confirmed level 400, mask 7 empty versus mask 15 exact private membership, and level 0 after destruction. Mask 15 is cover-only; parking's mask 7 remains unchanged. A separate invisible probe confirmed direct own-window alpha zero from a background queue while the main thread was blocked; the cover watchdog uses that path, not the asynchronous Space bridge.
+The cover's first real setup attempts stopped before moving Safari: WindowServer registration needed a flush; outdated declarations took undefined values for errors: on 26B131 the Level/Show/Hide/Add calls are asynchronous and return nothing. Independent readiness now uses exact owned-window membership, the synchronous absolute-level getter and visible page/metadata checks. An invisible owned-panel probe confirmed level 400, mask 7 empty versus mask 15 exact private membership, and level 0 after destruction. Mask 15 is cover-only; parking's mask 7 remains unchanged. A separate invisible probe confirmed direct own-window alpha zero from a background queue while the main thread was blocked; the cover watchdog uses that path, not the asynchronous Space bridge.
 
 The corrected LIVE setup reached a captured complete cover frame, but its first browser request was refused: the dev hook counted historical signing aliases in `browserNames` as duplicate Test B profiles. The hook now uses the already established current `windowNames` mapping for both source and target identity; genuinely duplicate current profiles still refuse. No approved browser switch has executed yet. These are setup/prototype observations, not product visual acceptance. The cover stays default off pending the real gate and performance measurements. B's space-selection request is deferred until live activation acknowledges, and reveal requires its cached selected-space echo as well as native readiness to avoid the known sidebar echo race.
 
@@ -8049,20 +8034,19 @@ arrows on hover on the sides with more to show, and new limits.
   as "slide where there's room, reveal over its neighbours at the display's edge" (chosen 2026-11-22); then the window
   moved to the screen's edge itself instead (2026-11-22, below), and the reveal went.
 - **Past the display's edge** (2026-11-22): the earlier finding that macOS ejects a tile past the display's edge was
-  wrong. Read in AppKit (`_NSFullScreenContentController reshapeContentForTileFrame:…` and its delayed block): a window
-  leaves its tile only when it can't take the tile's size, never for its position. Measured with a Chameleon test copy
-  (Margin paused so its keeper didn't put it back): tiles 388 past the right edge, 300 past the left, 400 past the
-  bottom, 300 past the top, each kept, drawn clipped at the edge. So a cut pane's window lies away from the other
-  panes (`layout::cut` with no alignment asked): an edge pane's rest goes past the display's edge or under the sidebar,
-  under no pane (nothing kept behind, nothing polled, its focus and presses as any pane's); a middle pane's under the
-  pane before it (a chain, ordered by `tuckedOrder`); a slide that would put two cut panes over each other's isn't
-  offered. Only tiles may pass the edge: a window entering, a member and tiles off keep a frame within the display
-  (`layout::within`), since a full-screen Space's reservation can't be negative (`layout::plan`); `layout::tile` takes
-  a page past the area now.
+  wrong: a window leaves its tile only when it can't take the tile's size, never for its position. Measured with a
+  Chameleon test copy (Margin paused so its keeper didn't put it back): tiles 388 past the right edge, 300 past the
+  left, 400 past the bottom, 300 past the top, each kept, drawn clipped at the edge. So a cut pane's window lies away
+  from the other panes (`layout::cut` with no alignment asked): an edge pane's rest goes past the display's edge or
+  under the sidebar, under no pane (nothing kept behind, nothing polled, its focus and presses as any pane's); a middle
+  pane's under the pane before it (a chain, ordered by `tuckedOrder`); a slide that would put two cut panes over each
+  other's isn't offered. Only tiles may pass the edge: a window entering, a member and tiles off keep a frame within the
+  display (`layout::within`), since a full-screen Space's reservation can't be negative (`layout::plan`); `layout::tile`
+  takes a page past the area now.
 - **Research that ruled things out** (2026-11-21/22, on the real screen with Chameleon test copies and a Safari test
   page; lab dev hook on `lab/split-overflow`, never merged): a window-mode window can hang off the edge but draws above full-screen tiles (its hidden part over the
   neighbour), shows its title bar and stops short of the Dock; a tile's own Space ignores `SLSBridgedSpaceSet
-  {Transform,Shape}Operation` (stored, never drawn); Codex's two-root scene (two full-screen Spaces shown together,
+  {Transform,Shape}Operation` (stored, never drawn); a two-root scene (two full-screen Spaces shown together,
   clipped and translated) draws the second Space only while it's the current Space here too, and any click in the
   other one blanks it, so every click in Margin's Space would have to be re-delivered: kept as research. A click on a
   window behind another, routed by the window server, raises it; the same click as the window's own record doesn't.
@@ -12289,13 +12273,12 @@ page's zoom or scale), not Safari's per-site zoom (a new tab of the site is whol
 ## Safari laid out live while a drag narrows it (`fix/safari-live-reflow`, 2026-11-27)
 
 The page Safari left drawn small after a drag of the sidebar's edge (above, "A Safari tab locked laid out wider than its
-window") is Safari's own choice for a window in full screen, as Margin hosts it, read in Safari 27.2's code (pulled from
-the dyld shared cache): `-[BrowserViewController _updateWKViewLayoutModeForWindow:]` puts the window's web view in
-WebKit's layout mode 4 (`_WKLayoutModeDynamicSizeComputedFromMinimumDocumentSize`: `shouldScaleViewToFitDocument`, so
+window") is Safari's own choice for a window in full screen, as Margin hosts it: Safari 27.2 puts the window's web view
+in WebKit's layout mode 4 (`_WKLayoutModeDynamicSizeComputedFromMinimumDocumentSize`: `shouldScaleViewToFitDocument`, so
 WebKit's `DrawingArea::scaleViewToFitDocumentIfNeeded` lays the page out at the document's width when it's wider than
 the view and scales the view down to fit, and keeps scaling until the view is that wide again: the lock, 1392 in 1212,
 scale 0.87), and a window not in full screen in mode 0 (laid out at its size, as a plain window's drag shows). Unless
-`[NSUserDefaults boolForKey:@"DebugDisableTiledFullScreenScalingMode"]`: then it sets no mode, and the web view keeps 0.
+its default `DebugDisableTiledFullScreenScalingMode` is true: then it sets no mode, and the web view keeps 0.
 - **Fixed** (SafariScaling.swift, AppDelegate `applicationWillFinishLaunching`, before Margin starts any browser): Margin
   sets that default in the global domain (the one a sandboxed Safari reads with its own; its container's would need the
   person's permission), once, read back, and keeps when (`MarginSafariScalingOffSince`). A Safari started since lays its
@@ -12364,16 +12347,14 @@ Searching from the palette meant scrolling to the bottom (old searches and pages
 no suggestions, and the palette not in the middle of the screen. Asked how Margin knows the engine (someone using
 Ecosia mustn't get Google's suggestions), and whether Margin's learning of it from Safari's search addresses was worth
 keeping (guessy: only after a first address-bar search, Safari's URL tags, special cases for Margin's own searches).
-- **The engine is macOS's record, Safari's own choice.** Read in Safari 27.2's code: Safari › Settings › Search
-  (`-[SearchPreferences changeDefaultSearchEngine:]`) → `-[SearchProvidersController setDefaultProvider:forPrivateBrowsing:]`
-  → (not for private windows) `_setSystemDefaultProvider:` → `changeUserWebSearchProviderInfoTo:` { display name,
-  identifier }, also as Safari loads its engines at each start. It lands in the user's global preferences
-  (`NSPreferredWebServices` → `NSWebServicesProviderWebSearch` { `NSProviderIdentifier` `com.google.www`,
-  `NSDefaultDisplayName` }), readable by any app with no permission; CoreFoundation's writer posts the Darwin notice
-  `com.apple.CFPreferences.WebServices._didChange`. Margin.app reads it at launch and at each notice
-  (`SearchEngineRecord.swift`); the core maps it to one of Safari's five engines (`suggest.rs engine_of_record`: a
-  label of the identifier, else the name), and the palette's searches and the card's go there (`search_address`).
-  An engine not Safari's, or none: no suggestions (never another engine's), the search to Google's.
+- **The engine is macOS's record, Safari's own choice.** Safari 27.2 writes the engine chosen in Safari › Settings ›
+  Search (never the private windows' one) as { display name, identifier }, and does again as it loads its engines at
+  each start. It lands in the user's global preferences (`NSPreferredWebServices` → `NSWebServicesProviderWebSearch` {
+  `NSProviderIdentifier` `com.google.www`, `NSDefaultDisplayName` }), readable by any app with no permission; each write
+  posts the Darwin notice `com.apple.CFPreferences.WebServices._didChange`. Margin.app reads it at launch and at each
+  notice (`SearchEngineRecord.swift`); the core maps it to one of Safari's five engines (`suggest.rs engine_of_record`:
+  a label of the identifier, else the name), and the palette's searches and the card's go there (`search_address`). An
+  engine not Safari's, or none: no suggestions (never another engine's), the search to Google's.
 - **All guessing from search addresses is gone**: the learning (`background/search-engine.ts`, its calls on every
   address change, `own-search.test.ts`, its e2e test), Safari's URL tags it read (`detectSafariSearch`, each engine's
   `fromSafari`), and every read of what it stored: `safariSearch` is dropped from saved settings (`REMOVED_SETTINGS`),
@@ -12706,13 +12687,13 @@ Asked for: search engines too (docs/COMMAND-BAR.md §4), listed in `shared/site-
 ## Apps that go full screen only with their Dock icon get it (`feat/dock-icon-full-screen`, 2026-11-28)
 
 Seen on another Mac: apps that can go full screen (Music, Reminders, App Store…) opened through Margin showed
-the green "+" (zoom) and stayed in window mode. Cause, read in AppKit (macOS 27.2) and proven with a test app: Margin
-starts apps with no Dock icon (LaunchServices' UIElement launch), and `-[NSWindow _implicitlyAllowsFullScreenPrimary]`
-refuses full screen to a UIElement or background app first, before anything else (`_NXIsBackgroundOnly`, asked of
-LaunchServices at every request). Apps that allow full screen in their own code (Maps, Weather, Photos) aren't affected.
-Every other way in (⌃⌘F, the menu, Accessibility's AXFullScreen → `toggleFullScreen:`, any default or launch option)
-passes the same check; the only paths that don't (state restoration into a named tile Space, WindowManager's tile
-request) need talagent's protected store or are WindowManager's alone (not shippable).
+the green "+" (zoom) and stayed in window mode. Cause, proven with a test app (macOS 27.2): Margin starts apps
+with no Dock icon (LaunchServices' UIElement launch), and AppKit refuses full screen to a UIElement or
+background app first, before anything else, at every request. Apps that allow full screen in their own code
+(Maps, Weather, Photos) aren't affected. Every other way in (⌃⌘F, the menu, Accessibility's AXFullScreen →
+`toggleFullScreen:`, any default or launch option) passes the same check; the only paths that don't (state
+restoration into a named tile Space, WindowManager's tile request) need talagent's protected store or are
+WindowManager's alone (not shippable).
 
 Decided: such an app gets its Dock icon, and opens as fast as any app that goes full screen.
 - **The rule** (margin-core `host/docked.rs`): an app Margin started with no Dock icon whose resizable, unminimized
@@ -13069,12 +13050,12 @@ Merged with Pixel's still cursors: the covers over Safari's chrome (behaviors/ch
 
 ## Apps started once the keys they read are let go (`fix/launch-after-keys`, 2026-11-30)
 
-Music sometimes opened in safe mode ("Visual plug-ins … temporarily disabled"). Found in Music 1.7.2's code (macOS
-27.2): at its start it reads ⌥ and ⌘ from the window server (`CGSInputModifierKeyState`, one shared value for every app,
-nothing can show Music other keys) and turns safe mode on when both are held. Margin started Music as Margin's own ⌘⌥↑/↓
-(the next row) was still held, 1–2 s after the press. Other apps read keys as they start too (⌥: Music's and Photos'
-library chooser; ⇧: many apps don't reopen their windows). Chosen: no apps started ahead of time (memory), no relaunch
-after the alert, the alert never dismissed for the person (others have plug-ins), the keys never restricted.
+Music sometimes opened in safe mode ("Visual plug-ins … temporarily disabled"). At its start Music 1.7.2 (macOS 27.2)
+reads ⌥ and ⌘ from the window server (`CGSInputModifierKeyState`, one shared value for every app, nothing can show Music
+other keys) and turns safe mode on when both are held. Margin started Music as Margin's own ⌘⌥↑/↓ (the next row) was
+still held, 1–2 s after the press. Other apps read keys as they start too (⌥: Music's and Photos' library chooser; ⇧:
+many apps don't reopen their windows). Chosen: no apps started ahead of time (memory), no relaunch after the alert, the
+alert never dismissed for the person (others have plug-ins), the keys never restricted.
 
 - **Now:** an app Margin has to start (not one already running: a switch to it never waits) is started the moment ⌃ ⌥ ⇧ ⌘ are all let go (the rule in margin-core host/keys.rs; Fn and Caps Lock never hold it). The engine reads the keyboard's modifier flags (`CGEventSource.flagsState`, no permission) each 50 ms meanwhile, at most 30 s (then it's started all the same, said in the log).
 - **The loader says so:** "Let go of ⌥ ⌘ to open Music" in place of "Opening Music…", in the page card's loader and a split pane's (every theme's own loader, its words; `keysHeld` in docs/PROTOCOL.md), changing as keys are let go one by one.

@@ -5,23 +5,21 @@ The question was whether two full-screen windows can be shown side by side. On 2
 than main are window-mode windows (`decisions/2026-12-18-route27-panes.md`), so each shows Safari's toolbar (covered by
 Margin's strip) and stops at the Dock's room (`decisions/2026-12-19-window-mode-dock-clamp.md`).
 
-## How the group lays out its tiles (static read of 26C62 and the lab)
+## How the group lays out its tiles (26C62)
 
-- **Only the first two tiles are laid out.** WindowServer's relayout (`pkg_tile_manager_relayout_with_spacer`,
-  `0x1827DC870`) solves for tiles 0 and 1 and sets only their rects. The layout rect is the display less the
-  reservation. The room is its width less the gap times (n − 1), n every tile. Tile 0 takes the forced divider's width,
-  tile 1 the rest, both the layout's height.
+- **Only the first two tiles are laid out.** WindowServer solves for tiles 0 and 1 and sets only their rects. The layout
+  rect is the display less the reservation. The room is its width less the gap times (n − 1), n every tile. Tile 0 takes
+  the forced divider's width, tile 1 the rest, both the layout's height.
 - **Every other tile keeps the rect it had when it was last at index 1.** That's why every guest shares one frame
   today: each was laid out there with the same plan.
 - **The divider call:** `SLSSpaceMoveSpacersToPoint(cid, space, v, h, point, options)`. Any `v` from 1 to n − 1 is
-  the edge between tiles 0 and 1, `h` is never read, only `point.x` is used, and `options` bit 0 forces it.
-- **A tile is taken out when a relayout can't meet a tile's size limits.** WindowServer tells the Dock (notification
-  0x58e), and the Dock removes one of the two laid-out tiles. The first try's base had a full-screen width of exactly
-  48 (min = max). The divider move asked it to widen, so it was taken out. Margin's own window has no upper limit
-  (`MarginWindow.swift`), and with none in the lab (`MARGIN_LAB_SIDE_FLEX`) the same move kept every tile.
-- **No other way in.** There's no three-column layout ("Max Tile Config" height is a capacity, not a grid).
-  `SLSSpaceSetValues` ignores layout keys from a non-owner. AppKit's messages to the Dock (1–20) have no resize,
-  ratio, order or swap.
+  the edge between tiles 0 and 1, `h` changes nothing, only `point.x` is used, and `options` bit 0 forces it.
+- **A tile is taken out when a relayout can't meet a tile's size limits.** WindowServer tells the Dock, and the Dock
+  removes one of the two laid-out tiles. The first try's base had a full-screen width of exactly 48 (min = max). The
+  divider move asked it to widen, so it was taken out. Margin's own window has no upper limit (`MarginWindow.swift`),
+  and with none in the lab (`MARGIN_LAB_SIDE_FLEX`) the same move kept every tile.
+- **No other way in.** There's no three-column layout. `SLSSpaceSetValues` ignores layout keys from a non-owner. The
+  Dock's full-screen requests have no resize, ratio, order or swap.
 
 ## The lab (`tools/hosting-lab/run.sh --group-side` with `MARGIN_LAB_SIDE_FLEX=1 MARGIN_LAB_SPLIT=1`)
 

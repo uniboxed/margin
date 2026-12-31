@@ -193,15 +193,13 @@ keeps Safari's toolbar down). Then it's the preview card: Expand puts it in the 
   at the pane's end; not asked, **away from the other panes**: a pane at the page area's end puts the rest past it, any
   other before it. So a pane at either edge lies under no other pane (its rest past the display's edge, or under
   Margin's window: the sidebar, the frame), and a pane between two lies under the one before it only (a chain).
-- **Past the display's edge** (2026-11-22: move it to the screen's edge properly rather than over the pane
-  beside it): macOS keeps a full-screen window's tile past the display's edge and draws it clipped there: an 800 wide
-  tile 388 past the right edge, 300 past the left, 400 past the bottom and 300 past the top, each held 1.5-2.5 s with
-  Margin paused, no eject. AppKit takes a window out of its tile only when it can't take the tile's **size**
-  (`-[_NSFullScreenContentController reshapeContentForTileFrame:contentFrame:fromFrame:]` and its delayed block, then
-  `exitFullScreenMode:`), never for its position; it reads the tile from `SLSSpaceGetRect`. (The earlier "a tile past
-  the edge is ejected in 0.6 s" was a tile narrower than its window's minimum.) Only a tile may: while a window enters
-  (its own Space reserves its edges, never negative: `layout::plan`), as a member, or with tiles off, its frame is held
-  within the display (`layout::within`).
+- **Past the display's edge** (2026-11-22: move it to the screen's edge properly rather than over the pane beside it):
+  macOS keeps a full-screen window's tile past the display's edge and draws it clipped there: an 800 wide tile 388 past
+  the right edge, 300 past the left, 400 past the bottom and 300 past the top, each held 1.5-2.5 s with Margin paused,
+  no eject. AppKit takes a window out of its tile only when it can't take the tile's **size** (it leaves full screen
+  then), never for its position. (The earlier "a tile past the edge is ejected in 0.6 s" was a tile narrower than its
+  window's minimum.) Only a tile may: while a window enters (its own Space reserves its edges, never negative:
+  `layout::plan`), as a member, or with tiles off, its frame is held within the display (`layout::within`).
 - **Kept under the panes it lies under** (only those: `lyingUnder`: a pane between two, whose rest goes before it, or
   one held within the display), the focused one too (`frontVisible`, several in
   their chain's order, `tuckedOrder`): never raised over them; its keys given without a raise

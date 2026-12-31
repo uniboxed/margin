@@ -4,14 +4,13 @@ This follows [Only a Safari popup window is free of a toolbar in full screen](20
 
 ## Why it works
 
-- **Popups.** A popup is an ordinary `BrowserWindowController` whose `NSToolbar` is switched off (`setToolbarsVisible:NO`). AppKit's forced reveal under a sheet acts on the full-screen toolbar companion. A window with its toolbar off has no toolbar companion, only an invisible 32-pt title bar. That is why nothing came down in a popup.
-- **Safari's own toggle.** View › Always Show Toolbar in Full Screen sends `toggleLocationBar:` → `_toggleLocationBar:suppressToolbarConfigurationAutosave:`.
-  - If `isInFullScreenMode` (state 3) is set, it flips auto-hide (`AutoShowToolbarInFullScreen`).
-  - Otherwise it calls `_toggleToolbarIgnoringCurrentEvent:` → `toggleToolbarShown:`, which really switches the window's toolbar off.
-  - The menu item is enabled only while `isEnteringOrInFullScreenMode` (state 2 or 3).
-  - Safari sets state 2 in `windowWillEnterFullScreen:` and state 3 in `windowDidEnterFullScreen:`. So for the whole entry animation (about 1 s) the item is enabled and pressing it switches the toolbar off.
-  - The autosave is suppressed while entering, so Safari's saved toolbar settings (`TB Is Shown`) don't change. This was checked against a copy of the preferences, including after a quit.
-- **Nothing turns it back on.** Safari shows a hidden toolbar again only in `windowDidLoad` (`_ensureLocationBarIsVisibleIfWindowIsNotInFullScreen`). Leaving and re-entering full screen keeps it off. So does showing the window outside full screen, where it has just its title bar.
+- **Popups.** A popup is an ordinary browser window with its toolbar switched off. AppKit's forced reveal under a sheet acts on the window full screen gives a toolbar. A window with its toolbar off has none, only an invisible 32-pt title bar. That is why nothing came down in a popup.
+- **Safari's own toggle.** View › Always Show Toolbar in Full Screen.
+  - In full screen (state 3 here) it flips auto-hide (`AutoShowToolbarInFullScreen`).
+  - Otherwise it really switches the window's toolbar off.
+  - The menu item is enabled only while the window is entering full screen (state 2) or in it (state 3). So for the whole entry animation (about 1 s) the item is enabled and pressing it switches the toolbar off.
+  - Safari's saved toolbar settings (`TB Is Shown`) don't change while entering. This was checked against a copy of the preferences, including after a quit.
+- **Nothing turns it back on.** Safari shows a hidden toolbar again only as a window is made. Leaving and re-entering full screen keeps it off. So does showing the window outside full screen, where it has just its title bar.
 
 ## What was seen in full screen with the toolbar off
 

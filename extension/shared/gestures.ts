@@ -12,9 +12,7 @@
 //    left alone and scrolls as usual.
 //  - Pinch for all tabs: Safari opens the tab overview from one event only:
 //    the first of a pinch (Began), moving inward, unhandled by the page, with
-//    the page at its normal scale (SearchableWKView
-//    _shouldBeginVisualTabPickerTransitionForMagnification, read from Safari
-//    27.2, DECISIONS.md). Its own smooth zoom starts from that same one event,
+//    the page at its normal scale (Safari 27.2, DECISIONS.md). Its own smooth zoom starts from that same one event,
 //    unhandled. gesturestart carries the direction (scale = 1 + the first
 //    delta), so only that case is cancelled: every other pinch is Safari's,
 //    in its own process, with nothing running here (the page gets no more

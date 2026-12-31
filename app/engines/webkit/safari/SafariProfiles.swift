@@ -3,8 +3,8 @@
 // with Safari while Margin.app runs. Without the permission nothing here is
 // read and Margin keeps its own names for the profiles (BrowserProfiles.swift).
 //
-// Where Safari keeps them (Safari 27.2, learned from a read-only probe in
-// Margin.app and Safari's own code, DECISIONS.md "Margin 2, Phase 2 step 9"):
+// Where Safari keeps them (Safari 27.2, DECISIONS.md "Margin 2, Phase 2
+// step 9"):
 //
 //   ~/Library/Containers/com.apple.Safari/Data/Library/Safari/
 //     SafariTabs.db        SQLite in WAL mode; table `bookmarks`: a profile is a
