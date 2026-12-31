@@ -35,14 +35,19 @@ jobs:
             if r == "AXToolbar" { return }
             for c in kids(e) { say(c, d + 1) }
           }
-          func pane(_ n: Int) { guard let w = settings(), let bar = kids(w).first(where: { get($0, "AXRole") as? String == "AXToolbar" }) else { return print("no settings window") }
+          func pane(_ n: Int) { let t0 = Date(); while settings() == nil, Date().timeIntervalSince(t0) < 25 { usleep(200000) }
+            guard let w = settings(), let bar = kids(w).first(where: { get($0, "AXRole") as? String == "AXToolbar" }) else { return print("no settings window") }
             let b = kids(bar).filter { get($0, "AXRole") as? String == "AXButton" }; print("pane \(n) of \(b.count): \(AXUIElementPerformAction(b[n], "AXPress" as CFString).rawValue)") }
           func layouts() -> [String: AXUIElement] {
             var out: [String: AXUIElement] = [:]
             guard let bar = get(safari(), "AXMenuBar") else { return out }
-            for t in kids(bar as! AXUIElement) { for m in kids(t) { for i in kids(m) where ident(i) == "TabBarStyle" { for s in kids(i) { for l in kids(s) { out[ident(l)] = l } } } } }
-            return out
+            func go(_ e: AXUIElement, _ d: Int) { guard d < 8 else { return }; let i = ident(e); if i.hasPrefix("TabBarStyle"), i != "TabBarStyle" { out[i] = e }; for c in kids(e) { go(c, d + 1) } }
+            go(bar as! AXUIElement, 0); return out
           }
+          func menuTree(_ n: Int) { guard let bar = get(safari(), "AXMenuBar") else { return print("no menu bar") }
+            let tops = kids(bar as! AXUIElement); print("menus", tops.map { text($0) }); guard tops.indices.contains(n) else { return }
+            func go(_ e: AXUIElement, _ d: Int) { guard d < 8 else { return }; let r = get(e, "AXRole") as? String ?? "?"; if r == "AXMenuItem" { print(String(repeating: " ", count: d) + "“\(text(e))” #\(ident(e)) mark \(get(e, "AXMenuItemMarkChar") as? String ?? "") on \((get(e, "AXEnabled") as? Bool).map { "\($0)" } ?? "-") key \(get(e, "AXMenuItemCmdChar") as? String ?? "")") }; for c in kids(e) { go(c, d + 1) } }
+            go(tops[n], 0) }
           func marks(_ why: String) { print("marks \(why): " + layouts().map { "\($0.key)=\(get($0.value, "AXMenuItemMarkChar") as? String ?? "")" }.sorted().joined(separator: " ") + " saved \(CFPreferencesCopyAppValue("TabBarStyle" as CFString, "com.apple.Safari" as CFString).map { "\($0)" } ?? "-")") }
           func popup(_ id: String, _ want: String) {
             func its() -> AXUIElement? { var n = 0, f: AXUIElement?; if let w = settings() { walk(w, 0, &n) { e, r, _ in if r == "AXPopUpButton", ident(e) == id { f = e } } }; return f }
@@ -100,6 +105,7 @@ jobs:
           case "point": move(CGPoint(x: Double(a[2])!, y: Double(a[3])!)); move(CGPoint(x: Double(a[2])! + 2, y: Double(a[3])!))
           case "order": order(a.count > 2 ? a[2] : "")
           case "settings": if let w = settings() { say(w) } else { print("no settings window") }
+          case "menu": menuTree(Int(a[2])!)
           case "pane": pane(Int(a[2])!)
           case "marks": marks(a[2])
           case "layout": print("layout \(a[2]): \(layouts()["TabBarStyle" + a[2]].map { AXUIElementPerformAction($0, "AXPress" as CFString).rawValue } ?? -1)")
@@ -107,11 +113,12 @@ jobs:
           default: break }
           S
           swiftc -swift-version 5 -O probe.swift -o probe
+          set +e
           sw_vers -productVersion
           DB="/Library/Application Support/com.apple.TCC/TCC.db"
           sudo sqlite3 "$DB" "CREATE TEMP TABLE t AS SELECT * FROM access WHERE service='kTCCServiceAccessibility' AND client LIKE '%bash' LIMIT 1; UPDATE t SET client='com.unibox.margin', client_type=0, csreq=NULL; INSERT OR REPLACE INTO access SELECT * FROM t; SELECT service,client,auth_value FROM access WHERE client='com.unibox.margin';" || true
           shot() { screencapture -x "out/$1.png"; }
-          open -a Safari; sleep 8; ./probe key 43 cmd; sleep 3
+          open -a Safari; sleep 10; ./probe key 43 cmd; sleep 3; ./probe menu 4
           ./probe marks "just started"; ./probe pane 1; sleep 2; echo "=== Tabs"; ./probe settings; shot t-tabs
           echo "=== Compact by its menu"; ./probe layout Compact; sleep 2; ./probe marks "after Compact"; ./probe settings | grep -iE "compact|separate"; shot t-compact
           echo "=== Compact again"; ./probe layout Compact; sleep 2; ./probe marks "after Compact twice"; ./probe settings | grep -iE "compact|separate"; shot t-compact2
