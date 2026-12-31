@@ -12,16 +12,16 @@ const small = [
 const never = ['No account.', 'No analytics.', 'No ads.'];
 const stays = [
   ['Your logins and passwords', 'They stay in your browser. Margin never asks for them.'],
-  ['Your tabs, spaces and settings', 'They’re kept in a folder on your Mac and in your browser’s own storage. There’s no copy with us.'],
+  ['Your tabs, spaces and settings', 'They’re kept in a folder on your Mac. Margin’s extension keeps a list of your open tabs in your browser, on the same Mac. There’s no copy with us.'],
   ['Your history in Margin', 'Kept on your Mac, 90 days at most. Clear it, or turn it off.'],
   ['What macOS lets Margin see', 'Margin asks for permission to place other apps’ windows, so your browser and your apps can sit inside it. What Margin sees this way stays on your Mac. We don’t collect it, and it isn’t sent to anyone.'],
 ];
 const online = [
-  ['Search suggestions', 'What you type in the command bar goes to your own search engine as you type, without cookies. On by default. One switch in Settings turns it off.'],
+  ['Search suggestions', 'What you type in the command bar goes to your search engine as you type, without cookies: the one set in Safari, or the one you choose in Margin’s Settings. On by default. One switch turns it off.'],
   ['Ask', 'Margin’s assistant is off until you pick an AI for it, and it asks before the first question goes there. Your question, and what it needs to answer it, go to that provider. Pick On This Mac, where your Mac has it, and your question stays there. If you never use Ask, it sends nothing.'],
   ['What you share', 'A theme, a site’s style or an Easel, Margin’s boards for links and notes, goes to Margin’s server only when you share it. An Easel is encrypted before it leaves. A problem report opens on GitHub for you to read first.'],
-  ['The theme catalog', 'The list of other people’s themes is fetched from Margin’s server when you open it.'],
-  ['The sites you’re on', 'In Safari, Margin fetches a site’s icon from that site. In any browser it may fetch one of a page’s own style sheets again. Both without cookies.'],
+  ['Other people’s themes and styles', 'The theme catalog, and the styles people share for sites, are fetched from Margin’s server when you open them.'],
+  ['The sites you’re on', 'In Safari, Margin fetches a site’s icon from that site. When a page plays music or a video and names a cover for it, Margin fetches that picture to show beside the title. Both without cookies.'],
   updates && ['New versions', 'Every few hours Margin asks Margin’s server whether there’s a newer version. Nothing about you goes with it.'],
 ].filter(Boolean);
 const soon = [
@@ -35,7 +35,7 @@ const asks = [
   ['Do I have to move anything?', 'No. Your bookmarks, logins, passwords, sync and extensions stay in your browser. If you stop using Margin, your browser is still there, the way you left it. Coming from another browser? Bring your things from Safari, Chrome, Firefox and 18 more.'],
   ['What does it cost?', 'Nothing. Margin is free and open source, under the GNU GPL.'],
   ['Why does it ask for permission to control my Mac?', 'macOS asks before one app may move another’s windows. From macOS 27.3 on it’s called System &amp; App Protection Override, before that Device Control and Data Access. Margin uses it to put your browser and your apps where the page goes. What Margin sees this way stays on your Mac. We don’t collect it, and it isn’t sent to anyone.'],
-  ['Why does the extension ask for every website?', 'Because you can open any of them in Margin. The extension tells the app which tabs there are, and opens and closes them. On a page it touches only the layout, so the page fits beside Margin’s window, unless you give that site a style of your own.'],
+  ['Why does the extension ask for every website?', 'Because you can open any of them in Margin. The extension tells the app which tabs there are, and opens and closes them. On a page it reads what Margin’s window shows: the icon, the background color, what’s playing, and whether you can go back or forward. It notices that you’ve typed something you haven’t sent, so that tab isn’t put to sleep, but it never reads out what you typed. It adds nothing you can see to a page, unless you give that site a style of your own.'],
   ['Which AI does it use?', 'Yours, or none. Margin has no AI of its own and doesn’t need one. With a subscription you already have, there’s no key to paste: Claude (through Claude Code), ChatGPT (through Codex), Gemini (through Antigravity), Copilot or Grok. Or use your own key for Anthropic, OpenAI, Google or OpenRouter. Or a model on your Mac: Ollama, LM Studio or Apple’s own. Every change it makes can be taken back.'],
   ['Are those my real apps?', 'In Margin on your Mac, yes. Open Notes and it’s the same Notes, with the same notes, standing where a page would. On this page the apps, tabs and pages are made up.'],
   ['Is that window up there real?', 'It’s Margin’s own interface, the same code the Mac app draws its window with. The pages, the apps and the tabs in it are invented for this page, and nothing you do in it goes anywhere.'],
