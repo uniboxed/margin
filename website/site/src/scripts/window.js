@@ -39,7 +39,8 @@ const PEEK = {
 // ---- What else the app would do.
 const say = text => app.send('toast', { text });
 const DID = {
-  ...PEEK, copyUrl: a => navigator.clipboard?.writeText(a.url).catch(() => {}), dark: () => {},
+  ...PEEK, copyUrl: a => navigator.clipboard?.writeText(a.url).catch(() => {}), dark: on => pages.host.classList.toggle('dark', on), // (some pages and apps have a picture for dark spaces too)
+  
   'window.close': () => say('This window stays: it’s the demo'), 'window.minimize': () => say('This window stays: it’s the demo'), 'window.fullscreen': () => { const e = document.documentElement; document.fullscreenElement ? document.exitFullscreen() : e.requestFullscreen?.().catch(() => {}); },
 };
 let heard = null;

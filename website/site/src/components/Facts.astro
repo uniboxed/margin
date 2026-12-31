@@ -3,6 +3,7 @@
 // Every fact here is checked against SPEC.md, PRIVACY.md, README.md and the code. Change it there first.
 import { download, forChrome, inStore, out, repo, steps, updates, version } from '../data/latest.js';
 import { THEMES } from '../data/themes.js';
+import { shown } from '../others/index.js';
 const file = p => `${repo}/blob/main/${p}`;
 const small = [
   'Pins and folders keep the pages you always come back to.', 'When a tab behind you is playing, its controls wait beside your tabs.', 'Say which sites belong to which space, and their links open there.',
@@ -36,8 +37,8 @@ const asks = [
   ['Why does it ask for permission to control my Mac?', 'macOS asks before one app may move another’s windows. From macOS 27.3 on it’s called System &amp; App Protection Override, before that Device Control and Data Access. Margin uses it to put your browser and your apps where the page goes. What Margin sees this way stays on your Mac. We don’t collect it, and it isn’t sent to anyone.'],
   ['Why does the extension ask for every website?', 'Because you can open any of them in Margin. The extension tells the app which tabs there are, and opens and closes them. On a page it reads what Margin’s window shows: the icon, the background color, what’s playing, and whether you can go back or forward. It notices that you’ve typed something you haven’t sent, so that tab isn’t put to sleep, but it never reads out what you typed. It adds nothing you can see to a page, unless you give that site a style of your own.'],
   ['Which AI does it use?', 'Yours, or none. Margin has no AI of its own and doesn’t need one. With a subscription you already have, there’s no key to paste: Claude (through Claude Code), ChatGPT (through Codex), Gemini (through Antigravity), Copilot or Grok. Or use your own key for Anthropic, OpenAI, Google or OpenRouter. Or a model on your Mac: Ollama, LM Studio or Apple’s own. Every change it makes can be taken back.'],
-  ['Are those my real apps?', 'In Margin on your Mac, yes. Open Notes and it’s the same Notes, with the same notes, standing where a page would. On this page the apps, tabs and pages are made up.'],
-  ['Is that window up there real?', 'It’s Margin’s own interface, the same code the Mac app draws its window with. The pages, the apps and the tabs in it are invented for this page, and nothing you do in it goes anywhere.'],
+  ['Are those my real apps?', 'In Margin on your Mac, yes. Open Notes and it’s the same Notes, with the same notes, standing where a page would. ' + (shown.length ? 'On this page the apps and pages are pictures, with nobody’s own things in them.' : 'On this page the apps, tabs and pages are made up.')],
+  ['Is that window up there real?', 'It’s Margin’s own interface, the same code the Mac app draws its window with. ' + (shown.length ? 'The pages and apps in it are pictures of real ones' : 'The pages, the apps and the tabs in it are invented for this page') + ', and nothing you do in it goes anywhere.'],
   ['Can someone else’s theme do any harm?', 'A theme is only HTML and CSS. It can’t run scripts and it can’t reach the network, so it can’t see what you do or send it anywhere.'],
 ];
 ---

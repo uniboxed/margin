@@ -1,0 +1,28 @@
+---
+// /credits/: whose the pictures in the live window are, from others/list.js. No such page while there are none.
+import Page from '../../layouts/Page.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+import { icon, owners, shown } from '../../others/index.js';
+export const getStaticPaths = () => shown.length ? [{ params: { credits: 'credits' } }] : [];
+const day = (d: string) => new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }), all = shown as any[];
+---
+<Page path="/credits/" title="Names and pictures that aren’t ours · Margin" description="The real websites and apps in the window on Margin’s homepage: whose they are, where each picture is from, and under what license it’s shown.">
+  <Header home="/" />
+  <main class="credits">
+    <h1>What isn’t ours</h1>
+    <p class="line">The window on <a href="/">the homepage</a> shows real websites and real apps, as pictures. Their names, logos and pages belong to their owners. None of them is connected with Margin or has approved it, and Margin’s own license doesn’t cover them.</p>
+    {owners.map(([id, o]: any) => <section><h2><a href={o.link}>{o.name}</a></h2>{o.mark && <p>{o.mark}</p>}
+      <ul>{all.filter(x => x.owner === id).map(x => <li><img src={icon(x.slot)} width="32" height="32" alt="" loading="lazy"><div><b>{x.app ? x.title : <a href={x.url}>{x.title}</a>}</b>
+        <p>{x.app ? 'The app’s window, photographed' : 'Picture taken'} {day(x.when)}. {x.licenseLink ? <a href={x.licenseLink}>{x.license}</a> : x.license}.{x.changed && ` Changed: ${x.changed}`}</p>
+        {x.by?.length > 0 && <p>{x.by.map(([what, who, link, license, licenseLink]: any, i: number) => <>{i ? ' ' : ''}{what}: <a href={link}>{who}</a>, <a href={licenseLink}>{license}</a>.</>)}</p>}</div></li>)}</ul></section>)}
+    <p class="line">Something of yours in here that shouldn’t be? <a href="https://github.com/uniboxed/margin/issues">Tell us</a>, and it’s gone.</p>
+  </main>
+  <Footer home="/" />
+  <style>
+    .credits{max-width:820px;margin:auto;padding:150px 28px 90px;font-size:20px;line-height:1.5;color:#c6ccd6}.credits a{color:#fff;text-decoration:underline 1px;text-underline-offset:4px}
+    .credits h1{font-size:clamp(40px,4.4vw,66px);line-height:1.05;color:#fff}.line{margin-top:20px;text-wrap:pretty}
+    section{margin-top:64px}h2{font-size:27px;font-weight:500;color:#fff}section>p{margin-top:8px}
+    ul{margin-top:16px}li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:18px;padding:16px 0;border-top:1px solid #ffffff24}li b{font-weight:500;overflow-wrap:anywhere}li p{margin-top:4px;font-size:18px}
+  </style>
+</Page>

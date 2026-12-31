@@ -7,6 +7,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { OTHERS, OWNERS, WITHOUT } from '../src/others/list.js';
 
 const wrong = [], bad = (...a) => wrong.push(a.join(' ')), dist = fileURLToPath(new URL('../dist', import.meta.url)), live = process.argv.find(a => a.startsWith('http')), HTML = /href="([^"]+)"|src="([^"]+)"|srcset="([^"\s]+)|poster="([^"]+)"|content="(https?:[^"]+)"/g;
 // The card for a new version opens that version's place on the changelog, https://margin.style/changelog/#v0-2-1 (docs/UPDATES.md). That address is in every
@@ -40,6 +41,15 @@ if (live) {
   // The address as the app writes it, and a place for every version.
   const app = readFileSync(project + 'app/platforms/macos/updates/ShellUpdates.swift', 'utf8'); if (!app.includes(String.raw`"https://margin.style/changelog/#v\(version.replacingOccurrences(of: ".", with: "-"))"`)) bad('the app opens another address than https://margin.style/changelog/#v0-2-1 for what’s new: look at notes() in ShellUpdates.swift');
   places(readFileSync(join(dist, 'changelog/index.html'), 'utf8'), 'the changelog');
+  // What belongs to others: every file is on the list, every entry says whose it is and where it's from, and what's taken out is really gone (src/others/list.js).
+  const theirs = fileURLToPath(new URL('../src/others/', import.meta.url)), spots = JSON.parse(readFileSync(theirs + 'places.json', 'utf8')), asked = new Set();
+  for (const o of OTHERS) {
+    const who = o.slot ?? o.title; for (const k of ['slot', 'owner', 'title', 'icon', 'when', 'license', 'say', ...(o.app ? [] : ['url'])]) if (!o[k]) bad('others:', who, 'doesn’t say its', k); if (!OWNERS[o.owner]?.name || !OWNERS[o.owner]?.link || !OWNERS[o.owner]?.rule) bad('others:', who, 'has no owner with a name, a link and a rule'); if (!/^\d{4}-\d\d-\d\d$/.test(o.when)) bad('others:', who, 'has no day');
+    const its = [`icons/${o.icon}`, ...Object.keys(spots[o.slot] ?? {}).flatMap(w => [`pictures/${o.slot}-${w}.avif`, ...(o.dark === 'too' ? [`pictures/${o.slot}-${w}-dark.avif`] : [])])]; if (its.length < 2) bad('others:', who, 'has no pictures');
+    for (const f of its) { asked.add(f); if (!existsSync(theirs + f)) bad('others:', f, 'is missing'); if (WITHOUT.includes(o.owner) ? existsSync(join(dist, 'others', f)) && !OTHERS.some(x => !WITHOUT.includes(x.owner) && x.icon === o.icon && f.startsWith('icons/')) : !existsSync(join(dist, 'others', f))) bad('others:', f, WITHOUT.includes(o.owner) ? 'goes out, though its owner is taken out' : 'doesn’t go out with the site'); }
+  }
+  for (const d of ['icons', 'pictures']) for (const f of existsSync(theirs + d) ? readdirSync(theirs + d) : []) if (!f.startsWith('.') && !asked.has(`${d}/${f}`)) bad('others:', `${d}/${f}`, 'isn’t on the list'); for (const f of files) if (f.startsWith(join(dist, 'others') + '/') && !asked.has(f.slice(join(dist, 'others').length + 1))) bad('others:', f.slice(dist.length), 'goes out without being on the list'); for (const slot of Object.keys(spots)) if (!OTHERS.some(o => o.slot === slot)) bad('others:', slot, 'has places but isn’t on the list');
+  if (OTHERS.some(o => !WITHOUT.includes(o.owner)) !== existsSync(join(dist, 'credits/index.html'))) bad('/credits/ and the list don’t agree');
   // Nobody's name or folder; no other maker's browser Margin learned from; no themes that are gone; nothing left to fill in.
   const git = k => { try { return execFileSync('git', ['config', k], { encoding: 'utf8' }).trim(); } catch { return ''; } }, mine = [homedir(), userInfo().username, '/Users/', git('user.email'), ...git('user.name').split(' ')].filter(w => w.length > 3), words = /\b(Neubrutalism|Zen Browser|Dia Browser|Vivaldi|SigmaOS|lorem ipsum|TODO|FIXME)\b/i;
   for (const f of files) { const b = readFileSync(f), text = b.toString('latin1'), at = f.slice(dist.length); for (const w of mine) if (text.toLowerCase().includes(w.toLowerCase())) bad(at, 'has', JSON.stringify(w), 'in it'); if (/\.html$/.test(f) && words.test(text)) bad(at, 'says', words.exec(text)[0]); if (/\.(webp|png|jpg)$/.test(f) && /EXIF|<x:xmpmeta/.test(text)) bad(at, 'has notes about how it was made'); }

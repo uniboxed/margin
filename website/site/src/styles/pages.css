@@ -51,3 +51,8 @@ input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:24p
 @container (max-width:640px) and (max-height:420px){.tonight svg,.soup svg,.shelf{display:none}}
 @container (max-width:420px){.trip h2{font-size:29px}.trip li{grid-template-columns:28px 1fr;gap:10px}.trip li>span{display:none}}
 @media (prefers-reduced-motion:reduce){.radio .bars i{animation:none}}
+
+/* Pictures of real pages and apps (components/Place.astro): as wide as the pane, from the top. */
+.other{position:absolute;inset:0;overflow:hidden}.other>div{display:none;position:absolute;inset:0;background:var(--under)}.other img{display:block;width:100%;height:auto}.other .dark{display:none}
+:host(.dark) .two .light{display:none}:host(.dark) .two .dark{display:block}:host(.dark) .two>div{background:var(--under-dark)}
+.other .link{position:absolute;cursor:pointer;border-radius:3px}

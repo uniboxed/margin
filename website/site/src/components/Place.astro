@@ -1,0 +1,18 @@
+---
+// A page or an app of the live window: the real one's picture if there's one for the place (others/list.js), the drawn one otherwise. The picture nearest to
+// the pane's own width is shown, as wide as the pane, and only that one is loaded.
+import { picture, real, sizes as sizesOf } from '../others/index.js';
+interface Props { is: string }
+const drawn = Object.fromEntries(Object.entries({ ...import.meta.glob('./pages/*.astro', { eager: true }), ...import.meta.glob('./apps/*.astro', { eager: true }) } as Record<string, any>).map(([f, m]) => [f.replace(/.*\/|\.astro/g, '').toLowerCase(), m.default]));
+const NAMES: Record<string, string> = { weekend: 'trip', lemons: 'lemontrees' }, { is } = Astro.props, o = real(is) as any, Drawn = drawn[NAMES[is] ?? is];
+const sizes = o ? sizesOf(is) as any[] : []; if (o && !sizes.length) throw Error(`others: no pictures for ${is}. Take them with tools/others.ts, or take its entry out of others/list.js`);
+// Each is shown up to halfway to the next one's width.
+const half = (a: number, b: number) => Math.round(Math.sqrt(a * b)), show = sizes.map(({ w }, i) => { const from = i && half(sizes[i - 1].w, w), to = sizes[i + 1] && half(w, sizes[i + 1].w), when = [from && `(min-width:${from}px)`, to && `(max-width:${to - .02}px)`].filter(Boolean).join(' and '); return `@container ${when || '(min-width:0)'}{.at-${is} .w${w}{display:block}}`; }).join('');
+const spot = (at: number[], w: number) => `left:${(at[0] / w * 100).toFixed(2)}%;top:${(at[1] / w * 100).toFixed(2)}cqw;width:${(at[2] / w * 100).toFixed(2)}%;height:${(at[3] / w * 100).toFixed(2)}cqw`;
+---
+{o ? <div class:list={['other', 'at-' + is, { two: o.dark === 'too' }]} data-app={o.app ? '' : undefined} role="group" aria-label={`A picture of ${o.title}`}><style is:inline set:html={show}></style>
+  {sizes.map(({ w, h, under, links = [] }) => <div class={'w' + w} style={`--under:${under[0]};--under-dark:${under[1] ?? under[0]}`}>
+    <img class="light" src={picture(is, w)} width={w} height={h} alt="" loading="lazy" decoding="async">{o.dark === 'too' && <img class="dark" src={picture(is, w, true)} width={w} height={h} alt="" loading="lazy" decoding="async">}
+    {links.filter((l: any) => real(l.to)).map((l: any) => <a class="link" href={real(l.to)!.url} aria-label={real(l.to)!.title} style={spot(l.at, w)}></a>)}
+  </div>)}
+</div> : <Drawn />}

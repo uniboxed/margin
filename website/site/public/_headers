@@ -19,6 +19,9 @@
 /margin/*
   ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate
+/others/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
 /window/pictures/*
   ! Cache-Control
   Cache-Control: public, max-age=2592000

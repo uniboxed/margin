@@ -12,10 +12,11 @@ import AllThemes from '../components/AllThemes.astro';
 import Facts from '../components/Facts.astro';
 import Footer from '../components/Footer.astro';
 import Layers from '../components/Layers.astro';
+import { shown } from '../others/index.js';
 import Tags from '../components/Tags.astro';
 import { download, out, repo } from '../data/latest.js';
 // The first two screens' words: what Margin is, and then the window itself, to try. That one only shows once Margin is there and takes a click (scripts/show.js).
-const line = 'It’s the space around your browser and apps.', tryIt = 'Try it yourself.', real = 'This is Margin, running right here.';
+const line = 'It’s the space around your browser and apps.', tryIt = 'Try it yourself.', real = 'This is Margin, running right here.' + (shown.length ? ' The pages in it are pictures.' : '');
 ---
 <Page path="/" title="Margin: keep your browser, change everything around it" description="Margin isn’t another browser. It’s a new interface for the one you have: Safari, Chrome, Edge or Brave on the Mac. Free, open source, no account.">
   <canvas id="sky" aria-hidden="true"></canvas>

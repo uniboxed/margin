@@ -1,7 +1,8 @@
 // What the live window shows by itself: a hand presses Margin's own buttons, types in its command bar, swipes its sidebar. Nothing here draws or moves
 // anything of Margin's. The homepage says what to show (go); it goes round until the next is asked for, or somebody takes over.
 import { frontOf } from './library.js';
-import { SPACES, address, at, paired } from './first.js';
+import { SPACES, address, at, paired, title } from './first.js';
+import { real } from '../../others/index.js';
 
 export function tour({ app, first, hand, preview, pages, less, mine }) {
   const pair = first.settings.firstStart ? first : paired(first), PAIR = ['hero', 'space', 'themes']; let base = first; // base: what's open at the start. While the page around it says what Margin is and shows its themes, an app stands beside the first page
@@ -49,10 +50,12 @@ export function tour({ app, first, hand, preview, pages, less, mine }) {
 
   const beside = () => lib.ask('newTab', { url: address('notes'), pinId: 'weekend-notes', split: true, axis: slim ? 'vertical' : 'horizontal', nextTo: at(lib.state, 'soup').id });
 
+  const said = name => real(name)?.say ?? (name === 'board' ? 'opening' : name); // what's typed to find it
+
   const PLAYS = {
-    async bar() { back('weekend'); await wait(500); for (;;) { rounds++; for (const text of ['soup', 'notes', 'opening', 'weekend']) { if (text === 'weekend') { to('weekend'); same(); await wait(1900); } command('palette'); await wait(700); await type(text); await wait(900); enter(); same(); await wait(2300); } } },
+    async bar() { back('weekend'); await wait(500); for (;;) { rounds++; for (const name of ['soup', 'notes', 'board', 'weekend']) { if (name === 'weekend') { to('weekend'); same(); await wait(1900); } command('palette'); await wait(700); await type(said(name)); await wait(900); enter(); same(); await wait(2300); } } },
     async spaces() { back('weekend'); await wait(700); for (;;) { rounds++; for (let i = 0; i < 3; i++) { await swipe(1); same(); await wait(2100); } for (let i = 0; i < 3; i++) { await swipe(-1); same(); await wait(1700); } } },
-    async apps() { back('weekend'); await wait(500); for (;;) { rounds++; for (const [n, act, x] of [['Notes', ['pin.open', 'weekend-notes'], .3], ['Music', ['pin.open', 'weekend-music'], .3], ['Calendar', ['favorite.open', 'fav-calendar'], .5]]) { await reach(row(n), act, { x }); same(); rest(); await wait(2000); } await reach(row('Weekend plans'), ['tab.activate', at(first, 'weekend').id], { x: .3 }); same(); rest(); await wait(1500); } },
+    async apps() { back('weekend'); await wait(500); for (;;) { rounds++; for (const [n, act, x] of [['notes', ['pin.open', 'weekend-notes'], .3], ['music', ['pin.open', 'weekend-music'], .3], ['calendar', ['favorite.open', 'fav-calendar'], .5]]) { await reach(row(title(n)), act, { x }); same(); rest(); await wait(2000); } await reach(row(title('weekend')), ['tab.activate', at(first, 'weekend').id], { x: .3 }); same(); rest(); await wait(1500); } },
     async split() {
       back('weekend', 'soup'); await wait(500);
       for (;;) { rounds++; await wait(900); beside(); same(); await wait(1500);
@@ -79,7 +82,7 @@ export function tour({ app, first, hand, preview, pages, less, mine }) {
   };
   // For someone who asked for less motion: the same things, already done.
   const STILL = {
-    bar() { back('weekend'); command('palette'); const f = field(); if (f) { f.value = 'soup'; f.dispatchEvent(new Event('input', { bubbles: true, composed: true })); } }, spaces: () => to('trip'), apps() { back('weekend'); press('pin.open', 'weekend-notes'); }, split() { back('weekend', 'soup'); beside(); },
+    bar() { back('weekend'); command('palette'); const f = field(); if (f) { f.value = said('soup'); f.dispatchEvent(new Event('input', { bubbles: true, composed: true })); } }, spaces: () => to('trip'), apps() { back('weekend'); press('pin.open', 'weekend-notes'); }, split() { back('weekend', 'soup'); beside(); },
     peek() { back('weekend', 'lemons'); requestAnimationFrame(() => preview(pages.querySelector('a.link').href)); }, tidy() { back('weekend'); for (const n of ['tonight', 'crane', 'lemons', 'soup']) lib.ask('closeTab', { tabId: at(lib.state, n).id }); }, room() { back('weekend'); press('sidebar.toggle'); },
   };
   const next = () => { const i = SPACES.findIndex(s => s.id === here()); to(SPACES[(i + 1) % SPACES.length].id); same(); };

@@ -1,9 +1,11 @@
-// What's open in the live window when it starts: made-up spaces, tabs, pins and apps, in the shape Margin keeps its own.
+// What's open in the live window when it starts: made-up spaces, tabs, pins and apps, in the shape Margin keeps its own. A real page or app
+// (others/list.js) takes the place of a drawn one under the same name here.
 import { picture } from './icons.js';
 import { NAMES, W } from './library.js';
+import { icon, real } from '../../others/index.js';
 import { backgroundOf } from '../../../../../extension/shared/space-background.ts';
 
-const site = name => `https://${name}.example/`, app = name => `app://com.example.${name}`;
+const site = name => real(name)?.url ?? `https://${name}.example/`, bundle = name => real(name)?.app ?? `com.example.${name}`, app = name => `app://${bundle(name)}`;
 // name: title, icon, its color. The page each shows is a template of that name in pages/window.astro.
 export const PAGES = {
   weekend: ['Weekend plans', 'pin', '#e5432d'], soup: ['Tomato soup', 'bowl', '#f08a24'], lemons: ['Lemon trees', 'leaf', '#2f9e5b'], crane: ['Paper crane', 'crane', '#1f9d94'], radio: ['Sunday radio', 'wave', '#6a4af0'], tonight: ['Night sky tonight', 'moon', '#1d2a5c'],
@@ -11,9 +13,11 @@ export const PAGES = {
   mail: ['Mail', 'mail', '#2f6fed'], news: ['The Pond Post', 'news', '#1f2430'], winter: ['A lemon tree’s winter', 'lemon', '#c79a00'],
 };
 export const APPS = { notes: ['Notes', 'note', '#d99a00'], music: ['Music', 'song', '#e0356b'], calendar: ['Calendar', 'cal', '#e8503a'], terminal: ['Terminal', 'prompt', '#23272f'] };
-for (const [name, [title]] of Object.entries(PAGES)) NAMES[site(name)] = title; for (const [name, [title]] of Object.entries(APPS)) NAMES[app(name)] = title;
+/** What a tab says for it. */
+export const title = name => real(name)?.title ?? (PAGES[name] ?? APPS[name])[0];
+const places = new Map(); for (const name in PAGES) places.set(site(name), name); for (const name in APPS) places.set(app(name), name); for (const [url, name] of places) NAMES[url] = title(name);
 /** The template an address shows. */
-export const shows = url => { const m = /^https:\/\/([\w-]+)\.example\/|^app:\/\/com\.example\.(\w+)/.exec(url), n = m?.[1] ?? m?.[2]; return n in PAGES || n in APPS ? n : n === 'search' ? 'search' : 'plain'; };
+export const shows = url => places.get(url) ?? (url.startsWith('https://search.example/') ? 'search' : 'plain');
 export const isApp = url => url.startsWith('app:');
 const address = name => name in APPS ? app(name) : site(name);
 
@@ -28,11 +32,11 @@ export const SPACES = [
 ];
 const FAVORITES = ['mail', 'calendar', 'news', 'radio'];
 
-const png = async (name, colour) => { const i = new Image(), c = document.createElement('canvas'); i.src = picture(name, colour); await i.decode(); c.width = c.height = 64; c.getContext('2d').drawImage(i, 0, 0, 64, 64); return c.toDataURL(); };
+const png = async (name, drawn, colour) => { const i = new Image(), c = document.createElement('canvas'); i.src = real(name) ? icon(name) : picture(drawn, colour); await i.decode(); c.width = c.height = 64; c.getContext('2d').drawImage(i, 0, 0, 64, 64); return c.toDataURL(); };
 /** slim: for a window as narrow as a phone's, with less for the sidebar and two panes one above the other. */
 export async function first({ slim = innerWidth < 900 } = {}) {
   const tabs = {}, tabSpace = {}, favicons = {}, pins = [], folders = [], splits = [], apps = []; let n = 100;
-  await Promise.all([...Object.entries(PAGES).map(async ([name, [, i, colour]]) => { favicons[site(name).slice(0, -1)] = { data: await png(i, colour), href: site(name) + 'icon.png', at: 1 }; }), ...Object.entries(APPS).map(async ([name, [title, i, colour]], at) => { apps[at] = { bundleId: 'com.example.' + name, name: title, icon: await png(i, colour) }; })]);
+  await Promise.all([...Object.entries(PAGES).map(async ([name, [, i, colour]]) => { const { origin } = new URL(site(name)); favicons[origin] = { data: await png(name, i, colour), href: origin + '/icon.png', at: 1 }; }), ...Object.entries(APPS).map(async ([name, [, i, colour]], at) => { apps[at] = { bundleId: bundle(name), name: title(name), icon: await png(name, i, colour) }; })]);
   for (const s of SPACES) {
     const open = (name, i) => { const id = n++; tabs[id] = { id, mid: 't-' + id, windowId: W, index: 900 - n, title: NAMES[address(name)], url: address(name), favIconUrl: '', active: false, lastActive: 100 - i, ...(s.pins.includes(name) && { pinId: `${s.id}-${name}` }) }; tabSpace[id] = s.id; return 't-' + id; };
     s.open.forEach((o, i) => { if (Array.isArray(o)) splits.push({ id: 'split-' + s.id, spaceId: s.id, axis: slim ? 'vertical' : 'horizontal', panes: o.map(x => open(x, i)), ratios: [.56, .44] }); else open(o, i); });
