@@ -26,6 +26,8 @@ private let theirs = FakeHostWorld.desktop, here = FakeHostWorld.marginSpace, ot
         let id = marginExtensionIdentifier + " (TEAM)", tabs = SafariSetup.pages[0], windows = SafariSetup.pages[1]
         func has(_ wish: SafariSetup.Wish, _ saved: [String: Any]) -> Bool { SafariSetup.has(wish, saved: { saved[$0] }) }
         check("safari's settings: Compact only where it's the one saved", has(.compact, ["TabBarStyle": 1]) && !has(.compact, ["TabBarStyle": 0]) && !has(.compact, ["TabBarStyle": 2]) && !has(.compact, [:]))
+        check("safari's settings: Compact as Safari 27.0 has it saved, its newer word first", has(.compact, ["ShowStandaloneTabBar": false]) && !has(.compact, ["ShowStandaloneTabBar": true])
+            && !has(.compact, ["TabBarStyle": 2, "ShowStandaloneTabBar": false]) && has(.compact, ["TabBarStyle": 1, "ShowStandaloneTabBar": true]))
         check("safari's settings: Margin for new windows and for new tabs, both", has(.newTabs, [tabs: ["DefaultProfile": id], windows: ["DefaultProfile": id]])
             && !has(.newTabs, [tabs: ["DefaultProfile": id]]) && !has(.newTabs, [tabs: ["DefaultProfile": id], windows: ["DefaultProfile": "other"]]) && !has(.newTabs, [:]))
     }

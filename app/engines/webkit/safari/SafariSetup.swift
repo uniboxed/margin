@@ -20,7 +20,9 @@ nonisolated enum SafariSetup {
     }
     static func has(_ wish: Wish, saved: (String) -> Any?) -> Bool {
         switch wish {
-        case .compact: return (saved(SafariBare.layoutKeys[0]) as? NSNumber)?.intValue == SafariBare.layoutNames.firstIndex(of: "Compact")
+        case .compact:
+            if let style = saved(SafariBare.layoutKeys[0]) as? NSNumber { return style.intValue == SafariBare.layoutNames.firstIndex(of: "Compact") }
+            return (saved(SafariBare.layoutKeys[1]) as? NSNumber)?.boolValue == false // (27.0 has only this one)
         case .newTabs: return pages.allSatisfy { ((saved($0) as? [String: Any])?["DefaultProfile"] as? String)?.hasPrefix(marginExtensionIdentifier) == true }
         }
     }
