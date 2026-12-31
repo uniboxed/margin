@@ -1342,7 +1342,6 @@ pub const PLACES: &[(Place, &[&str])] = &[
             "setup.open",
             "settings.category",
             "settings.show",
-            "update.settings",
         ],
     ),
     (Place::By("clear"), &["archive.clear"]),
@@ -1412,6 +1411,8 @@ pub const PLACES: &[(Place, &[&str])] = &[
             "settings.run",
             // (It ends Margin, and what's under way in it.)
             "update.restart",
+            "update.notes",
+            "update.hide",
             "addItem",
             "updateItem",
             "itemClosed",

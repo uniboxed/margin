@@ -104,12 +104,19 @@ private func updatesShown() {
     engine.says(.progress(47))
     check("updates: a download's part in tens", shown.view["part"] as? Int == 40 && shown.view["password"] == nil)
     engine.says(.staged("0.2.1"))
+    shown.perform("hide")
+    check("updates: the card put away, the version still ready", shown.view["hidden"] as? Bool == true && u.isReady)
+    var opened: [String] = []
+    shown.opens = { opened.append($0.absoluteString) }
+    shown.perform("notes")
+    shown.perform("news")
+    check("updates: the card's notes are the coming version's, Settings' this one's", opened == ["https://margin.style/changelog/#v0-2-1", "https://margin.style/changelog/#v0-2-0"], "\(opened)")
     shown.perform("restart")
     check("updates: the button restarts", u.restarting && engine.did.last == "restart")
-    check("updates: the page of a version, of the nightlies, and to get one by hand",
-          ShellUpdates.page(["state": "newest", "version": "0.2.1"])?.absoluteString == "https://github.com/uniboxed/margin/releases/tag/v0.2.1"
-          && ShellUpdates.page(["state": "newest", "version": "0.2.1.4", "nightly": true])?.absoluteString == "https://github.com/uniboxed/margin/releases/tag/nightly"
-          && ShellUpdates.page(["state": "failed", "version": "0.2.1"])?.absoluteString == "https://github.com/uniboxed/margin/releases/latest")
+    check("updates: where a nightly's notes are, and where to get a version by hand",
+          ShellUpdates.notes("0.2.1.4")?.absoluteString == "https://github.com/uniboxed/margin/releases/tag/nightly"
+          && ShellUpdates.page(["state": "failed", "channel": "nightly"])?.absoluteString == "https://github.com/uniboxed/margin/releases/tag/nightly"
+          && ShellUpdates.page(["state": "failed", "channel": "stable"])?.absoluteString == "https://github.com/uniboxed/margin/releases/latest")
 }
 
 private func updateSwaps() {

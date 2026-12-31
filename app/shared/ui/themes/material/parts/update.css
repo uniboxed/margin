@@ -10,7 +10,17 @@
 .material .release-card:is(:hover, :focus-within) .release-controls { display: grid; }
 .material .release-card:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 .material .release-controls button { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; height: 40px; padding: 0 12px; border-radius: 20px; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent); overflow: hidden; font: 600 13.5px/20px var(--k-font); white-space: nowrap; }
-.material .release-controls button:disabled { opacity: .7; }
-.arcadia.material .release-controls svg.k-i { flex: none; width: 18px; height: 18px; }
 .material .release-controls .restart { background: var(--on-primary-container); box-shadow: none; color: var(--primary-container); }
+.material .release-controls button:active { border-radius: 12px; background: color-mix(in srgb, currentColor 16%, transparent); }
+.material .release-controls .restart:hover { background: color-mix(in srgb, var(--primary-container) 10%, var(--on-primary-container)); }
+.material .release-controls .restart:active { background: color-mix(in srgb, var(--primary-container) 18%, var(--on-primary-container)); }
+.material .release-controls button:focus-visible { outline: 3px solid var(--ring); outline-offset: 1px; }
+/* Its "i" beside the button, its cross at the end of its words. */
+.material .release-controls { grid-template-columns: minmax(0, 1fr) auto; }
+.material .release-controls .notes { width: 40px; padding: 0; }
+.material .release-close { position: absolute; display: grid; place-items: center; padding: 0; top: 8px; right: 6px; width: 28px; height: 28px; border-radius: 14px; }
+.material .release-card:not(:hover, :focus-within) .release-close { display: none; }
+.material .release-controls .notes:hover, .material .release-close:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.material .release-controls .notes:active, .material .release-close:active { background: color-mix(in srgb, currentColor 22%, transparent); }
+.material .release-close:focus-visible { outline: 3px solid var(--ring); outline-offset: -1px; }
 @media (prefers-reduced-motion: no-preference) { .material .release-controls { animation: material-fade 160ms linear; } }

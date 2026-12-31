@@ -557,7 +557,7 @@ export function installSettings(rt: SettingsHost, focusFirst = true) {
         return !!v && rt.host.perform?.('updates', { do: updateWords(v).act }) === true;
       }
       if (f && id === 'news' && builtNews()) return category('news');
-      if (f && (id === 'news' || id === 'newsOnline' || id === 'updateByHand')) return rt.host.perform?.('updates', { do: 'page' }) === true;
+      if (f && (id === 'news' || id === 'newsOnline' || id === 'updateByHand')) return rt.host.perform?.('updates', { do: id === 'updateByHand' ? 'page' : 'news' }) === true;
       if (f && id === 'showAI') return category('brief');
       if (f && id === 'putBack') {
         rt.setUi({ prompt: { id: 'reset-preferences', title: 'Put every setting back?', text: 'Your spaces, tabs, themes, link rules and keys stay.',

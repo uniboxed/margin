@@ -462,7 +462,7 @@ function updateRows(r: Row, s: any, mac: boolean): SettingsField[] {
 export function newsPage(s: any): SettingsField[] {
   const news = builtNews(), v = updatesOf(s);
   return [...(news?.lines ?? []).map((label, i) => field({ id: `news:${i}`, kind: 'info', label })),
-    field({ id: 'newsOnline', kind: 'button', title: 'All of it, with every fix', label: 'Read Online…', help: v ? `Margin ${v.version}’s page on GitHub.` : '' })];
+    field({ id: 'newsOnline', kind: 'button', title: 'All of it, with every fix', label: 'Read Online…', help: v?.nightly ? 'On GitHub, beside the nightly itself.' : 'On Margin’s website, margin.style.' })];
 }
 
 /** The app's settings. The browser extension still has per-profile themes and its own tab controls. */

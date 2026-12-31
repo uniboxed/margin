@@ -16,7 +16,6 @@
     ".paused": "the round button's own sign says it, its buttons stay as clear"
   },
   "update": {
-    ":hover": "its two buttons are always there, nothing opens under the pointer",
     "prefers-reduced-motion": "it stands in its place at once, nothing opens"
   },
   "bottom": {

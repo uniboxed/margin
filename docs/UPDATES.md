@@ -10,6 +10,9 @@ this way: `decisions/2026-12-31-margin-updates-itself.md`.
 - **One notice**, "Margin 0.2.1 is ready", with **Restart to Update** and **Later**. It's said once per version, in a
   normal window in front, never over another app and never with the keyboard. After Later it stays in the menu (Check for
   Updates… reads Restart to Update… then) and in Settings › Apps & Startup.
+- **A card in the sidebar**, in each theme's own look, for as long as a version waits: **Restart to Update**, an "i" that opens
+  what's new in that version on Margin's website, and a cross that puts the card away. It's back a day later if Margin
+  wasn't quit meanwhile, or when an even newer one is ready. The version goes in place at the next quit either way.
 - **Restart to Update** quits Margin, puts the new one in place and opens it, each window on its space, the one used last
   in front with what it showed. A private window's pages would be gone, so with one open Margin asks first.
 - **Check for Updates…** says what came of it: the newest already, coming (with how far), ready, no internet, no room on
@@ -63,8 +66,15 @@ a small Worker that hands on `mac.xml` from this repository's `updates` branch, 
 any Margin knowing. When the address can't be reached at all, the app reads the branch's file itself (`elsewhere`).
 
 One feed has both channels. `node scripts/updates.mts feed <file>` makes it from the releases on GitHub: the newest
-stable one, and the newest nightly if it's newer, each with its archive's address, size and signature and a line or two of
-what's new.
+stable one, and the newest nightly if it's newer, each with its archive's address, size and signature, the oldest macOS it
+runs on and the Macs it's for (Apple silicon). The last two are read from the app itself, so an older Mac is never offered
+one it can't open.
+
+## What's new, on the website
+
+The card's "i" and Settings open `https://margin.style/changelog/#v0-2-1`: the version with dashes for its dots. **That
+address is in every copy given out**, so the page stays there, and a version is on it before its release is public. One that
+isn't yet opens the page at its top. A nightly's notes are on GitHub only, beside the nightly.
 
 ## The key
 

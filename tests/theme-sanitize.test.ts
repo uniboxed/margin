@@ -507,7 +507,7 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   // A browser's private window (⇧⌘N, 2026-12-29): its row's two, and what the menus open one with.
   const privates = ['private.new', 'private.show', 'private.close', 'private.tab', 'private.pin', 'private.favorite', 'private.archived', 'private.preview'];
   // A new version of Margin that's ready (2026-12-31, ui/updates.ts): the sidebar's card for it.
-  const updates = ['update.restart', 'update.settings'];
+  const updates = ['update.restart', 'update.notes', 'update.hide'];
   assert.deepEqual(Object.keys(ACTIONS).sort(), [...plan, ...updates, ...toolbar, ...privates, ...undo, ...stop, 'palette.run', ...step2, ...step3, ...step4, ...settingsTab, ...spaceThemes, ...firstStart, ...spaceEdits, ...rowExtras, ...names, ...favorites, ...media, ...previews, ...rules, ...splits, ...backgrounds, ...later, ...flexSplit, ...spaceEnds, ...themeStore, ...narrowPane, ...askPanel, ...commandBar, ...scope, ...history, ...pip, ...windowButtons, ...quickBar].sort());
   assert.ok(isAction('tab.activate'));
   assert.equal(isAction('toString'), false);

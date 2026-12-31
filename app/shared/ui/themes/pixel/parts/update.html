@@ -1,13 +1,14 @@
 
-    <!-- Only with an update the app says there is; its controls wait until the app can do them. -->
+    <!-- A new version waits for Margin's next quit (ui/updates.ts): restarted for it now. -->
     <m-if test="updateAvailable">
       <div class="release-slot">
         <div class="release-card" tabindex="0" role="group" aria-label="Margin update">
-          <div class="release-title"><!-- icon: gift --><svg></svg><span>New Margin Version Available</span></div>
+          <div class="release-title"><!-- icon: gift --><svg></svg><span>New Version Available</span></div>
           <div class="release-controls">
-            <button m-action="update.settings">Automatic Updates</button>
             <button class="restart" m-action="update.restart">Restart to Update</button>
+            <button class="notes" data-help="What’s New" aria-label="What’s new in this version" m-action="update.notes"><!-- icon: info --><svg class="line-icon" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.5"></circle><path d="M7 6.3v3.6M7 4.2v.1"></path></svg></button>
           </div>
+          <button class="release-close" data-help="Not Now" aria-label="Not now" m-action="update.hide"><!-- icon: close --><svg class="line-icon close-icon" viewBox="0 0 10.522 10.522" aria-hidden="true"><path d="M1.008 1.008L9.514 9.514M9.514 1.008L1.008 9.514"></path></svg></button>
         </div>
       </div>
     </m-if>

@@ -85,6 +85,9 @@ Margin says so once:
 - **Restart to Update** quits Margin and opens the new one, with your windows on their spaces.
 - **Later** leaves you alone. The new version is in place the next time Margin starts.
 
+Until then a small card in the sidebar has the same button. Its **i** opens what’s new in that version, and its cross puts the card
+away for a day.
+
 To look yourself, choose **Check for Updates…** in the Margin menu. In Settings › Apps & Startup you see the version you have and
 what’s new in it, and choose:
 

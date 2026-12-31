@@ -36,6 +36,8 @@ signed and notarized Margin can show, so look at them with the first version tha
 - [ ] The same with Chrome, Edge or Brave open: they link again, and their extensions page has the new version once the browser was idle.
 - [ ] Every window is back on its space, the one used last in front with its page.
 - [ ] Later, then quit Margin and open it: it's the new version. The notice hadn't come a second time.
+- [ ] The sidebar's card: its "i" opens that version's place on margin.style/changelog in a new tab; its cross takes the card away in
+  every window, and Settings › Apps & Startup still says it's ready.
 - [ ] With a private window open, Restart to Update asks first and says what closes.
 - [ ] Margin in the menu bar › Check for Updates… with Wi-Fi off: it says it can't reach the internet. Nothing else shows.
 - [ ] `launchctl print gui/$(id -u)/com.unibox.margin.helper` says `state = running` a minute after the update.

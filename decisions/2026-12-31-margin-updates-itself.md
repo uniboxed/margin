@@ -18,5 +18,8 @@ Until now a new version had to be downloaded and dragged into Applications. 0.1.
   a place that's gone: launchd tried to start it every 10 s for days on one Mac (`78: EX_CONFIG`). Margin's own update waits for the quit first, so it doesn't cause this. Each start asks whether the helper is still known, once more a
   minute later (an installer's last steps come after the start), and adds it again if not. Only when it was on. Proven with a stand-in and the real helper: lost by such an install, running again after the next start
   (`npm run test:updates -- helper`).
+- **The sidebar's card asks one thing, "Restart to Update".** Beside it an "i" with what's new in that version, on Margin's website, and a cross that puts the card away for now. How versions come isn't asked there: it's chosen once, in Settings, and downloading by
+  itself is on from the start. "For now" is a day: many people never quit Margin, and a version that's never spoken of again would never get in place. The notice at the start is still said once.
+  The card was drawn before anything stood behind it: half of the 31 themes dimmed its buttons and one laid its player over them. Every button in it looks and answers like each theme's others now (`tests/theme/update-card.test.ts`).
 
 **Found by the tests:** Move to Applications quit from inside a job of the main queue. A quit waits for that same queue, so Margin would have hung there. It quits from the run loop now, as everything else does.

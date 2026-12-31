@@ -44,7 +44,7 @@ import { spacePlaces } from './browsers/places.ts';
 import { frontPage, searchable, results } from './settings/page.ts';
 import { changesPage } from './settings/changes.ts';
 import { newsPage } from './settings-form.ts';
-import { updatesOf } from './updates.ts';
+import { showsCard, updatesOf } from './updates.ts';
 import { findSettings } from './settings/find.ts';
 import { rowById } from './settings/table.ts';
 import { SETTINGS_CATEGORIES, categoryNamed, fieldsIn, groupsOf, searchFields, settingsFields } from './settings-form.ts';
@@ -1450,7 +1450,7 @@ function fresh(input: ViewModelInput): ViewModel {
     prompt,
     toast,
     downloading,
-    media: mediaDeck[0] ?? null, mediaDeck, updateAvailable: ui.updateAvailable === true || !isPrivate && !!input.platform?.features?.updates && ['ready', 'restarting'].includes(updatesOf(state?.settings)?.state ?? ''),
+    media: mediaDeck[0] ?? null, mediaDeck, updateAvailable: ui.updateAvailable === true || !isPrivate && !!input.platform?.features?.updates && showsCard(updatesOf(state?.settings)),
     preview,
     split,
     gesture,

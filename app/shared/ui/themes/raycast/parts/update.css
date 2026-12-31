@@ -1,14 +1,19 @@
-/* A new version: a card on the same glass, its two buttons under its words. */
+/* A new version: a card on the same glass, its button under its words. */
 .raycast .release-slot { flex: none; margin: 8px 0 0; }
 .raycast .release-card { padding: 11px 10px 10px; border-radius: 14px; outline: 0; background: var(--rc-pill); box-shadow: var(--rc-pill-edge); color: var(--k-fg); font: 400 12px/16px var(--k-font); }
 .raycast .release-title { padding: 0 2px; font-weight: 500; }
 .raycast .release-controls { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
 .raycast .release-controls button { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 8px; background: var(--k-active); color: var(--k-fg); font: 500 12px/16px var(--k-font); white-space: nowrap; }
-.raycast .release-controls button:enabled:hover { background: var(--k-press); }
-.raycast .release-controls button:enabled:active { background: var(--k-active); }
-.raycast .release-controls .restart, .raycast .release-controls .restart:enabled:hover { background: light-dark(#19191b, #f4f4f6); color: light-dark(#ffffff, #19191b); }
-.raycast .release-controls button:disabled { opacity: .62; }
-.arcadia.raycast .release-controls svg.k-i { width: 13px; height: 13px; }
+.raycast .release-controls .restart { background: light-dark(#19191b, #f4f4f6); color: light-dark(#ffffff, #19191b); }
+.raycast .release-controls .restart:hover { background: light-dark(#303033, #dfdfe3); }
+.raycast .release-controls .restart:active { background: light-dark(#48484d, #c8c8ce); }
 .raycast :is(.release-card, .release-controls button):focus-visible { box-shadow: var(--focus); }
 .arcadia.raycast.creating .release-slot { display: none; }
+/* Its "i" beside the button, its cross at the end of its words. */
+.raycast .release-card { position: relative; }
+.raycast .release-controls .notes { flex: none; width: 28px; padding: 0; }
+.raycast .release-close { position: absolute; display: grid; place-items: center; padding: 0; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 6px; }
+.raycast .release-controls .notes:hover, .raycast .release-close:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
+.raycast .release-controls .notes:active, .raycast .release-close:active { background: color-mix(in srgb, currentColor 26%, transparent); }
+.raycast .release-close:focus-visible { box-shadow: var(--focus); }
 @media (prefers-reduced-motion: no-preference) { .raycast .release-card { animation: raycast-up 180ms cubic-bezier(.2, .8, .3, 1); } }

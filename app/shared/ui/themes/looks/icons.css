@@ -59,5 +59,4 @@
 .arcadia.look .lib-empty .li { width: 62px; height: 62px; }
 .arcadia.look :is(.lib-bottom, .lib-search) svg.k-i { width: 17px; height: 17px; }
 .arcadia.look :is(.lib-filter, .lib-tool, .lc-edit, .lc-foot) svg.k-i { width: 15px; height: 15px; }
-.arcadia.look .release-controls svg.k-i { width: 13px; height: 13px; }
 @media (max-height: 630px) { .arcadia.look .lib-rail .li { width: 20px; height: 20px; } }

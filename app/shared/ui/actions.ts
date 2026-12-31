@@ -294,9 +294,11 @@ export const ACTIONS = Object.freeze({
   // The toast's one button (Undo), when it has one; and the last change of the library undone, whatever it says (⌘Z).
   'toast.run': 'none',
   'undo': 'none',
-  // A new version of Margin that's ready (`updateAvailable`, ui/updates.ts): restarted for it; how Margin gets them, in Settings.
+  // A new version of Margin that's ready (`updateAvailable`, ui/updates.ts): Margin restarted for it, what's new in it, its
+  // card put away for now.
   'update.restart': 'none',
-  'update.settings': 'none',
+  'update.notes': 'none',
+  'update.hide': 'none',
   'launcher.more': 'none',
   'settings.run': 'setting-item',
   // The Settings page's sidebar: one of its categories shown (ui/settings-form.ts SETTINGS_CATEGORIES).
@@ -597,7 +599,8 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // | prompt.close       | none              | local                         |                                         |
 // | toast.run          | none              | local: the toast's button (Undo), then it closes |                  |
 // | update.restart     | none              | local: the host's (Margin restarted for the version that's ready) |       |
-// | update.settings    | none              | local: Settings, at Margin's updates |                                  |
+// | update.notes       | none              | local: the host's (that version's notes, on Margin's website) |           |
+// | update.hide        | none              | local: the host's (the card goes for a day)   |                        |
 // | undo               | none              | undo (the library's last change, margin-core  | { windowId }       |
 // |                    |                   | library/actions/undo.rs)      |                                         |
 // | launcher.more      | none              | local: all archived tabs, or the first 12 |                             |
@@ -609,7 +612,7 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 export type ActionRequest = { kind: 'send', type: string, payload: Record<string, any> } | { kind: 'local', name: string, arg?: any } | { kind: 'host', name: string, arg?: any, fallback?: { type: string, payload: Record<string, any> } } | { kind: 'none', reason: string };
 
 const LOCAL = new Set(['private.preview', 'media.dismiss', 'tab.markdown', 'tab.preview', 'tab.easel', 'library.filter', 'quickTab.pick', 'preview.split', 'folder.copyLinks', 'folder.easel', 'split.new', 'space.edit', 'space.editBackground', 'space.rename', 'folder.rename', 'folder.icon', 'tab.rename', 'pin.rename', 'favorite.rename', 'palette.open', 'palette.close', 'palette.scope', 'menu.open', 'menu.run', 'menu.close', 'picker.run', 'editor.save', 'editor.cancel', 'editor.delete', 'editor.color', 'editor.theme', 'editor.profile', 'space.icon', 'space.askDelete',
-  'update.restart', 'update.settings', 'notice.run', 'notice.close', 'prompt.run', 'prompt.close', 'toast.run', 'launcher.more', 'settings.run', 'settings.category', 'settings.show', 'tab.copyUrl', 'pin.copyUrl', 'favorite.copyUrl', 'preview.close', 'preview.expand', 'preview.copyUrl', 'preview.setSpace', 'preview.back', 'preview.forward', 'preview.reload', 'quickTab.open', 'pip.open',
+  'update.restart', 'update.notes', 'update.hide', 'notice.run', 'notice.close', 'prompt.run', 'prompt.close', 'toast.run', 'launcher.more', 'settings.run', 'settings.category', 'settings.show', 'tab.copyUrl', 'pin.copyUrl', 'favorite.copyUrl', 'preview.close', 'preview.expand', 'preview.copyUrl', 'preview.setSpace', 'preview.back', 'preview.forward', 'preview.reload', 'quickTab.open', 'pip.open',
   // (The quick window's bar: its own panel's page runs them, ui/quick-bar.ts; never Margin's window's.)
   'quickBar.close', 'quickBar.minimize', 'quickBar.zoom', 'quickBar.copy', 'quickBar.open', 'quickBar.menu', 'quickBar.openIn',
   'ask.toggle', 'theme.edit', 'theme.changes', 'pins.toggle', 'activity.history', 'activity.media', 'activity.downloads', 'boost.gallery', 'boost.open', 'site.controls', 'easel.new', 'easel.open', 'preview.openIn', 'library.open', 'library.close', 'library.section', 'library.searchHistory', 'space.menu', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.color', 'newSpace.profile']);

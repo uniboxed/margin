@@ -371,10 +371,10 @@ func marginWindowTests() {
           && [#selector(NSApplication.hide(_:)), #selector(NSApplication.hideOtherApplications(_:)),
            #selector(NSApplication.unhideAllApplications(_:)), #selector(NSApplication.terminate(_:))].allSatisfy { sel in bar.items[0].submenu?.items.contains { $0.action == sel } == true }
           && bar.items[0].submenu?.items.last?.keyEquivalent == "q")
-    let first = bar.items[0].submenu?.items.prefix(4).map { $0.isSeparatorItem ? "-" : $0.representedObject as? String ?? "?" } ?? []
+    let top = bar.items[0].submenu?.items.prefix(4).map { $0.isSeparatorItem ? "-" : $0.representedObject as? String ?? "?" } ?? []
     check("hosted: Settings… is ⌘, after About and Check for Updates… in Margin's menu, and opens Margin's own Settings",
           key(.settings).map { $0 == (",", .command) } == true && MarginMenu.item(.settings, in: bar)?.title == "Settings…"
-          && first == [MarginMenuAction.about, .checkUpdates].map(\.rawValue) + ["-", MarginMenuAction.settings.rawValue] && MarginMenuAction.settings.effect == .settings, "\(first)")
+          && top == [MarginMenuAction.about, .checkUpdates].map(\.rawValue) + ["-", MarginMenuAction.settings.rawValue] && MarginMenuAction.settings.effect == .settings, "\(top)")
     check("hosted: Edit's keys for the UI's fields (copy, paste, select all)",
           [#selector(NSText.copy(_:)), #selector(NSText.paste(_:)), #selector(NSText.cut(_:)), #selector(NSText.selectAll(_:))].allSatisfy { sel in items.contains { $0.action == sel } })
     check("hosted: ⌘W closes the tab, ⇧⌘W the window (Margin's own item)", MarginMenu.item(.closeWindow, in: bar).map { $0.keyEquivalent == "w" && $0.keyEquivalentModifierMask == [.command, .shift] } == true

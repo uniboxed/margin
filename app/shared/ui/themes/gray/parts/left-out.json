@@ -21,6 +21,7 @@
   ".m-pressed": "a name is marked as it's pressed, which is all Windows 95 did"
  },
  "update": {
+  ":active": "its button is the window's own (look.css .g-btn), which goes down there",
   "prefers-reduced-motion": "it is there at once and gone at once, as in Windows 95, so nothing moves to be made still"
  },
  "bottom": {

@@ -69,9 +69,10 @@ test('Settings: the version and how it stands, the channel, by itself or not, wh
 
 test('the sidebar’s card is there while a new version waits, never in a private window', () => {
   const card = (state: string, more: object = {}, features: object = { updates: true }) => buildViewModel({
-    state: { ...smallState(), settings: { ...smallState().settings, updates: { version: '0.2.0', state, next: '0.2.1' } } }, windowId: W, platform: { app: true, os: 'mac', features }, ui: { tabId: null, ...more } } as any).updateAvailable;
+    state: { ...smallState(), settings: { ...smallState().settings, updates: { version: '0.2.0', state, next: '0.2.1', ...more } } }, windowId: W, platform: { app: true, os: 'mac', features }, ui: { tabId: null } } as any).updateAvailable;
   assert.equal(card('ready'), true);
   assert.equal(card('restarting'), true);
+  assert.equal(card('ready', { hidden: true }), false, 'put away with its cross');
   for (const state of ['idle', 'looking', 'newest', 'there', 'coming', 'checking', 'failed', 'own', 'place']) assert.equal(card(state), false, state);
   assert.equal(card('ready', {}, {}), false);
 });

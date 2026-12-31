@@ -54,6 +54,36 @@ fn it_comes_in_by_itself_and_is_said_once() {
 }
 
 #[test]
+fn its_card_put_away_stays_away_for_a_day() {
+    let mut u = looking(json!({}));
+    u.happened(Event::Hide, NOW);
+    u.happened(Event::Found(v("0.2.1"), false), NOW);
+    u.happened(Event::Staged(v("0.2.1")), NOW);
+    let hidden = |u: &Updates| u.view().get("hidden").is_some();
+    assert!(!hidden(&u), "nothing was there yet to put away");
+    assert_eq!(u.happened(Event::Hide, NOW), []);
+    assert!(hidden(&u) && u.state() == State::Ready(v("0.2.1")), "it still goes in place at the next quit");
+    assert_eq!(u.happened(Event::Tick, NOW + AWAY - 1.0), []);
+    assert!(hidden(&u));
+    assert_eq!(u.happened(Event::Tick, NOW + AWAY), [], "back, without a word");
+    assert!(!hidden(&u));
+    // A clock set back doesn't keep it away for longer.
+    u.happened(Event::Hide, NOW + 100.0 * AWAY);
+    u.happened(Event::Tick, NOW);
+    assert!(!hidden(&u));
+    // Another version is another card.
+    let mut u = looking(json!({ "channel": "nightly" }));
+    u.happened(Event::Found(v("0.2.0.5"), false), NOW);
+    u.happened(Event::Staged(v("0.2.0.5")), NOW);
+    u.happened(Event::Hide, NOW);
+    assert!(hidden(&u));
+    assert_eq!(u.happened(Event::Channel(Channel::Stable), NOW), [Do::Drop, Do::Look]);
+    u.happened(Event::Found(v("0.2.1"), false), NOW);
+    u.happened(Event::Staged(v("0.2.1")), NOW);
+    assert!(!hidden(&u) && u.state() == State::Ready(v("0.2.1")));
+}
+
+#[test]
 fn a_version_said_before_a_start_isnt_said_after_it() {
     let u = ready(json!({}));
     let mut next = Updates::new(v("0.2.0"), None, &kept(u.kept()));
@@ -251,6 +281,7 @@ fn what_an_app_says_is_read() {
     assert_eq!(read(json!({ "is": "failed", "why": "space" })), Some(Event::Failed(Why::Space)));
     assert_eq!(read(json!({ "is": "channel", "channel": "beta" })), None);
     assert_eq!(read(json!({ "is": "byItself", "on": false })), Some(Event::ByItself(false)));
+    assert_eq!(read(json!({ "is": "hide" })), Some(Event::Hide));
     assert_eq!(read(json!({ "is": "what" })), None);
     for why in Why::ALL {
         assert_eq!(Why::read(why.name()), Some(why));

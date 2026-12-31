@@ -116,6 +116,7 @@ final class Updates {
     func look() { happened(["is": "asked"]) }
     func fetch() { happened(["is": "fetch"]) }
     func restart() { happened(["is": "restart"]) }
+    func hide() { happened(["is": "hide"]) }
     func setChannel(_ name: String) { happened(["is": "channel", "channel": name]) }
     func setByItself(_ on: Bool) { happened(["is": "byItself", "on": on]) }
 

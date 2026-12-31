@@ -17,7 +17,6 @@ final class ShellUpdates {
         var defaults = UserDefaults.standard
         var here: () -> Bool = { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput) < 60 }
         var every: TimeInterval = 3
-        var open: (URL) -> Void = { NSWorkspace.shared.open($0) }
         var move: () throws -> URL = { try UpdatePlace.move() }
         var heals = !PrivateCalls.inTests
     }
@@ -26,6 +25,10 @@ final class ShellUpdates {
     static let placeSaid = "MarginUpdatePlaceSaid"
 
     let updates: Updates
+    // A page: in a tab of the window used last, else in the browser that links open in.
+    lazy var opens: (URL) -> Void = { [weak self] url in
+        if self?.shell?.marginWindows?.lastNormal?.ask("newTab", ["url": url.absoluteString])?["ok"] as? Bool != true { NSWorkspace.shared.open(url) }
+    }
     // Quits this Margin and starts the one moved to Applications (the app delegate's).
     var startsMoved: ((URL) -> Void)?
 
@@ -103,8 +106,11 @@ final class ShellUpdates {
         case "fetch": updates.fetch()
         case "restart": restart()
         case "restartNow": restartNow()
+        case "hide": updates.hide()
+        case "notes": open(Self.notes(updates.next ?? ""))
+        case "news": open(Self.notes(updates.view["version"] as? String ?? ""))
         case "move": move()
-        case "page": page()
+        case "page": open(Self.page(updates.view))
         default: Diagnostics.warn("updates: no button does \(what)")
         }
     }
@@ -146,15 +152,18 @@ final class ShellUpdates {
         }
     }
 
-    // What's new in full, or a version to get by hand: the releases' page.
-    static func page(_ view: JSONObject) -> URL? {
-        let releases = "https://github.com/uniboxed/margin/releases"
-        guard view["state"] as? String != "failed", let version = view["version"] as? String else { return URL(string: "\(releases)/latest") }
-        return URL(string: view["nightly"] as? Bool == true ? "\(releases)/tag/nightly" : "\(releases)/tag/v\(version)")
+    private static let releases = "https://github.com/uniboxed/margin/releases"
+    // A version to get by hand: the releases' page.
+    static func page(_ view: JSONObject) -> URL? { URL(string: view["channel"] as? String == "nightly" ? "\(releases)/tag/nightly" : "\(releases)/latest") }
+    // What's new in a version: its place on the website's page of them (at its top, if it isn't there yet). A nightly's
+    // is only with the nightly itself.
+    static func notes(_ version: String) -> URL? {
+        version.split(separator: ".").count > 3 ? URL(string: "\(releases)/tag/nightly")
+            : URL(string: "https://margin.style/changelog/#v\(version.replacingOccurrences(of: ".", with: "-"))")
     }
-    private func page() {
-        guard let url = Self.page(updates.view) else { return }
-        if shell?.marginWindows?.lastNormal?.ask("newTab", ["url": url.absoluteString])?["ok"] as? Bool != true { options.open(url) }
+    private func open(_ url: URL?) {
+        guard let url else { return }
+        opens(url)
     }
 
     // ---- the notices ----

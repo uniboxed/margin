@@ -10,9 +10,11 @@ export type UpdateChannel = 'stable' | 'nightly';
 export type UpdatesView = {
   version: string, state: UpdateState, channel: UpdateChannel, byItself: boolean, nightly: boolean,
   from?: string, next?: string, part?: number, why?: UpdateWhy, readAt?: number, password?: boolean, moved?: 'taken' | 'failed',
+  /** The card in the sidebar is put away for now. */
+  hidden?: boolean,
 };
 /** What one of its buttons asks the app for (`host.perform('updates', { do })`). */
-export const UPDATE_ACTS = ['look', 'fetch', 'restart', 'restartNow', 'move', 'page'] as const;
+export const UPDATE_ACTS = ['look', 'fetch', 'restart', 'restartNow', 'hide', 'notes', 'news', 'move', 'page'] as const;
 export type UpdateAct = typeof UPDATE_ACTS[number];
 
 const VERSION = /^\d{1,5}(\.\d{1,5}){2,3}$/;
@@ -28,9 +30,12 @@ export function updatesOf(settings: any): UpdatesView | null {
     version: its, state, channel: v.channel === 'nightly' ? 'nightly' : 'stable', byItself: v.byItself !== false, nightly: v.nightly === true,
     ...(version(v.from) ? { from: v.from } : {}), ...(version(v.next) ? { next: v.next } : {}), ...(part != null ? { part } : {}),
     ...(one(UPDATE_WHYS, v.why) ? { why: v.why } : {}), ...(Number.isFinite(v.readAt) && Math.abs(v.readAt) < 8.64e15 ? { readAt: v.readAt } : {}),
-    ...(v.password === true ? { password: true } : {}), ...(v.moved === 'taken' || v.moved === 'failed' ? { moved: v.moved } : {}),
+    ...(v.password === true ? { password: true } : {}), ...(v.hidden === true ? { hidden: true } : {}), ...(v.moved === 'taken' || v.moved === 'failed' ? { moved: v.moved } : {}),
   };
 }
+
+/** Whether the sidebar's card is there: a version is ready, and the card isn't put away. */
+export const showsCard = (v: UpdatesView | null) => !!v && (v.state === 'ready' || v.state === 'restarting') && !v.hidden;
 
 const WHY: Record<UpdateWhy, string> = {
   offline: 'Margin can’t reach the internet. It tries again by itself.',

@@ -24,6 +24,8 @@ pub const AFTER_WAKE: f64 = 30_000.0;
 const BETWEEN_STARTS: f64 = 60.0 * MINUTE;
 /// After a look that failed: again this much later, twice as long each time, never longer than `EVERY`.
 const AGAIN: f64 = 30.0 * MINUTE;
+/// The card in the sidebar, put away by the person: back this much later, if Margin wasn't quit meanwhile.
+pub const AWAY: f64 = 24.0 * 60.0 * MINUTE;
 
 /// Which versions a person gets.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -142,6 +144,8 @@ pub enum Event {
     Failed(Why),
     /// The person's Restart to Update.
     Restart,
+    /// The person's cross on the card in the sidebar.
+    Hide,
     /// The quit it asked for was called off (an app that wouldn't close).
     Stayed,
     Channel(Channel),
@@ -203,6 +207,8 @@ pub struct Updates {
     from: Option<Version>,
     /// The download under way was asked for by the person.
     wanted: bool,
+    /// Until when the card for the one that's ready is put away.
+    hidden: Option<f64>,
 }
 
 impl Updates {
@@ -227,6 +233,7 @@ impl Updates {
             ran: version("ran"),
             from: None,
             wanted: false,
+            hidden: None,
         }
     }
 
@@ -308,6 +315,12 @@ impl Updates {
                 }
                 _ => vec![],
             },
+            Event::Hide => {
+                if matches!(self.state, State::Ready(_)) {
+                    self.hidden = Some(now + AWAY);
+                }
+                vec![]
+            }
             Event::Stayed => {
                 if let State::Restarting(version) = self.state {
                     self.state = State::Ready(version);
@@ -335,6 +348,9 @@ impl Updates {
         // (`EVERY` at most, whatever the clock did meanwhile.)
         if self.due.is_some_and(|due| due > now + EVERY) {
             self.due = Some(now + EVERY);
+        }
+        if self.hidden.is_some_and(|until| until <= now || until > now + AWAY) {
+            self.hidden = None;
         }
         if self.quiet() && self.due.is_some_and(|due| due <= now) { self.look() } else { vec![] }
     }
@@ -396,6 +412,7 @@ impl Updates {
         }
         self.state = State::Ready(version);
         self.due = None;
+        self.hidden = None;
         // (Asked for by the person, who sees it's ready where they asked: still said, they may have gone on since.)
         if self.said == Some(version) && !self.wanted {
             return vec![];
@@ -478,8 +495,12 @@ impl Updates {
         };
         put("state", json!(state));
         match self.state {
-            State::There(v) | State::Checking(v) | State::Ready(v) | State::Restarting(v) => {
-                put("next", json!(v.to_string()))
+            State::There(v) | State::Checking(v) => put("next", json!(v.to_string())),
+            State::Ready(v) | State::Restarting(v) => {
+                put("next", json!(v.to_string()));
+                if self.hidden.is_some() {
+                    put("hidden", json!(true));
+                }
             }
             State::Coming(v, part) => {
                 put("next", json!(v.to_string()));
@@ -514,6 +535,7 @@ impl Event {
             "staged" => version().map_or(Event::Unreadable, Event::Staged),
             "failed" => Event::Failed(json::string(o.get("why")).and_then(Why::read).unwrap_or(Why::Feed)),
             "restart" => Event::Restart,
+            "hide" => Event::Hide,
             "stayed" => Event::Stayed,
             "channel" => Event::Channel(json::string(o.get("channel")).and_then(Channel::read)?),
             "byItself" => Event::ByItself(json::boolean(o.get("on"))?),

@@ -1,15 +1,13 @@
-    <!-- A new version waits for Margin's next quit (ui/updates.ts): restarted for it now, or how Margin gets them. -->
+    <!-- A new version waits for Margin's next quit (ui/updates.ts): restarted for it now. -->
     <m-if test="updateAvailable">
       <div class="release-slot">
         <div class="release-card" tabindex="0" role="group" aria-label="Margin update">
-          <div class="release-title">New Margin Version Available</div>
+          <div class="release-title">New Version Available</div>
           <div class="release-controls">
-            <button class="x-button" m-action="update.settings">
-              <!-- icon: stop --><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1" y="1" width="10" height="10" rx="1.5"></rect></svg>
-              Automatic Updates
-            </button>
             <button class="restart x-button" m-action="update.restart">Restart to Update</button>
+            <button class="notes x-button" data-help="What’s New" aria-label="What’s new in this version" m-action="update.notes"><!-- icon: info --><svg class="line-icon" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.5"></circle><path d="M7 6.3v3.6M7 4.2v.1"></path></svg></button>
           </div>
+          <button class="release-close" data-help="Not Now" aria-label="Not now" m-action="update.hide"><!-- icon: close --><svg class="line-icon close-icon" viewBox="0 0 10.522 10.522" aria-hidden="true"><path d="M1.008 1.008L9.514 9.514M9.514 1.008L1.008 9.514"></path></svg></button>
         </div>
       </div>
     </m-if>
