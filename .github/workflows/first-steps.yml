@@ -45,42 +45,43 @@ jobs:
           case "click": var b: AXUIElement?; every(a[2]) { e, r, t in if ["AXButton", "AXLink", "AXRadioButton"].contains(r), t.hasPrefix(a[3]), b == nil { b = e } }
             guard let b else { print("click \(a[3]): no such button"); exit(1) }
             let r = place(b); print("click \(a[3]) at \(Int(r.midX)),\(Int(r.midY))"); click(CGPoint(x: r.midX, y: r.midY))
+          case "tree": every(a[2]) { e, r, t in
+              let id = get(e, "AXIdentifier") as? String ?? "", v = get(e, "AXValue").map { "\($0)".replacingOccurrences(of: "\n", with: " ") } ?? "", b = place(e)
+              guard !["AXScrollBar", "AXValueIndicator"].contains(r), !(t.isEmpty && id.isEmpty && ["AXGroup", "AXUnknown", "AXCell"].contains(r)) else { return }
+              print("  \(r)\(id.isEmpty ? "" : " #\(id)") “\(t.prefix(110))”\(v.isEmpty || v == t ? "" : " = \(v.prefix(60))") \(Int(b.minX)),\(Int(b.minY)) \(Int(b.width))x\(Int(b.height))") }
+          case "press": var b: AXUIElement?; every(a[2]) { e, r, t in if b == nil, r == a[3], t.hasPrefix(a[4]) || get(e, "AXIdentifier") as? String == a[4] { b = e } }
+            guard let b else { print("press \(a[3]) \(a[4]): none"); exit(1) }
+            print("press \(a[3]) \(a[4]): \(AXUIElementPerformAction(b, "AXPress" as CFString).rawValue)")
+          case "mouse": var b: AXUIElement?; every(a[2]) { e, r, t in if b == nil, r == a[3], t.hasPrefix(a[4]) || get(e, "AXIdentifier") as? String == a[4] { b = e } }
+            guard let b else { print("mouse \(a[3]) \(a[4]): none"); exit(1) }
+            let r = place(b); print("mouse \(a[3]) \(a[4]) at \(Int(r.midX)),\(Int(r.midY))"); click(CGPoint(x: r.midX, y: r.midY))
+          case "popups": every(a[2]) { e, r, t in guard r == "AXPopUpButton" else { return }
+              print("  popup #\(get(e, "AXIdentifier") as? String ?? "") = \(get(e, "AXValue").map { "\($0)" } ?? "")")
+              if a.count > 3 { AXUIElementPerformAction(e, "AXPress" as CFString); usleep(400000); var n = 0; walk(e, 0, &n) { m, mr, mt in if mr == "AXMenuItem" { print("     item “\(mt)” #\(get(m, "AXIdentifier") as? String ?? "") mark \(get(m, "AXMenuItemMarkChar") as? String ?? "")") } }; usleep(100000)
+                for d in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: d)?.post(tap: .cghidEventTap) }; usleep(300000) } }
+          case "key": for d in [true, false] { let e = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(Int(a[2])!), keyDown: d); if a.count > 3 { e?.flags = .maskCommand }; e?.post(tap: .cghidEventTap); usleep(30000) }
           case "at": click(CGPoint(x: Double(a[2])!, y: Double(a[3])!))
           case "point": move(CGPoint(x: Double(a[2])!, y: Double(a[3])!)); move(CGPoint(x: Double(a[2])! + 2, y: Double(a[3])!))
           case "order": order(a.count > 2 ? a[2] : "")
           default: break }
           S
-          cat > hang.swift <<'S'
-          // An ordinary window reaching into the menu bar's strip, a black ground behind it, and one at each level near the bar.
-          import Cocoa
-          let app = NSApplication.shared; app.setActivationPolicy(.accessory)
-          final class W: NSPanel { override func constrainFrameRect(_ r: NSRect, to s: NSScreen?) -> NSRect { r } }
-          let s = NSScreen.main!.frame; var all: [NSWindow] = []
-          func put(_ r: NSRect, _ l: Int, _ c: NSColor) { let w = W(contentRect: r, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false); w.level = .init(rawValue: l); w.backgroundColor = c; w.orderFrontRegardless(); all.append(w) }
-          if CommandLine.arguments.contains("reach") { put(NSRect(x: 300, y: s.maxY - 600, width: 500, height: 591), 0, .systemOrange) }
-          for (i, l) in [0, 1, 20, 22, 23, 24].enumerated() { put(NSRect(x: 60 + CGFloat(i) * 60, y: s.maxY - 60, width: 50, height: 60), l, .systemPink) }
-          DispatchQueue.main.asyncAfter(deadline: .now() + 6) { exit(0) }
-          app.run()
-          S
-          swiftc -swift-version 5 -O probe.swift -o probe & swiftc -swift-version 5 -O hang.swift -o hang & wait
+          swiftc -swift-version 5 -O probe.swift -o probe
           sw_vers -productVersion
-          echo "=== the menu bar alone"; ./hang & sleep 2; ./probe order "nothing reaches in"; screencapture -x out/bar-plain.png; sleep 5
-          ./hang reach & sleep 2; ./probe order "a window reaches in"; screencapture -x out/bar-reached.png; sleep 5
-          open /Applications/Margin.app; sleep 14
-          ./probe words Margin >/dev/null || true; sleep 2
-          ./probe order "Margin open"; ./probe click Margin "Get Started" || true; sleep 3
-          ./probe click Margin "Start Empty" || true; sleep 3; ./probe words Margin | tail -30
-          ./probe click Margin "Continue" || true; sleep 3; echo "=== the steps"; ./probe words Margin | tail -40
-          screencapture -x out/steps.png
-          after() { for t in 0.4 0.8 1.5 3 4; do sleep $t; ./probe order "$1, $t s on"; done; screencapture -x "out/$2.png"; }
-          ./probe click Margin "Open Safari" || true; after "Safari's Extensions" safari
-          ./probe words Safari | head -30
-          open -a Margin; sleep 2; ./probe order "back in Margin"
-          ./probe click Margin "Let Margin place windows" || true; sleep 1
-          ./probe click Margin "Open System Settings" || true; after "System Settings" settings
-          open -a Margin; sleep 2; ./probe point 600 0; sleep 1.5; ./probe order "pointer at the top"; screencapture -x out/top.png
-          echo "=== Margin's log"; log show --last 4m --info --style compact --predicate 'process == "Margin" AND subsystem == "com.unibox.margin"' | cut -c12-23,60-260 | tail -70
-          pkill -x Margin || true
+          DB="/Library/Application Support/com.apple.TCC/TCC.db"
+          sudo sqlite3 "$DB" "CREATE TEMP TABLE t AS SELECT * FROM access WHERE service='kTCCServiceAccessibility' AND client LIKE '%bash' LIMIT 1; UPDATE t SET client='com.unibox.margin', client_type=0, csreq=NULL; INSERT OR REPLACE INTO access SELECT * FROM t; SELECT service,client,auth_value FROM access WHERE client='com.unibox.margin';" || true
+          shot() { screencapture -x "out/$1.png"; }
+          open /Applications/Margin.app; sleep 15; ./probe words Margin >/dev/null || true; ./probe order "Margin open"; shot margin
+          log show --last 1m --info --style compact --predicate 'process == "Margin" AND subsystem == "com.unibox.margin"' | cut -c12-23,60-260 | grep -iE "access|desktop|safari" | head -30
+          osascript -e 'tell application "Margin" to quit' & sleep 4; pkill -x Margin; sleep 1
+          open -a Safari; sleep 8; ./probe key 43 cmd; sleep 3; shot s-general
+          echo "=== General, before"; ./probe tree Safari | grep -v AXStaticText | tail -60
+          ./probe popups Safari open; shot s-popups
+          for pane in Tabs Extensions; do echo "=== $pane"; ./probe press Safari AXButton "$pane" || ./probe press Safari AXRadioButton "$pane" || true; sleep 3; ./probe tree Safari | tail -90; shot "s-$pane"; done
+          echo "=== turn it on"; ./probe press Safari AXCheckBox Margin || ./probe press Safari AXCheckBox "" || true; sleep 2; ./probe tree Safari | grep -E "AXSheet|AXButton|AXCheckBox|Dialog" ; shot s-asked
+          ./probe press Safari AXButton "Turn On" || true; sleep 4; shot s-on; echo "=== on"; ./probe tree Safari | tail -80
+          ./probe press Safari AXButton "Always Allow on Every Website" || true; sleep 2; shot s-every; ./probe press Safari AXButton "Always Allow on Every Website" || true; sleep 2; shot s-every2
+          ./probe tree Safari | tail -60
+          echo "=== General, after"; ./probe press Safari AXButton General || true; sleep 3; ./probe popups Safari open; shot s-general2
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: steps, path: out }
