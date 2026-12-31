@@ -41,6 +41,12 @@ export async function changes(browser: Browser, theme: string, { side = 'docked'
     const errors = await mountSpaces(page, { spaces: SPACE(theme), dark, ...options });
     await page.waitForFunction((theme) => { const s = (window as any).marginApp.stats(); return s.themeDrawn === theme && !s.swapsPending; }, theme);
     await page.evaluate(() => document.fonts.ready.then(() => 0));
+    // (The list glides to the tab in front as it's first drawn, by the browser's own scroll, which no clock here holds: over before it's
+    // held, or its last pixels count as the first change's jump.)
+    await page.evaluate(async () => {
+      const at = () => [...document.querySelectorAll('.margin-sidebar *')].map((e) => e.scrollTop).filter(Boolean).join();
+      for (let last = at(), still = 0, n = 0; still < 12 && n < 240; n++) { await new Promise(requestAnimationFrame); const now = at(); still = now === last ? still + 1 : 0; last = now; }
+    });
     await holdClock(page);
     await rest();
     if (side === 'peek') { await page.mouse.move(400, 500); await tick(50); await page.mouse.move(1, 500); await rest(); await page.mouse.move(90, 890); await rest(6); }
