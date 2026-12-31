@@ -47,6 +47,8 @@ which names) or from a file each; the add-on comes to `dist/signed/`, and Firefo
 2. The release build makes the draft, with an unsigned add-on on it.
 3. `scripts/release-firefox.sh v<version>` puts the signed one in its place and its line into `SHA256SUMS.txt`. It takes only the same add-on,
    file for file, and only a draft. `--dry` shows what it would do.
+4. Published, it reaches every Firefox that has Margin's add-on within a day, by itself ([UPDATES.md](UPDATES.md)). Published
+   without step 3, they stay on the one they have.
 
 A Margin.app built on that Mac has the signed add-on in it, and its Settings install it from there. The one GitHub builds has none.
 

@@ -1,4 +1,4 @@
-// The address Margin looks for updates at (cloud/updates/): the file on the `updates` branch handed on, nothing of the
+// The address Margin and Firefox look for updates at (cloud/updates/): the file on the `updates` branch handed on, nothing of the
 // person with it, and the last good copy when it can't be had.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -47,6 +47,17 @@ test('the last good one when the file can’t be had, or isn’t a feed', async 
     assert.equal(await r.text(), FEED);
   }
   assert.equal(w.asked.length, 5);
+});
+
+test('Firefox’s file, the same way: a whole one only', async () => {
+  const LIST = '{"addons":{"margin@com.unibox.margin":{"updates":[]}}}\n';
+  const w = world([new Response(LIST), new Response('<html>Please sign in</html>'), new Response('"addons"'), new Response(LIST.slice(0, 20))]);
+  const r = await w.ask('/firefox.json', { headers: { 'user-agent': 'Mozilla/5.0 Firefox/162.0', 'accept-language': 'pl' } });
+  assert.match(r.headers.get('content-type')!, /json/);
+  assert.equal(await r.text(), LIST);
+  assert.deepEqual(w.asked, [{ url: `${FROM}/firefox.json`, headers: { 'user-agent': 'Margin' } }]);
+  for (let i = 0; i < 3; i++) { w.age(); assert.equal(await (await w.ask('/firefox.json')).text(), LIST, String(i)); }
+  assert.equal(w.asked.length, 4);
 });
 
 test('nothing to hand on: said so, and nothing else is here', async () => {

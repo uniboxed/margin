@@ -1,4 +1,4 @@
-# updates.margin.style: Margin's updates feed handed on (docs/UPDATES.md). Nothing here is secret and nothing is kept.
+# updates.margin.style: where Margin and its add-on for Firefox look for a new version, handed on (docs/UPDATES.md). Nothing here is secret and nothing is kept.
 name = "margin-updates"
 main = "src/entry.ts"
 compatibility_date = "2026-10-01"

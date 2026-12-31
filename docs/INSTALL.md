@@ -41,9 +41,19 @@ Margin's extension tells the app which tabs there are, and opens and closes them
 
 The Chrome Web Store still has version 0.1.0, which can't show pages in this version's window. Use the folder until the store has 0.2.0.
 
-### Firefox
+### Firefox (early)
 
-Not for everyday use yet. Firefox keeps only add-ons Mozilla has signed, and this release has no signed one ([DEVELOPMENT.md](DEVELOPMENT.md) has the way for developers).
+It works, and few people have used it yet. You need Firefox 140 or later.
+
+1. In Margin, choose Firefox and press **Get It in Firefox**, or open the [latest release](https://github.com/uniboxed/margin/releases/latest) in Firefox yourself. Press the file that ends in **firefox-extension.xpi**. Mozilla has signed it.
+2. Firefox asks whether GitHub may install an add-on. Allow it, then press **Add**. Firefox says the add-on collects browsing activity and website content: it hands them to Margin on this Mac. What Margin sends online, and when, is on the [privacy page](../PRIVACY.md).
+3. Go back to Margin. If Settings › Browsers says it couldn't connect to Firefox, press **Try Again**.
+
+Good to know:
+
+- **It updates by itself.** Firefox looks for a new version about once a day, and takes one only with Mozilla's signature.
+- Firefox has an icon in the Dock while its pages are open in Margin.
+- **Open Link in New Tab** in Firefox's own menu opens a window behind Margin's.
 
 ### If the browser is already open
 
