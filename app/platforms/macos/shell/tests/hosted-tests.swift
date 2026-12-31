@@ -861,12 +861,23 @@ func safariWakeTests(_ library: Library) {
         stub.safariPid = 101
         var invitations = 0
         s.inviteSafari = { invitations += 1; links.profiles = ["s-default"] }
-        let ok = hostRun { await s.safariLinked("s-default", wakeIf: { elapsed() < 4 }) }
-        check("wake: a cold start with no extension is invited before any menu press",
-              ok == true && invitations == 1 && links.menuOpens.isEmpty && elapsed() >= 2 && elapsed() < 2.5)
+        let ok = hostRun { await s.safariLinked("s-default", wakeIf: { elapsed() < 8 }) }
+        check("wake: a cold start with no extension is invited before any menu press, once macOS was asked whether it's on",
+              ok == true && invitations == 1 && links.menuOpens.isEmpty && elapsed() >= 5 && elapsed() < 6, "\(invitations) \(elapsed()) s")
         links.profiles = []
-        _ = hostRun { await s.safariLinked("s-default", wakeIf: { elapsed() < 5 }) }
+        _ = hostRun { await s.safariLinked("s-default", wakeIf: { elapsed() < 14 }) }
         check("wake: one invitation per cold run", invitations == 1)
+    }
+    do {
+        // (Asked that way, Safari comes out of it with a Dock icon, and Stage Manager keeps its windows below the line: a copy a
+        // little late had every page's title bar painted over until Margin's next start, 2026-12-31.)
+        let (s, links, stub, _, at) = rig(linked: [], windowsPerPress: 0)
+        stub.safariPid = 101
+        var invitations = 0
+        s.inviteSafari = { invitations += 1 }
+        at(3.4) { links.profiles = ["s-default"] }
+        let ok = hostRun { await s.safariLinked("s-default") }
+        check("wake: a cold start whose copy links 3.4 s on: never invited", ok == true && invitations == 0, "\(invitations)")
     }
     for scenario in ["outside", "replaced", "another copy", "cancelled"] {
         let (s, links, stub, elapsed, at) = rig(linked: [], windowsPerPress: 0)
@@ -875,7 +886,7 @@ func safariWakeTests(_ library: Library) {
         if scenario == "another copy" { at(1) { links.profiles = ["s-work"] } }
         var invitations = 0
         s.inviteSafari = { invitations += 1 }
-        _ = hostRun { await s.safariLinked("s-default", wakeIf: { elapsed() < (scenario == "cancelled" ? 1 : 3) }) }
+        _ = hostRun { await s.safariLinked("s-default", wakeIf: { elapsed() < (scenario == "cancelled" ? 1 : 7) }) }
         check("wake: no startup invitation for \(scenario)", invitations == 0 && (scenario == "another copy" || links.menuOpens.isEmpty))
     }
     do {

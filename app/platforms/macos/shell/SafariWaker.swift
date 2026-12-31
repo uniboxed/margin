@@ -188,8 +188,13 @@ final class SafariWaker {
 
     // Margin's extension is turned off in Safari, as last read while a copy was waited for: read first after this long, and
     // again as often. And how long that wait lasts before its loader says so.
+    // `invitesAfter`: a Safari Margin started with no copy linked by then is asked for its copies (`inviteSafari`), once it's
+    // known whether the extension is on. Not sooner: macOS gives a Safari asked that way its Dock icon back ("restoring
+    // application type from UIElement to Foreground"), and with Stage Manager on such an app's windows are kept below the
+    // screen's line, so each page's title bar was painted over till the next start. At 2 s it was asked in each start whose
+    // copy came a little later by itself (2026-12-31).
     private(set) var extensionOff = false
-    private static let extensionLook = 5.0, slowAfter = 10.0
+    private static let extensionLook = 5.0, invitesAfter = 5.5, slowAfter = 10.0
 
     // A profile's copy linked, waking it through Safari's menu if it has no window. Evidence decides, time only paces
     // (Tirth, 2026-11-17: "time only paces retries and drives feedback"): its link taken the moment it comes (never a
@@ -290,7 +295,7 @@ final class SafariWaker {
             // Safari started after the native listener. If the extension has
             // stayed asleep, ask for its link once without opening a window.
             // Reuse this wait's clock and never target a replacement process.
-            if let pid = coldPid, t - started >= 2 {
+            if let pid = coldPid, t - started >= Self.invitesAfter {
                 coldPid = nil
                 if invitedRun != pid, presses == 0, !relinking, t - started < options.firstCopiesPace,
                    links.safariProfiles().isEmpty, engine.launchedPid(bundleId: safariIdentifier) == pid,

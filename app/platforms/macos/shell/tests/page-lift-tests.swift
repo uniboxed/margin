@@ -301,6 +301,20 @@ private func engineLifts() {
     r.waits(1)
     r.shows("title bar out of the page: two side by side", "page", "page#pane1")
     check("title bar out of the page: ...both up there", r.top("page") < FakeHostWorld.bar && r.top("page#pane1") < FakeHostWorld.bar, "\(r.at("page")), \(r.at("page#pane1"))")
+    // Stage Manager on: up as ever for a browser with no Dock icon. Given one (something outside opened it), it's one of Stage
+    // Manager's, whose windows are kept below the line: covered, and said why, once.
+    let staged = rig()
+    staged.world.stageManager = true
+    staged.open("page")
+    staged.waits(1)
+    check("title bar out of the page, Stage Manager on", staged.top("page") < FakeHostWorld.bar, staged.at("page"))
+    if let pid = staged.host("page")?.pid { staged.world.apps[pid]?.policy = .regular }
+    staged.open("Notes")
+    staged.waits(0.5)
+    staged.open("page")
+    staged.waits(1)
+    check("title bar covered: its browser one of Stage Manager's by now", staged.top("page") == FakeHostWorld.bar, staged.at("page"))
+    check("title bar covered: ...said once", staged.said.filter { $0.contains("has a Dock icon, with Stage Manager on") }.count == 1, "\(staged.said.suffix(4))")
     // With another display above and one Desktop over both it would be seen there.
     let two = rig()
     (two.margin.lifts, two.world.spansDisplays) = (false, true)

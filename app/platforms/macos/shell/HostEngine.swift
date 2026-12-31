@@ -1017,6 +1017,7 @@ final class HostEngine {
     }
     private static let liftedTop: CGFloat = 90 // a title bar, with a line for the address under it at most (Firefox's: 73)
     private static let flatAfter = 3
+    private var inDock: Set<pid_t> = [] // browsers whose title bars are covered for Stage Manager: said once
     private var flats: [pid_t: Int] = [:] // browsers whose windows didn't go up, that many in a row: not asked any more
     private func isLifted(_ h: Host, _ frame: CGRect) -> Bool { frame.minY < screenTop(placement(of: h).page) - 0.5 }
     // It's below the place it was put up to: its title bar is covered there, as long as this page is shown.
@@ -1114,6 +1115,7 @@ final class HostEngine {
         guard want.width > 40, want.height > 40 else { return false }
         defer { if h.isCopys, h.asked == want { short(h, want) } }
         let up = isLifted(h, want)
+        if h.isCopys, !h.card, !up, options.lifts, hides, staged(h.pid), inDock.insert(h.pid).inserted { note("\(h.id): its browser has a Dock icon, with Stage Manager on: its pages' title bars covered") }
         if near(sys.bounds(window: h.window), want, exactly ? 0.4 : 1) { (h.asked, h.small, h.kept, h.refused) = (want, false, nil, 0); learnFloor(h, want.size, want); return true }
         // (It ended short of this very place before, and is there still. Asked again each time, a switch to it took 0.1 s
         // more, and one a few points short of its page, a terminal's, went to the page's corner and back.)
