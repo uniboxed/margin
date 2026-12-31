@@ -1,6 +1,6 @@
 # A release, from a version tag (v0.2.0: numbers only, as browsers take a version; matching extension/manifest.json and the Rust workspace's version):
 # everything built, checksums, and a draft GitHub Release with notes from the Conventional Commits since the
-# previous tag (scripts/release-notes.mjs). Nothing is published until someone presses Publish on the draft.
+# previous tag, or the ones written for it (docs/releases/<version>.md; scripts/release-notes.mjs). Nothing is published until someone presses Publish on the draft.
 #
 #   Margin-<version>-macOS.zip           Margin.app (Safari's extension inside, and the connector for Chrome and Edge)
 #   Margin-<version>-windows-x64.zip     margin.exe and margin-connector.exe (Windows, compile-checked so far)
@@ -109,7 +109,9 @@ jobs:
   macos:
     name: Margin.app (macOS)
     needs: version
-    runs-on: macos-latest
+    # GitHub's Mac with Xcode 27: Margin.app asks macOS 27.3 for its permission in words only that SDK has. What's built
+    # opens on macOS 14 and later (checked below).
+    runs-on: xcode-27
     env:
       HAS_SIGNING: ${{ secrets.MACOS_CERTIFICATE_P12 != '' }}
     steps:
@@ -218,7 +220,7 @@ jobs:
           merge-multiple: true
       - name: Checksums
         run: (cd out && sha256sum * > SHA256SUMS.txt)
-      - name: Notes from the commits since the last release
+      - name: Notes, as written for this release, else from the commits since the last one
         run: node scripts/release-notes.mjs "$GITHUB_REF_NAME" > notes.md
       - name: Draft
         env:
