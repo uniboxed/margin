@@ -342,6 +342,23 @@ private func unasked() {
     let other = p.makes()
     p.waits(12)
     check("private: one its copies list: left as it is, not asked about for ever", !r.engine.hosts.values.contains { $0.window == other } && asks.count <= 4 && w.bounds(window: other) != nil, "\(asks.count)")
+    // None of its copies linked yet: nobody to ask, so nothing is taken in; one that never links is waited for only so long.
+    var linked = false
+    r.engine.browserLinked = { _ in linked }
+    (takes, asks) = (true, [])
+    let early = p.makes()
+    p.waits(6)
+    check("private: a window there before its browser's copy is linked: waited for", asks.isEmpty && !r.engine.hosts.values.contains { $0.window == early }, "\(asks.count)")
+    (takes, linked) = (false, true)
+    p.waits(2)
+    check("private: ...then asked about, and left where the copy lists it", asks.count == 1 && !r.engine.hosts.values.contains { $0.window == early }, "\(asks.count)")
+    (takes, linked) = (true, false)
+    let never = p.makes()
+    func has() -> Bool { r.engine.hosts.values.contains { $0.window == never } }
+    p.waits(12)
+    let soon = has()
+    p.waits(6)
+    check("private: ...with no copy after a quarter of a minute: a row for it all the same", !soon && has(), "\(soon) \(has())")
 }
 
 private func keys() {

@@ -405,6 +405,13 @@ extension HostEngine {
                 continue
             }
             guard seen.tries < 3, sys.now() >= seen.next else { continue }
+            // (Its browser starts still, no copy of it there to ask: this is the window it started with, as a rule. On a slow Mac
+            // Safari's was taken for the person's own, and shown for a second until it was closed, 2026-12-31.)
+            if browserLinked?(browser.id) == false, sys.now() - seen.since < options.unlinkedAfter {
+                unasked[w.number]?.next = sys.now() + 1
+                Task { await sys.sleep(1); look() }
+                continue
+            }
             unasked[w.number] = (seen.since, seen.tries + 1, .infinity)
             Task {
                 await takesIn(w, browser, since: seen.since)

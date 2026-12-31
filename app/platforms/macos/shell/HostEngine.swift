@@ -31,6 +31,7 @@ final class HostEngine {
         var privateSettle = 0.6 // two new windows at once, one of them maybe a private one: told apart by then, or neither is taken
         var safariFirstWindow = 3.0 // the one Safari opens as it starts: waited for this long before its menu is asked for a private one
         var unaskedAfter = 0.5 // a browser's window nobody asked for stands this long before it's looked at
+        var unlinkedAfter = 15.0 // ...and this long with none of its browser's copies linked: nobody to say whose it is
         var leftAfter = 6.0 // ...and a private page's this long, for its row to come, before it has one of its own
         var startWindowWait = 30.0 // the window a browser starts with, open for its copy to link: no longer
         var togetherWait = 1.5 // a split's windows are shown together for so long, then those that are there

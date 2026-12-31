@@ -26,3 +26,6 @@ whole window with its line where Margin isn't let in.
 Installed since, and tried in Safari: Back and Forward, and a link that opens a new tab, are right there too.
 
 **Not tried:** Edge, Brave and Firefox; "Leave page?" as a window closes.
+- **A window there before its browser's copy is linked** isn't taken for the person's own (2026-12-31). On a slow Mac Safari's own
+  first window stood for five seconds until the copy answered; it had a row and was shown over Set Up for a second, then closed as
+  every start window is. It waits for the copy now, 15 seconds at most.
