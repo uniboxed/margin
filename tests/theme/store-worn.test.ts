@@ -183,7 +183,7 @@ for (const [name, engine] of ENGINES) {
         await store(page).locator('.card[data-id=luna] .cap').click();
         await store(page).locator('.one').waitFor();
         assert.equal(await look(), its);
-        await page.waitForFunction((l) => document.querySelector('[data-theme-store]')!.shadowRoot!.querySelector('main')!.dataset.look !== l, its, WAIT);
+        await page.waitForFunction((l) => document.querySelector('[data-theme-store]')!.shadowRoot!.querySelector('main')!.getAttribute('data-look') !== l, its, WAIT);
         await still(page);
         assert.equal(await store(page).locator('h1:focus').textContent(), 'Windows XP', 'the keys still on it');
         await store(page).locator('[data-key="mode:dark"]').focus();
@@ -198,6 +198,28 @@ for (const [name, engine] of ENGINES) {
         await elapse(1200, 'a theme read after its page was left must not bring it back');
         assert.equal(await store(page).locator('.one').count(), 0);
         assert.equal(await look(), its);
+        assert.deepEqual(errors, []);
+        await page.close();
+      });
+
+      await t.test('a button pressed on its page while its theme is still read keeps the keys', async () => {
+        const { page, errors } = await storePage(browser, script);
+        await mountStore(page, 'arcadia');
+        await page.evaluate(([all, ms]) => T.canWear(all, ms), [{ luna: themeForPage(themeDir('luna')) }, scaled(1500)] as const);
+        await store(page).locator('.card[data-id=luna] .cap').click();
+        await store(page).locator('.one').waitFor();
+        await page.evaluate(() => {
+          const w = window as any, at = () => document.querySelector('[data-theme-store]')!.shadowRoot!;
+          w.__lost = 0;
+          const look = () => { if (!at().activeElement) w.__lost++; w.__looks = requestAnimationFrame(look); };
+          (at().querySelector('[data-key="mode:dark"]') as HTMLElement).focus();
+          look();
+        });
+        await page.keyboard.press('Enter');
+        await page.waitForFunction(() => document.querySelector('[data-theme-store]')!.shadowRoot!.querySelector('main')!.dataset.look === 'luna', undefined, WAIT);
+        await still(page);
+        assert.equal(await page.evaluate(() => { const w = window as any; cancelAnimationFrame(w.__looks); return w.__lost; }), 0, 'never let go of');
+        assert.equal(await store(page).locator('button:focus').getAttribute('data-key'), 'mode:dark');
         assert.deepEqual(errors, []);
         await page.close();
       });
@@ -286,7 +308,7 @@ for (const [name, engine] of ENGINES) test(`a theme's page while things change r
     await page.evaluate((all) => T.canWear(all), { [EXAMPLE_THEME]: added() });
     const its = (await seen(page)).look;
     await store(page).locator(`.card[data-id=${EXAMPLE_THEME}] .cap`).click();
-    await page.waitForFunction((l) => document.querySelector('[data-theme-store]')!.shadowRoot!.querySelector('main')!.dataset.look !== l, its, WAIT);
+    await page.waitForFunction((l) => document.querySelector('[data-theme-store]')!.shadowRoot!.querySelector('main')!.getAttribute('data-look') !== l, its, WAIT);
     const colors = async () => { const { ground, ink } = await seen(page); return { ground, ink }; };
     const before = await colors();
     await changed(page, { themes: { [EXAMPLE_THEME]: { marginAccent: '#cc3366' } } });
