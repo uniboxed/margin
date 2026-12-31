@@ -5,20 +5,23 @@ import { marginStyle } from '../own-surfaces.ts';
 import { browserList, stepsFor, type Step } from '../browsers/steps.ts';
 import { DEFAULT_BROWSER } from '../platform.ts';
 import { pictureName } from '../theme-store/shots.ts';
-import { face } from './faces.ts';
+import { commandKeys } from '../command-view.ts';
+import { drawing, glyph } from './drawings.ts';
+import { face, PAGES, pageOf } from './faces.ts';
 import { ALL, LOOKS } from './looks.ts';
 import type { Found, Group, Here, Just, Last, Mark, Push, Source, View, Why } from './messages.ts';
 import { count, counts, explain, failure, reason, things } from './words.ts';
+import { opening, scene } from './scene.ts';
 import { STYLE } from './style.ts';
 
 type Kept = {
   view: View, mark: Mark, rows: Source[], loaded: boolean, just?: Just, older?: boolean, login?: boolean,
   from?: string, found?: Found, why?: Why, groups?: Group[], choice?: Set<string>, confirm?: Last, again?: boolean,
-  busy?: string, since?: number, more?: boolean, step?: string, waiting?: string, opens?: string, look?: string,
-  focus?: string, scroll?: number, note?: string, done?: boolean, last?: string, retry?: () => void,
+  busy?: string, since?: number, step?: string, waiting?: string, opens?: string, look?: string,
+  focus?: string, scroll?: number, note?: string, done?: boolean, last?: string, retry?: () => void, begun?: boolean, seen?: boolean,
 };
 const windows = new WeakMap<object, Kept>();
-const file: Source = { id: 'file', name: 'Bookmarks File', brings: 'bookmarks', way: 'none' };
+const file: Source = { id: 'file', name: 'a bookmarks file', brings: 'bookmarks', way: 'none' };
 const clean = (s: string) => s.replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim();
 const date = (at: number) => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 
@@ -40,6 +43,7 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
     return node;
   };
   const div = (cls: string, ...children: Child[]) => h('div', cls, ...children);
+  const make = (tag: string, cls: string, ...children: Child[]): HTMLElement => h(tag as 'div', cls, ...children);
   const p = (...children: Child[]) => h('p', '', ...children);
   const title = (text: string) => {
     const t = h('h1', '', text);
@@ -63,8 +67,13 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
   live.setAttribute('aria-live', 'polite');
   live.setAttribute('aria-atomic', 'true');
   const css = h('style', '', marginStyle(STYLE));
+  const sky = blocked ? null : scene(doc), under = div('under'), stage = div('stage');
+  under.inert = true;
+  under.setAttribute('aria-hidden', 'true');
+  if (sky) box.append(sky.el);
+  box.append(under, stage);
   root.append(css, box, live);
-  let away = false, drawn = '', lastFace = '', before: Step[] = [], focus = '', timer = 0, check = 0, quitting = 0;
+  let away = false, drawn = '', lastFace = '', lastPart = '', before: Step[] = [], focus = '', timer = 0, check = 0, quitting = 0, turning = 0;
   const silent = !!rt.still;
   const ask = (name: string, arg?: object) => !silent && host.perform?.(name, arg);
   const act = (name: string, arg?: unknown) => rt.dispatch(name, arg, 'behavior');
@@ -76,7 +85,8 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
   const steps = () => k.older ? [] : stepsFor(setup(), chosen());
   const first = () => k.view === 'first' && k.mark.is === 'open' && !k.mark.picked;
   const tab = (id?: string) => rt.state?.spaces?.find(s => s.id === id)?.name;
-  const which = () => blocked ? 'steps' : face({ mark: k.mark, view: k.view, just: k.just, missing: steps().filter(s => !s.done).length });
+  const which = () => blocked ? 'steps' as const : face({ mark: k.mark, view: k.view, just: k.just, missing: steps().filter(s => !s.done).length, begun: k.begun, seen: k.seen });
+  const waited = () => k.busy ? win.performance.now() - (k.since ?? 0) : 0;
   function clear() {
     k.why = k.choice = k.groups = k.found = k.confirm = k.from = k.again = k.note = k.retry = undefined;
   }
@@ -91,7 +101,7 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
   function delayed() {
     win.clearTimeout(timer);
     if (!k.busy) return;
-    const ms = win.performance.now() - (k.since ?? 0);
+    const ms = waited();
     if (ms >= 400) {
       drawNow();
       if (ms >= 1000) say(looking(k.busy));
@@ -99,18 +109,16 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
     const next = [400, 1000, 2000].find(t => t > ms);
     if (next) timer = win.setTimeout(delayed, next - ms);
   }
-  function looking(id: string) { return id === 'file' ? 'Looking in the file…' : `Looking in ${source(id).name}…`; }
+  function looking(id: string) { return id === 'file' ? 'Looking in the file…' : `Looking in ${clean(source(id).name)}…`; }
   function pick(s: Source, saved = false) {
     k.from = s.id;
     send('import.pick', { from: s.id, first: first(), file: saved }, s.id);
   }
   function open(s: Source) {
-    const was = k.from;
     clear();
-    if (was === s.id) return drawNow('row-' + s.id);
     k.from = s.id;
     if (s.way === 'file') send(first() ? 'import.first' : 'import.look', { from: s.id }, s.id);
-    else drawNow('row-' + s.id);
+    else drawNow('pick');
   }
   function empty(browser?: string) {
     ask('start.empty', { browser: browser || k.opens });
@@ -153,6 +161,7 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
         const was = current();
         clear();
         k.just = { here: msg };
+        k.seen = !!was && k.seen;
         k.found = msg.found;
         if (k.mark.is === 'open') k.mark = { ...k.mark, picked: msg.from };
         if (!was) say(`${heading(msg)} ${counts(msg.counts)}`);
@@ -162,7 +171,7 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
       case 'left': k.groups = msg.groups; focus = 'details'; break;
       case 'undone': {
         clear();
-        k.just = undefined;
+        k.just = k.seen = undefined;
         if (k.view === 'first') k.mark = { ...k.mark, picked: undefined };
         const { n, spaces } = msg.stayed;
         k.note = n ? `Taken out. ${count(n, 'item')} of yours stayed${tab(spaces[0]) ? ' in ' + tab(spaces[0]) : ''}.` : 'Taken out.';
@@ -173,8 +182,7 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
       case 'stopped': {
         const row = source(k.from);
         clear();
-        if (row.way === 'folder') k.from = row.id;
-        focus = 'row-' + row.id;
+        if (row.way !== 'file') { k.from = row.id; focus = 'pick'; } else focus = 'row-' + row.id;
         break;
       }
       case 'failed':
@@ -240,43 +248,68 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
     if (s.way === 'file') return null;
     const save = s.way === 'none';
     const add = s.way === 'browser' && !s.linked;
-    return div('detail', p(explain(s)), div('acts',
+    return div('detail', s.id !== file.id && p(explain(s)), s.way === 'folder' && drawing(doc, make, 'allow', clean(s.name)), div('acts',
       main('pick', save ? 'Use a Bookmarks File…' : add ? `Add Margin to ${s.name}` : 'Bring My Bookmarks…', () => pick(s, save)),
-      first() && link('without', 'Continue Without Bookmarks', () => empty(s.id)),
+      first() && btn('without', 'Continue Without Bookmarks', () => empty(s.id)),
       !first() && s.last && btn('take-out', 'Take Out…', () => { k.confirm = s.last; drawNow('keep'); })));
   }
+  /** One page of Set Up in the look's own window: its bar (the way back, how far this is), what's on it, and its foot. */
+  function sheet(body: Child[], foot?: Child[] | null, back?: () => void) {
+    const face = which(), counted = !blocked && k.view !== 'import', all = PAGES.filter(p => p !== 'steps' || face === 'steps' || steps().some(s => !s.done));
+    const at = all.indexOf(PAGES[pageOf(face)]), dots = h('span', 'dots', ...counted ? all.map((_, i) => h('i', i < at ? 'past' : i === at ? 'now' : '')) : []);
+    if (counted) { dots.setAttribute('role', 'img'); dots.setAttribute('aria-label', `Page ${at + 1} of ${all.length}`); }
+    const to = back && btn('back', '', back, 'back');
+    if (to) { to.append(glyph(doc, 'back')); to.setAttribute('aria-label', 'Back'); }
+    const middle = div('body', ...body);
+    middle.addEventListener('scroll', () => { k.scroll = middle.scrollTop; });
+    return h('section', 'sheet', h('header', 'bar', to || h('span', 'back'), h('b', '', blocked ? 'Open This Page' : k.view === 'import' ? 'Import' : 'Set Up'), dots),
+      middle, foot && h('footer', 'foot', ...foot));
+  }
+  function iconOf(s: Source, cls: string) {
+    const el = s.id === file.id ? glyph(doc, 'file', cls + ' drawn') : s.icon && /^data:image\/(png|webp);base64,/.test(s.icon) ? img(cls, s.icon) : h('span', cls + ' drawn', clean(s.name).slice(0, 1));
+    el.setAttribute('aria-hidden', 'true');
+    return el;
+  }
+  function journey(s: Source, state: 'busy' | 'there' | '' = '') {
+    const line = div('journey ' + state, iconOf(s, 'big'), h('span', 'trail', h('i', ''), h('i', ''), h('i', ''), h('i', '')), img('big', 'margin-icon.png'));
+    line.setAttribute('aria-hidden', 'true');
+    return line;
+  }
+  function hello() {
+    return div('hello', opening(doc), title('Welcome to Margin'), h('p', 'lead', 'Your web pages and your apps, in one window.'), main('begin', 'Get Started', begin));
+  }
+  /** Through the opening, into the sky. */
+  function begin() {
+    if (turning) return;
+    const on = () => { turning = 0; k.begun = true; drawNow('row-' + (k.rows[0]?.id ?? file.id)); };
+    if (silent || win.matchMedia('(prefers-reduced-motion:reduce)').matches) return on();
+    sky?.to('where', true); // (behind the opening: what's flown into is the next page's sky)
+    box.classList.add('through');
+    turning = win.setTimeout(on, 640);
+  }
   function where() {
-    if (k.choice && k.found) return div('col', title('Choose what to bring'), choices(k.found));
-    const welcome = first(), many = k.rows.length > 5 && !k.more;
-    const list = h('ul', 'list');
-    const shown = many ? k.rows.slice(0, 4) : k.rows;
-    for (const s of shown) {
-      const inside = k.from === s.id && !k.busy && details(s);
-      const button = btn('row-' + s.id, '', () => open(s), 'row');
-      const name = h('bdi', '', clean(s.name));
-      button.setAttribute('aria-expanded', String(!!inside));
-      const icon = s.icon && /^data:image\/(png|webp);base64,/.test(s.icon) ? img('icon', s.icon) : h('span', 'icon', s.name.slice(0, 1));
-      icon.setAttribute('aria-hidden', 'true');
-      const at = h('span', 'at', !welcome && s.last && `Brought over on ${date(s.last.at)}`, h('i', 'chevron'));
-      button.append(icon, name, at);
-      const row = h('li', 'item', button, inside && div('inside', inside));
-      if (k.busy === s.id && win.performance.now() - k.since! >= 400) {
-        name.textContent = looking(s.id);
-        at.replaceChildren();
-        if (win.performance.now() - k.since! >= 2000) row.append(btn('stop', 'Stop', () => ask('import.stop'), 'stop link'));
-      }
-      list.append(row);
+    if (k.choice && k.found) return choices(k.found);
+    const welcome = first(), s = k.from ? source(k.from) : undefined, name = s && clean(s.name), busy = k.busy === s?.id && waited() >= 400;
+    if (s && (busy || !k.busy)) {
+      const inside = !busy && details(s);
+      if (busy || inside) return sheet([journey(s, busy ? 'busy' : k.found ? 'there' : ''),
+        title(busy ? looking(s.id) : k.why ? 'That didn’t work' : k.confirm ? `Take out what came from ${name}?` : s.id === file.id ? 'Use a bookmarks file' : k.found || s.brings === 'sidebar' ? `Bring everything from ${name}` : `Bring your bookmarks from ${name}`),
+        busy ? h('p', 'lead', 'This takes a few seconds. Your old browser stays as it is.') : inside,
+        busy && waited() >= 2000 && div('acts', btn('stop', 'Stop', () => ask('import.stop')))], null, busy ? undefined : collapse);
     }
-    if (many) list.append(h('li', 'item', btn('another', 'Another Browser…', () => { k.more = true; drawNow('row-' + k.rows[4].id); }, 'row')));
-    const fileRow = k.from === file.id;
-    return div('col', welcome && img('mark', 'margin-icon.png'),
-      title(welcome ? 'Welcome to Margin' : 'Bring things from another browser'),
-      h('p', 'lead', welcome ? 'Your web pages and your apps, in one window.' : 'They come in as new spaces, beside yours.'),
-      k.note && p(k.note), welcome ? h('h2', 'section', 'Where are your tabs now?') : div('gap'), shown.length > 0 && list,
-      div('under', link('file', 'Use a Bookmarks File…', () => { clear(); pick(file, true); }),
-        welcome && link('empty', 'Start Empty  ›', () => empty())),
-      fileRow && !k.busy && details(file), k.busy === file.id && p(looking(file.id), link('stop', 'Stop', () => ask('import.stop'))),
-      welcome && h('p', 'end note', 'Passwords and sign-ins stay in your browser.'));
+    const tiles = h('ul', 'tiles');
+    const tile = (s: Source, name: string, note: string) => {
+      const button = btn('row-' + s.id, '', () => { if (s.id !== file.id) return open(s); clear(); pick(file, true); }, 'tile');
+      button.append(iconOf(s, 'icon'), h('bdi', '', name), h('small', '', note));
+      tiles.append(h('li', '', button));
+    };
+    for (const s of k.rows) tile(s, clean(s.name), !welcome && s.last ? `Brought over on ${date(s.last.at)}` : s.brings === 'sidebar' ? 'Spaces and tabs' : 'Bookmarks');
+    tile(file, 'Any other', 'Bookmarks file');
+    return sheet([title(welcome ? 'Where are your tabs now?' : 'Bring things from another browser'),
+      h('p', 'lead', welcome ? 'Margin brings them over. Your old browser stays as it is.' : 'They come in as new spaces, beside yours.'),
+      k.note && h('p', 'said', k.note), tiles],
+    [h('p', 'note private', glyph(doc, 'lock'), 'Passwords, sign-ins and history stay in your browser.'), welcome && btn('empty', 'Start Empty', () => empty())],
+    welcome ? () => { k.begun = false; drawNow('begin'); } : undefined);
   }
 
   function choose(a: Found) {
@@ -314,14 +347,14 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
     if (a.other) row(':other', count(a.other, 'other bookmark'));
     const tick = (on: boolean) => list.querySelectorAll('input').forEach(i => { if (i.checked !== on) i.click(); });
     refresh();
-    return div('detail gap', a.spaces.length >= 8 && div('acts', link('all', 'All', () => tick(true)), link('none', 'None', () => tick(false))), list,
-      div('next', btn('cancel', 'Cancel', collapse), go));
+    return sheet([title('Choose what to bring'), a.spaces.length >= 8 && div('acts', link('all', 'All', () => tick(true)), link('none', 'None', () => tick(false))), list],
+      [btn('cancel', 'Cancel', collapse), go], collapse);
   }
   function heading(a: Here) {
     return a.from === file.id ? 'Your bookmarks are here.' : `${Object.keys(a.left).length || a.other ? 'Your things' : 'Everything'} from ${source(a.from).name} ${Object.keys(a.left).length || a.other ? 'are' : 'is'} here.`;
   }
   function behind(s: Source) {
-    const detail = div('detail gap', h('h2', '', 'What stayed behind'));
+    const detail = div('detail', title('What stayed behind'));
     for (const g of k.groups!) {
       if (g.why === 'favorites') continue;
       const line = reason(g.why, s.name, g.n);
@@ -332,10 +365,10 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
     if (moved) detail.append(h('h2', '', 'Moved, not lost'), p(reason('favorites', s.name, moved.n)));
     detail.append(h('h2', '', 'Never read'), p('Passwords, sign-ins, cards, extensions, history.'));
     if (s.brings === 'sidebar') detail.append(p(`Keep ${s.name} until you’ve looked around here.`));
-    return div('', detail, div('next', main('details', 'Done', collapse)));
+    return sheet([detail], [div(''), main('details', 'Done', collapse)], collapse);
   }
   function facts(a: Here, s: Source) {
-    const box = div('facts note');
+    const box = div('facts');
     const opens = rows().find(b => b.id === a.opensIn);
     if (!rows().some(b => b.id === a.from && b.installed)) {
       box.append(p('Pages open in ', picker(a.opensIn, browser => send('import.opens', { run: a.run, browser }, s.id))),
@@ -369,33 +402,41 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
       radio.setAttribute('aria-checked', String(selected));
       radio.tabIndex = selected ? 0 : -1;
       radio.setAttribute('aria-description', t.tagline);
-      radio.append(img('', 'pictures/' + pictureName(t.id, 'card', dark ? 'dark' : 'light')), h('span', '', t.name));
+      const shot = img('', 'pictures/' + pictureName(t.id, 'card', dark ? 'dark' : 'light'));
+      shot.loading = 'lazy';
+      radio.append(shot, h('span', '', t.name));
       grid.append(radio);
     }
     return grid;
   }
   function undo(a: Here) { send('import.undo', { run: a.run }, a.from); }
-  function here() {
-    const a = current(), s = source(a?.from);
-    const col = div(k.view === 'import' ? 'col' : 'col wide');
-    if (a) {
-      col.append(div('line', title(heading(a)), div('spacer'), div('acts', btn('undo', 'Undo', () => undo(a)),
-        a.found && btn('choose', 'Choose…', () => choose(a.found!)))), h('p', 'lead', counts(a.counts)));
-      if (k.why) col.append(error(s, k.why));
-      if (k.choice && a.found) { col.append(choices(a.found)); return col; }
-      if (k.groups) { col.append(behind(s)); return col; }
-      if (k.view === 'import') {
-        const id = a.spaces[0];
-        col.append(h('footer', '', facts(a, s)), div('under', link('close', 'Close This Page', close),
-          id && main('go', `Go to ${tab(id) ?? 'Space'}`, () => act('space.switch', id))));
-        return col;
-      }
+  function tally(c: Here['counts']) {
+    const box = div('tally');
+    for (const [key, one] of [['spaces', 'space'], ['pins', 'pinned tab'], ['folders', 'folder'], ['favorites', 'favorite'], ['archive', 'open tab']] as const) {
+      const n = c[key];
+      if (n) box.append(div('', h('b', '', n.toLocaleString()), ' ' + one + (n === 1 ? '' : 's')));
     }
-    col.append(div(a ? 'section line' : 'line', a ? h('h2', '', 'Pick a look') : title('Pick a look'), div('spacer'),
-      link('looks', ALL + '  ›', () => act('themes.open'))), gallery());
-    if (k.look) col.append(h('p', 'note hint', 'Each space can have its own look later.'));
-    col.append(h('footer', '', a ? facts(a, s) : div('spacer'), div('next', main('continue', 'Continue', () => { ask('start.on'); }))));
-    return col;
+    return box;
+  }
+  function here() {
+    const a = current()!, s = source(a.from), id = a.spaces[0], importing = k.view === 'import';
+    if (k.choice && a.found) return choices(a.found);
+    if (k.groups) return behind(s);
+    const chips = div('chips');
+    for (const space of a.found?.spaces ?? []) if (a.spaces.length > 1 && rt.state?.spaces?.some(at => a.spaces.includes(at.id) && at.name === space.name)) {
+      const dot = h('i', 'swatch');
+      if (/^#[0-9a-f]{6}$/i.test(space.color)) dot.style.backgroundColor = space.color;
+      chips.append(h('span', '', dot, h('bdi', '', clean(space.name))));
+    }
+    return sheet([journey(s, 'there'), title(heading(a)), tally(a.counts), !!chips.childElementCount && chips, k.why && error(s, k.why), facts(a, s)],
+      [div('acts', btn('undo', 'Undo', () => undo(a)), a.found && btn('choose', 'Choose…', () => choose(a.found!))),
+        div('acts', importing && btn('close', 'Close This Page', close),
+          importing ? id && main('go', `Go to ${tab(id) ?? 'Space'}`, () => act('space.switch', id)) : main('continue', 'Continue', () => { k.seen = true; drawNow(); }))]);
+  }
+  function looks() {
+    return sheet([title('Pick a look'), h('p', 'lead', 'Press one and the whole window changes. Each space can have its own later.'), gallery()],
+      [link('looks', 'See them up close  ›', () => act('themes.open')), main('continue', 'Continue', () => { ask('start.on'); })],
+      current() ? () => { k.seen = false; drawNow(); } : undefined);
   }
 
   function fix(s: Step) {
@@ -411,11 +452,11 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
   function instructions(list: Step[]) {
     const missing = list.filter(s => !s.done), n = missing.length;
     const open = missing.find(s => s.id === k.step) ?? missing[0];
-    const items = h('ol', 'list steps gap');
+    const items = h('ol', 'list steps');
     for (const s of list) {
       const expanded = s === open;
       const row = btn('step-' + s.id, '', () => { if (!s.done) { k.step = s.id; drawNow('step-' + s.id); } }, 'row');
-      const dot = h('span', s.done ? 'dot done' : 'dot', s.done && '✓');
+      const dot = h('span', s.done ? 'dot done' : 'dot', s.done ? glyph(doc, 'check') : String(list.indexOf(s) + 1));
       dot.setAttribute('aria-hidden', 'true');
       row.append(dot, h('span', '', s.title));
       row.setAttribute('aria-expanded', String(expanded));
@@ -425,8 +466,7 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
         const waiting = k.waiting === 'access' && s.id === 'access', show = k.waiting === 'asking' && s.id === 'outside';
         const browser = rows().find(b => b.id === s.browser)?.short || rows().find(b => b.id === s.browser)?.name || 'your browser';
         const how = waiting ? 'Waiting for you in System Settings…' : show ? `${browser} is still open. It may be asking you something.` : s.how;
-        const sketch = s.id === 'sites' && div('sketch', h('span', '', '✓ Margin'), h('b', '', 'Edit Websites…'));
-        if (sketch) sketch.setAttribute('aria-hidden', 'true');
+        const sketch = (s.id === 'sites' || s.id === 'access' || s.id === 'extension' && s.browser === DEFAULT_BROWSER) && drawing(doc, make, s.id);
         const alternate = s.browser !== DEFAULT_BROWSER && ['installed', 'extension'].includes(s.id);
         item.append(div('inside', p(how), sketch, div('acts',
           main('fix', show ? 'Show ' + browser : s.button, () => fix(show ? { ...s, action: 'show' } : s)),
@@ -438,20 +478,25 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
       }
       items.append(item);
     }
-    if (blocked) return div('col', div('line', blocked.icon?.startsWith('data:image/') && img('icon', blocked.icon), h('bdi', '', blocked.title)),
-      title(n ? `${things(n, 'step')} until this page opens` : 'Opening this page…'), items,
-      div('under', link('outside', `Open It in ${rows().find(b => b.id === DEFAULT_BROWSER)?.name ?? 'Browser'} Instead`, () => ask('start.outside'))));
-    return div('col', title('Let pages open here'), h('p', 'lead', `${things(n, 'thing')} to allow, once.`), items,
-      div('under', link('later', 'Do This Later', () => { k.view = 'first'; ask('start.later'); })));
+    if (blocked) return sheet([div('line', blocked.icon?.startsWith('data:image/') && img('favicon', blocked.icon), h('bdi', '', blocked.title)),
+      title(n ? `${things(n, 'step')} until this page opens` : 'Opening this page…'), items],
+      [btn('outside', `Open It in ${rows().find(b => b.id === DEFAULT_BROWSER)?.name ?? 'Browser'} Instead`, () => ask('start.outside'))]);
+    return sheet([title('Let pages open here'), h('p', 'lead', `${things(n, 'thing')} to allow, once.`), items],
+      [btn('later', 'Do This Later', () => { k.view = 'first'; ask('start.later'); })]);
   }
   function ready() {
     const missing = steps().filter(s => !s.done).length;
     const hasTabs = rt.state?.pins?.length || rt.state?.favorites?.length;
     const line = k.older ? `Pages open inside Margin from macOS 27 on. Until then they open in ${rows()[0]?.name ?? 'your browser'}.`
-      : missing ? `${things(missing, 'step')} until pages open here.` : hasTabs ? 'Press a tab in the sidebar, or ⌘T and type a site.' : 'Press ⌘T and type a site.';
-    const more = div('list gap');
+      : missing ? `${things(missing, 'step')} until pages open here.` : hasTabs ? 'Pages open right here now. Press a tab in the sidebar to begin.' : 'Pages open right here now.';
+    const keys = div('caps'), caps = (command: string) => commandKeys(command, settings(), host.platform.features?.shortcuts);
+    for (const [command, what] of [['palette', 'Open a page or an app'], ['toggle-sidebar', 'Show or hide the sidebar'], ['next-space', 'Go to the next space']]) {
+      const held = caps(command);
+      if (held) keys.append(div('cap', h('kbd', '', held), h('span', '', what)));
+    }
+    const more = div('list');
     function option(name: string, detail: string, button: HTMLButtonElement) {
-      if (more.childElementCount < 3) more.append(div('option', div('', h('h2', '', name), detail && h('p', 'note', detail)), button));
+      if (more.childElementCount < 3) more.append(div('option', div('', h('b', '', name), detail && h('p', 'note', detail)), button));
     }
     if (missing) option('Let pages open here', '', btn('continue', 'Continue', () => { k.view = 'setup'; drawNow(); }));
     if (!k.look) option('Pick a look', '', btn('looks', ALL, () => act('themes.open')));
@@ -460,14 +505,15 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
     if (a && Object.keys(a.waits).length) option('Keep your profiles signed in apart', '', btn('profiles', 'Choose Profiles…', () => {
       act('settings.category', 'browser'); act('settings.open');
     }));
-    return div('col', !missing && !k.older && h('span', 'yes', '✓'), title(k.older ? 'Your spaces are here' : missing ? 'Have a look round' : 'Pages open here now'),
-      h('p', 'lead', line), !!more.childElementCount && more,
-      h('footer', '', k.login != null && !missing && p(k.login ? 'Margin starts with your Mac. ' : 'Margin no longer starts with your Mac. ',
-        link('login', k.login ? 'Turn Off' : 'Turn On', () => ask('start.login', { on: !k.login }))), main('close', 'Close This Page', close)));
+    return sheet([div('journey done', img('big', 'margin-icon.png'), !missing && !k.older && h('span', 'yes', glyph(doc, 'check'))),
+      title(k.older ? 'Your spaces are here' : missing ? 'Have a look round' : 'You’re all set'), h('p', 'lead', line), !!keys.childElementCount && keys, !!more.childElementCount && more],
+    [k.login != null && !missing ? h('p', 'note', k.login ? 'Margin starts with your Mac. ' : 'Margin no longer starts with your Mac. ',
+      link('login', k.login ? 'Turn Off' : 'Turn On', () => ask('start.login', { on: !k.login }))) : div(''), main('close', 'Start Browsing', close)]);
   }
 
   function collapse() {
     const key = k.choice ? 'choose' : k.groups ? 'see' : k.confirm ? 'take-out' : 'row-' + k.from;
+    k.scroll = 0;
     if (k.choice || k.groups || k.confirm) k.choice = k.groups = k.confirm = undefined;
     else clear();
     drawNow(key);
@@ -477,7 +523,7 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
     for (const [action, text, dot, sign] of [['close', 'Close Window', '#ff6159', '×'], ['minimize', 'Minimize', '#ffbd44', '−'], ['fullscreen', 'Full Screen', '#28c840', '+']]) {
       const control = btn('window-' + action, '', () => act('window.' + action), '');
       control.setAttribute('aria-label', text);
-      control.style.setProperty('--dot', dot);
+      control.style.setProperty('--start-dot', dot);
       control.append(h('i', '', sign));
       group.append(control);
     }
@@ -494,15 +540,15 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
     } else if (e.key === 'Escape') {
       if (!k.busy && (k.choice || k.groups || k.from)) collapse();
     } else if (e.key === 'Enter' && (!root.activeElement || root.activeElement.tagName === 'H1')) {
-      (box.querySelector<HTMLButtonElement>('.main') ?? box.querySelector<HTMLButtonElement>('.row,.link'))?.click();
+      (box.querySelector<HTMLButtonElement>('.main') ?? box.querySelector<HTMLButtonElement>('.tile,.row,.link'))?.click();
     } else if (e.key.startsWith('Arrow')) {
       const at = root.activeElement as HTMLElement | null;
       if (at?.matches('select,input')) return;
-      const looks = !!at?.matches('.look');
-      if (!looks && ['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
-      const list = [...box.querySelectorAll<HTMLButtonElement>(looks ? '.look' : 'button.row')];
+      const looks = !!at?.matches('.look'), tiles = !looks && !!box.querySelector('.tile');
+      if (!looks && !tiles && ['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+      const list = [...box.querySelectorAll<HTMLButtonElement>(looks ? '.look' : tiles ? '.tile' : 'button.row')];
       if (!list.length) return;
-      const cols = looks ? win.getComputedStyle(list[0].parentElement!).gridTemplateColumns.split(' ').length : 1;
+      const cols = tiles ? list.filter(t => t.offsetTop === list[0].offsetTop && t.parentElement!.offsetTop === list[0].parentElement!.offsetTop).length : looks ? win.getComputedStyle(list[0].parentElement!).gridTemplateColumns.split(' ').length : 1;
       const change = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' ? -cols : cols;
       const next = list[(list.indexOf(at as HTMLButtonElement) + change + list.length) % list.length];
       next.focus();
@@ -513,17 +559,27 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
   }
   box.addEventListener('keydown', keys);
   box.addEventListener('focusin', e => { k.focus = (e.target as HTMLElement).dataset.key; });
-  box.addEventListener('scroll', () => { k.scroll = box.scrollTop; });
   const checkNow = () => { if (!doc.hidden && !silent) ask('start.check'); };
+  /** The page that's left stays under the next one until it's covered, so the window never goes away between them. */
+  function leave() {
+    const old = stage.querySelector<HTMLElement>('.sheet'), at = old?.querySelector('.body')?.scrollTop ?? 0;
+    if (!old || silent || win.matchMedia('(prefers-reduced-motion:reduce)').matches) return false;
+    for (const el of old.querySelectorAll<HTMLElement>('[data-key]')) delete el.dataset.key;
+    under.replaceChildren(old);
+    old.querySelector('.body')!.scrollTop = at;
+    old.addEventListener('animationend', e => { if (e.target === old) old.remove(); });
+    return true;
+  }
   function drawNow(to?: string) {
     if (away) return;
     const list = steps(), next = which(), newFace = next !== lastFace;
+    const part = [next, k.choice && 'choice', k.groups && 'left', next === 'where' && k.from && (!k.busy || waited() >= 400) && k.from].join(), newPart = part !== lastPart;
     const key = (root.activeElement as HTMLElement | null)?.dataset.key;
     const other = doc.activeElement && doc.activeElement !== doc.body && !root.activeElement;
-    const welcome = first() && next === 'where';
-    const saved = newFace && lastFace ? 0 : k.scroll ?? 0;
+    const welcome = first() && (next === 'where' || next === 'hello');
+    const saved = newPart && lastPart ? 0 : k.scroll ?? 0;
     if (newFace) {
-      if (lastFace || !k.focus) focus = welcome ? 'row-' + k.rows[0]?.id : 'title';
+      if (lastFace || !k.focus) focus = next === 'hello' ? 'title' : welcome ? 'row-' + (k.rows[0]?.id ?? file.id) : 'title';
       lastFace = next;
       win.clearInterval(check);
       if (next === 'steps' && !silent) check = win.setInterval(checkNow, 1000);
@@ -539,17 +595,27 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
       if (todo && next === 'steps') { say(`Done: ${done.title}. Next: ${todo.title}.`); focus = 'fix'; }
     }
     before = list;
-    box.classList.toggle('welcome', welcome);
-    box.classList.toggle('many', k.rows.length > 4);
+    box.dataset.face = next;
+    box.classList.toggle('plain', !!blocked);
+    box.classList.toggle('still', silent);
     panelTheme(box, rt.themeInfo, settings());
     const scheme = rt.view.rootElement()?.getAttribute('m-appearance');
     box.style.colorScheme = scheme === 'light' || scheme === 'dark' ? scheme : 'light dark';
-    const col = next === 'where' ? where() : next === 'here' ? here() : next === 'steps' ? instructions(list) : ready();
-    box.replaceChildren(col);
-    if (welcome && !settings()?.sidebarPinnedOpen) box.append(controls());
-    box.scrollTop = saved;
+    sky?.to(next);
+    // (The welcome stays as it is: drawn again, its sun would come up again.)
+    if (next === 'hello' && !newFace) return;
+    if (next !== 'hello') box.classList.remove('through');
+    // (What comes in moves in once; drawn again on the same page, it's simply there.)
+    box.classList.toggle('fresh', newPart);
+    if (newPart) box.classList.toggle('turned', leave());
+    lastPart = part;
+    stage.replaceChildren(next === 'hello' ? hello() : next === 'where' ? where() : next === 'here' ? here() : next === 'looks' ? looks() : next === 'steps' ? instructions(list) : ready());
+    if (welcome && !settings()?.sidebarPinnedOpen) stage.append(controls());
+    for (const row of stage.querySelectorAll('.tiles,.tally,.caps,.trail')) [...row.children].forEach((el, n) => (el as HTMLElement).style.setProperty('--start-n', String(n)));
+    const body = stage.querySelector('.body');
+    if (body) body.scrollTop = saved;
     if (!silent && !other && (key || focus || !newFace || k.focus)) {
-      (target(to || focus || key || k.focus || '') ?? (welcome ? box.querySelector<HTMLElement>('.row,.link') : null) ?? target('title'))?.focus({ preventScroll: !to && !focus });
+      (target(to || focus || key || k.focus || '') ?? (welcome ? box.querySelector<HTMLElement>('.tile,.main') : null) ?? target('title'))?.focus({ preventScroll: !to && !focus });
     }
     focus = '';
     if (blocked && list.length && !list.some(s => !s.done) && !k.done) {
@@ -580,6 +646,7 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
       away = true;
       win.clearTimeout(timer);
       win.clearTimeout(quitting);
+      win.clearTimeout(turning);
       win.clearInterval(check);
       off?.();
       k.retry = undefined;
