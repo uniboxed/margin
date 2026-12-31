@@ -18,8 +18,8 @@ export const RELEASES = [
     ],
     lists: [
       ['Also new', [
-        ['Apps next to your tabs.', 'Open Notes or Music from Margin and it sits where the page goes. It needs macOS 27.'],
-        ['Ask.', 'Say what you want changed, a theme, your tabs, a setting, and an AI you choose does it. Off until you choose one, and every change can be taken back.'],
+        ['Apps next to your tabs.', 'Open Notes or Music from Margin and it sits where the page goes.'],
+        ['Ask', 'Say what you want changed, a theme, your tabs, a setting, and an AI you choose does it. Off until you choose one, and every change can be taken back.'],
         ['A place to find themes.', 'Try one, keep it, change it, or share your own.'],
         ['Bring your things.', 'From Safari, Chrome, Firefox and 18 more: bookmarks, and from some of them spaces, pinned tabs and folders. Never passwords, cookies or history.'],
         ['Brave,', 'beside Safari, Chrome and Edge.'],
@@ -36,9 +36,10 @@ export const RELEASES = [
         updates && ['Updates by themselves.', 'Margin gets each new version in the background and puts it in place when you quit or restart it. 0.1.0 can’t, so this one is downloaded by hand once.'],
       ].filter(Boolean)],
       ['Know before you start', [
-        ['macOS 27 or later', 'for pages and apps inside Margin’s window. On macOS 14 to 26, pages open in your browser’s own window.'],
+        ['macOS 27 or later,', 'on a Mac with Apple silicon.'],
         !inStore && ['Chrome, Edge and Brave', 'need Developer mode and a folder dragged in, once. The Chrome Web Store still has 0.1.0, which doesn’t work with this version.'],
-        ['Only for the Mac.', 'Firefox, Windows and Linux come later.'],
+        ['Firefox is early.', 'It works, but hardly anyone has used it yet.'],
+        ['Only for the Mac.', 'Windows and Linux come later.'],
         ['The first Safari page', 'after you open Margin can still take about three seconds.'],
       ].filter(Boolean)],
     ],

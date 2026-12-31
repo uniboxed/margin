@@ -25,9 +25,8 @@ const online = [
   updates && ['New versions', 'Every few hours Margin asks Margin’s server whether there’s a newer version. Nothing about you goes with it.'],
 ].filter(Boolean);
 const soon = [
-  ['Older versions of macOS', 'Pages and apps inside Margin’s window need macOS 27. On macOS 14 to 26 Margin keeps your spaces, and pages open in your browser’s own window.'],
-  !inStore && ['The Chrome Web Store', 'It still has an old version that doesn’t work with this one. For now Chrome, Edge and Brave take Margin’s extension from a folder that comes with the app.'],
-  ['Firefox', 'It works from source on the Mac. A version to install comes later.'],
+  !inStore && ['The Chrome Web Store', out ? 'It still has an old version that doesn’t work with this one. For now Chrome, Edge and Brave take Margin’s extension from a folder that comes with the app.' : 'It has an old version that won’t work with 0.2.0. At first Chrome, Edge and Brave will take Margin’s extension from a folder that comes with the app.'],
+  ['Firefox', 'It’s early there: it works, but hardly anyone has used it yet.'],
   ['Windows and Linux', 'Later. Margin is for the Mac.'],
 ].filter(Boolean);
 const asks = [
@@ -44,10 +43,11 @@ const asks = [
 ---
 <div class="facts"><div>
   <section><h2>And the small things.</h2><p class="run">{small.map(t => <><span set:html={t} />{' '}</>)}</p></section>
-  <section id="works"><h2>Works with what you already use.</h2><p class="big">Safari, Chrome, Edge and Brave on the Mac.</p><p>Margin is made for macOS 27, on Apple silicon or Intel: pages and apps inside its own window, as on this page, need it. On macOS 14 to 26 it keeps your spaces, and pages open in your browser’s own window.</p></section>
+  <section id="works"><h2>Works with what you already use.</h2><p class="big">Safari, Chrome, Edge and Brave on the Mac.</p><p>Margin needs macOS 27 or later, on a Mac with Apple silicon.</p></section>
   <section id="privacy"><h2>What you browse is your business.</h2><p class="big">{never.join(' ')}</p><dl>{stays.map(([t, d]) => <div><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
-    <h3>What does go online</h3><p>{updates ? 'Only this:' : 'Only this, and only when you use it:'}</p><dl>{online.map(([t, d]) => <div><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
-    <p>Don’t take our word for it. <a href={file('PRIVACY.md')}>Read the whole privacy page</a>, or <a href={repo}>the source itself</a>.</p></section>
+    <h3>What does go online</h3><p>{updates ? 'Only this:' : 'Only this, and only when you use it:'}</p><dl>{online.map(([t, d]) => <div><dt>{t}{t === 'Ask' && <span class="beta">Beta</span>}</dt><dd>{d}</dd></div>)}</dl>
+    {out ? <p>Don’t take our word for it. <a href={file('PRIVACY.md')}>Read the whole privacy page</a>, or <a href={repo}>the source itself</a>.</p>
+      : <p>This is how 0.2.0 does it. Its whole privacy page comes out with it. Until then GitHub has <a href={file('PRIVACY.md')}>the one for 0.1.0</a>.</p>}</section>
   <section id="get"><h2>{out ? 'Get it running.' : 'Almost there.'}</h2>
     {out ? <><ol class="how">
       <li><b>Download it.</b> Take <em>Margin-{version}-macOS.zip</em> from <a href={download}>the newest release</a>, open it, and move Margin to your Applications folder. Open it from there. It’s signed, and Apple has checked it for malicious software. macOS still asks once if you want to open it.</li>
@@ -55,8 +55,8 @@ const asks = [
       <li><b>Turn on its extension.</b> In Safari you tick Margin under Extensions and allow it on every website. {inStore ? 'In Chrome, Edge and Brave you add it from the Chrome Web Store.' : 'In Chrome, Edge and Brave you turn on Developer mode and drag Margin’s folder onto the extensions page. Margin opens both for you. Leave the folder where it is.'} If your browser is open, Margin asks you to quit it once.</li>
       <li><b>Let it place windows.</b> macOS wants your word before Margin may put pages and apps in its own window. Margin opens the right page of System Settings and says what to press.</li>
       <li><b>Open a page.</b> Press <kbd>⌘T</kbd>, type a site, press Return.</li>
-    </ol>{updates && <p>After that Margin updates itself: it gets each new version in the background and puts it in place when you quit or restart it.</p>}<p>Pages and apps inside Margin need macOS 27. It’s early, so expect rough edges. <a href={steps}>Every step, and why each permission is asked</a>.</p><p><a class="go" href={download}>Download Margin {version}</a></p><p><a href={forChrome[1]}>{forChrome[0]}</a></p></>
-    : <><p class="big">Version 0.2.0 is the one you see on this page. It isn’t out yet.</p><p>It will be on GitHub, free, signed and notarized for the Mac. The code is already there, so you can watch it being made, or build it yourself.</p><p><a class="go" href={repo}>Follow it on GitHub</a></p></>}</section>
+    </ol>{updates && <p>After that Margin updates itself: it gets each new version in the background and puts it in place when you quit or restart it.</p>}<p>It’s early, so expect rough edges. <a href={steps}>Every step, and why each permission is asked</a>.</p><p><a href={forChrome[1]}>{forChrome[0]}</a></p></>
+    : <><p class="big">Version 0.2.0 is the one you see on this page. It isn’t out yet.</p><p>It will be on GitHub, free, signed and notarized for the Mac. The code is public, so you can <a href={repo}>watch it being made</a>.</p></>}</section>
   <section id="soon"><h2>What isn’t there yet.</h2><dl>{soon.map(([t, d]) => <div><dt>{t}</dt><dd>{d}</dd></div>)}</dl></section>
   <section id="questions"><h2>Questions.</h2>{asks.map(([q, a]) => <details name="ask"><summary>{q}</summary><p set:html={a} /></details>)}</section>
 </div></div>

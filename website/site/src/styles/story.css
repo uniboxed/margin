@@ -32,7 +32,7 @@
 .how{margin:0;padding:0;list-style:none;counter-reset:n}.how li{counter-increment:n;position:relative;padding:18px 0 18px 46px;border-top:1px solid #ffffff26;font-size:20px;line-height:1.5;color:#c6ccd7;text-wrap:pretty}.how li:before{content:counter(n);position:absolute;left:0;top:17px;font-size:25px;line-height:1.25;color:#fff}.how b{color:#fff;font-weight:700}.how em{font-style:normal;color:#fff}.facts a.go{margin-top:12px;color:var(--g);text-decoration:none}
 
 /* The end: words inside the eclipse, which comes up with them. */
-.end{position:relative;height:100vh;margin-top:34vh;display:grid;align-content:center;justify-items:center;text-align:center;gap:min(14px,1.4vh);padding:0 44px}.end h2{font-size:clamp(44px,3.7vw,72px);max-width:6.2em}.end p{font-size:clamp(20px,1.5vw,26px)}.end .go{margin-top:14px}.end small{font-size:17px}
+.end{position:relative;height:100vh;margin-top:34vh;display:grid;align-content:center;justify-items:center;text-align:center;gap:min(14px,1.4vh);padding:0 44px}.end h2{font-size:clamp(44px,3.7vw,72px);max-width:6.2em}.end p{font-size:clamp(20px,1.5vw,26px)}.end .go{margin-top:14px}.end small{font-size:17px;text-wrap:balance}
 
 /* Words that scroll away under the menu fade before they reach it. */
 header:before{transition:opacity .35s}header.over:before{opacity:1;mask:none;inset:0 0 -26px;background:linear-gradient(var(--g) 62%,transparent)}
@@ -42,6 +42,6 @@ header:before{transition:opacity .35s}header.over:before{opacity:1;mask:none;ins
 @media (max-width:760px){
   .tall .scene.tour{padding:76px 20px 0}.said{max-width:calc(100% - 40px)}.said h2{font-size:36px}.scene.tour h2{font-size:34px}.scene.tour p{font-size:17px;text-wrap:balance}
   .facts{padding:20vh 20px 0}.facts>div{gap:22vh}.facts h2{font-size:42px;margin-bottom:20px}.all{padding:16vh 20px 0}.all .top{grid-template-columns:minmax(0,1fr)}.turn{justify-self:start}.all ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 14px}.all h3{font-size:18px}.all li p{font-size:15px}
-  .facts .run,.facts .big{font-size:25px}.facts summary{font-size:21px}.facts details p{padding-right:16px}.end{padding:0 20px;margin-top:26vh}.end h2{font-size:46px}
+  .facts .run,.facts .big{font-size:25px}.facts summary{font-size:21px}.facts details p{padding-right:16px}.end{padding:0 20px;margin-top:26vh}.end h2{font-size:46px}.end small{max-width:12em}
 }
 @media (prefers-reduced-motion:reduce){.step,.step.on,.live.on,.facts summary:after,.facts details::details-content{transition:none}.run span{opacity:1!important}}
