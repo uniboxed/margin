@@ -1,6 +1,6 @@
 // Context menus (themes/arcadia/sidebar.js, "right-click menu"): a right-
 // click (or ⌃-click) on a tab, a pin, a folder or a space's chip opens its
-// menu at the pointer; `menu.open` opens one at a button ("add": New Folder,
+// menu at the pointer, and one on the sidebar's empty part the menu of the space shown; `menu.open` opens one at a button ("add": New Folder,
 // New Space, above it). The theme draws it: its `<template m-part="menu">`
 // goes in `<m-menu>` while `menu` is set, reading `menu.items` (each with
 // `id`, `label`, `separator`, `danger`, `confirming`), and each item's button
@@ -16,6 +16,7 @@
 // The button that opened it keeps that look too, and `aria-expanded`; pressed again, it closes the menu. So does the button
 // of the Library, of its filter and of Ask, open. An item that asks first (Clear Archive) says "Really delete?" on its first press.
 import { prepareControlRules } from '../control-rules.ts';
+import { isSideGround } from '../empty.ts';
 import { HOVER_ATTR, hoverSelector, MENU_ROW_ATTR } from '../hover-marks.ts';
 import { isPrivateWindow } from '../private-window.ts';
 import type { Rt } from '../runtime.ts';
@@ -181,7 +182,9 @@ export function installMenus(rt: Rt) {
     if (!view.owns(e.target) || rt.behaviors.rename?.editingContains(e.target)) return;
     const s = slot();
     if (s?.contains((e.target as Node))) { e.preventDefault(); return; }
-    const target = subjectAt(e.target);
+    // (Nothing of the sidebar's under the pointer: the space's own menu, as its chip's. Not while one is being made there.)
+    const space = rt.vm?.space?.id;
+    const target = subjectAt(e.target) ?? (space != null && !rt.vm?.newSpace && isSideGround(view, e.target) ? { kind: 'space', id: space } : null);
     if (!target) { close(); return; }
     e.preventDefault();
     e.stopPropagation();

@@ -97,6 +97,22 @@ export function isEmpty(view: View, target: EventTarget | null): boolean {
 }
 
 /**
+ * Whether `target` is the sidebar's own ground, where a right-click is the space's (ui/behaviors/menus.ts): anywhere in the
+ * spaces' column with nothing under it that's pressed, wider than `isEmpty` above: the gaps of a bar, a heading, a
+ * widget's background and the strip a window is moved by are the space's too. Not a row, a control or one of Margin's
+ * other slots, and not the Library (a column of its own, drawn after the spaces').
+ */
+export function isSideGround(view: View, target: EventTarget | null): boolean {
+  if (!(target instanceof Element) || !view.owns(target)) return false;
+  const side = view.marked('m-swipe', 'spaces')[0], rows = view.rowNodes();
+  if (!side?.contains(target)) return false;
+  for (let el: Element | null = target; el && el !== side; el = el.parentElement) {
+    if ((SLOTS.has(el.localName) && el.localName !== 'm-drag-region') || rows.has(el) || isControl(view, el)) return false;
+  }
+  return true;
+}
+
+/**
  * An empty point of the sidebar, scanning from its bottom up at three places across it (the dev hook's `say: spot`,
  * the tests'), in the document's coordinates; null: none. `doc`: where the theme draws (its container's
  * `elementFromPoint`: a shadow root's own).

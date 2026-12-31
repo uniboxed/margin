@@ -9,6 +9,7 @@ import { swipeTimes, wheelPhases } from '../../app/shared/ui/behaviors/swipe.ts'
 import { createMockHost } from './mock-host.ts';
 import { themeGround } from '../../app/shared/ui/theme-grounds.ts';
 import { artAt, artOf, artSvg, drawArt, type ArtOf } from '../../app/shared/ui/ground-art.ts';
+import { isSideGround } from '../../app/shared/ui/empty.ts';
 import { chromeRects, cornerFill, hitRects, sidebarFixed } from '../../app/shared/ui/host-app.ts';
 import { BEHAVIOR_ONLY, checkAction, contextFromState, type ActionContext } from '../../app/shared/ui/actions.ts';
 import { MockState, pngIcon } from './view-model.ts';
@@ -1583,6 +1584,22 @@ const withRuntime = Object.assign(T, {
   /** Where Margin.app moves its window by a drag, as its page tells it: [x, y, width, height] each. */
   rtDrags() { return chromeRects(rt.runtime!.view.rootElement()).drags; },
   rtEmptySpot() { return rt.runtime!.emptySpot(); },
+  // The spaces' column looked at every `step` points: whether a right-click there is the space's by the rule (ui/empty.ts
+  // `isSideGround`), and whether something pressed or a row of a list is there, by an independent look.
+  rtSidePoints(step: number) {
+    const view = rt.runtime!.view, side = rt.target.querySelector('[m-swipe="spaces"]')!, r = side.getBoundingClientRect(), rows = view.rowNodes();
+    const press = 'a, button, input, textarea, select, label, [contenteditable]:not([contenteditable="false"]), [m-input], [m-drag], [m-resize], [m-rename], [m-peek], [role="button"], [tabindex]:not([tabindex^="-"]), m-window-controls, m-page, m-palette, m-menu, m-editor, m-notice, m-prompt, m-toast, m-preview, m-settings, m-launcher';
+    const out: { x: number, y: number, at: string, ground: boolean, pressed: boolean }[] = [];
+    for (let y = Math.max(0, r.top) + 3; y < Math.min(innerHeight, r.bottom); y += step) for (let x = Math.max(0, r.left) + 3; x < r.right; x += step) {
+      const el = rt.target.elementFromPoint(x, y);
+      if (!el || !side.contains(el)) continue;
+      let row = false;
+      for (let n: Element | null = el; n && n !== side; n = n.parentElement) row ||= rows.has(n);
+      const hit = el.closest(press);
+      out.push({ x, y, at: `${el.localName}.${el.getAttribute('class') ?? ''}`, ground: isSideGround(view, el), pressed: row || (!!hit && side.contains(hit) && hit !== side) || !!view.actionAt(el) });
+    }
+    return out;
+  },
   rtBusyAt(x: number, y: number) {
     const el = rt.target.elementFromPoint(x, y);
     const busy = 'a, button, input, textarea, select, [contenteditable], [m-input], [m-drag], [m-resize], [m-drag-region], [m-rename], m-drag-region, m-window-controls, m-page, m-palette, m-menu, m-editor, m-notice, m-prompt, [draggable="true"], [role="button"], [tabindex]';
