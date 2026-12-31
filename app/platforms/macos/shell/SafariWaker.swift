@@ -223,6 +223,13 @@ final class SafariWaker {
         }
         let wanted = wanted ?? { self.session.linkWanted(p) }
         let started = now()
+        // (Its menu is known to be no help, from the try before: over in a moment then, and why is asked first.)
+        if unopenable.contains(p) {
+            var told: Bool??
+            session.readSafariExtension(p) { told = .some($0) }
+            while told == nil, now() - started < 1 { await session.sleep(options.every) }
+            extensionOff = told == .some(.some(false))
+        }
         var ranAtStart = engine.appRuns(bundleId: safariIdentifier) == true
         // Safari not running at all: no copy of its own links and its menu can't be pressed. Started now (no Dock icon, as
         // Margin's start does it), then waited for as usual; one that doesn't start, not waited for. (2026-11-20 13:45:
@@ -274,15 +281,15 @@ final class SafariWaker {
                 note("Safari quit while its profile's copy was waited for (\(secs(since: started)) s)")
                 return false
             }
-            // (Margin's extension turned off in Safari: no copy of it will ever link. Read once its link is late, as macOS says it
-            // for Safari as a whole, not for one profile; on, or not known: waited for on.)
+            // (Margin's extension turned off in Safari: no copy of it will ever link. Read once its link is late; on, or not known:
+            // waited for on.)
             if extensionOff {
                 note("a Safari profile not linked: Margin's extension is turned off in Safari: not waited for (\(secs(since: started)) s)")
                 return false
             }
             if now() >= readAt {
                 readAt = now() + Self.extensionLook
-                session.readSafariExtension { [weak self] on in if on == false { self?.extensionOff = true } }
+                session.readSafariExtension(p) { [weak self] on in if on == false { self?.extensionOff = true } }
             }
             if !slow, now() - started >= Self.slowAfter { slow = true; session.sayLinkSlow(true) }
             let t = now()

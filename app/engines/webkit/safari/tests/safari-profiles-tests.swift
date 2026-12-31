@@ -103,6 +103,22 @@ func safariProfilesTests() {
     } else { check("read: removed only", false) }
     safari.standardExtensions()
 
+    // Turned off in one profile and on in another: that one's alone, and only where its own entry says so.
+    let own = "\(ext) (VSNN5UW99X)"
+    func off(_ profile: String, team: String? = "VSNN5UW99X") -> Bool { SafariProfiles.isOff(profile, safari.folder, team: team) }
+    check("off: nothing written for the default profile: not known", !off("s-default"))
+    safari.write(safari.folder, [own: ["Enabled": false, "AddedDate": day(5)]])
+    safari.extensions(FakeSafari.personalServer, [own: liveTeam, "\(ext) (UNSIGNED)": removedUnsigned])
+    check("off: in the default profile alone", off("s-default") && !off(sB))
+    check("off: a removed entry's off isn't it, nor another build's", !off(sA) && !off("s-default", team: nil))
+    check("off: a copy no profile has: not known", !off("s-" + idA2.lowercased()))
+    safari.write(safari.folder, [own: ["Enabled": true, "AddedDate": day(5)]])
+    safari.extensions(FakeSafari.personalServer, [own: liveTeam.merging(["Enabled": false]) { _, b in b }])
+    check("off: in another profile alone", off(sB) && !off("s-default"))
+    safari.write(safari.folder, [own: ["AddedDate": day(5)]])
+    check("off: no word of it in its entry: not known", !off("s-default"))
+    safari.standardExtensions()
+
     // Linked copies no profile maps to: said once each, and only after a read.
     let said0 = Diagnostics.echo
     var lines: [String] = []

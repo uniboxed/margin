@@ -254,6 +254,19 @@ nonisolated enum SafariProfiles {
         marginEntries(folder, folders: folders, extensionId: extensionId, team: team, known: known).chosen
     }
 
+    // Whether Margin is turned off in that profile (`margin`: its copy's id), by its own entry there. False too where that can't
+    // be read, or there's none: nothing is known then. (Only its off is taken for true, never its on: see the top.)
+    static func isOff(_ margin: String, _ folder: URL = safariFolder, extensionId: String = marginExtension, team: String? = ownTeam) -> Bool {
+        func its(_ folder: URL) -> Entry? {
+            guard let data = try? Data(contentsOf: folder.appendingPathComponent("WebExtensions/Extensions.plist")),
+                  let states = (try? PropertyListSerialization.propertyList(from: data, options: [], format: nil)) as? [String: Any] else { return nil }
+            return entries(states, extensionId: extensionId, team: team).all.first { !$0.removed && $0.suffix == team ?? "UNSIGNED" }
+        }
+        if margin == defaultMargin { return its(folder)?.enabled == false }
+        let profiles = (try? FileManager.default.contentsOfDirectory(at: folder.appendingPathComponent("Profiles"), includingPropertiesForKeys: nil)) ?? []
+        return profiles.lazy.compactMap(its).first { $0.margin == margin }?.enabled == false
+    }
+
     // What the log says of a read: names and ids, never anything else.
     static func describe(_ outcome: Outcome) -> String {
         switch outcome {

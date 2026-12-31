@@ -43,6 +43,12 @@ test('the cards: what happened, what to do, and the one button', () => {
   assert.deepEqual(all(failed('accessibility')), ['Margin needs your permission to show your apps and pages.', 'Open System Settings', 'fix']);
   assert.match(failed('protection').detail, /every app/, 'allow Margin to place windows');
   assert.deepEqual(all(failed('off', safari, 'Docs')), ['Margin is turned off in Safari.', 'Turn On in Safari…', 'fix']);
+  // (Not known to be off, it may be all the same: where that's looked at is said, and one press away.)
+  const silent = failed('silent', safari, 'Docs');
+  assert.deepEqual(all(silent), ['Couldn’t open “Docs”', 'Try Again', 'retry']);
+  assert.match(silent.detail, /turned on in Safari’s Extensions settings/);
+  assert.deepEqual([silent.other, silent.why], [{ label: 'Open Safari’s Settings…', action: 'fix' }, 'silent']);
+  assert.equal(failed('silent', chrome, 'Docs').other, null, 'no such page to open there');
   assert.deepEqual(all(failed('off', chrome, 'Docs')), ['Margin is turned off in Chrome.', 'Set Up Chrome…', 'setup']);
   assert.deepEqual(all(failed('missing', chrome, 'Docs')), ['Margin isn’t added to Chrome yet.', 'Set Up Chrome…', 'setup']);
   assert.deepEqual(all(failed('quit', chrome, 'Docs')), ['Chrome quit.', 'Open Again', 'retry']);

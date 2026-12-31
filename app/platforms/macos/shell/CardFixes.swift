@@ -1,7 +1,8 @@
 // What in macOS keeps an item from being shown, put right from its page card (margin-core session/failed.rs): the place it's
 // turned on opened as the card's button is pressed, and looked at while the card is up, so the item comes by itself once it's
 // on. Margin's own permission (Accessibility; from macOS 27.3 it's under System & App Protection Override, which has no link of
-// its own to open: decisions/2026-12-17-accessibility-prompt-27-3.md), and its extension in Safari.
+// its own to open: decisions/2026-12-17-accessibility-prompt-27-3.md), and its extension in Safari. A card that only says Margin
+// in Safari didn't answer (`silent`) isn't looked at: its item comes once the copy it waited for links after all.
 
 import AppKit
 import SafariServices
@@ -10,16 +11,27 @@ final class CardFixes {
     private let over: (JSONObject) -> Void, safari: () async -> Void
     private var up: [Int: String] = [:] // what's in the way, by the Margin window whose card says it
     private var timer: Timer?
+    private var waited = SafariProfiles.defaultMargin // the profile of Safari's whose copy was last waited for
 
     init(over: @escaping (JSONObject) -> Void, safari: @escaping () async -> Void) { (self.over, self.safari) = (over, safari) }
 
-    // Whether Margin's extension is on in Safari, as macOS says it (nil: not known).
-    static func safariExtension(_ told: @escaping (Bool?) -> Void) {
+    // Whether Margin's extension is on in Safari (nil: not known). In one profile: off where Safari's own file says so, read only
+    // with Full Disk Access. Else as macOS says it, in one word for all of them: turned off in the profile the pages were in and
+    // on in four others, that word wasn't "off" (2026-12-31).
+    static func safariExtension(in profile: String? = nil, _ told: @escaping (Bool?) -> Void) {
         guard !PrivateCalls.inTests else { return told(nil) }
-        SFSafariExtensionManager.getStateOfSafariExtension(withIdentifier: marginExtensionIdentifier) { state, _ in
-            let on = state?.isEnabled
-            DispatchQueue.main.async { MainActor.assumeIsolated { told(on) } }
+        DispatchQueue.global(qos: .userInitiated).async {
+            if let profile, SafariProfiles.isOff(profile) { return DispatchQueue.main.async { MainActor.assumeIsolated { told(false) } } }
+            SFSafariExtensionManager.getStateOfSafariExtension(withIdentifier: marginExtensionIdentifier) { state, _ in
+                let on = state?.isEnabled
+                DispatchQueue.main.async { MainActor.assumeIsolated { told(on) } }
+            }
         }
+    }
+    // (For a page whose profile's copy is waited for.)
+    func reads(_ profile: String, _ told: @escaping (Bool?) -> Void) {
+        waited = profile
+        Self.safariExtension(in: profile, told)
     }
     // Margin's own permission, by the place macOS keeps it.
     static func permission(_ why: String) -> SystemSettings? {
@@ -28,19 +40,25 @@ final class CardFixes {
 
     // A window's card now: its why (nil: no card, or none this can help with), and its item's app.
     func card(_ window: Int, _ why: String?, _ app: String?) {
-        up[window] = why.flatMap { Self.permission($0) != nil || $0 == "off" && app == safariIdentifier ? $0 : nil }
-        if up.isEmpty {
+        up[window] = why.flatMap { Self.permission($0) != nil || Self.safaris.contains($0) && app == safariIdentifier ? $0 : nil }
+        if up.values.allSatisfy({ $0 == "silent" }) {
             timer?.invalidate()
             timer = nil
         } else if timer == nil {
             timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.look() } }
         }
     }
+    private static let safaris = ["off", "silent"]
+    // A copy of Margin in Safari linked: the one waited for, it can be shown now.
+    func linked(_ profile: String) {
+        guard profile == waited else { return }
+        for why in Self.safaris where up.values.contains(why) { goes(["why": why, "browser": "safari"]) }
+    }
     private func look() {
         let whys = Set(up.values)
         for why in whys.filter({ Self.permission($0) != nil }) where SafariAX.trusted { goes(["why": why]) }
         if whys.contains("off") {
-            Self.safariExtension { [weak self] on in if on == true, self?.up.values.contains("off") == true { self?.goes(["why": "off", "browser": "safari"]) } }
+            Self.safariExtension(in: waited) { [weak self] on in if on == true, self?.up.values.contains("off") == true { self?.goes(["why": "off", "browser": "safari"]) } }
         }
     }
     private func goes(_ what: JSONObject) {
@@ -54,7 +72,7 @@ final class CardFixes {
         guard !PrivateCalls.inTests else { return }
         if let place = Self.permission(why) { return place.open() }
         if why == "privateLimited" { return SystemSettings.screenTime.open() }
-        guard why == "off" else { return }
+        guard Self.safaris.contains(why) else { return }
         SFSafariApplication.showPreferencesForExtension(withIdentifier: marginExtensionIdentifier) { error in
             let failed = error != nil
             DispatchQueue.main.async { MainActor.assumeIsolated {

@@ -409,6 +409,7 @@ final class Shell: ExtensionLinkDelegate {
         if connection.hello.browser == "safari" { safariCopyLinked() }
         // (Every browser's: the core imports a copy's stored set once, at its first link-up since: copy_set.rs.)
         hosted?.linkChanged(profile: connection.hello.profile, browser: connection.hello.browser, privateAccess: connection.hello.privateAccess)
+        if connection.hello.browser == "safari" { cardFixes?.linked(connection.hello.profile) }
         if Browsers.named(connection.hello.browser)?.connector == true { hostedSettings?.readBrowserSetup() } // (Settings › Browser's "linked")
         profilesSoon()
         soon()

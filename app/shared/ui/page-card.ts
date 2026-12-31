@@ -68,7 +68,9 @@ export function pageCard({ state, name, browser = null, why, restorable = false,
     case 'start': return failed(browser ? `${b} didn’t start.` : 'It didn’t start.');
     case 'ended': return failed(browser ? `${b} quit while it was starting.` : 'It quit while it was starting.');
     case 'window': return failed(browser ? `${b} didn’t open a window for it.` : 'It didn’t show a window.');
-    case 'silent': return failed(browser ? `${b} is open, but Margin in it didn’t answer.` : '');
+    case 'silent':
+      if (browser?.tabbed) return { ...failed(`${b} is open, but Margin in it didn’t answer. Check that it’s turned on in ${b}’s Extensions settings.`), other: { label: `Open ${b}’s Settings…`, action: 'fix' } };
+      return failed(browser ? `${b} is open, but Margin in it didn’t answer.` : '');
     // A private window's (margin-core session/private.rs `why`): never a normal one in its place, never another browser's.
     case 'privateOff': return card(`Private windows are turned off in ${b}.`, 'This is usually set by whoever manages this Mac.', 'OK', 'dismiss');
     case 'privateLimited': return card(`${b} doesn’t allow private windows now.`, 'Screen Time can turn them off.', 'Open Screen Time', 'fix', { label: 'OK', action: 'dismiss' });

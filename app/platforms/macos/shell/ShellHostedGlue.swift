@@ -340,7 +340,6 @@ extension Shell {
             if let host = self?.host, host.marginWindow != 0 { _ = host.makeMarginFront(window: host.marginWindow) }
         }
         session.inviteSafari = { [weak self] in self?.link.inviteSafari() }
-        session.readSafariExtension = { CardFixes.safariExtension($0) }
         if !options.harness {
             session.browserSilent = { [weak self] browser in
                 self?.browserStages[browser] = "silent"
@@ -353,6 +352,7 @@ extension Shell {
         }
         let fixes = CardFixes(over: { [weak session] in _ = session?.uiRequest("failed.over", $0) }, safari: { [weak self] in await self?.host?.safariForPerson() })
         session.onFailedCard = { [weak fixes] in fixes?.card($0, $1, $2) }
+        session.readSafariExtension = { [weak fixes] in if let fixes { fixes.reads($0, $1) } else { $1(nil) } }
         cardFixes = fixes
         watchBrowsersQuit()
         session.safariActive = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier == safariIdentifier }

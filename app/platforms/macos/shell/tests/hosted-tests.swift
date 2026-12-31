@@ -843,18 +843,64 @@ func safariWakeTests(_ library: Library) {
         check("chromium link: its files say \(state): \(why), \(waits ? "after its wait" : "at once, never started")",
               got?["linked"] as? Bool == false && got?["why"] as? String == why && stub.startsAsked.isEmpty != waits && (elapsed() - start < 1) != waits, "\(String(describing: got)) \(stub.startsAsked) \(elapsed() - start)")
     }
+    // Its card: the page asked for again as the copy it waited for links (turned on by then), never as another profile's does.
+    do {
+        var over: [JSONObject] = []
+        let fixes = CardFixes(over: { over.append($0) }, safari: {})
+        fixes.reads("s-p") { _ in }
+        fixes.linked("s-p")
+        check("card: no card up: a copy that links is nothing to it", over.isEmpty)
+        fixes.card(1, "silent", safariIdentifier)
+        fixes.linked("s-default")
+        check("card: another profile's copy links: left as it is", over.isEmpty, "\(over)")
+        fixes.linked("s-p")
+        check("card: its own does: asked for again", over.count == 1 && over[0]["why"] as? String == "silent" && over[0]["browser"] as? String == "safari", "\(over)")
+        fixes.card(1, nil, nil)
+        fixes.linked("s-p")
+        fixes.card(1, "silent", "com.google.Chrome")
+        fixes.linked("s-p")
+        check("card: gone, or another browser's: nothing", over.count == 1, "\(over)")
+        fixes.card(1, "off", safariIdentifier)
+        fixes.linked("s-p")
+        check("card: turned off, and linked: asked for again", over.count == 2 && over[1]["why"] as? String == "off", "\(over)")
+        fixes.card(1, nil, nil)
+    }
     // Margin's extension turned off in Safari: not waited for any more once macOS says so, never before its link is late; on, or
     // not known, waited for on, its loader saying it takes a while.
     for on in [false, true, nil] as [Bool?] {
         let (s, _, stub, elapsed, _) = rig(linked: [], windowsPerPress: 1)
         stub.safariPid = 101
         var asked: [Double] = []
-        s.readSafariExtension = { asked.append(elapsed()); $0(on) }
+        var of: [String] = []
+        s.readSafariExtension = { of.append($0); asked.append(elapsed()); $1(on) }
         let start = elapsed()
         let ok = hostRun { await s.safariLinked("s-default", wakeIf: { elapsed() - start < 20 }) }
         let took = elapsed() - start
         check("wake: Margin's extension \(on.map { $0 ? "on" : "off" } ?? "not known") in Safari: \(on == false ? "given up, and why" : "waited for on")",
               ok == false && s.waker.extensionOff == (on == false) && (on == false ? took < 6 : took >= 20) && asked.first.map { $0 - start >= 5 } == true, "\(took) s, asked at \(asked)")
+        check("wake: ...asked for the profile that's waited for", Set(of) == ["s-default"], "\(of)")
+    }
+    // Safari's menu known to be no help from the try before: over at once, and why all the same. (With the extension off, Try
+    // Again said "didn't answer" fifteen times in a row, each 0.0 s after its press: 2026-12-31.)
+    for on in [false, true, nil] as [Bool?] {
+        let (s, links, stub, elapsed, _) = rig(linked: [], windowsPerPress: 0)
+        stub.safariPid = 101
+        links.notInMenu = ["s-p"]
+        _ = hostRun { await s.safariLinked("s-p") }
+        s.readSafariExtension = { $1(on) }
+        let start = elapsed(), presses = links.menuOpens.count, ok = hostRun { await s.safariLinked("s-p") }
+        check("wake: tried again, the extension \(on.map { $0 ? "on" : "off" } ?? "not known"): over at once, and why",
+              ok == false && s.waker.extensionOff == (on == false) && elapsed() - start < 0.5 && links.menuOpens.count == presses, "\(s.waker.extensionOff) \(elapsed() - start) s, \(links.menuOpens)")
+    }
+    do {
+        // (Never told: not waited for.)
+        let (s, links, stub, elapsed, _) = rig(linked: [], windowsPerPress: 0)
+        stub.safariPid = 101
+        links.notInMenu = ["s-p"]
+        _ = hostRun { await s.safariLinked("s-p") }
+        s.readSafariExtension = { _, _ in }
+        let start = elapsed(), ok = hostRun { await s.safariLinked("s-p") }
+        check("wake: tried again, macOS saying nothing: over in good time", ok == false && elapsed() - start < 1.5, "\(elapsed() - start) s")
     }
     do {
         let (s, links, stub, elapsed, _) = rig(linked: [], windowsPerPress: 0)

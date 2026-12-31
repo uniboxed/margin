@@ -60,9 +60,10 @@ final class FakeSafari {
         sqlite3_finalize(stmt)
     }
 
-    // A profile's Extensions.plist (Profiles/<server id>/WebExtensions/).
-    func extensions(_ server: String, _ states: [String: Any]) {
-        let dir = folder.appendingPathComponent("Profiles/\(server)/WebExtensions", isDirectory: true)
+    // A profile's Extensions.plist (Profiles/<server id>/WebExtensions/); the default profile's is in Safari's own folder (`write`).
+    func extensions(_ server: String, _ states: [String: Any]) { write(folder.appendingPathComponent("Profiles/\(server)"), states) }
+    func write(_ profile: URL, _ states: [String: Any]) {
+        let dir = profile.appendingPathComponent("WebExtensions", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let data = try! PropertyListSerialization.data(fromPropertyList: states, format: .binary, options: 0)
         try! data.write(to: dir.appendingPathComponent("Extensions.plist"), options: .atomic)

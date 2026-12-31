@@ -614,8 +614,8 @@ final class HostedSession {
     var marginActive: () -> Bool = { false }
     var activateMargin: () -> Void = {}
     var inviteSafari: () -> Void = {}
-    // Whether Margin's extension is on in Safari, as macOS says it (nil: not known, a test's), told when it has.
-    var readSafariExtension: (@escaping (Bool?) -> Void) -> Void = { $0(nil) }
+    // Whether Margin's extension is on in that profile of Safari's (CardFixes; nil: not known, a test's), told when it's read.
+    var readSafariExtension: (_ profile: String, @escaping (Bool?) -> Void) -> Void = { $1(nil) }
     // What a browser's own files say of Margin in it (ChromiumSetup, GeckoSetup; nil: not read, a test's), read off the main thread.
     var browserSilent: ((String) -> Void)?
     var browserFiles: (String) async -> ChromiumSetup.Files? = { _ in nil }
