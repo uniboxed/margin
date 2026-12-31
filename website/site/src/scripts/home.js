@@ -161,6 +161,7 @@ function frame(t) {
 const lift = (to, s) => new Promise(done => { move = { from: up, to, s, t: 0, done }; frame.wake(); }), pause = async ms => { for (const t = performance.now(); performance.now() - t < ms && u < .1;) await wait(60); }; // a scroll ends the wait
 frame.wake = () => { awake ||= requestAnimationFrame(frame); };
 $('.film').style.height = (END + 1) * 100 + 'vh'; ['#themes', '#yours', '#features', '#make'].forEach((id, i) => $(id).style.top = STOPS[i] * 100 + 'vh');
+if (scrollY < 5 && performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') $('.film>i:target')?.scrollIntoView({ behavior: 'instant' }); // a link straight to one of them: the browser looked before they had a place
 measure(); u = raw = Math.min(END, scrollY / H); had = scrollY / H; where = dest = partAt(scrollY); now = skyOf(where); note(now);
 await Promise.all([s.show(now.sim, LOAD[now.sim], now.preset, now), $('.plate img').decode().catch(() => {}), document.fonts.ready]); for (let j = 0; j < 45; j++) s.step(1 / 30); // the sky has already arrived when the page shows
 if (u > .1) up = 1; measure(); await colour(); canvas.classList.add('on'); draw(u); lit(); changed = performance.now(); window.ready = true;
