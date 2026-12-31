@@ -261,9 +261,9 @@ async function pressButton(words: string) {
 // The minimized card drawn in each built-in theme (Tirth, 2026-12-03): the theme's words ("… is minimized.") seen,
 // nothing over them (the launcher drew over every theme's card before 2026-12-03), and Margin's Show it here on top,
 // under them; both inside Margin's window; a picture of each kept in the run's folder (`--keep`) for a look by eye. The
-// theme in use before is used again after.
+// theme in use before is used again after (Arcadia where none was ever chosen: never the last one looked at).
 async function minimizedCardInEachTheme() {
-  const before = (await drawnSettings()).theme;
+  const before = (await drawnSettings()).theme ?? 'arcadia';
   // (The built-in themes, as the build bundles them: each folder of app/shared/ui/themes with its theme.json.)
   const themes = join(ROOT, 'app/shared/ui/themes');
   const ids = readdirSync(themes).filter((d) => existsSync(join(themes, d, 'theme.json')));
@@ -401,9 +401,10 @@ async function menuListed() {
   }, 60);
 }
 // (The Start menu's folder removed whatever happened; Explorer may hold it a moment: tried again, then by PowerShell.)
-// A theme to import, the run's own: a built-in theme's folder copied under another id and name.
+// A theme to import, the run's own: the theme kit's example copied under another id and name (a built-in theme's folder
+// has more files than an import takes, `MAX_FILES` in app/shared/core/src/data/themes.rs, with its icons in it).
 function testTheme() {
-  cpSync(join(ROOT, 'app/shared/ui/themes/pixel'), themeDir, { recursive: true });
+  cpSync(join(ROOT, 'skills/margin-theme/template'), themeDir, { recursive: true });
   const manifest = JSON.parse(readFileSync(join(themeDir, 'theme.json'), 'utf8'));
   manifest.id = THEME_ID;
   manifest.name = 'E2E Theme';
@@ -1317,9 +1318,14 @@ const frameHosts = (): number[] => execFileSync('tasklist', ['/FI', 'IMAGENAME e
 const packagedApp = (name: string) => until(`${name} among Margin's apps`, async () =>
   ((await hello())?.apps ?? []).find((x: any) => String(x?.bundleId ?? '').toLowerCase().startsWith(`win.${name}-5f`)), 20);
 // A packaged app's frame (ApplicationFrameHost's ApplicationFrameWindow) hosted under Margin's window, waited for.
-const hostedFrame = (what: string) => until(`${what}'s frame hosted`, () => windows('--class', 'ApplicationFrameWindow')
-  .find((w) => { try { hostedUnder(w); return true; } catch { return false; } }), 30)
-  .catch((e) => { throw new Error(`${e.message}: ${since().slice(-600)}`); });
+// (Margin's own word that it's shown first: a frame that comes up inside Margin's window and behind it looks hosted before
+// Margin has it, and an item closed then has its open given up instead, seen on GitHub's runner, 2026-12-31.)
+const hostedFrame = async (what: string) => {
+  await waitLog(/the engine answered: \{"shown":"app:/, 30);
+  return until(`${what}'s frame hosted`, () => windows('--class', 'ApplicationFrameWindow')
+    .find((w) => { try { hostedUnder(w); return true; } catch { return false; } }), 30)
+    .catch((e) => { throw new Error(`${e.message}: ${since().slice(-600)}`); });
+};
 const itemNamed = (name: string) => until(`${name}'s item`, async () => (await items()).find((t) => String(t?.title ?? '').includes(name)), 10);
 
 // An open right after ApplicationFrameHost restarted: Margin keeps its pids between opens (hosted/frame_host.rs), read

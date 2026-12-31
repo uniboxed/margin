@@ -737,7 +737,9 @@ func glueScenario() async {
   _ = await until(3) { !c.captureAll }
   let lights = [15, 35, 55].map { CGPoint(x: centred.minX + CGFloat($0), y: centred.minY + 15) }
   func areCovered(_ points: [CGPoint]) -> Bool { points.allSatisfy { at in c.slot?.hits.contains { $0.contains(at) } == true } }
-  let covered = await until(5) { c.refreshWindowControls(); return areCovered(lights) }
+  // (And nothing of Margin's over the rest of it any more: a page of Margin's own, or the launcher, on its way out.)
+  let rest = [CGPoint(x: centred.midX, y: centred.minY + 15), CGPoint(x: centred.midX, y: centred.midY)]
+  let covered = await until(5) { c.refreshWindowControls(); return areCovered(lights) && !rest.contains { areCovered([$0]) } }
   let blocked = lights.allSatisfy { at in c.pointerMoved(at, buttonsDown: false); return !c.panel.ignoresMouseEvents }
   c.pointerMoved(CGPoint(x: centred.midX, y: centred.minY + 15), buttonsDown: false)
   check("Calculator: only its three title buttons covered, the rest of its title bar its own", covered && blocked && c.panel.ignoresMouseEvents, "slot \(String(describing: c.slot))")
