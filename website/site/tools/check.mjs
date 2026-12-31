@@ -9,13 +9,21 @@ import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const wrong = [], bad = (...a) => wrong.push(a.join(' ')), dist = fileURLToPath(new URL('../dist', import.meta.url)), live = process.argv.find(a => a.startsWith('http')), HTML = /href="([^"]+)"|src="([^"]+)"|srcset="([^"\s]+)|poster="([^"]+)"|content="(https?:[^"]+)"/g;
+// The card for a new version opens that version's place on the changelog, https://margin.style/changelog/#v0-2-1 (docs/UPDATES.md). That address is in every
+// copy of Margin given out, so it stays as it is for good, and a version has its place before its release is public: every one with notes in docs/releases/, and
+// the one the app is now. (0.1 had no card.)
+const project = fileURLToPath(new URL('../../../', import.meta.url)), VERSIONS = [...new Set([...readdirSync(project + 'docs/releases').map(f => f.replace(/\.md$/, '')), /^version = "([\d.]+)"/m.exec(readFileSync(project + 'Cargo.toml', 'utf8'))?.[1]])].filter(v => /^\d+\.\d+\.\d+$/.test(v));
+function places(html, where) {
+  if (!VERSIONS.length) bad('no version found in docs/releases or Cargo.toml: the check of the changelog needs one'); const ids = [...html.matchAll(/<article\b[^>]*\sid="([^"]+)"/g)].map(m => m[1]);
+  for (const v of VERSIONS) if (!ids.includes('v' + v.replaceAll('.', '-'))) bad(where, `has no place for ${v}: Margin opens #v${v.replaceAll('.', '-')} (src/data/releases.js)`); for (const i of ids) if (!/^v\d+-\d+-\d+$/.test(i)) bad(where, 'has a place Margin can’t open:', '#' + i);
+}
 const get = (u, more) => fetch(u, { redirect: 'manual', headers: { 'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15', ...more }, signal: AbortSignal.timeout(15000) });
 
 if (live) {
   const home = live.replace(/\/$/, ''), name = new URL(home).host;
   for (const [p, code] of [['/', 200], ['/changelog/', 200], ['/window/', 200], ['/sitemap.xml', 200], ['/robots.txt', 200], ['/og-image.png', 200], ['/favicon.ico', 200], ['/no-such-page', 404]]) {
     const r = await get(home + p), text = await r.text(); if (r.status !== code) bad(p, 'answers', r.status); if (/cloudflareinsights|googletagmanager|google-analytics/.test(text)) bad(p, 'has an analytics script in it'); if (!r.headers.get('content-security-policy')) bad(p, 'comes without its headers');
-    if (p === '/no-such-page' && text.length < 500) bad('the 404 page is empty');
+    if (p === '/changelog/') places(text, 'the changelog that is live'); if (p === '/no-such-page' && text.length < 500) bad('the 404 page is empty');
   }
   for (const u of [`http://${name}/`, `https://www.${name}/`]) { const r = await get(u); if (![301, 308].includes(r.status) || r.headers.get('location') !== `https://${name}/`) bad(u, 'answers', r.status, r.headers.get('location')); }
 } else {
@@ -29,6 +37,9 @@ if (live) {
       const u = new URL(to, 'https://margin.style' + at.replace(/index\.html$/, '')); let g = join(dist, decodeURIComponent(u.pathname)); if (u.pathname.endsWith('/')) g = join(g, 'index.html'); else if (!extname(g)) bad(at, 'links to a folder without its slash:', to); if (!existsSync(g)) bad(at, 'leads nowhere:', to); else if (u.hash.length > 1 && g.endsWith('.html') && !ids(g).has(u.hash.slice(1))) bad(at, 'no such place:', to);
     }
   }
+  // The address as the app writes it, and a place for every version.
+  const app = readFileSync(project + 'app/platforms/macos/updates/ShellUpdates.swift', 'utf8'); if (!app.includes(String.raw`"https://margin.style/changelog/#v\(version.replacingOccurrences(of: ".", with: "-"))"`)) bad('the app opens another address than https://margin.style/changelog/#v0-2-1 for what’s new: look at notes() in ShellUpdates.swift');
+  places(readFileSync(join(dist, 'changelog/index.html'), 'utf8'), 'the changelog');
   // Nobody's name or folder; no other maker's browser Margin learned from; no themes that are gone; nothing left to fill in.
   const git = k => { try { return execFileSync('git', ['config', k], { encoding: 'utf8' }).trim(); } catch { return ''; } }, mine = [homedir(), userInfo().username, '/Users/', git('user.email'), ...git('user.name').split(' ')].filter(w => w.length > 3), words = /\b(Neubrutalism|Zen Browser|Dia Browser|Vivaldi|SigmaOS|lorem ipsum|TODO|FIXME)\b/i;
   for (const f of files) { const b = readFileSync(f), text = b.toString('latin1'), at = f.slice(dist.length); for (const w of mine) if (text.toLowerCase().includes(w.toLowerCase())) bad(at, 'has', JSON.stringify(w), 'in it'); if (/\.html$/.test(f) && words.test(text)) bad(at, 'says', words.exec(text)[0]); if (/\.(webp|png|jpg)$/.test(f) && /EXIF|<x:xmpmeta/.test(text)) bad(at, 'has notes about how it was made'); }

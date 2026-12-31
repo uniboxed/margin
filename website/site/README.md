@@ -8,7 +8,7 @@
 
 ## Where things are
 
-- `src/pages/index.astro` is the homepage and holds the words of its scenes; the rest are in `src/components/` (`Tour`, `Looks`, `Make`, `AllThemes`, `Facts`). `src/pages/changelog.astro` takes its words from `src/data/releases.js`.
+- `src/pages/index.astro` is the homepage and holds the words of its scenes; the rest are in `src/components/` (`Tour`, `Looks`, `Make`, `AllThemes`, `Facts`). `src/pages/changelog.astro` takes its words from `src/data/releases.js`. **Its addresses are for good:** the card for a new version opens `/changelog/#v0-2-1`, and that's in every copy of Margin given out. So a version is written here, and the site published, before its release is public; `npm run build` fails when one with notes in `docs/releases/` is missing, and `npm run check https://margin.style` says whether it's live.
 - `src/data/themes.js` is the one list of themes: names, order and pictures come from the app (`app/shared/ui/themes/`). A theme renamed there is renamed here with the next build.
 - `src/data/latest.js` asks GitHub for the newest release while the site is built. Until 0.2.0 is out the site says "Coming soon" and links to GitHub; from then on every button is a download of the newest one. Until then no link leads to a file that only comes with 0.2.0 (docs/INSTALL.md, its own PRIVACY.md). `MARGIN_RELEASE=0.2.0 npm run build` shows it as it will be. **So build and publish once more after each release.**
 - Two switches are in the same file. `inStore`: once the Chrome Web Store has a Margin that works with the newest app, `true` makes the button and the words the store's. `updates`: once Margin updates itself, `true` puts that on the page, and in what goes online.
