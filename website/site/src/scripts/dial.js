@@ -3,7 +3,7 @@
 // (scripts/pushes.js), fingers that go on turn it on, and it goes straight to the theme that's chosen: never past it, and never back. It has no end: after the last
 // theme comes the first again, either way round.
 import { pushes, notched, turned } from './pushes.js';
-const now = () => performance.now(), ON = 380; // ON: how long fingers that go on stay with one theme, in ms
+const now = () => performance.now(), LONG = 1500, ON = 380; // in ms. LONG: fingers that go on for so long want more than one theme (a slow swipe takes a second). ON: how long they stay with each from then on
 
 /** pick(i): to that theme. near(list): these may be next. used(): somebody turned it by hand. (Out there a theme has its number, 0 to the last. In here they count on, round after round: the first is 0, n, 2n and -n.) */
 export function dial(box, { still, pick, near, used }) {
@@ -41,14 +41,14 @@ export function dial(box, { still, pick, near, used }) {
     if (by || end >= 0) { e.preventDefault(); soon(by ? Math.round(to) + by : nearest(end, to), 280); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(Math.round(to)); }
   });
   // The wheel is the page's, unless the pointer has come onto the dial since the page last moved.
-  let mine = false, moved = 0, spent = 0, notches = false; const push = pushes();
+  let mine = false, moved = 0, spent = 0, more = false, notches = false; const push = pushes();
   box.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && now() - moved > 180) mine = true; }, { passive: true }); box.addEventListener('pointerleave', () => { mine = false; }); addEventListener('scroll', () => { moved = now(); mine = false; }, { passive: true });
   box.addEventListener('wheel', e => {
     if (e.ctrlKey) return; const side = Math.abs(e.deltaX) > Math.abs(e.deltaY), d = turned(e, how.flat || side ? e.deltaX : e.deltaY);
     if (side) e.preventDefault(); /* (never back or on in the browser) */ if (how.flat ? !side : !mine) return;
     if (push.turn(d, e.timeStamp)) { spent = 0; notches = !side && notched(e); } e.preventDefault();
     if (notches && notched(e)) return soon(Math.round(to) + Math.sign(d), 160); if (push.moved < 14) return;
-    if (!spent) { spent = e.timeStamp; clearTimeout(later); choose(Math.round(to) + push.way); } else if (push.steady && e.timeStamp - spent > ON) { spent = e.timeStamp; soon(Math.round(to) + push.way, ON + 120); } // (the window goes along once they stop)
+    if (!spent) { spent = e.timeStamp; more = false; clearTimeout(later); choose(Math.round(to) + push.way); } else if (push.steady && e.timeStamp - spent > (more ? ON : LONG)) { spent = e.timeStamp; more = true; soon(Math.round(to) + push.way, ON + 120); } // (the window goes along once they stop)
   }, { passive: false });
   // A hand turns it as far as it likes. Close to a theme it stays on it for a bit, so that it's easy to stop there; let go between two, it goes on the way it was going.
   let dragged = 0; const stay = v => { const i = Math.floor(v), f = v - i; return i + (f < .5 ? 4 * f ** 3 : 1 - 4 * (1 - f) ** 3); }, loose = v => { const i = Math.floor(v), f = v - i; return i + (f < .5 ? Math.cbrt(f / 4) : 1 - Math.cbrt((1 - f) / 4)); };
