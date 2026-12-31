@@ -3,6 +3,7 @@
 // (next-space.test.ts, bench-motion.ts, film-spaces.ts).
 import type { Page } from 'playwright';
 import { mountOverlay, stored } from './overlay-fixture.ts';
+import { scaled } from '../support/wait.ts';
 import { wearing, type MadeTheme } from '../../app/shared/ui/theme-names.ts';
 import { cleanBuiltin, themePackage } from '../../scripts/build.ts';
 import { W, icon } from '../ui/fixtures.ts';
@@ -194,7 +195,7 @@ export async function mountSpaces(page: Page, { spaces = SPACES, dark, others = 
   return errors;
 }
 
-export const WAIT = { timeout: 8000 };
+export const WAIT = { timeout: scaled(8000) };
 /** The space `id` drawn ahead in its own theme, nothing going on. (Its state is the page's at the touch.) */
 export const made = (page: Page, id = 'work') => page.waitForFunction((id) => {
   const w = window as any, { drawnAhead, swapsPending } = w.marginApp.stats();
