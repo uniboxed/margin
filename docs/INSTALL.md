@@ -45,7 +45,7 @@ The Chrome Web Store still has version 0.1.0, which can't show pages in this ver
 
 It works, and few people have used it yet. You need Firefox 140 or later.
 
-1. Open the [latest release](https://github.com/uniboxed/margin/releases/latest) **in Firefox** and press the file that ends in **firefox-extension.xpi**. Mozilla has signed it.
+1. In Margin, choose Firefox and press **Get It in Firefox**, or open the [latest release](https://github.com/uniboxed/margin/releases/latest) in Firefox yourself. Press the file that ends in **firefox-extension.xpi**. Mozilla has signed it.
 2. Firefox asks whether GitHub may install an add-on. Allow it, then press **Add**. Firefox says the add-on collects browsing activity and website content: it hands them to Margin on this Mac. What Margin sends online, and when, is on the [privacy page](../PRIVACY.md).
 3. Go back to Margin. If Settings › Browsers says it couldn't connect to Firefox, press **Try Again**.
 

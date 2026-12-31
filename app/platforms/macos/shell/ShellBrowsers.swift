@@ -309,7 +309,8 @@ extension Shell {
                     DispatchQueue.main.async { NSWorkspace.shared.activateFileViewerSelecting([folder.url]) }
                 }
             } else {
-                let file = browser == GeckoSetup.id ? ExtensionFolder.signedFile : nil
+                // (Firefox takes a signed file only: this copy's own, or the one on the release page, pressed there in Firefox.)
+                let file = browser == GeckoSetup.id ? ExtensionFolder.signedFile ?? URL(string: "https://github.com/uniboxed/margin/releases/latest") : nil
                 NSWorkspace.shared.open([file ?? page], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
             }
             if !everLinked(browser) {
