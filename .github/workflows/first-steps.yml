@@ -9,12 +9,12 @@ jobs:
   steps:
     name: What opens over Margin
     runs-on: xcode-27
-    timeout-minutes: 12
+    timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
       - run: |
-          mkdir -p dl out && gh run download 52979546297 --repo "$GITHUB_REPOSITORY" -n macos -D dl && ditto -x -k dl/Margin-*-macOS.zip /Applications
+          mkdir -p dl out && gh run download 52998824275 --repo "$GITHUB_REPOSITORY" -n macos -D dl && ditto -x -k dl/Margin-*-macOS.zip /Applications
           cat > probe.swift <<'S'
           import Cocoa
           func get(_ e: AXUIElement, _ k: String) -> CFTypeRef? { var v: CFTypeRef?; return AXUIElementCopyAttributeValue(e, k as CFString, &v) == .success ? v : nil }
@@ -105,6 +105,10 @@ jobs:
           case "point": move(CGPoint(x: Double(a[2])!, y: Double(a[3])!)); move(CGPoint(x: Double(a[2])! + 2, y: Double(a[3])!))
           case "order": order(a.count > 2 ? a[2] : "")
           case "settings": if let w = settings() { say(w) } else { print("no settings window") }
+          case "closesettings": if let w = settings(), let b = get(w, "AXCloseButton") { print("closed \(AXUIElementPerformAction(b as! AXUIElement, "AXPress" as CFString).rawValue)") }
+          case "menuof": // menuof <app> <menu index> <item prefix> [press]
+            let app = AXUIElementCreateApplication(NSRunningApplication.runningApplications(withBundleIdentifier: a[2]).first!.processIdentifier)
+            if let bar = get(app, "AXMenuBar") { let tops = kids(bar as! AXUIElement); for i in kids(tops[Int(a[3])!]).flatMap(kids) where text(i).hasPrefix(a[4]) { print("menu item “\(text(i))”", a.count > 5 ? "\(AXUIElementPerformAction(i, "AXPress" as CFString).rawValue)" : "") } }
           case "menu": menuTree(Int(a[2])!)
           case "pane": pane(Int(a[2])!)
           case "marks": marks(a[2])
@@ -116,22 +120,23 @@ jobs:
           set +e
           sw_vers -productVersion
           DB="/Library/Application Support/com.apple.TCC/TCC.db"
-          sudo sqlite3 "$DB" "CREATE TEMP TABLE t AS SELECT * FROM access WHERE service='kTCCServiceAccessibility' AND client LIKE '%bash' LIMIT 1; UPDATE t SET client='com.unibox.margin', client_type=0, csreq=NULL; INSERT OR REPLACE INTO access SELECT * FROM t; SELECT service,client,auth_value FROM access WHERE client='com.unibox.margin';" || true
           shot() { screencapture -x "out/$1.png"; }
-          open -a Safari; sleep 10; ./probe key 43 cmd; sleep 3; ./probe menu 4
-          ./probe marks "just started"; ./probe pane 1; sleep 2; echo "=== Tabs"; ./probe settings; shot t-tabs
-          echo "=== Compact by its menu"; ./probe layout Compact; sleep 2; ./probe marks "after Compact"; ./probe settings | grep -iE "compact|separate"; shot t-compact
-          echo "=== Compact again"; ./probe layout Compact; sleep 2; ./probe marks "after Compact twice"; ./probe settings | grep -iE "compact|separate"; shot t-compact2
-          echo "=== a new Safari"; osascript -e 'tell application "Safari" to quit'; sleep 4; open -a Safari; sleep 8; ./probe marks "Compact saved, just started"; shot t-new
-          ./probe layout Compact; sleep 2; ./probe marks "Compact pressed over Compact"; shot t-new2
-          ./probe key 43 cmd; sleep 3; ./probe pane 1; sleep 2; ./probe settings | grep -iE "compact|separate"; shot t-new3
-          echo "=== Extensions"; open -g /Applications/Margin.app; sleep 6; pkill -x Margin; ./probe pane 9; sleep 3; ./probe settings
-          ./probe press Safari AXCheckBox "com.unibox.margin.Extension (VSNN5UW99X)-checkbox"; sleep 3; shot t-asked; ./probe press Safari AXButton action-button-2; sleep 3; echo "=== on"; ./probe settings; shot t-on
-          ./probe press Safari AXButton "Always Allow on Every Website"; sleep 2; ./probe settings | grep -iE "Sheet|action-button|allow"; shot t-every; ./probe press Safari AXButton action-button-1; sleep 2; shot t-every2; ./probe settings | tail -40
-          echo "=== General"; ./probe pane 0; sleep 2; ./probe settings
-          ./probe choose NewTabsPreferenceDropdownMenu Margin; shot t-new-tabs; ./probe choose NewWindowsPreferenceDropdownMenu Margin; sleep 1; shot t-new-windows; ./probe settings | grep -iE "PopUp"
-          ./probe key 45 cmd; sleep 4; shot t-window; ./probe order "a new window"
-          sudo plutil -convert json -o - ~/Library/Containers/com.apple.Safari/Data/Library/Preferences/com.apple.Safari.plist 2>/dev/null | python3 -c 'import json,sys; d=json.load(sys.stdin); print({k:v for k,v in d.items() if "TabBar" in k or "OverridePage" in k or "NewTab" in k or "NewWindow" in k})' || defaults read com.apple.Safari | grep -iE "TabBarStyle|OverridePage|NewTab|NewWindow" -A3
+          words() { ./probe words Margin | grep -vE "AXStaticText: .?$" | cut -c1-150 | sort -u | grep -iE "safari|margin on|allow|place windows|compact|new .*tabs|pages open|all set|skip|step|thing|setting" | head -40; }
+          look() { echo "=== $1"; ./probe order "$1" 10; shot "$1"; }
+          go() { echo "--- press “$1”"; ./probe press Margin AXButton "$1" || ./probe tree Margin | grep AXButton | cut -c1-110 | head -40; }
+          hear() { log show --last "$1" --info --style compact --predicate 'process == "Margin" AND subsystem == "com.unibox.margin"' | cut -c12-23,60-300 | grep -iE "browser|front|safari|settings|card|warn" | tail -30; }
+          open /Applications/Margin.app; sleep 14; ./probe words Margin >/dev/null; sleep 1
+          go "Get Started"; sleep 2; go "Start Empty"; sleep 3; go "Continue"; sleep 3; look a-steps; words
+          go "Open Safari’s Extensions"; for t in 1 2 3; do sleep 2; ./probe order "Safari opens, ${t}" 8; done; look a-extensions; ./probe settings | tail -30 | head -5
+          ./probe press Safari AXCheckBox "com.unibox.margin.Extension (VSNN5UW99X)-checkbox"; sleep 3; look a-asked; ./probe press Safari AXButton action-button-2; sleep 4; look a-on; words; ./probe settings | tail -45
+          hear 2m
+          ./probe press Safari AXButton "Always Allow on Every Website" || ./probe press Safari AXButton "Edit Websites"; sleep 3; shot a-every; ./probe settings | grep -iE "sheet|action-button|allow" ; ./probe press Safari AXButton action-button-1; sleep 5; look a-allowed; words; hear 1m
+          echo "=== the permission"; ./probe order before 6; go "Open System Settings"; for t in 1 2 3; do sleep 2; ./probe order "System Settings opens, ${t}" 8; done; look b-settings
+          sudo sqlite3 "$DB" "CREATE TEMP TABLE t AS SELECT * FROM access WHERE service='kTCCServiceAccessibility' AND client LIKE '%bash' LIMIT 1; UPDATE t SET client='com.unibox.margin', client_type=0, csreq=NULL; INSERT OR REPLACE INTO access SELECT * FROM t;"; sudo pkill tccd; sleep 6; look b-allowed; words; hear 1m
+          go "Quit Safari"; sleep 6; look b-quit; words
+          go "Use Compact"; for t in 1 2 3 4; do sleep 2; ./probe order "Compact, ${t}" 6; done; look c-compact; words; hear 1m; ./probe settings | head -40
+          go "Use Margin"; for t in 1 2 3 4; do sleep 2; ./probe order "Margin's tabs, ${t}" 6; done; look c-tabs; words; hear 1m
+          go "Start Browsing"; sleep 3; look d-end; words
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: steps, path: out }
