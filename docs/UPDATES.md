@@ -38,6 +38,7 @@ A build made on somebody's own Mac isn't a version Margin gave out, so it never 
 | Which Sparkle, and how it gets into the app | `scripts/sparkle.sh` |
 | The key, signatures, the feed, a nightly's number | `scripts/updates.mts` |
 | `updates.margin.style` | `cloud/updates/` |
+| Firefox's list | `scripts/firefox-updates.mts`; its address is in `extension/engines/gecko/manifest.json` |
 
 `BundleWatch` stays what it was: a build put in this one's place by something else (the install script, by hand) makes
 Margin quit and start again. An update of Margin's own is put in place after Margin has quit, so it never sees one.
@@ -69,6 +70,23 @@ One feed has both channels. `node scripts/updates.mts feed <file>` makes it from
 stable one, and the newest nightly if it's newer, each with its archive's address, size and signature, the oldest macOS it
 runs on and the Macs it's for (Apple silicon). The last two are read from the app itself, so an older Mac is never offered
 one it can't open.
+
+## Firefox's add-on
+
+Safari's extension is in the app, and Chrome, Edge and Brave load it from the folder the app keeps, so they get the new one with
+the app. Firefox has a copy of its own, signed by Mozilla, and updates that itself: once a day it reads
+`https://updates.margin.style/firefox.json`, the address in the add-on's manifest (`update_url`). **That address can't change
+either**, for as long as there are add-ons signed with it. An add-on signed without one is never offered a newer one.
+
+The `Updates feed` workflow makes the list with the Mac's feed, after every change of a release: `node scripts/firefox-updates.mts
+<file>` takes the newest release whose add-on is signed by Mozilla, with its address on GitHub and its hash. An unsigned one is
+passed over, and Firefox stays on what it has. If the list can't be made, the Mac's feed still goes out and the job says so.
+
+The list has no signature of ours. Firefox takes a file only if it has the hash the list says, a newer version, the same id and
+Mozilla's signature for that id, which only Margin's account there can get. So the worst a false list could do is offer another
+version of Margin's own.
+
+App and add-on can be a version apart for a while, either one ahead. What they say to each other has to stay readable both ways.
 
 ## What's new, on the website
 

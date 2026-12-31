@@ -146,6 +146,10 @@ macOS, or who you are, and it has no cookie or number of yours.
   Startup, and it comes only when you press Download. Margin still looks whether there is one.
 - **Before anything is replaced**, Margin checks two signatures: that the file is the one we made, and that the app in it is
   from the same developer as the one you have.
+- **Margin’s add-on in Firefox.** Firefox looks for a newer one itself, about once a day, at the same address. Its request has
+  what Firefox tells every website (its version, that it’s on a Mac, your languages) and no cookies. It doesn’t say which
+  Margin you have. The add-on comes from GitHub, and Firefox takes it only with Mozilla’s signature. To turn this off, open
+  Margin on Firefox’s Add-ons page and set **Allow automatic updates** to Off.
 
 A Margin you built yourself never looks and never updates itself.
 
