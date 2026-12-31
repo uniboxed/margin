@@ -156,9 +156,13 @@ jobs:
         run: |
           mkdir -p out
           ditto -c -k --keepParent "$APP" "out/Margin-${{ needs.version.outputs.version }}-macOS.zip"
-      - name: Ready for notarizing (no debugging entitlement, a Developer ID signature with a secure timestamp)
+      - name: Ready for notarizing (its entitlements but no debugging one, a Developer ID signature with a secure timestamp)
         if: env.HAS_SIGNING == 'true'
         run: |
+          # (Notarization doesn't miss them: 0.1.0 went out without any, and Safari never listed its extension.)
+          has() { [ "$(codesign -d --entitlements - --xml "$1" 2>/dev/null | plutil -extract "$(echo "$2" | sed 's/[.]/\\./g')" raw - 2>/dev/null)" = true ] || { echo "::error::$1 is signed without $2"; exit 1; }; }
+          has "$APP/Contents/PlugIns/Margin Extension.appex" com.apple.security.app-sandbox
+          has "$APP" com.apple.security.personal-information.calendars
           sparkle="$APP/Contents/Frameworks/Sparkle.framework"
           for bin in "$APP" "$APP/Contents/PlugIns/Margin Extension.appex" "$APP/Contents/Helpers/margin-connector" "$APP/Contents/Helpers/margin-helper" \
             "$sparkle/Versions/B/Autoupdate" "$sparkle/Versions/B/Updater.app" "$sparkle"; do
@@ -190,6 +194,25 @@ jobs:
       - name: It can update itself
         if: env.HAS_SIGNING == 'true'
         run: node scripts/updates.mts app "$APP"
+      # As on a person's Mac, with what's signed for them: only a build that's given out is signed this way, so nobody
+      # working on Margin would notice.
+      - name: It starts, and macOS lists its extension for Safari
+        if: env.HAS_SIGNING == 'true'
+        run: |
+          extension="$APP/Contents/PlugIns/Margin Extension.appex" listed=false
+          open -g "$APP"
+          for _ in $(seq 60); do
+            if pluginkit -mADv -i com.unibox.margin.Extension | grep -qF "$extension"; then listed=true; break; fi
+            sleep 1
+          done
+          if [ "$listed" = false ]; then
+            log show --last 3m --style compact --predicate 'process == "pkd" AND eventMessage CONTAINS "rejecting"' | tail -20
+            echo "::error::macOS doesn't list Margin's extension, so Safari never would"; exit 1
+          fi
+          sleep 10
+          pgrep -x Margin >/dev/null || { echo "::error::Margin.app doesn't stay open"; exit 1; }
+          echo "Listed, and Margin.app runs."
+          pkill -x Margin
       - uses: actions/upload-artifact@v7
         with:
           name: macos
