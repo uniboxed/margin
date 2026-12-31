@@ -24,6 +24,8 @@
 .adwaita .settings-pane > * { max-width: 600px; margin-inline: auto; }
 .adwaita .pane-head { margin-bottom: 24px; text-align: center; }
 .adwaita .pane-title { margin: 0; font-size: 19px; font-weight: 800; line-height: 25px; }
+.adwaita .beta { display: inline-block; margin-inline-start: 3px; padding: 0 7px; border-radius: 99px; background: color-mix(in srgb, currentColor 12%, transparent); font-size: 10.5px; font-weight: 700; line-height: 16px; vertical-align: 1px; }
+.adwaita .pane-title .beta { padding: 0 6px; font-size: 12px; line-height: 19px; vertical-align: 2px; }
 .adwaita .pane-help { margin: 6px 0 0; font-size: 14px; line-height: 20px; text-wrap: balance; }
 .adwaita .settings-pane > .settings-slot { display: block; }
 /* A narrow page (a small window, the sidebar open): the places are their pictures alone. */

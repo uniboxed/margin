@@ -17,7 +17,7 @@
                     <m-if test="c.isBrief"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" d="M5 15H4Q2 15 2 12V6Q2 3 5 3H15Q18 3 18 6V12Q18 15 15 15H10L5 18Z M6 9H6.1M10 9H10.1M14 9H14.1"></path></svg></m-if>
                     <m-if test="c.isKeyboard"><!-- icon: keyboard --><svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="11" rx="2"></rect><path d="M7 10.5h.01M10.3 10.5h.01M13.7 10.5h.01M17 10.5h.01M8 14h8"></path></svg></m-if>
                   </span>
-                  <span class="category-label">{{c.label}}</span>
+                  <span class="category-label">{{c.label}}<m-if test="c.isBeta"> <span class="beta">Beta</span></m-if></span>
                 </button>
               </li>
             </m-for>
@@ -25,7 +25,7 @@
         </nav>
         <section class="settings-pane" m-attr:data-category="{{settingsTab.current.id}}">
           <header class="pane-head">
-            <h2 class="pane-title">{{settingsTab.current.label}}</h2>
+            <h2 class="pane-title">{{settingsTab.current.label}}<m-if test="settingsTab.current.isBeta"> <span class="beta">Beta</span></m-if></h2>
             <p class="pane-help">{{settingsTab.current.help}}</p>
           </header>
           <m-settings class="settings-slot"></m-settings>

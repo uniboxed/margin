@@ -123,6 +123,7 @@ button:disabled{opacity:.6}
 .cap{display:grid;justify-items:center;gap:9px;padding:16px 10px 14px;border-radius:var(--start-round);background:var(--m-surface);box-shadow:0 0 0 1px var(--m-line);color:var(--start-soft);text-align:center}
 kbd{padding:5px 12px 6px;border-radius:min(8px,var(--m-r));background:var(--m-paper);color:var(--m-ink);font:600 16px/1.3 system-ui,sans-serif;box-shadow:0 0 0 1px var(--m-line),0 2px 0 color-mix(in srgb,var(--m-ink) 24%,var(--m-paper))}
 .option{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px}.option>div{flex:1}
+.beta{display:inline-block;margin-inline-start:7px;padding:0 6px;border-radius:min(6px,var(--m-r));background:var(--start-wash);font-size:11px;font-weight:600;line-height:18px;vertical-align:1px}
 .choices .row{min-height:46px}input{width:20px;accent-color:var(--m-key)}summary{padding-block:5px}details{text-align:start}
 .favicon{width:22px;height:22px}.body>.line{margin-block-end:12px;color:var(--start-soft)}
 .windows{position:absolute;inset:6px auto auto 8px;display:flex;gap:0;direction:ltr}

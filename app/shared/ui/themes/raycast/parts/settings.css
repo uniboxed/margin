@@ -26,6 +26,8 @@
 .raycast .settings-pane { min-height: 0; padding: 22px clamp(16px, 5%, 36px) 40px; overflow: hidden auto; overscroll-behavior: none; }
 .raycast .settings-pane > * { max-width: 640px; margin-inline: auto; }
 .raycast .pane-title { margin: 0; padding: 0 12px; font: 600 20px/26px var(--k-font); letter-spacing: -.3px; }
+.raycast .beta { display: inline-block; margin-inline-start: 3px; padding: 0 5px; border-radius: 5px; background: color-mix(in srgb, currentColor 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 9%, transparent); font-size: 10.5px; font-weight: 600; line-height: 16px; vertical-align: 1px; }
+.raycast .pane-title .beta { margin-inline-start: 5px; padding: 0 7px; font-size: 12px; line-height: 19px; letter-spacing: normal; vertical-align: 2px; }
 .raycast .pane-help { margin: 3px 0 18px; padding: 0 12px; color: var(--k-surface-muted); font-weight: 400; text-wrap: pretty; }
 @container (max-width: 460px) { .raycast .settings-page { grid-template-columns: 60px minmax(0, 1fr); } .raycast .settings-nav { padding: 12px 8px; } .raycast :is(.settings-title, .settings-search) { display: none; } .raycast .category-label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } .raycast .settings-category { justify-content: center; padding: 0; } .raycast .settings-pane { padding-inline: 14px; } }
 @media (prefers-contrast: more) { .raycast .settings-category.selected { box-shadow: inset 0 0 0 1.500px var(--k-surface-fg); } }

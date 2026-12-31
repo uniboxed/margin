@@ -10,7 +10,7 @@ export const PAGES = [
   { id: 'browsing', label: 'Browsers', help: 'Which browser pages open in, links, search and history.' },
   { id: 'keyboard', label: 'Keyboard', help: 'Click a shortcut, then press the new keys. Delete turns it off.' },
   { id: 'apps', label: 'Apps & Startup', help: 'Starting, quitting, and the Mac apps in Margin’s window.' },
-  { id: 'brief', label: 'AI', help: 'Choose who answers your questions.' },
+  { id: 'brief', label: 'AI', beta: true, help: 'This part is new and can get things wrong. Choose who answers your questions.' },
 ] as const;
 export type Page = typeof PAGES[number]['id'];
 export type Condition = 'manyThemes' | 'ticks' | 'usesTabs' | 'usesWindows' | 'manyProfiles' | 'takesLinks' | 'manyPlaces' | 'aiOn' | 'localBrief';

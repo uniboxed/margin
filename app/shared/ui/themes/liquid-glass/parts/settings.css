@@ -26,5 +26,7 @@
 .liquid-glass .settings-pane { min-height: 0; margin: 8px; border-radius: 20px; background: var(--film); padding: 20px clamp(18px, 6%, 40px) 40px; overflow: hidden auto; overscroll-behavior: none; }
 .liquid-glass .settings-pane > * { max-width: 640px; margin-inline: auto; }
 .liquid-glass .pane-title { margin: 0; padding: 0 6px; font: 700 26px/32px var(--k-font); letter-spacing: -.5px; }
+.liquid-glass .beta { display: inline-block; margin-inline-start: 3px; padding: 0 6px; border-radius: 99px; background: color-mix(in srgb, currentColor 12%, transparent); font-size: 10.5px; font-weight: 600; line-height: 16px; vertical-align: 1px; }
+.liquid-glass .pane-title .beta { margin-inline-start: 5px; padding: 0 8px; font-size: 12px; line-height: 19px; letter-spacing: normal; vertical-align: 4px; }
 .liquid-glass .pane-help { margin: 4px 0 20px; padding: 0 6px; color: var(--k-surface-muted); text-wrap: pretty; }
 @container (max-width: 460px) { .liquid-glass .settings-page { grid-template-columns: 60px minmax(0, 1fr); } .liquid-glass .settings-nav { padding: 12px 8px; } .liquid-glass :is(.settings-title, .settings-search) { display: none; } .liquid-glass .category-label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } .liquid-glass .settings-category { justify-content: center; padding: 0; } .liquid-glass .settings-pane { padding-inline: 14px; } }

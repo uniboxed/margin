@@ -20,6 +20,8 @@
 .aero .settings-pane { padding: 18px 24px 48px; overflow-y: auto; overscroll-behavior: none; }
 .aero .settings-pane > * { max-width: 660px; }
 .aero .pane-title { margin: 0; color: var(--w-head); font: 19px/1.35 var(--k-font); }
+.aero .beta { display: inline-block; margin-inline-start: 3px; padding: 0 5px; border-radius: 2px; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent); font-size: 11px; font-weight: 400; line-height: 16px; vertical-align: 1px; }
+.aero .pane-title .beta { padding: 0 6px; font-size: 12px; line-height: 19px; vertical-align: 2px; }
 .aero .pane-help { margin: 3px 0 10px; color: var(--k-muted); }
 .aero .settings-slot { display: block; }
 /* A narrow page: the places are their pictures alone, whole again while one is looked for. */

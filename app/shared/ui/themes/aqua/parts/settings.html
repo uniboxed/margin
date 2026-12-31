@@ -16,7 +16,7 @@
                   <m-if test="c.isBrief"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="#bce9ff" stroke="#14518b" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" d="M4 17L5 14C-2 10 3 2 10 2S21 10 15 14Q12 16 9 15Z M6 8H14M6 11H12"></path></svg></m-if>
                   <m-if test="c.isKeyboard"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1.500" y="9.500" width="29" height="15" rx="2.500" fill="#d3d5db" stroke="#5d6068"></rect><path fill="#ffffff" fill-opacity=".8" d="M3.500 10h25q1.500 0 1.500 1.500H2q0-1.500 1.500-1.500Z"></path><path fill="#fdfdfe" stroke="#83868f" stroke-width=".7" d="M4.500 12.500h3v3h-3zM9.500 12.500h3v3h-3zM14.500 12.500h3v3h-3zM19.500 12.500h3v3h-3zM24.500 12.500h3v3h-3zM4.500 18.500h3v3h-3zM9.500 18.500h13v3h-13zM24.500 18.500h3v3h-3z"></path></svg></m-if>
                   </span>
-                  <span class="category-label">{{c.label}}</span>
+                  <span class="category-label">{{c.label}}<m-if test="c.isBeta"> <span class="beta">Beta</span></m-if></span>
                 </button>
               </li>
             </m-for>
@@ -42,7 +42,7 @@
         </div>
         <section class="settings-pane" m-attr:data-category="{{settingsTab.current.id}}">
           <header class="pane-head">
-            <h2 class="pane-title">{{settingsTab.current.label}}</h2>
+            <h2 class="pane-title">{{settingsTab.current.label}}<m-if test="settingsTab.current.isBeta"> <span class="beta">Beta</span></m-if></h2>
             <p class="pane-help">{{settingsTab.current.help}}</p>
           </header>
           <m-settings class="settings-slot"></m-settings>
