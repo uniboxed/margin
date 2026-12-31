@@ -20,7 +20,7 @@ One thing is asked on each page. **Back** goes one page back, and what you picke
 3. **What came over.** Look it through, and take it out again if it isn't right.
 4. **Pick a look.** You can change it later, for each space.
 5. **Let pages open here.** The steps for your browser come first, then macOS's permission. Margin ticks each one off by itself. They're explained below.
-6. **You're all set.** Press **Start Browsing**.
+6. **You're all set.** Want links from Mail or Messages to open in Margin? Press **Use Margin**, and macOS asks you to confirm. You don't have to. Then press **Start Browsing**.
 
 ## 3. Your browser
 
@@ -71,6 +71,7 @@ Press **⌘T**, type a site and press Return.
 | What | When | Why | Needed? |
 |---|---|---|---|
 | Margin can run in the background | After the first start | A small helper starts Margin when your browser opens | No. Turn it off on the last page of the first start, or in System Settings › General › Login Items. |
+| Margin as the default browser | When you press Use Margin, or turn it on in Settings › Browsing | Links from other apps open in Margin | No |
 | Full Disk Access | Never by itself | Shows your Safari profiles by their names | No |
 | Your Downloads folder | When you press Show My Downloads | Lists your downloads in the Library | No |
 | Calendars | When you press Show calendar | Shows today's and tomorrow's events in the Brief | No |
