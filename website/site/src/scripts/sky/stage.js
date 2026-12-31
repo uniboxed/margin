@@ -14,6 +14,7 @@ export async function stage(canvas, opt = {}) {
   // A sky on the stage: its simulation, how it looks, and the surfaces it's drawn on. now: the one that's there, or on its way. old: the one that's leaving. one: the one being worked out.
   const place = () => ({ sim: null, look: {}, scene: null, glow: [], fine: 1, busy: 0, owed: 0 });
   let now = place(), old = place(), one = now, change = null, slow = 0, last = 0, raf = 0, visible = true, idle = false, half = false, odd = false, asked = 0, drag = null, vel = 0, time = 0;
+  // S.drawn: told each time the picture is there, while it can still be read.
   const S = { ...G, G, P, compile, canvas, still, small: () => innerWidth <= 880,
     // The free space the subject has to itself: its middle (in screen heights from the screen's middle, y up) and the radius it may fill. The page sets it, for each sky.
     spot: look => ({ at: [0, 0], r: .3 }), risen: look => 0, // risen: how much a browser covers the middle, 0 to 1
@@ -77,10 +78,10 @@ export async function stage(canvas, opt = {}) {
     const dt = last ? (t - last) / 1000 : 1 / 60; last = t;
     // Too heavy for this machine? Use fewer pixels, never fewer frames.
     if (dt > .0195 && dt < .3 && !now.busy && !half) { if (++slow > (change ? 12 : 20)) { slow = 0; for (const l of change ? [old, now] : [now]) if (l.sim && l.fine > .4) kept.set(l.look.preset, l.fine *= .84); } } else slow = Math.max(0, slow - .5);
-    step(Math.min(dt, .05)); render();
+    step(Math.min(dt, .05)); render(); S.drawn?.();
   }
   const run = () => { cancelAnimationFrame(raf); last = 0; if (visible && !idle && !document.hidden && !still && !opt.manual) raf = requestAnimationFrame(loop); };
-  const redraw = () => { if (still) { for (let i = 0; i < 9; i++) render(); } };
+  const redraw = () => { if (still) { for (let i = 0; i < 9; i++) render(); S.drawn?.(); } };
   let soon = 0; S.fresh = () => { if (still && !soon) soon = setTimeout(() => { soon = 0; redraw(); }, 120); }; // new detail arrived while nothing moves
   document.addEventListener('visibilitychange', run);
   new IntersectionObserver(([x]) => { visible = x.isIntersecting; run(); }).observe(canvas);

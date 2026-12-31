@@ -23,5 +23,6 @@ m-pane[style*="--m-pane-clip: inset(0 round"]::before,m-pane[style*="--m-pane-cl
 m-pane[style*="--m-pane-clip: inset(round"]::before,m-pane[style*="--m-pane-clip:inset(round"]::before{clip-path:polygon(0 calc(100% - 40px),0 100%,100% 100%,100% calc(100% - 40px),calc(100% - 40px) 100%,40px 100%)}
 m-pane[style*="--m-pane-clip: inset(0 0 round"]::before,m-pane[style*="--m-pane-clip:inset(0 0 round"]::before{clip-path:polygon(0 40px,0 0,100% 0,100% 40px,calc(100% - 40px) 0,40px 0)}
 /* Behind panes that stay while the next layout is on its way (live/app.js). */
-.kept>#pages{position:fixed;inset:0;color-scheme:var(--turned,light);background:light-dark(#dfe4ec,#191b28)}
+.kept>#pages{position:fixed;inset:0;color-scheme:var(--turned,light);background:var(--base,light-dark(#dfe4ec,#191b28))}
+#base{position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--base,transparent)}.whole,.whole body{touch-action:none}
 #hand{position:fixed;z-index:2147483645;left:0;top:0;opacity:0;pointer-events:none;transition:opacity .25s;filter:drop-shadow(0 2px 4px #0006)}#hand.on{opacity:1}

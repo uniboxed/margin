@@ -9,10 +9,12 @@ import Dial from '../components/Dial.astro';
 import Hints from '../components/Hints.astro';
 import Make from '../components/Make.astro';
 import Questions from '../components/Questions.astro';
+import End from '../components/End.astro';
 import Footer from '../components/Footer.astro';
 import Layers from '../components/Layers.astro';
 import { shown } from '../others/index.js';
 import Tags from '../components/Tags.astro';
+import { picture } from '../data/themes.js';
 // The first two screens' words: what Margin is, and then the window itself, to try. That one only shows once Margin is there and takes a click (scripts/show.js).
 const line = 'It’s the space around your browser and apps.', tryIt = 'Try it yourself.', real = 'This is Margin, running right here.' + (shown.length ? ' The pages in it are pictures.' : '');
 ---
@@ -25,6 +27,8 @@ const line = 'It’s the space around your browser and apps.', tryIt = 'Try it y
       <div class="pin">
         <div class="win" id="big"><p class="sr">Margin’s window, taken apart into its layers: Margin’s own part with tabs, pins and spaces in a sidebar, over it a page in your browser, and an app beside the page.</p><Layers /></div>
         <Tags />
+        <i class="grip"></i>
+        <noscript><img class="plain" src={picture('arcadia')} width="640" height="400" alt="Margin’s window: tabs, pins and spaces in a sidebar, and a page beside it"></noscript>
         <div class="enter"><button type="button">Try the window with the keyboard</button></div>
         <Hero line={line} />
         <section class="said"><h2>{tryIt}</h2><p>{real} <span class="click">Click anything.</span><span class="tap">Tap anything.</span></p></section>
@@ -34,6 +38,7 @@ const line = 'It’s the space around your browser and apps.', tryIt = 'Try it y
     </div>
     <Make />
     <Questions />
+    <End />
   </main>
   <Footer />
   <div class="alone" inert><button>Back</button></div>

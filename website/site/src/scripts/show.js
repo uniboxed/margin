@@ -5,7 +5,7 @@ export function show(box, { layers }) {
 
   // ---- Margin itself. live: it's there and in sight. ready: it's there.
   async function start() {
-    if (frame) return; const f = frame = Object.assign(document.createElement('iframe'), { src: '/window/', title: 'Margin, to try: a window with tabs, pages and apps', className: 'live', tabIndex: -1, allow: 'fullscreen; clipboard-write' });
+    if (frame) return; const f = frame = Object.assign(document.createElement('iframe'), { src: '/window/', title: 'Margin, to try: a window with tabs, pages and apps', className: 'live', tabIndex: -1, allow: 'clipboard-write' });
     // (Then what's beside the first space, so nobody waits for it: its theme's file and its first page. The rest as somebody gets near: scripts/window.js, scripts/dial.js.)
     addEventListener('window-ready', async () => { ready = f.contentWindow.margin; come(); layers.warm(); for (const s of ready.SPACES.slice(1, 3)) { await wait(150); await ready.warm(s.theme); await ready.ahead(s.id); } }, { once: true }); box.append(f);
   }

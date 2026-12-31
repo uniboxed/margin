@@ -40,8 +40,8 @@ export function alone(s, { still, at, wake }) {
 
   // A finger pulls the page down at the top.
   let pull = null;
-  addEventListener('touchstart', e => { pull = !all && e.touches.length === 1 && at() <= 0 ? { y: e.touches[0].clientY, from: want } : null; }, { passive: true });
-  addEventListener('touchmove', e => { if (!pull) return; const d = e.touches[0].clientY - pull.y; if (!pull.on) { if (Math.abs(d) < 6) return; if (d < 0 && !pull.from) { pull = null; return; } pull.on = true; } if (e.cancelable) e.preventDefault(); to(pull.from + d / (innerHeight * .8)); }, { passive: false });
+  addEventListener('touchstart', e => { pull = !all && e.touches.length === 1 && at() <= 0 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, from: want } : null; }, { passive: true });
+  addEventListener('touchmove', e => { if (!pull) return; const d = e.touches[0].clientY - pull.y; if (!pull.on) { const x = Math.abs(e.touches[0].clientX - pull.x); if (Math.max(Math.abs(d), x) < 6) return; if ((d < 0 || x > Math.abs(d)) && !pull.from) { pull = null; return; } pull.on = true; } if (e.cancelable) e.preventDefault(); to(pull.from + d / (innerHeight * .8)); }, { passive: false });
   for (const n of ['touchend', 'touchcancel']) addEventListener(n, () => { if (pull?.on) settle(pull.from); pull = null; });
 
   // Drag, click and pinch on the sky itself. A mouse can do it from the start, a finger once the page is out of the way.

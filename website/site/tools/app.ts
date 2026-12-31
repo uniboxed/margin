@@ -19,10 +19,18 @@ mkdirSync(out + 'themes', { recursive: true });
 const LIST = /export const PACKAGE_THEMES: readonly string\[\] = .+;/;
 const themes = { name: 'the themes of this site', setup(b: any) { b.onLoad({ filter: /ui\/themes\/packages\.ts$/ }, ({ path }: { path: string }) => { const text = readFileSync(path, 'utf8'); if (!LIST.test(text)) throw Error('packages.ts names its themes in another way now'); return { loader: 'ts', contents: text.replace(LIST, `export const PACKAGE_THEMES: readonly string[] = Object.freeze(${JSON.stringify(ORDER)});`) }; }); } };
 
+// Full Page: in the app it's the page alone to the display's edges. Here the window itself fills the browser's (scripts/window.js, `marginWhole`), sidebar and all, and what it says about it is the same.
+const WHOLE: [RegExp, [string, string][]][] = [
+  [/ui\/runtime\.ts$/, [["if (name === 'window.fullscreen' && now.windowLook === false) return pageAlone(!ui.fullPage);",
+    `if (name === 'window.fullscreen') { const site = globalThis as any, on = site.marginIsWhole = !site.marginIsWhole; hideToast(site.marginTold); site.marginTold = on ? showToast(matchMedia('(pointer:coarse)').matches ? 'Full page.' : 'Full page. Press Escape to go back.', { ms: ALONE_MS, action: { label: 'Go Back', run: () => { dispatch(name, undefined, 'behavior'); } } }) : null; render(); site.marginWhole?.(on); return true; }`]]],
+  [/ui\/view-model\.ts$/, [["const full = ui.windowLook === false ? pageAlone : mode === 'fullscreen';", 'const full = (globalThis as any).marginIsWhole === true;']]],
+];
+const whole = { name: 'Full Page is the site’s', setup(b: any) { for (const [filter, changes] of WHOLE) b.onLoad({ filter }, ({ path }: { path: string }) => { let text = readFileSync(path, 'utf8'); for (const [from, to] of changes) { if (text.split(from).length !== 2) throw Error(`${basename(path)} says Full Page in another way now`); text = text.replace(from, () => to); } return { loader: 'ts', contents: text }; }); } };
+
 // The page itself. One module is another here: how it reaches the app. The app is `marginPlayed`, a function of ours.
 const app = await build({
   entryPoints: [root + 'app/shared/host/overlay.ts'], conditions: [CONDITIONS.safari], bundle: true, minify: true, target: 'es2022', format: 'iife', write: false, legalComments: 'none', logLevel: 'warning',
-  plugins: [themes, { name: 'the app is played', setup(b) { b.onLoad({ filter: /overlay-bridge\.ts$/ }, () => ({ loader: 'ts', contents: 'export const pickBridge = () => (m: unknown) => (globalThis as any).marginPlayed(m);' })); } }],
+  plugins: [themes, whole, { name: 'the app is played', setup(b) { b.onLoad({ filter: /overlay-bridge\.ts$/ }, () => ({ loader: 'ts', contents: 'export const pickBridge = () => (m: unknown) => (globalThis as any).marginPlayed(m);' })); } }],
 });
 writeFileSync(out + 'app.js', app.outputFiles[0].text); console.log('app.js', size(app.outputFiles[0].text));
 

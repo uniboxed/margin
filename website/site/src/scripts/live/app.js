@@ -5,15 +5,17 @@ import { fingers } from './fingers.js';
 import { library, picks, shownSpace, inFront, splitOf, known, told as toldOf, W } from './library.js';
 
 const wait = ms => new Promise(r => setTimeout(r, ms)), values = Object.values;
+/** The colour most of them are: Margin tells the one at each corner of the page. */ const most = list => { const of = c => list.filter(x => x === c).length; return list?.filter(Boolean).reduce((a, c) => a && of(a) >= of(c) ? a : c, null) ?? null; };
 const packages = {}, theme = id => packages[id] ??= fetch(`/margin/themes/${id}.json`).then(r => r.ok ? r.json() : Promise.reject(Error(id))).catch(e => { delete packages[id]; throw e; });
 export const warm = id => theme(id).catch(() => {});
 
 /**
  * first: the library it starts with. lay(places): where each page or app stands, in front of nothing else: [{ item, rect, radii }]. card({ rect, radius }): the
  * preview card's page, or null. did(what, more): what the visitor asked of the app itself. touched(): two fingers begin to swipe. extra: more answers, by the request's name.
+ * ground(colour): the theme's round the page, for what shows under the pages.
  */
-export async function play({ first, lay, card = () => {}, did = () => {}, touched = () => {}, extra = {}, features = [] }) {
-  const lib = library(first, changed), listeners = new Set(); let hits = [], whole = false, area = null, told = '', space = null, page = null, none = false, dark = null, kept = false, ready, up = new Promise(r => { ready = r; });
+export async function play({ first, lay, card = () => {}, did = () => {}, touched = () => {}, ground = () => {}, extra = {}, features = [] }) {
+  const lib = library(first, changed), listeners = new Set(); let hits = [], whole = false, area = null, told = '', space = null, page = null, none = false, sizing = false, floats = false, dark = null, kept = false, ready, up = new Promise(r => { ready = r; });
   const send = (type, more) => globalThis.marginApp?.receive(JSON.stringify({ type, ...more }));
   const its = () => lib.state.spaces.find(s => s.id === shownSpace(lib.state)), worn = s => (s ?? its())?.theme ?? lib.state.settings.theme;
   const says = () => { const s = toldOf(lib.state); return { ...s, picks: picks(s) }; };
@@ -39,8 +41,11 @@ export async function play({ first, lay, card = () => {}, did = () => {}, touche
   // …and said back to it, so that its own ground is open there.
   function stand(anyway) {
     if (page || none || !area || (half() && anyway !== true)) return; const at = places(); if (!at.length) return; send('pageState', { state: 'shown' });
-    send('groundHoles', { holes: at.map(p => ({ rect: p.rect, radii: p.radii })) }); send('hostedFrames', { frames: at.length > 1 ? at.map(p => ({ role: 'pane', focused: p.item.active, rect: p.rect })) : [] }); send('hostedFrame', { rect: at[0].rect });
+    send('groundHoles', { holes: at.map(p => ({ rect: p.rect, radii: p.radii })), ...(sizing && { filled: true }) }); // (filled: the pages follow a drag in the very frame, so Margin opens its ground as it lays them out, and waits for nothing)
+    send('hostedFrames', { frames: at.length > 1 ? at.map(p => ({ role: 'pane', focused: p.item.active, rect: p.rect })) : [] }); send('hostedFrame', { rect: at[0].rect });
   }
+  // While its divider or the sidebar's edge is dragged, or the whole window grows, the pages are where Margin has them in every frame.
+  const size = on => { if (on === sizing) return; sizing = on; queueMicrotask(() => stand()); };
   const away = () => { send('pageHosted', { on: false }); send('pageState', { state: 'empty' }); send('groundHoles', { holes: [] }); send('hostedFrame', { rect: null }); };
 
   let front = null;
@@ -57,16 +62,17 @@ export async function play({ first, lay, card = () => {}, did = () => {}, touche
   }
 
   const TOLD = {
-    hello: async () => { const t = await theme(worn()); told = worn(); turn(); return { host: 'app-window', windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: { browser: 'safari', os: 'mac', app: true, features: ['pageToolbar', 'spaceTransitions', 'liveResize', 'haptics', 'bareCards', 'themeScheme', ...features], browsers: BROWSERS }, shortcuts: SHORTCUTS, state: says(), theme: t.pkg, clean: t.clean, windows: [{ windowId: W, state: 'fullscreen', focused: true }], pageHosted: true, pageState: 'shown', marginPage: null, systemDark: false }; },
+    hello: async () => { const t = await theme(worn()); told = worn(); turn(); return { host: 'app-window', windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: { browser: 'safari', os: 'mac', app: true, features: ['pageToolbar', 'spaceTransitions', 'liveResize', 'fillsPanes', 'haptics', 'bareCards', 'themeScheme', ...features], browsers: BROWSERS }, shortcuts: SHORTCUTS, state: says(), theme: t.pkg, clean: t.clean, windows: [{ windowId: W, state: 'fullscreen', focused: true }], pageHosted: true, pageState: 'shown', marginPage: null, systemDark: false }; },
     ready: () => { ready(); },
     peekRect: m => { const p = m.json ? JSON.parse(m.json) : m; card(p.rect ? p : null); },
-    layout: m => { area = m.geometry ?? JSON.parse(m.json); put(); if (area.panes) setTimeout(stand, 0); else requestAnimationFrame(() => stand()); },
+    layout: m => { area = m.geometry ?? JSON.parse(m.json); ground(most(area.fills)); put(); if (area.panes) setTimeout(stand, 0); else requestAnimationFrame(() => stand()); },
     hits: m => { const h = m.rects ? m : JSON.parse(m.json); hits = h.rects || []; whole = !!h.all; },
     themePackage: async m => { try { const { pkg, clean } = await theme(m.id); return [JSON.stringify(pkg), JSON.stringify(clean)]; } catch { return null; } },
     appearance: m => { if ('hold' in m) { kept = m.hold; turn(); return true; } return null; },
     cover: () => false,
+    pointerWant: m => { floats = !!m.over; return null; },
     log: m => { if (m.level === 'error') console.error(m.text); else if (/[#&]said/.test(location.hash)) console.log(m.text); },
-    perform: m => { const a = m.arg ?? {}; if (m.name === 'app.open') { const app = lib.state.apps.find(x => x.bundleId === a.bundleId); if (app) lib.ask('newTab', { url: 'app://' + app.bundleId, title: app.name }); } did(m.name, a); return true; },
+    perform: m => { const a = m.arg ?? {}; if (m.name === 'app.open') { const app = lib.state.apps.find(x => x.bundleId === a.bundleId); if (app) lib.ask('newTab', { url: 'app://' + app.bundleId, title: app.name }); } if (m.name === 'split.resizing' || (m.name === 'sidebar.resizing' && (!a.on || document.querySelector('.m-resizing')))) size(!!a.on); did(m.name, a); return true; },
     send: async m => {
       const { type, payload: p = {} } = m; if (type in extra) return { ok: true, result: await extra[type](p, lib) ?? {} };
       if (type === 'search.suggest') { const q = String(p.query ?? '').trim().toLowerCase(); return { ok: true, result: { query: p.query, items: q ? SUGGESTED.filter(s => s.startsWith(q) && s !== q).slice(0, 4) : [], engine: { id: 'search', name: 'the web' } } }; }
@@ -107,10 +113,10 @@ export async function play({ first, lay, card = () => {}, did = () => {}, touche
   // (And it never drags a tab along, as a mouse does: most of the sidebar is tabs.)
   addEventListener('pointermove', e => { const on = e.composedPath()[0]; if (e.pointerType === 'touch' && on instanceof Element && on.closest('[m-swipe=spaces]') && !on.closest('[m-resize],input')) e.stopImmediatePropagation(); }, true);
   // The keys a browser leaves to a page.
-  addEventListener('keydown', e => { const c = e.altKey && !e.metaKey && !e.ctrlKey && e.code === 'KeyS' ? { name: 'toggle-sidebar' } : e.ctrlKey && !e.metaKey && !e.altKey && /^Digit[1-9]$/.test(e.code) ? { name: 'space-index', index: +e.code[5] } : null; if (c) { e.preventDefault(); send('command', c); } }, true);
+  addEventListener('keydown', e => { const c = e.altKey && !e.metaKey && !e.ctrlKey && e.code === 'KeyS' ? { name: 'toggle-sidebar' } : e.ctrlKey && !e.metaKey && !e.altKey && /^Digit[1-9]$/.test(e.code) ? { name: 'space-index', index: +e.code[5] } : e.ctrlKey && e.metaKey && !e.altKey && e.code === 'KeyF' ? { name: 'full-page' } : null; if (c) { e.preventDefault(); send('command', c); } }, true);
 
   return {
-    lib, send, ready: up, get area() { return area; }, get theme() { return worn(); },
+    lib, send, size, ready: up, /** Whether something of Margin's lies over the page: the command bar, a menu, a panel. */ get floats() { return floats; }, get area() { return area; }, get theme() { return worn(); },
     command: (name, more) => send('command', { name, ...more }), press: (name, arg) => globalThis.marginApp.devDispatch(name, arg), get about() { return globalThis.marginApp.stats(); }, on: f => { listeners.add(f); return () => listeners.delete(f); },
     /** Whether a place is Margin's: all that's round the page is, and over the page what it says it has there. */
     over(x, y) { const { insets: i, container: c } = area; return whole || x < i.left || y < i.top || x >= c.width - i.right || y >= c.height - i.bottom || hits.some(([a, b, w, h]) => x >= a && x < a + w && y >= b && y < b + h); },

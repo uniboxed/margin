@@ -16,7 +16,7 @@ export function hints(box, { still }) {
       const { e } = n, w = e.offsetWidth, h = e.offsetHeight; let x, y, to = ends[name], from, bend = 16; n.there = !!to && !(flat && name !== 'swipe'); if (!n.there) continue;
       if (flat) { x = Math.max(left, l + (r - l) * .2); y = top; from = [x - 7, y + h * .6]; to = [l + (r - l) * .1, t + 26]; bend = 12; }
       else if (name === 'dial') { x = right - w; y = to[1] - h - 34; from = [x + w * .3, y + h + 6]; bend = 12; }
-      else { x = Math.max(left, l - 46 - w); y = name === 'swipe' ? Math.min(b - h - 8, to[1] - h * .4) : Math.max(t, to[1] - h - 4); from = name === 'swipe' ? [x + w - 26, y + 24] : [x + w * .62, y + h + 5]; to = [l + 11, to[1]]; bend = name === 'swipe' ? -13 : 15; }
+      else { x = Math.max(left, l - 40 - w); y = name === 'swipe' ? Math.min(b - h - 8, to[1] - h * .4) : Math.max(t, to[1] - h - 4); from = name === 'swipe' ? [x + w - 26, y + 24] : [x + w * .62, y + h + 5]; to = [l + 11, to[1]]; bend = name === 'swipe' ? -13 : 15; }
       put(e, 'transform', `translate(${Math.round(x)}px,${Math.round(y)}px) rotate(${name === 'dial' ? 2 : -2.5}deg)`); arrow(n, from, to, bend);
     }
     show();

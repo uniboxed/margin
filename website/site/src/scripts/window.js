@@ -4,6 +4,7 @@ import { play, warm } from './live/app.js';
 import { NAMES, frontOf, inFront, splitOf } from './live/library.js';
 import { SPACES, address, at, first, shows } from './live/first.js';
 import { tour } from './live/tour.js';
+import { turned } from './pushes.js';
 
 const $ = s => document.querySelector(s), less = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
@@ -15,6 +16,7 @@ addEventListener('unhandledrejection', e => { if (e.reason?.name === 'AbortError
 
 // ---- The pages. They lie under Margin's page, in a root no theme reaches, each where Margin says. Made once a tab and kept.
 const under = (id, before) => { const e = document.createElement('div'); e.id = id; document.documentElement.insertBefore(e, before); const root = e.attachShadow({ mode: 'open' }); root.innerHTML = `<style>${css}</style>`; return root; };
+const base = Object.assign(document.createElement('div'), { id: 'base' }); document.documentElement.insertBefore(base, document.body); // the theme's ground once more, under the pages: what the app has under its own, for the moment one is on its way
 const pages = under('pages', document.body), over = under('card', null), made = new Map();
 function pageOf(item) {
   const key = item.id + ' ' + item.url; let e = made.get(key); if (e && made.seen?.[item.id] === item.seen) return e; const name = shows(item.url);
@@ -51,22 +53,25 @@ const say = text => app.send('toast', { text });
 const DID = {
   ...PEEK, copyUrl: a => navigator.clipboard?.writeText(a.url).catch(() => {}), dark: on => pages.host.classList.toggle('dark', on), // (some pages and apps have a picture for dark spaces too)
   
-  'window.close': () => say('This window stays: it’s the demo'), 'window.minimize': () => say('This window stays: it’s the demo'), 'window.fullscreen': () => { const e = document.documentElement; document.fullscreenElement ? document.exitFullscreen() : e.requestFullscreen?.().catch(() => {}); },
+  'window.close': () => say('This window stays: it’s the demo'), 'window.minimize': () => say('This window stays: it’s the demo'), 
 };
 let heard = null; const around = (name, detail) => { if (parent !== window) parent.dispatchEvent(new CustomEvent(name, { detail })); };
 const start = location.hash === '#first' ? await import('./live/start.js') : null, normal = await first(), began = start?.begun(normal) ?? normal;
-const app = await play({ first: normal, lay, card, features: location.hash === '#ask' ? ['ask'] : start?.FEATURES, did: (name, a) => { DID[name]?.(a); heard?.(name, a); }, touched: () => { turning ||= requestAnimationFrame(follow); } });
+const app = await play({ first: normal, lay, card, features: location.hash === '#ask' ? ['ask'] : start?.FEATURES, did: (name, a) => { DID[name]?.(a); heard?.(name, a); }, touched: () => { turning ||= requestAnimationFrame(follow); }, ground: c => { if (c) document.documentElement.style.setProperty('--base', c); } });
 if (start) { const { past, ...did } = start.answers(app); Object.assign(DID, did); app.past = past; app.lib.back(began); }
 
 // ---- From space to space: the page around this one has a dial with the same themes (scripts/dial.js), and the two agree.
 const here = () => app.lib.state.activeSpaceByWindow[1], place = id => SPACES.findIndex(s => s.id === id); let was = here(), wanted = null, going = false, turning = 0, tidy = 0;
 const rested = () => app.about.themeDrawn === app.theme && !app.about.swapsPending && !document.querySelector('[m-swipe=spaces].m-swiping');
-app.on(() => { const id = here(); if (id === was) return; was = id; around('look', place(id)); clearTimeout(tidy); tidy = setTimeout(async function done() { if (!rested()) { tidy = setTimeout(done, 300); return; } app.lib.rest(); for (const by of [1, -1]) { const next = SPACES[place(id) + by]; if (next && id === here()) await ahead(next.id); } }, 700); });
-// How far the fingers have brought the next one in, while they do; where it goes once they lift; and, when it has come to rest, where it is.
-let waits = 0; function follow() {
+app.on(() => { const id = here(); if (id === was) return; was = id; if (from === null) around('look', place(id)); clearTimeout(tidy); tidy = setTimeout(async function done() { if (!rested()) { tidy = setTimeout(done, 300); return; } app.lib.rest(); for (const by of [1, -1]) { const next = SPACES[place(id) + by]; if (next && id === here()) await ahead(next.id); } }, 700); });
+// How far the fingers have brought the next one in, while they do; where it goes once they lift; and, when it has come to rest, where it is. from: the space this
+// swipe set out from, to: the one it settles on. (Margin is in the new space as soon as they lift, with the slide still to come: counted from there, it would be one too far.)
+let waits = 0, from = null, to = null; function follow() {
   const e = document.querySelector('[m-swipe=spaces]'), on = e?.classList.contains('m-swiping'), by = on ? -(parseFloat(e.style.getPropertyValue('--m-swipe-offset')) || 0) / (e.offsetWidth || 1) : 0, goes = on && e.classList.contains('m-settling'); turning = 0;
-  if (!on) { if (++waits < 12) { turning = requestAnimationFrame(follow); return; } around('look', place(here())); waits = 0; return; } waits = 0;
-  if (!goes) around('turning', place(here()) + by); else around('look', place(Math.abs(by) > .5 ? SPACES[place(here()) + Math.sign(by)]?.id ?? here() : here())); turning = requestAnimationFrame(follow);
+  if (!on) { if (to !== null) from = to; to = null; if (++waits < 12) { turning = requestAnimationFrame(follow); return; } from = null; around('look', place(here())); waits = 0; return; } waits = 0;
+  if (goes) { if (from !== null && to === null) around('look', to = Math.min(SPACES.length - 1, Math.max(0, from + Math.round(by)))); }
+  else { if (from === null) from = place(here()); else if (to !== null) { const low = Math.min(from, to) - .05, high = Math.max(from, to) + .05, held = [to, from].find(p => p + by >= low && p + by <= high); from = held ?? to; to = null; } around('turning', from + Math.max(-1, Math.min(1, by))); } // (fingers that catch it on its way go on from there)
+  turning = requestAnimationFrame(follow);
 }
 /** To a space, however far: one slide, the theme there before it begins. Asked for again meanwhile: that one next. */
 async function go(id) {
@@ -77,6 +82,13 @@ async function go(id) {
   }
   going = false;
 }
+
+// ---- Full Page: the page around this one makes this window as large as the browser's, and back (scripts/home.js). Margin says it has been asked, and what its buttons say is right again (tools/app.ts).
+const isWhole = () => !!globalThis.marginIsWhole, whole = on => { if (on !== isWhole()) app.press('window.fullscreen'); };
+globalThis.marginWhole = on => { document.documentElement.classList.toggle('whole', on); around('whole', on); };
+// Escape closes what's open in here, one thing at a time, and then it's the window's own turn.
+function escape(e) { const open = app.floats || peek || e.composedPath?.()[0]?.matches?.('input,textarea,[contenteditable]'); setTimeout(() => { if (!open && !e.defaultPrevented && isWhole()) whole(false); }); }
+addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing && isWhole()) escape(e); }, true); const pressEscape = () => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, composed: true }));
 
 // ---- Links in a page. A click goes there, with Shift it opens in a preview card, with ⌘ in a tab behind.
 const free = e => !app.over(e.clientX, e.clientY);
@@ -96,14 +108,14 @@ document.body.insertAdjacentHTML('afterend', '<svg id="hand" width="26" height="
 const mine = { get theirs() { return theirs; }, set theirs(on) { theirs = on; } }, show = tour({ app, first: began, hand: $('#hand'), preview, pages, less, mine });
 for (const n of ['pointerdown', 'keydown']) addEventListener(n, e => { if (e.isTrusted && !window.film) show.stop(); }, true); // (a film's own mouse is a real one)
 window.margin = {
-  app, lib: app.lib, tour: show, SPACES, address, at, preview, warm, ahead, go, mine, set heard(f) { heard = f; },
+  app, lib: app.lib, tour: show, whole, pressEscape, size: app.size, /** The window has another size, and is drawn at it at once: in this very frame. */ sized() { dispatchEvent(new Event('resize')); }, SPACES, address, at, preview, warm, ahead, go, mine, set heard(f) { heard = f; },
   /** Where one types, in the theme that's worn. */ field: () => [...document.querySelectorAll('.margin-sidebar [aria-label="Search or enter address"]')].find(e => e.getBoundingClientRect().width),
 };
 // A turn of the wheel that nothing in here takes is for the page around this one.
 if (parent !== window) addEventListener('wheel', e => {
   if (e.defaultPrevented || e.ctrlKey || app.sideways || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
   for (const x of e.composedPath()) if (x instanceof Element && x.scrollHeight > x.clientHeight + 1 && (e.deltaY < 0 ? x.scrollTop > 0 : x.scrollTop + x.clientHeight < x.scrollHeight - 1) && /auto|scroll/.test(getComputedStyle(x).overflowY)) return;
-  e.preventDefault(); parent.scrollBy({ top: e.deltaY * [1, 18, innerHeight][e.deltaMode], behavior: 'instant' });
+  e.preventDefault(); if (isWhole()) return; const by = turned(e); around('push', [by, performance.timeOrigin + e.timeStamp - parent.performance.timeOrigin]); parent.scrollBy({ top: by, behavior: 'instant' });
 }, { passive: false });
 if (parent !== window) addEventListener('pointermove', e => parent.dispatchEvent(new CustomEvent('over', { detail: [e.clientX, e.clientY] })), { passive: true });
 if (window.film) (await import('./live/scenes.js')).scenes(window.margin, DID);

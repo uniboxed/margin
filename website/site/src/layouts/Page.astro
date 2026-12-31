@@ -26,12 +26,16 @@ const { title, description, path } = Astro.props, at = (p: string) => new URL(p,
     <link rel="preload" href="/fonts/alegreya-sans-bold.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/fonts/alegreya-sans-medium.woff2" as="font" type="font/woff2" crossorigin>
     <script is:inline>
+      document.documentElement.classList.add('js');
       // A refresh starts at the top again, also after a click in the menu. Links to a section and the Back button still land where they should.
       (() => {
         const how = performance.getEntriesByType('navigation')[0]?.type, keep = v => { history.scrollRestoration = v; };
         if (how === 'back_forward') addEventListener('load', () => setTimeout(keep, 800, 'manual')); else keep('manual');
         if (how === 'reload' && /^#[a-z]+$/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
         addEventListener('click', e => { if (e.target.closest?.('a[href^="/"]')) keep('auto'); });
+        // Going back to the middle of a page, or straight to a part of it: what's at its top isn't to be seen on the way there (the homepage's words: home.css).
+        const place = 'at ' + location.pathname; try { if (how === 'back_forward' ? +sessionStorage.getItem(place) > 40 : how === 'navigate' && /^#(?!top$)[a-z]+$/.test(location.hash)) { document.documentElement.classList.add('mid'); setTimeout(() => document.documentElement.classList.remove('mid'), 8000); } } catch {}
+        addEventListener('pagehide', () => { try { sessionStorage.setItem(place, Math.round(scrollY)); } catch {} });
         addEventListener('popstate', () => { if (history.scrollRestoration !== 'manual') return; const e = document.getElementById(location.hash.slice(1)); if (e) e.scrollIntoView(); else scrollTo(0, 0); });
       })();
     </script>
