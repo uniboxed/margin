@@ -158,6 +158,50 @@ fn a_browser_that_no_longer_writes_them_says_so() {
 }
 
 #[test]
+fn a_locked_file_that_has_the_same_in_it_gives_nothing_up() {
+    // What a real one is like: written once by a newer version, months after the last bookmark.
+    let plain = Given { at: 0.0, ..given("Default/Bookmarks", &usual()) };
+    let packed = |bytes: usize| 3 + 16 * (bytes / 16 + 1);
+    let locked =
+        |path: &str, bytes: usize| Given { path: path.into(), at: 200.0 * DAY, bytes: bytes.to_string().into_bytes() };
+    let same = locked("Default/EncryptedBookmarks2", packed(plain.bytes.len()));
+    assert!(read(&[plain.clone(), same]).expect("a plan").left.is_empty());
+    let more = locked("Default/EncryptedBookmarks2", packed(plain.bytes.len() + 400));
+    assert_eq!(read(&[plain.clone(), more]), Err(Why::NoBookmarks), "bookmarks were added since");
+    // The one of somebody signed in goes the same way, on its own.
+    let account = locked("Default/EncryptedAccountBookmarks2", 900);
+    let plan = read(&[plain, account]).expect("the other file");
+    assert_eq!((plan.spaces.len(), plan.left.n(LeftWhy::Unreadable)), (1, 1));
+}
+
+#[test]
+fn lists_in_a_root_of_its_own_come_with_the_others() {
+    let mut v = roots(vec![a("Mail", "https://mail.test/")], vec![], vec![]);
+    v["roots"]["custom_root"] = json!({
+        "speedDial": folder("Speed Dial", vec![a("Music", "https://music.test/"), folder("This Mac", vec![])]),
+        "unsorted": folder("Unsorted", vec![a("Loose", "https://loose.test/")]),
+        "userRoot": folder("Mine", vec![folder("Recipes", vec![a("Bread", "https://bread.test/")])]),
+        "pinboard": folder("Pinboard", vec![a("Pin", "https://pin.test/")]),
+        "trash": folder("Trash", vec![a("Gone", "https://gone.test/")]),
+    });
+    let plan = read(&[given("Default/Bookmarks", &v)]).expect("a plan");
+    sound(&plan);
+    assert_eq!(lines(&plan.spaces[0].rows), ["Mail https://mail.test/"]);
+    assert_eq!(
+        lines(&plan.spaces[0].other),
+        [
+            "Loose https://loose.test/",
+            "[Recipes]",
+            "  Bread https://bread.test/",
+            "[Speed Dial]",
+            "  Music https://music.test/",
+            "[Pinboard]",
+            "  Pin https://pin.test/",
+        ]
+    );
+}
+
+#[test]
 fn broken_empty_and_another() {
     let cut = bytes("Default/Bookmarks", b"{\"roots\":{\"bookm".to_vec());
     assert_eq!(read(std::slice::from_ref(&cut)), Err(Why::Broken));

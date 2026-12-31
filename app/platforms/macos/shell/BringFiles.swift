@@ -18,6 +18,8 @@ nonisolated struct BringFiles: Sendable {
     let icons: String
     let html: Bool
     static let limit = 64 << 20
+    /// A database also has the person's whole history in it: big, and only copied, never read into memory.
+    static let databaseLimit = 4 << 30
 
     init(root: URL, source: JSONObject, html: Bool = false) {
         self.root = root
@@ -73,23 +75,60 @@ nonisolated struct BringFiles: Sendable {
         return list.sorted()
     }
 
-    func file(_ path: String, timeOnly: Bool = false) throws -> (Data, Double)? {
+    /// A regular file of the folder's own, open, with its size and when it last changed. (The caller closes it.)
+    private func opened(_ path: String) throws -> (fd: Int32, size: Int64, at: Double)? {
         try Task.checkCancellation()
         guard let fd = try handle(path) else { return nil }
-        defer { close(fd) }
         var info = stat()
-        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1 else { return nil }
-        let at = Double(info.st_mtimespec.tv_sec) * 1000 + Double(info.st_mtimespec.tv_nsec) / 1e6
-        if timeOnly { return (Data(), at) }
-        guard info.st_size >= 0, info.st_size <= Self.limit else { throw BringIssue.broken }
-        var bytes = Data()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1 else { close(fd); return nil }
+        return (fd, info.st_size, Double(info.st_mtimespec.tv_sec) * 1000 + Double(info.st_mtimespec.tv_nsec) / 1e6)
+    }
+
+    private static func blocks(of fd: Int32, limit: Int, each: (Data) throws -> Void) throws {
         let input = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
+        var total = 0
         while let block = try input.read(upToCount: 1 << 20), !block.isEmpty {
             try Task.checkCancellation()
-            guard bytes.count + block.count <= Self.limit else { throw BringIssue.broken }
-            bytes.append(block)
+            total += block.count
+            guard total <= limit else { throw BringIssue.broken }
+            try each(block)
         }
+    }
+
+    func file(_ path: String) throws -> (Data, Double)? {
+        guard let (fd, size, at) = try opened(path) else { return nil }
+        defer { close(fd) }
+        guard size <= Self.limit else { throw BringIssue.broken }
+        var bytes = Data()
+        try Self.blocks(of: fd, limit: Self.limit) { bytes.append($0) }
         return (bytes, at)
+    }
+
+    /// A file put into a folder of Margin's own, as it is at that moment.
+    private func copy(_ path: String, to url: URL) throws -> (size: Int64, at: Double)? {
+        guard let (fd, size, at) = try opened(path) else { return nil }
+        defer { close(fd) }
+        guard size <= Self.databaseLimit else { throw BringIssue.broken }
+        if fclonefileat(fd, AT_FDCWD, url.path, 0) == 0 { chmod(url.path, 0o600) } else {
+            guard FileManager.default.createFile(atPath: url.path, contents: nil, attributes: [.posixPermissions: 0o600]) else { throw BringIssue.broken }
+            let output = try FileHandle(forWritingTo: url)
+            defer { try? output.close() }
+            try Self.blocks(of: fd, limit: Self.databaseLimit) { try output.write(contentsOf: $0) }
+        }
+        return (size, at)
+    }
+
+    /// What the reader asked for of one file. None: it isn't there (or, a database, has nothing in it yet).
+    func given(_ path: String, _ w: Wanted) throws -> (Data, Double)? {
+        switch w.how {
+        case "sql": return try database(path) { try Self.rows($0, w.sql) }
+        case "facts":
+            guard let (fd, size, at) = try opened(path) else { return nil }
+            close(fd)
+            return (Data(String(size).utf8), at)
+        case "plist": return try file(path).map { (try Self.plist($0.0), $0.1) }
+        default: return try file(path)
+        }
     }
 
     func read(_ id: String) throws -> BringReading {
@@ -97,14 +136,16 @@ nonisolated struct BringFiles: Sendable {
         for spare in [false, true] {
             for w in wanted where w.spare == spare {
                 for path in try paths(w.path) {
-                    guard let (bytes, at) = try file(path, timeOnly: w.how == "time") else { continue }
-                    let given: Data
-                    switch w.how {
-                    case "plist": given = try Self.plist(bytes)
-                    case "sql": given = try database(path, bytes) { try Self.rows($0, w.sql) }
-                    default: given = bytes
+                    do {
+                        guard let (bytes, at) = try given(path, w) else { continue }
+                        try reading.add(path, bytes: bytes, at: at)
+                    } catch {
+                        // One file that can't be read (a profile that was never finished) is that part's trouble, not the
+                        // others': it's handed over with nothing in it, and the reader says so.
+                        try Task.checkCancellation()
+                        if let issue = error as? BringIssue, issue != .broken || html { throw issue }
+                        try reading.add(path, bytes: Data(), at: 0)
                     }
-                    try reading.add(path, bytes: given, at: at)
                 }
             }
             try Task.checkCancellation()
@@ -138,21 +179,25 @@ nonisolated struct BringFiles: Sendable {
         }
     }
 
-    func database<T>(_ path: String, _ bytes: Data, run: (OpaquePointer) throws -> T) throws -> T {
+    /// A question to a copy of a database, with when that last changed. None: it isn't there, or is empty.
+    func database<T>(_ path: String, run: (OpaquePointer) throws -> T) throws -> (T, Double)? {
         let fm = FileManager.default
         let folder = Self.temporary.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try fm.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer { try? fm.removeItem(at: folder) }
         let copy = folder.appendingPathComponent("read.db")
-        try bytes.write(to: copy)
-        if let (wal, _) = try file(path + "-wal") { try wal.write(to: folder.appendingPathComponent("read.db-wal")) }
+        guard let (size, at) = try self.copy(path, to: copy), size > 0 else { return nil }
+        let log = folder.appendingPathComponent("read.db-wal")
+        // A browser that has quit leaves no log beside its database, and SQLite won't open one that had a log for reading
+        // only without it. An empty one says that nothing waits in it.
+        if try self.copy(path + "-wal", to: log) == nil { try Data().write(to: log) }
         var ptr: OpaquePointer?
         defer { sqlite3_close_v2(ptr) }
         guard sqlite3_open_v2(copy.path, &ptr, SQLITE_OPEN_READONLY, nil) == SQLITE_OK, let db = ptr else { throw BringIssue.broken }
         sqlite3_limit(db, SQLITE_LIMIT_LENGTH, 4 << 20)
         sqlite3_exec(db, "PRAGMA trusted_schema=OFF", nil, nil, nil)
         sqlite3_progress_handler(db, 10000, { _ in Task.isCancelled ? 1 : 0 }, nil)
-        return try run(db)
+        return (try run(db), at)
     }
 
     static func rows(_ db: OpaquePointer, _ sql: String) throws -> Data {
@@ -252,8 +297,7 @@ nonisolated extension BringFiles {
         var size = 0
         for path in (try? paths(icons)) ?? [] {
             if pending.isEmpty || Task.isCancelled { break }
-            guard let (bytes, _) = try? file(path) else { continue }
-            try? database(path, bytes) { db in
+            _ = try? database(path) { db in
                 for (origin, url) in pending {
                     if size >= 4 << 20 || Task.isCancelled { return }
                     if let data = try Self.picture(db, gecko: path.hasSuffix(".sqlite"), url: url, origin: origin) {

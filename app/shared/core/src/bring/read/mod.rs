@@ -7,7 +7,10 @@
 //! Each format is a file of its own here and one line in [`READERS`]: leaving one out takes those away.
 
 pub mod arc;
+pub mod ardia;
 pub mod bookmarks_json;
+pub mod cra;
+pub mod duckduckgo;
 pub mod html;
 mod lz4;
 pub mod places;
@@ -17,9 +20,10 @@ pub mod zen;
 use serde_json::Value;
 
 use super::apply::OTHER_BOOKMARKS;
-use super::plan::{Maker, Part, Plan, PlanFolder, PlanSpace, Row, Rows};
+use super::plan::{LeftWhy, Link, Maker, Part, Plan, PlanFolder, PlanSpace, Row, Rows};
 use super::{FILE_MAX, UNPACKED_MAX, Why};
 use crate::browsers::sources::Format;
+use crate::library::js;
 use crate::library::model::MAX_FOLDER_DEPTH;
 use crate::session::first_run::FIRST_SPACE;
 
@@ -33,8 +37,8 @@ pub enum Take {
     /// This question's rows, as a JSON list of objects by the columns' names. (A database another app has open is
     /// copied first, into a folder of Margin's own that's removed at once.)
     Rows(&'static str),
-    /// Not opened: only that it's there, and when it last changed.
-    Time,
+    /// Not opened: only that it's there, when it last changed, and its size in bytes, in digits.
+    Facts,
 }
 
 /// When a file is handed over.
@@ -60,7 +64,8 @@ pub struct Wanted {
 pub struct Given {
     /// Its place in the source's folder, with `/` between the names.
     pub path: String,
-    /// Its bytes, or the JSON [`Take`] asks for; none for [`Take::Time`].
+    /// Its bytes, or what [`Take`] asks for instead. None at all: it's there and couldn't be read, which is that part's
+    /// trouble and not the others'.
     pub bytes: Vec<u8>,
     /// When it last changed (ms since 1970).
     pub at: f64,
@@ -78,6 +83,9 @@ const READERS: &[Reader] = &[
     Reader { format: Format::SafariBookmarks, wanted: safari::WANTED, read: safari::read },
     Reader { format: Format::FirefoxPlaces, wanted: places::WANTED, read: places::read },
     Reader { format: Format::ZenSession, wanted: zen::WANTED, read: zen::read },
+    Reader { format: Format::ArdiaSession, wanted: ardia::WANTED, read: ardia::read },
+    Reader { format: Format::CraSidebar, wanted: cra::WANTED, read: cra::read },
+    Reader { format: Format::DuckDuckGoBookmarks, wanted: duckduckgo::WANTED, read: duckduckgo::read },
 ];
 
 /// The files a format is in. None: there's no reader for it, only for a bookmarks file.
@@ -118,8 +126,39 @@ fn json(f: &Given) -> Result<Value, Why> {
     serde_json::from_slice(f.bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&f.bytes)).map_err(|_| Why::Broken)
 }
 
+/// A file's JSON, or that of the newest of its `copies` that has what's looked for. (Why not: what the file itself said
+/// counts, not its copies.)
+fn whole(files: &[Given], file: &str, copies: &[&str], has: impl Fn(&Value) -> bool) -> Result<Value, Why> {
+    let mut spare: Vec<&Given> = copies.iter().flat_map(|c| at(files, c)).map(|(_, f)| f).collect();
+    spare.sort_by(|a, b| b.at.total_cmp(&a.at).then_with(|| b.path.cmp(&a.path)));
+    let mut why = Why::WrongFolder;
+    for f in at(files, file).into_iter().map(|(_, f)| f).chain(spare) {
+        match json(f).and_then(|v| if has(&v) { Ok(v) } else { Err(Why::Unknown) }) {
+            Ok(v) => return Ok(v),
+            Err(e) if why == Why::WrongFolder => why = e,
+            Err(_) => {}
+        }
+    }
+    Err(why)
+}
+
 fn text(v: Option<&Value>) -> &str {
     v.and_then(Value::as_str).unwrap_or_default()
+}
+
+fn list<'a>(v: &'a Value, key: &str) -> &'a [Value] {
+    v.get(key).and_then(Value::as_array).map_or(&[], Vec::as_slice)
+}
+
+/// One more favorite, for a browser that has a list of them for each space or profile: Margin has one, so a page comes
+/// once.
+fn favorite(link: Option<Link>, list: &mut Vec<Link>, maker: &mut Maker) {
+    let Some(link) = link else { return };
+    if list.iter().any(|f| js::normalize_url(&f.url) == js::normalize_url(&link.url)) {
+        maker.leave(LeftWhy::There, link.name.as_deref().unwrap_or(&link.title));
+    } else {
+        list.push(link);
+    }
 }
 
 /// A colour from three parts, each 0 to 1 (outside of that: the nearest).
