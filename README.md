@@ -80,7 +80,7 @@ Safari only runs on Apple's systems, so there's no Safari to work with on Window
 
 Margin needs macOS 27 or later, on a Mac with Apple silicon. The first version,
 [0.1.0](https://github.com/uniboxed/margin/releases/tag/v0.1.0), ran on macOS 14 and on Intel Macs too, and stays there to
-download.
+download. It works with Chrome and Edge only: it was signed wrongly, so Safari never shows its extension.
 
 ## Install
 
