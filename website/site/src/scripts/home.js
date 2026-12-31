@@ -1,4 +1,4 @@
-// The homepage. One window stays on screen through the first part: scrolling moves it, and says what it should show (scripts/show.js). Then it scrolls away, and plain words stand on the sky.
+// The homepage. One window stays on screen through the first part: scrolling puts it together (scripts/layers.js), moves it, and says what it should show (scripts/show.js). Then it scrolls away, and plain words stand on the sky.
 // One sky is always behind it all. It changes now and then, and with each part of the page, and nobody should catch it doing so (scripts/sky/stage.js).
 import { stage } from './sky/stage.js';
 import { THINGS, LOAD, WIDE, dress } from './sky/skies.js';
@@ -6,13 +6,15 @@ import { pick as choose, note, id as idOf } from './sky/pick.js';
 import { alone } from './alone.js';
 import './range.js';
 import { show } from './show.js';
+import { layers } from './layers.js';
 import { lightIn } from './sky/colour.js';
 const $ = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)], flag = k => (location.hash.match(new RegExp(k + '=(\\d+)')) || [])[1];
 const canvas = $('#sky'), s = window.stage = await stage(canvas), still = matchMedia('(prefers-reduced-motion:reduce)').matches, touch = matchMedia('(pointer:coarse)').matches;
 const clamp = x => Math.min(1, Math.max(0, x)), ease = x => (x = clamp(x), x * x * (3 - 2 * x)), part = (u, [a, b]) => still ? +(u > (a + b) / 2) : clamp((u - a) / (b - a)), mix = (a, b, x) => a + (b - a) * x, wait = ms => new Promise(r => setTimeout(r, ms));
 
-// The timeline, in screen heights scrolled. SAY: the browser steps back until there is sky all around it, and the line that says what a margin is comes up. SAID: everything after that starts here.
-const SAID = 1.3, on = a => a.map(x => Array.isArray(x) ? on(x) : x + SAID), SAY = [0, .75], MOVE = on([[0, .78], [5.4, 6.4], [7, 8], [12.9, 13.9]]), LOOK = .74, STEP = .7, END = SAID + 14.6; // MOVE: the browser goes to its next place: under the themes' names, beside the first words, under what Margin does, beside "Make your own". LOOK: how long each theme has. STEP: each thing Margin does. END: from here on the browser scrolls away with the page
+// The timeline, in screen heights scrolled. SAY: the layers come down, the window turns to face you, and there it is to try. SAID: everything after that starts here, a while later, so there's time to.
+const SAID = 1.95, on = a => a.map(x => Array.isArray(x) ? on(x) : x + SAID), SAY = [0, .75], MOVE = on([[0, .78], [5.4, 6.4], [7, 8], [12.9, 13.9]]), LOOK = .74, STEP = .7, END = SAID + 14.6; // MOVE: the browser goes to its next place: under the themes' names, beside the first words, under what Margin does, beside "Make your own". LOOK: how long each theme has. STEP: each thing Margin does. END: from here on the browser scrolls away with the page
+const EVERY_LOOK = 4200; // how long the first screen keeps a theme
 const LOOKS = MOVE[0][1] + .12, TOUR = MOVE[2][1] - .1; // where the first theme and the first thing start
 const STOPS = [LOOKS + .3, ...on([6.7, 8.1, 14.25])]; // where the words of each part are fully there
 const ORDER = ['hero', 'yours', 'tour', 'make', 'facts', 'end'];
@@ -84,21 +86,22 @@ addEventListener('keydown', e => { if (e.target.closest?.('input')) return; cons
 for (const n of ['wheel', 'touchstart']) addEventListener(n, () => { if (performance.now() - aimed > 250) aim = null; }, { passive: true });
 
 // ---- The browser: Margin itself, or a film of it until it's there. The page says what it should show.
-const big = $('#big'), win = show(big, { still, slim: innerWidth <= 760 }), looks = all('.looks .step'), steps = all('.tour:not(.looks) .step'), names = all('.names button'); let shows = 'hero';
+const big = $('#big'), stack = layers(big, $('.tags'), { still }), win = show(big, { still, slim: innerWidth <= 760, layers: stack }), looks = all('.looks .step'), steps = all('.tour:not(.looks) .step'), names = all('.names button'); let shows = 'hero';
 names.forEach((b, i) => b.onclick = () => scrollTo({ top: (LOOKS + (i + .5) * LOOK) * H, behavior: still ? 'auto' : 'smooth' }));
-// It comes at the first sign of a person, so a page nobody touches stays light.
+// It comes at the first sign of a person, so a page nobody touches stays light. Until the window can be used, nothing says so.
+win.onLive(on => { $('.said').classList.toggle('there', on); frame.wake?.(); });
 const signs = ['pointermove', 'pointerdown', 'wheel', 'touchstart', 'keydown', 'scroll'], sign = () => { for (const n of signs) removeEventListener(n, sign); if (up === 1) win.start(); else late = true; }; let late = false; for (const n of signs) addEventListener(n, sign, { passive: true });
 // A scroll is always the page's: the window takes the pointer only when it comes while the page is still.
-for (const n of ['pointermove', 'touchstart']) big.addEventListener(n, () => { if (win.live && quietFor > .1 && up === 1 && !free.now) put(win.frame, 'pointerEvents', 'auto'); }, { passive: true });
+const open = () => win.live && quietFor > .1 && up === 1 && !free.now; big.addEventListener('pointermove', () => { if (open()) put(win.frame, 'pointerEvents', 'auto'); }, { passive: true }); // (for a finger, and under "Try it yourself", see draw)
 addEventListener('over', ({ detail: [x, y] }) => { const b = big.getBoundingClientRect(), k = b.width / bw; s.hover((b.x + x * k) / innerWidth, (b.y + y * k) / innerHeight); });
-$('.enter button').onclick = () => { win.start(); win.whenLive(() => { win.live.tour.stop(); win.live.mine.theirs = true; win.frame.contentWindow.focus(); win.frame.contentDocument.querySelector('.margin-sidebar button, button')?.focus(); }); };
+$('.enter button').onclick = () => { if (u < SAY[1]) scrollTo({ top: (SAY[1] + .1) * H, behavior: 'instant' }); win.start(); win.whenLive(() => { win.live.tour.stop(); win.live.mine.theirs = true; win.frame.contentWindow.focus(); win.frame.contentDocument.querySelector('.margin-sidebar button, button')?.focus(); }); };
 // "Make your own": Margin's own options, on the window beside them.
 const pressed = (b, of) => of.forEach(x => x.setAttribute('aria-pressed', x === b));
 all('.make input').forEach(e => e.oninput = () => { e.nextElementSibling.value = e.value + ' px'; win.make(e.dataset.option, +e.value === 8 ? null : +e.value); });
 all('.make .pick').forEach(p => { const of = [...p.querySelectorAll('button')]; of.forEach(b => b.onclick = () => { pressed(b, of); b.dataset.color ? win.paint(b.dataset.color) : win.make(b.dataset.option, b.dataset.value || null); }); });
 
 // ---- Where the browser stands in each part: x from the middle, top, size.
-let W, H, poses, bw = 1240, bh = 800; const put = (e, k, v) => { if ((e.was ??= {})[k] !== v) { e.was[k] = v; k[0] === '-' ? e.style.setProperty(k, v) : k === 'inert' ? e.inert = v : e.style[k] = v; } }; // put: only what changed, so the page never works out the rest again
+let W, H, poses, first, bw = 1240, bh = 800; const put = (e, k, v) => { if ((e.was ??= {})[k] !== v) { e.was[k] = v; k[0] === '-' ? e.style.setProperty(k, v) : k === 'inert' ? e.inert = v : e.style[k] = v; } }; // put: only what changed, so the page never works out the rest again
 const scenes = all('.scene'), words = $('.words'), meant = $('.said'), lines = all('.run span'); let rows = [];
 function measure() {
   W = document.documentElement.clientWidth; H = $('.pin').offsetHeight; const phone = W <= 760, tall = W <= 900 || W < H; document.body.classList.toggle('tall', tall);
@@ -116,17 +119,22 @@ function measure() {
   // The live window, whole, under its words: its subject is so large that it stands out on all sides.
   const head = Math.max(...[0, 2].map(i => foot(scenes[i].firstElementChild))) + (phone ? 20 : 26), k3 = tall ? Math.min((W - 28) / w, (H - head - 20) / h) : Math.min((H - head - 28) / h, W * .84 / w), r3 = tall ? W * .6 : Math.min(H * .66, W * .44);
   const right = spot(tall ? W * .5 : Math.max(W * .76, 644 + (W - 644) / 2), H * (tall ? .4 : .52), tall ? W * .4 : Math.min(H * .31, (W - 700) / 2 - 20));
-  // "Margin is the space around your apps": the browser whole and smaller, sky on every side of it, the words above.
+  // "Try it yourself": the window whole and smaller, sky on every side of it, the words above.
   const bar = phone ? 60 : 78, line = meant.offsetHeight, gap = phone ? 26 : 40, kS = Math.min((W - (tall ? 90 : 0)) / w * (tall ? 1 : .57), (H - bar - line - gap) * .79 / h), spare = H - bar - line - gap - h * kS, yS = bar + spare * .4 + line + gap, rS = tall ? W * .62 : Math.min(H * .6, W * .42); meant.style.top = bar + spare * .4 + 'px';
   spots = { said: spot(W / 2, H * .06 + rS, rS), round: spot(W / 2, yS + h * kS / 2, rS * 1.75), alone: { at: [0, 0], r: Math.min(.37, W * .43 / H) }, whole, behind, around, yours, tour: spot(W / 2, H * .05 + r3, r3), facts: right, end: spot(W / 2, H * .5, moon * 1.29) };
-  poses = [{ x: 0, y: top, k: k0 }, { x: 0, y: yS, k: kS }, { x: 0, y: head, k: k3 }, tall ? left(20, under(1), t) : left(44, mid(a) + 14, a), { x: 0, y: head, k: k3 }, tall ? left(20, under(3), t) : left(W - 44 - w * c, mid(c) + 14, c)];
+  // The first screen: the layers as large as they fit under the words, with room for their names: beside them, or on a narrow screen over and under them.
+  stack.measure(W, w, h, tall); const from0 = high0 + said, box = tall ? [phone ? 8 : 40, from0 + (phone ? 70 : 90), W - (phone ? 8 : 40), H - (phone ? 16 : 60)] : [280, from0 - 8, W - 280, H - 6], [x0, y0, x1, y1] = stack.extent();
+  const kA = Math.min((box[2] - box[0]) / (x1 - x0), (box[3] - box[1]) / (y1 - y0)), xA = (box[0] + box[2]) / 2 - (x0 + x1) / 2 * kA, yA = (box[1] + box[3]) / 2 - (y0 + y1) / 2 * kA; first = { x: xA, y: yA, k: kA, top: yA + y0 * kA };
+  stack.name(first, tall ? [phone ? 20 : 44, from0 + 18, W - (phone ? 20 : 44), H - (phone ? 16 : 30)] : [44, from0, W - 44, H - 20]);
+  poses = [{ x: xA - W / 2, y: yA - h * kA / 2, k: kA }, { x: 0, y: yS, k: kS }, { x: 0, y: head, k: k3 }, tall ? left(20, under(1), t) : left(44, mid(a) + 14, a), { x: 0, y: head, k: k3 }, tall ? left(20, under(3), t) : left(W - 44 - w * c, mid(c) + 14, c)];
   const page = e => e.getBoundingClientRect().top + scrollY; endAt = page($('.end')); rows = lines.map(page); ends = [...MOVE.slice(1).map(([a, b]) => (a + b) / 2 * H), (END + .42) * H, endAt - H * .62];
 }
 function draw(u) {
   // the browser
   const c = part(u, SAY), g = ease(c), z = MOVE.map(f => part(u, f)), i = z.findLastIndex(v => v > 0), q = i < 0 ? g : ease(clamp((z[i] - .04) / .84)), A = poses[i + 1], B = poses[i + 2], arc = i < 1 || still ? 0 : Math.sin(Math.PI * q);
   const k = mix(A.k, B.k, q) * (1 - .1 * arc), mid = mix(A.y + bh * A.k / 2, B.y + bh * B.k / 2, q), lean = Math.sign(B.x - A.x || 1) * 16 * arc, off = i < 0 ? free.now : 0, down = i < 0 ? Math.max((1 - up) * (1 - ease(u / .3)), ease(off / .5)) : 0; // scrolling brings it up too
-  put(big, 'transform', `translate(${mix(A.x, B.x, q)}px,${mid - bh * k / 2 + down * (H - A.y + 60)}px)` + (down > .001 ? ` perspective(1700px) rotateX(${down * -14}deg)` : arc > .001 ? ` perspective(1700px) rotateY(${lean}deg)` : '') + ` scale(${k})`);
+  put(big, 'transform', `translate(${mix(A.x, B.x, q)}px,${mid - bh * k / 2 + down * (H - first.top + 60)}px)` + (down > .001 ? ` perspective(1700px) rotateX(${down * -14}deg)` : arc > .001 ? ` perspective(1700px) rotateY(${lean}deg)` : '') + ` scale(${k})`);
+  win.whole(c === 1); put(big, '--whole', i < 0 ? clamp((g - .92) / .08) : 1); put(big, 'pointerEvents', c === 1 ? 'auto' : 'none'); $('.tags').classList.toggle('here', up === 1); stack.draw(i < 0 ? g : 1, i < 0 ? { x: W / 2 + mix(A.x, B.x, q), y: mid + down * (H - first.top + 60), k } : poses[1], i < 0 && up === 1 ? 1 - clamp(g * 3.6) : 0);
   put(big, '--lit', i < 0 ? ease(up * 1.4 - .4) * (1 - down) : i === 1 ? 1 - q : i === 2 ? q : i === 3 ? 1 - q : 1);
   // the words
   const say = (e, a, y, size) => { put(e, 'opacity', a); put(e, 'transform', a > 0 && a < 1 ? `translateY(${y}px) scale(${size})` : ''); e.classList.toggle('on', a > .5); };
@@ -136,7 +144,7 @@ function draw(u) {
   // what the window shows: the thing its words name
   const pickOf = (list, from, long) => { const n = Math.min(list.length - 1, Math.max(0, Math.floor((u - from) / long))); if (list.at !== n) { list.at = n; list.forEach((e, i) => e.classList.toggle('on', i === n)); if (list === looks) names.forEach((b, i) => b.setAttribute('aria-pressed', i === n)); } return list[n].dataset.play; }, look = pickOf(looks, LOOKS, LOOK), step = pickOf(steps, TOUR, STEP);
   const to = u < MOVE[0][0] + .5 ? 'hero' : u < MOVE[1][0] + .45 ? look : u < MOVE[2][0] + .4 ? 'mail' : u < MOVE[3][0] + .4 ? step : 'make'; if (to !== shows && (quietFor > .15 || Math.abs(pace) < .8)) shows = to; if (up === 1) win.go(shows); win.near(up > 0 && !off && scrollY < (END + .95) * H);
-  if (win.frame && !quietFor) put(win.frame, 'pointerEvents', 'none');
+  if (win.frame) { if (!quietFor) put(win.frame, 'pointerEvents', 'none'); else if ((touch || i < 0) && open()) put(win.frame, 'pointerEvents', 'auto'); } // (where they're asked to try it, also for a mouse that hasn't moved)
 }
 // The small things light up as they're reached.
 function lit() { const y = scrollY; if (y > END * H && y < endAt) lines.forEach((e, i) => put(e, 'opacity', still ? 1 : (.5 + .5 * ease((H * .8 - rows[i] + y) / (H * .24))).toFixed(2))); }
@@ -148,13 +156,13 @@ function frame(t) {
   raw += (goal - raw) * (still ? 1 : 1 - Math.exp(-dt / .045)); if (Math.abs(goal - raw) < 2e-4) raw = goal;
   quietFor = goal !== raw || Math.abs(pace) > .05 ? 0 : quietFor + dt; u = finish(dt);
   if (move) { move.t = Math.min(1, move.t + dt / move.s); up = mix(move.from, move.to, move.to ? 1 - (1 - move.t) ** 3.2 : move.t ** 2 * (3 - 2 * move.t)); if (move.t === 1) { move.done(); move = null; } }
-  const freed = free.step(dt); draw(u); lit(); follow(dt); big.classList.toggle('moving', raw !== goal || finishing() || !!move || freed); awake = raw !== goal || finishing() || move || freed || quietFor < .4 || dest !== where ? requestAnimationFrame(frame) : 0; if (!awake) before = pace = 0;
+  const freed = free.step(dt), turns = stack.step(dt); draw(u); lit(); follow(dt); big.classList.toggle('moving', raw !== goal || finishing() || !!move || freed); awake = raw !== goal || finishing() || move || freed || turns || quietFor < .4 || dest !== where ? requestAnimationFrame(frame) : 0; if (!awake) before = pace = 0;
 }
 const lift = (to, s) => new Promise(done => { move = { from: up, to, s, t: 0, done }; frame.wake(); }), pause = async ms => { for (const t = performance.now(); performance.now() - t < ms && u < .1;) await wait(60); }; // a scroll ends the wait
 frame.wake = () => { awake ||= requestAnimationFrame(frame); };
 $('.film').style.height = (END + 1) * 100 + 'vh'; ['#themes', '#yours', '#features', '#make'].forEach((id, i) => $(id).style.top = STOPS[i] * 100 + 'vh');
 measure(); u = raw = Math.min(END, scrollY / H); had = scrollY / H; where = dest = partAt(scrollY); now = skyOf(where); note(now);
-await Promise.all([s.show(now.sim, LOAD[now.sim], now.preset, now), $('#big img').decode().catch(() => {}), document.fonts.ready]); for (let j = 0; j < 45; j++) s.step(1 / 30); // the sky has already arrived when the page shows
+await Promise.all([s.show(now.sim, LOAD[now.sim], now.preset, now), $('.plate img').decode().catch(() => {}), document.fonts.ready]); for (let j = 0; j < 45; j++) s.step(1 / 30); // the sky has already arrived when the page shows
 if (u > .1) up = 1; measure(); await colour(); canvas.classList.add('on'); draw(u); lit(); changed = performance.now(); window.ready = true;
 addEventListener('scroll', () => { if (scrollY > 2) free.back(); frame.wake(); }, { passive: true });
 addEventListener('resize', () => { const at = raw, was = H, there = scrollY < END * was; measure(); if (H !== was && there) scrollTo({ top: at * H, behavior: 'instant' }); /* the same part stays in view */ frame.wake(); });
@@ -170,8 +178,10 @@ async function next() {
   turn[w] = i; after[w] = null; after[w] = pick(w); await go(w, { time: 3.8 }); await wait(1500); await calm(); if (after[w]) warm(skyOf(w, after[w]));
 }
 if (!still) {
+  // Only Margin's part changes, while the layers lie there and nobody scrolls.
+  let since = 0; setInterval(() => { const t = performance.now(); if (up < 1 || u > .02 || free.now || document.hidden || !since) since = t; else if (t - since > EVERY_LOOK && !awake && stack.turn()) { since = t; frame.wake(); } }, 200);
   setInterval(() => { if (free.now) changed = Math.max(changed, performance.now() - EVERY + 2500); if (!busy && quiet() && performance.now() - changed > EVERY && where !== 'end') next(); }, 500);
   addEventListener('pointermove', e => s.hover(e.clientX / innerWidth, e.clientY / innerHeight), { passive: true }); document.addEventListener('pointerleave', () => s.leave());
 }
-frame.wake(); if (!still && up < 1) await see(); busy = false; if (late) win.start(); for (const n of ORDER) { await warm(skyOf(n, n === where ? after[n] : turn[n])); await wait(120); }
-window.warmed = true; window.home = { SAID, END, STEP, MOVE, LOOKS, LOOK, TOUR, STOPS, win, ends: () => ends, get u() { return u; }, get where() { return where; }, get going() { return going; }, get up() { return up; }, free, next, go, ORDER, turnTo(i, kind = 0, shape = kind, part = 'hero', time = 0) { turn[part] = dress(THINGS[i], kind, shape); return go(part, { time }); }, get at() { return going ? -1 : THINGS.findIndex(t => t.name === turn.hero.name); } };
+frame.wake(); if (!still && up < 1) await see(); busy = false; stack.warm(); if (late) win.start(); for (const n of ORDER) { await warm(skyOf(n, n === where ? after[n] : turn[n])); await wait(120); }
+window.warmed = true; window.home = { SAID, SAY, END, STEP, MOVE, LOOKS, LOOK, TOUR, STOPS, win, stack, ends: () => ends, get u() { return u; }, get where() { return where; }, get going() { return going; }, get up() { return up; }, free, next, go, ORDER, turnTo(i, kind = 0, shape = kind, part = 'hero', time = 0) { turn[part] = dress(THINGS[i], kind, shape); return go(part, { time }); }, get at() { return going ? -1 : THINGS.findIndex(t => t.name === turn.hero.name); } };

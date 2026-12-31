@@ -1,0 +1,5 @@
+---
+// The names of the layers, each with a line to its own (scripts/layers.js puts them there).
+const tags = [['Your browser', 'Safari, Chrome, Edge or Brave'], ['Your apps', 'Notes, Music, any of them'], ['Margin', 'The part that changes']];
+---
+<div class="tags"><svg aria-hidden="true">{tags.map(() => <g><path></path><circle r="4"></circle></g>)}</svg>{tags.map(([name, what]) => <p><b>{name}</b><span>{what}</span></p>)}</div>

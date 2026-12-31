@@ -46,6 +46,12 @@ export async function first({ slim = innerWidth < 900 } = {}) {
     settings: { sidebarPinnedOpen: true, theme: 'arcadia', themes: {}, pageToolbar: false, spaceTransition: 'fade', ...(slim && { sharedSidebarWidth: 214 }) }, openTabsBy: { origin: 'safari-web-extension://margin', since: 1, synced: true }, splitLimits: { paneLeast: { width: 220, height: 220 }, maxPanes: 16 },
   };
 }
+/** The same with Notes beside the first space's page: what the homepage opens with, a page and an app in one window. */
+export function paired(first, { slim = innerWidth < 900 } = {}) {
+  const page = Object.values(first.tabs).find(t => t.url === address('weekend') && first.tabSpace[t.id] === 'weekend'), app = { ...page, id: 99, mid: 't-99', title: NAMES[address('notes')], url: address('notes'), active: false, lastActive: 99, pinId: 'weekend-notes' };
+  const panes = slim ? [app.mid, page.mid] : [page.mid, app.mid]; // (on a phone the app stands over the page: taken apart, it's the highest)
+  return { ...first, tabs: { ...first.tabs, 99: app }, tabSpace: { ...first.tabSpace, 99: 'weekend' }, splits: [...first.splits, { id: 'split-weekend', spaceId: 'weekend', axis: slim ? 'vertical' : 'horizontal', panes, ratios: slim ? [.42, .58] : [.5, .5] }] };
+}
 /** The tab, pin or favorite showing an address in the space shown. */
 export const at = (s, name) => Object.values(s.tabs).find(t => t.url === address(name) && s.tabSpace[t.id] === s.activeSpaceByWindow[W]);
 export { address };

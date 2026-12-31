@@ -1,8 +1,8 @@
 /* The homepage after its first screen: the words over the live window, the words on the sky, and the end. */
 
 /* What a margin is, over the browser with sky all around it. */
-.said{position:absolute;left:0;right:0;width:fit-content;max-width:calc(100% - 88px);margin:auto;text-align:center;opacity:0;text-shadow:0 0 18px var(--g),0 0 5px var(--g);--shade:color-mix(in srgb,var(--g) 78%,transparent)}.said h2{font-size:clamp(42px,3.2vw,68px)}
-.said:before{content:"";position:absolute;z-index:-1;inset:-60px -110px;background:radial-gradient(closest-side,var(--shade) 40%,transparent);opacity:.9}
+.said{position:absolute;left:0;right:0;width:fit-content;max-width:calc(100% - 88px);margin:auto;text-align:center;opacity:0;text-shadow:0 0 18px var(--g),0 0 5px var(--g);--shade:color-mix(in srgb,var(--g) 78%,transparent)}.said h2{font-size:clamp(42px,3.2vw,68px)}.said p{font-size:clamp(18px,1.35vw,24px);line-height:1.4;margin-top:10px;text-wrap:balance}.said,.said:before{transition:none}.said>*{opacity:0;transition:opacity .4s}.said.there>*{opacity:1}.tap{display:none}@media (hover:none) and (pointer:coarse){.click{display:none}.tap{display:inline}}
+.said:not(.there):before{display:none}.said:before{content:"";position:absolute;z-index:-1;inset:-60px -110px;background:radial-gradient(closest-side,var(--shade) 40%,transparent);opacity:.9}
 
 /* What Margin does: one thing at a time, over the window that shows it. */
 .scene.tour{align-items:flex-start;justify-content:center;text-align:center;padding:84px 44px 0;transform-origin:50% 0}.scene.tour>div{display:grid;max-width:none}.scene.tour>div:before{inset:-40px -110px -24px;background:radial-gradient(closest-side,var(--shade) 45%,transparent);opacity:.9}
@@ -40,7 +40,7 @@ header:before{transition:opacity .35s}header.over:before{opacity:1;mask:none;ins
 .tall .scene.tour{padding:84px 44px 0}.tall .scene.tour>div{max-width:none}
 .tall .facts:before{width:100%;background:color-mix(in srgb,var(--g) 66%,transparent)}
 @media (max-width:760px){
-  .tall .scene.tour{padding:76px 20px 0}.said{max-width:calc(100% - 40px)}.said h2{font-size:36px}.scene.tour h2{font-size:34px}.scene.tour p{font-size:17px;text-wrap:balance}
+  .tall .scene.tour{padding:76px 20px 0}.said{max-width:calc(100% - 40px)}.said h2{font-size:36px}.said p{font-size:17px}.scene.tour h2{font-size:34px}.scene.tour p{font-size:17px;text-wrap:balance}
   .facts{padding:20vh 20px 0}.facts>div{gap:22vh}.facts h2{font-size:42px;margin-bottom:20px}.all{padding:16vh 20px 0}.all .top{grid-template-columns:minmax(0,1fr)}.turn{justify-self:start}.all ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 14px}.all h3{font-size:18px}.all li p{font-size:15px}
   .facts .run,.facts .big{font-size:25px}.facts summary{font-size:21px}.facts details p{padding-right:16px}.end{padding:0 20px;margin-top:26vh}.end h2{font-size:46px}.end small{max-width:12em}
 }

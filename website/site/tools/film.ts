@@ -40,7 +40,7 @@ async function frames(play: string, phone: boolean) {
   await holdClock(page); await page.evaluate((p) => (window as any).margin.tour.go(p), play);
   const tick = () => page.evaluate(async (ms) => { const w = window as any; await w.tick(ms); const a = w.margin.app.about; return { moving: w.moving(), rounds: w.margin.tour.rounds, space: w.margin.tour.here(), drawn: a.themeDrawn === w.margin.app.theme && !a.swapsPending }; }, FRAME);
   // From the middle of a rest to the same place one round later, so the end meets the beginning.
-  let at = await tick(); while (at.rounds < 1) at = await tick(); const into = play === 'hero' ? 130 : 0; for (let i = 0; i < into; i++) at = await tick();
+  let at = await tick(); while (at.rounds < 1) at = await tick(); const into = play === 'themes' ? 130 : 0; for (let i = 0; i < into; i++) at = await tick();
   const strip: { file: string, frames: number, space: string }[] = []; let n = 0, last = '', quiet = 0, checked = 0, after = 0;
   for (; (at.rounds < 2 || after++ < into) && n < 60 * 60; n++) {
     // A picture of each frame that can differ, two more after it comes to rest, and one now and then to be sure.

@@ -26,7 +26,9 @@ The browser on the homepage is Margin's real interface, running in the page: `sr
 - `library.js` keeps the tabs, spaces, splits and the rest in the app's own shape; `first.js` is what's in it at the start, all made up. The pages are in `src/components/pages/`, the apps in `src/components/apps/`: drawn for this site, nobody's.
 - `tour.js` is the hand that shows things (`PLAYS`, by the names in `Tour.astro`) until a visitor clicks; the next scene plays again. It presses Margin's own buttons and never draws anything of Margin's.
 
-`src/scripts/show.js` puts a picture there first, then a film, and the live window once somebody is there (a move, a touch, a key, a scroll). The window takes the film's place while both stand still in the same space (`src/data/film.json`).
+The first screen shows the same window taken apart (`src/scripts/layers.js`, `Layers.astro`, `Tags.astro`): Margin at the bottom, the page and the app above it. Every few seconds only Margin's picture changes its theme; scrolling puts the three together. The pictures and the places for the page and the app come from the live window itself: `node tools/layers.ts` after a build, about a minute, whenever Margin's looks, `first.js` or the two pages change. It writes `src/films/layers/` and `src/data/layers.json`.
+
+`src/scripts/show.js` has the live window come once somebody is there (a move, a touch, a key, a scroll). It takes the layers' place when they lie together and both show the same theme, and gives it back when the page is scrolled to the top. If it isn't there in time, the film plays until it is; it takes the film's place while both stand still in the same space (`src/data/film.json`).
 
 The films are recorded from the same window: [src/films/README.md](src/films/README.md).
 

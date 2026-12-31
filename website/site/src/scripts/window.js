@@ -67,5 +67,11 @@ addEventListener('pointerdown', e => { if (e.isTrusted) show.stop(); }, true); a
 window.margin = {
   app, lib: app.lib, tour: show, SPACES, address, at, preview, warm, mine, set heard(f) { heard = f; },
 };
+// A turn of the wheel that nothing in here takes is for the page around this one.
+if (parent !== window) addEventListener('wheel', e => {
+  if (e.defaultPrevented || e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+  for (const x of e.composedPath()) if (x instanceof Element && x.scrollHeight > x.clientHeight + 1 && (e.deltaY < 0 ? x.scrollTop > 0 : x.scrollTop + x.clientHeight < x.scrollHeight - 1) && /auto|scroll/.test(getComputedStyle(x).overflowY)) return;
+  e.preventDefault(); parent.scrollBy({ top: e.deltaY * [1, 18, innerHeight][e.deltaMode], behavior: 'instant' });
+}, { passive: false });
 if (parent !== window) addEventListener('pointermove', e => parent.dispatchEvent(new CustomEvent('over', { detail: [e.clientX, e.clientY] })), { passive: true });
 document.documentElement.dataset.ready = ''; parent !== window && parent.dispatchEvent(new CustomEvent('window-ready'));
