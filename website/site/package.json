@@ -1,0 +1,16 @@
+{
+  "name": "margin-site",
+  "private": true,
+  "type": "module",
+  "description": "Margin's website: static, built with Astro. Its own package; nothing here touches the app's build or tests.",
+  "license": "GPL-3.0-or-later",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "dev": "node tools/app.ts && astro dev",
+    "build": "node tools/app.ts && astro build && node tools/check.mjs",
+    "preview": "astro preview",
+    "check": "node tools/check.mjs",
+    "live": "npm run build && npx --yes wrangler@4 deploy && node tools/check.mjs https://margin.style"
+  },
+  "dependencies": { "astro": "7.4.14" }
+}

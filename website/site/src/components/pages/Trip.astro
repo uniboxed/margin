@@ -1,0 +1,11 @@
+---
+const stops = [['Coffee and a bun', 'Corner with the blue door', '9:00'], ['Park and pond', 'Twenty minutes, or an hour', '10:15'], ['Old book market', 'Cash only', '11:30', 'market'], ['Lunch on the steps', 'Go early, it fills up', '13:00'], ['Ferry back', 'Last one at half past five', '17:30', 'ferry']];
+---
+<div class="trip">
+  <div>
+    <h2>Saturday by the river</h2><p class="s">Five stops, all on foot</p>
+    <ol>{stops.map(([what, how, when, to], i) => <li><em>{i + 1}</em><div><b>{to ? <a class="link" href={`https://${to}.example/`}>{what}</a> : what}</b><span>{how}</span></div><span>{when}</span></li>)}</ol>
+    <p class="n"><b>4.6 km in all</b><span>Dry until evening</span></p>
+  </div>
+  <img src="/town.svg" alt="">
+</div>

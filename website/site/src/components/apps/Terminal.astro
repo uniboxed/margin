@@ -1,0 +1,4 @@
+---
+const lines = [['~ %', 'sky tonight'], ['', ''], ['', '  21:10  Jupiter      low in the east'], ['', '  22:40  The swan     straight up'], ['', '  23:30  Moon down    darkest hour'], ['', '   2:15  Shooting stars, maybe'], ['', ''], ['', '  Clear until three.'], ['', ''], ['~ %', 'remind 22:30 "take a coat"'], ['', '  Done.'], ['~ %', '']];
+---
+<div class="app term"><div class="tools"><b>sky</b></div><pre>{lines.map(([p, t], i) => <span>{p && <em>{p} </em>}{t}{i === lines.length - 1 && <i></i>}{'\n'}</span>)}</pre></div>

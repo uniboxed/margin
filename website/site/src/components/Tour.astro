@@ -1,0 +1,14 @@
+---
+// What Margin does, one thing at a time. The words stand over the live window (pages/window.astro), which plays the thing that's named: see PLAYS in scripts/live/tour.js.
+// Every fact here is checked against SPEC.md, README.md and the code. Change it there first.
+const steps = [
+  ['bar', 'Press ⌘T and type.', 'Tabs, spaces, the web and every command, all from one box.'],
+  ['spaces', 'Work here, weekend there.', 'Each space has its own tabs, pins, folders, color and theme. Swipe between them.'],
+  ['apps', 'Your apps come along.', 'Open an app and it sits where the page goes, next to your tabs.'],
+  ['split', 'Two things at once. Or four.', 'Put pages and apps side by side, and drag the line until it suits you.'],
+  ['peek', 'Look without leaving.', 'Shift-click a link and it opens in a card. Keep it as a tab, or close it and read on.'],
+  ['room', 'Nothing but the page.', 'Hide the sidebar and the toolbar. They’re one key away.'],
+  ['tidy', 'Old tabs put themselves away.', 'Leave a tab for 12 hours and it moves to the archive, where you can still find it.'],
+];
+---
+<section class="scene tour"><div>{steps.map(([play, title, line], i) => <div class:list={['step', { on: !i }]} data-play={play}><h2>{title}</h2><p>{line}</p></div>)}</div></section>

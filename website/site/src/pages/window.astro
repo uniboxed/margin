@@ -1,0 +1,57 @@
+---
+// The live window: Margin's real page (public/margin/app.js) with made-up tabs, pages and apps under it. The homepage shows it in a frame of its own;
+// tools/film.ts records its pictures and films from it. Its script: scripts/window.js.
+import '../styles/window.css';
+import Trip from '../components/pages/Trip.astro';
+import LemonTrees from '../components/pages/LemonTrees.astro';
+import Soup from '../components/pages/Soup.astro';
+import Crane from '../components/pages/Crane.astro';
+import Radio from '../components/pages/Radio.astro';
+import Tonight from '../components/pages/Tonight.astro';
+import Ferry from '../components/pages/Ferry.astro';
+import Packing from '../components/pages/Packing.astro';
+import Market from '../components/pages/Market.astro';
+import Board from '../components/pages/Board.astro';
+import Budget from '../components/pages/Budget.astro';
+import SetList from '../components/pages/SetList.astro';
+import Poster from '../components/pages/Poster.astro';
+import Mail from '../components/pages/Mail.astro';
+import News from '../components/pages/News.astro';
+import Winter from '../components/pages/Winter.astro';
+import Search from '../components/pages/Search.astro';
+import Plain from '../components/pages/Plain.astro';
+import Notes from '../components/apps/Notes.astro';
+import Music from '../components/apps/Music.astro';
+import Calendar from '../components/apps/Calendar.astro';
+import Terminal from '../components/apps/Terminal.astro';
+---
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8"><title>Margin, to try</title><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width">
+    <template id="weekend"><Trip /></template>
+    <template id="lemons"><LemonTrees /></template>
+    <template id="soup"><Soup /></template>
+    <template id="crane"><Crane /></template>
+    <template id="radio"><Radio /></template>
+    <template id="tonight"><Tonight /></template>
+    <template id="ferry"><Ferry /></template>
+    <template id="packing"><Packing /></template>
+    <template id="market"><Market /></template>
+    <template id="board"><Board /></template>
+    <template id="budget"><Budget /></template>
+    <template id="setlist"><SetList /></template>
+    <template id="poster"><Poster /></template>
+    <template id="mail"><Mail /></template>
+    <template id="news"><News /></template>
+    <template id="winter"><Winter /></template>
+    <template id="search"><Search /></template>
+    <template id="plain"><Plain /></template>
+    <template id="notes"><Notes /></template>
+    <template id="music"><Music /></template>
+    <template id="calendar"><Calendar /></template>
+    <template id="terminal"><Terminal /></template>
+    <script>import '../scripts/window.js';</script>
+  </head>
+  <body></body>
+</html>

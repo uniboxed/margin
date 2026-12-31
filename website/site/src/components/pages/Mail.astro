@@ -1,0 +1,4 @@
+---
+const inbox = [['Ferry office', 'Saturday’s last boat leaves at 17:30', '9:41', 1], ['The Boathouse', 'Friday: doors at seven, you’re on at eight', '8:55', 1], ['Print shop', 'Your posters are ready', '8:20', 1], ['Landlord', 'The keys are with the neighbour', 'Yesterday'], ['Book market', 'Stalls for the spring', 'Yesterday'], ['Lamp maker', 'Two lamps, as promised', 'Monday'], ['Garden club', 'Bring your lemon trees in', 'Monday'], ['Library', 'Three books want to come home', 'Sunday']];
+---
+<div class="mail"><h2>Inbox</h2><p class="s">Three new</p><ul>{inbox.map(([who, what, when, fresh]) => <li class={fresh ? 'fresh' : ''}><b>{who}</b><span>{what}</span><time>{when}</time></li>)}</ul></div>

@@ -1,0 +1,4 @@
+---
+const spines = [['Knots', '#a8331c', 70, 270], ['Small boats', '#1a5f79', 92, 300], ['Soup', '#e0a100', 60, 236], ['The long walk', '#3f6b3a', 84, 286], ['Tides', '#22335f', 64, 252], ['Lemons', '#c9772b', 78, 292]];
+---
+<div class="market"><div><h2>Old book market</h2><p>Every Saturday from ten, under the arches.</p><p>Bring cash. Bring a bag. You’ll need the bag.</p></div><div class="shelf" aria-hidden="true">{spines.map(([t, c, w, h]) => <i style={`background:${c};width:${w}px;height:${h}px`}><b>{t}</b></i>)}</div></div>

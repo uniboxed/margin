@@ -1,0 +1,6 @@
+---
+const more = [['The ferry gets a new coat of paint', 'Blue again, after a vote.'], ['A library that lends ladders', 'And drills, and one canoe.'], ['Rain on Sunday, sun by Monday', 'Bring the washing in.']];
+---
+<div class="news"><p class="mast"><b>The Pond Post</b><span>Saturday</span></p>
+  <div><article><svg viewBox="0 0 560 300" aria-hidden="true"><rect width="560" height="300" fill="#cfe6ee"/><circle cx="446" cy="72" r="34" fill="#fff4cf"/><path d="M0 178q70-46 150-18t170-14 240 12v60H0z" fill="#7fae8a"/><path d="M0 206h560v94H0z" fill="#3f8199"/><path d="M70 214V140q0-20 20-20h380q20 0 20 20v74h-46a74 74 0 0 0-148 0h-32a74 74 0 0 0-148 0z" fill="#9b6a4c"/><path d="M58 110h444v18H58z" fill="#7e5239"/><path d="M196 252c14-22 38-26 58-20 26 8 58 14 86 22-30 14-96 20-144-2z" fill="#4b3427"/><circle cx="200" cy="240" r="17" fill="#4b3427"/><circle cx="194" cy="236" r="2.600" fill="#fff"/><path d="M0 268q46-12 92 0t92 0 92 0 92 0 92 0 100 0v32H0z" fill="#2f6b82"/></svg><h2>Otters are back under the old bridge</h2><p>Two of them, and by the look of it they plan to stay.</p></article>
+  <ul>{more.map(([t, s]) => <li><h3>{t}</h3><p>{s}</p></li>)}</ul></div></div>

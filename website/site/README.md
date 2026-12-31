@@ -1,0 +1,46 @@
+# Margin's website
+
+[margin.style](https://margin.style): static pages, built with Astro, on Cloudflare. Its own package: nothing here touches the app's build or tests.
+
+- `npm install`, then `npm run dev` to work on it, `npm run build` for `dist/`, `npm run preview` to see the build.
+- **Live:** `CLOUDFLARE_ACCOUNT_ID=<the margin account> npm run live`. It builds, checks, publishes and then looks at the live pages. Only when the maintainer says so.
+- `npm run check` looks for dead links, missing descriptions, private names, and anything loaded from elsewhere, in `dist/`. With an address after it, it looks at the live site too (also for analytics that somebody else slipped in); `--links` also asks every link that leads elsewhere.
+
+## Where things are
+
+- `src/pages/index.astro` is the homepage and holds the words of its scenes; the rest are in `src/components/` (`Tour`, `Looks`, `Make`, `AllThemes`, `Facts`). `src/pages/changelog.astro` takes its words from `src/data/releases.js`.
+- `src/data/themes.js` is the one list of themes: names, order and pictures come from the app (`app/shared/ui/themes/`). A theme renamed there is renamed here with the next build.
+- `src/data/latest.js` asks GitHub for the newest release while the site is built. Until 0.2.0 is out the site says "Coming soon" and links to GitHub; from then on every button is a download of the newest one. `MARGIN_RELEASE=0.2.0 npm run build` shows it as it will be. **So build and publish once more after each release.**
+- `public/_headers` says how long each file is kept and what a page may load: only from here. `no-transform` is there because Cloudflare once put its analytics into the pages.
+
+## Every word is true
+
+What the site says comes from the code, `README.md`, `PRIVACY.md` and `docs/`. When a default changes there (12 hours to the archive, 90 days of history, macOS versions, browsers, which AI it works with), change it in `Tour`, `Facts`, `Make` and `releases.js` too. No made-up numbers, reviews or quotes; no picture of anyone's own tabs, pages or data.
+
+## The live window
+
+The browser on the homepage is Margin's real interface, running in the page: `src/pages/window.astro`, in a frame of its own. `public/margin/` is that interface, made from the app's own code by `tools/app.ts` with each build. `src/scripts/live/` stands in for what a page can't have:
+
+- `app.js` is Margin.app's side: it hands over themes, puts pages and apps where the interface says, and keeps the last layout until the next is whole, as the app does.
+- `library.js` keeps the tabs, spaces, splits and the rest in the app's own shape; `first.js` is what's in it at the start, all made up. The pages are in `src/components/pages/`, the apps in `src/components/apps/`: drawn for this site, nobody's.
+- `tour.js` is the hand that shows things (`PLAYS`, by the names in `Tour.astro`) until a visitor clicks; the next scene plays again. It presses Margin's own buttons and never draws anything of Margin's.
+
+`src/scripts/show.js` puts a picture there first, then a film, and the live window once somebody is there (a move, a touch, a key, a scroll). The window takes the film's place while both stand still in the same space (`src/data/film.json`).
+
+The films are recorded from the same window: [src/films/README.md](src/films/README.md).
+
+## What moves
+
+- `src/scripts/home.js`: the timeline is at the top. `put()` only writes what changed, so a scroll stays smooth. A stop between two parts finishes by itself in the direction of travel, a fast scroll changes the sky once, and a resize keeps the same part in view.
+- `src/scripts/sky/` draws the skies with WebGL2, no libraries. `THINGS` in `skies.js` is what there is to see, `KINDS` in `kinds.js` how each can differ, `pick.js` which comes next: never the same thing before all the others were seen, never two alike in a row (`FAMILY`, `tones.js`). `/#sky=5&kind=1&shape=2` starts from a chosen one.
+- To add a sky: draw it in `sky/objects/`, say how it moves in `KIND` (`objects.js`), give it a line in `THINGS`, colors and shapes in `KINDS`, and a place in `TAKES` (`home.js`). Aim for 14 ms a frame at most on a large laptop screen.
+- A nebula is a list of 80,000 to 230,000 puffs of gas (`public/gas/*.bin`), drawn on the graphics card by `sky/photo/grow.js`. The lists were measured from telescope pictures; no picture is in them.
+- Where the nebulas' shapes come from, all from NASA or STScI, which ask for a mention but don't require one (checked 2026-12-26; don't switch to esawebb.org's copies, whose licence requires a visible credit): [Cosmic Cliffs](https://science.nasa.gov/asset/webb/cosmic-cliffs-in-the-carina-nebula-nircam-image/), [Pillars of Creation](https://science.nasa.gov/asset/webb/pillars-of-creation-nircam-image/), [Tarantula](https://science.nasa.gov/asset/webb/tarantula-nebula-nircam-image/), [Rho Ophiuchi](https://science.nasa.gov/asset/webb/rho-ophiuchi-nircam-image/), [Helix](https://science.nasa.gov/asset/webb/helix-nebula-nircam/) and [Horsehead](https://science.nasa.gov/asset/webb/horsehead-nebula-nircam-image/) from Webb; Carina, Orion, the Milky Way and Fornax A from Roman ([1](https://www.stsci.edu/contents/media/images/01M8PNH1R695ME1QFH6XFKF164), [2](https://www.stsci.edu/contents/media/images/01M8PTXZE1G93VD0VKC93WE705), [3](https://www.stsci.edu/contents/media/images/01M8PYYY8JHFNCGTSHXPYW0YYF), [4](https://www.stsci.edu/contents/media/images/01M8PPJS9E6ZSF1JZAN96VHMBM)). Everything else is our own.
+
+## How one sky becomes the next
+
+Nobody should catch it changing: nothing moves, slides or fades across. `s.show(name, load, preset, look, { time, way })` in `sky/stage.js` keeps both skies alive while it happens (each is drawn every other frame), and `DUSK` in `sky/light.js` lays them together: what's lit in the old one falls into its own night from its dark side on (`way`), and only then does the new light come up there; between the two, stars change a few at a time. By itself that takes 3.8 seconds, after a scroll 2, after a fast one 1.3. Each sky keeps the place of its own part (`look.part`, `s.spot(look)`). A simulation needs `grown()`: there at once, without its opening. What's drawn once for a new sky is drawn in strips before anyone sees it, and large surfaces are handed on (`take`, `give` in `objects.js`).
+
+## Letters
+
+Alegreya Sans, under the Open Font License (`public/fonts/OFL.txt`). `tools/figures.mjs` makes the three small files with only the upright figures.

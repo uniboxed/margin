@@ -1,0 +1,4 @@
+---
+const boats = [['8:20', '8:55'], ['9:40', '10:15'], ['11:00', '11:35'], ['13:20', '13:55'], ['15:40', '16:15'], ['17:30', '18:05']];
+---
+<div class="ferry"><h2>Town pier to the island</h2><p class="s">Saturdays, May to September</p><table><thead><tr><th scope="col">Leaves</th><th scope="col">Lands</th><th scope="col"></th></tr></thead><tbody>{boats.map(([a, b], i) => <tr class={i === 5 ? 'last' : ''}><td>{a}</td><td>{b}</td><td>{i === 5 ? 'Last boat' : i ? '' : 'Quiet one'}</td></tr>)}</tbody></table></div>

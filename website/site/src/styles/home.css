@@ -1,0 +1,65 @@
+@import "./fonts.css";
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+*{box-sizing:border-box}html,body{margin:0;overflow-x:clip}html{background:#030407}
+body{--g:#030407;--ui:#fff;color:var(--ui);font:500 21px/1.35 "Alegreya Sans",system-ui,sans-serif}
+header,.words,.scene,.alone{color:var(--ui);--shade:color-mix(in srgb,var(--g) 78%,transparent)}
+h1,h2,h3,p,ul{margin:0;padding:0;list-style:none}a{color:inherit;text-decoration:none}
+h1,h2,h3{font-weight:500;line-height:1.04}h1,h2,h3,h4{text-wrap:balance}h3{font-weight:700}
+:focus-visible{outline:3px solid #6fb0ff;outline-offset:3px;border-radius:6px}
+#sky{position:fixed;inset:0;width:100%;height:100vh;height:100lvh;display:block;background:var(--g);opacity:0;transition:opacity .5s}#sky.on{opacity:1}
+header{isolation:isolate;position:fixed;z-index:3;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding:20px 44px;font-size:17px;transition:opacity .25s,visibility .25s;text-shadow:0 0 12px var(--g),0 0 4px var(--g)}header:before{content:"";position:absolute;z-index:-1;inset:0 0 -30px;background:linear-gradient(var(--g) 35%,transparent);mask:linear-gradient(90deg,transparent 34%,#000 60%);opacity:0}header.off{opacity:0;visibility:hidden}header .logo{position:relative;display:block}.logo img{display:block;height:30px;width:auto}nav{display:flex;align-items:center;gap:28px}nav .go{padding:9px 18px;border-radius:11px}header nav a:not(.go){text-underline-offset:6px}header nav a:not(.go):hover{text-decoration:underline 1.5px}.gh{padding:10px;margin:-10px;filter:drop-shadow(0 0 3px var(--g));transition:opacity .2s}.gh:hover{opacity:.8}.gh svg{display:block}
+main{position:relative;z-index:2;pointer-events:none}main a,main button,main label,.win{pointer-events:auto}
+.go{display:inline-block;background:var(--ui);color:var(--g);font-weight:700;padding:13px 26px;border-radius:14px;white-space:nowrap;text-shadow:none;transition:background .2s,scale .2s}.go:hover{background:color-mix(in srgb,var(--ui) 86%,var(--g))}.go:active{scale:.97}
+.win{position:relative;border-radius:16px;box-shadow:0 0 0 1px #0004,0 34px 80px -22px #000d;color:#15181d;text-shadow:none}
+
+/* The first part: the screen stays, and scrolling moves what is on it. */
+@property --light{syntax:"<color>";inherits:false;initial-value:#fff}
+@property --lit{syntax:"<number>";inherits:false;initial-value:0}
+.film{position:relative;height:1690vh}.film>i{position:absolute}.pin{position:sticky;top:0;height:100vh;overflow:hidden}
+.words,.scene>div{position:relative}.words{position:absolute;left:0;right:0;width:fit-content;max-width:calc(100% - 88px);margin:auto;top:0;translate:0 max(87px,16.5vh + 29px - 50%);text-align:center;text-shadow:0 0 18px var(--g),0 0 5px var(--g)}.words:before{content:"";position:absolute;z-index:-1;inset:-60px -110px;background:radial-gradient(closest-side,var(--shade) 35%,transparent);opacity:.85}.scene>div:before{content:"";position:absolute;z-index:-1;inset:-90px -120px -70px -90px;background:radial-gradient(closest-side,var(--shade) 40%,transparent)}
+h1{font-size:clamp(42px,3.2vw,68px)}.sub{font-size:clamp(18px,1.35vw,24px);line-height:1.4;margin:10px auto 0;max-width:29em;text-wrap:balance}.get{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:18px}.get small{font-size:17px}
+body:has(:target:not(#top)) .words{opacity:0}.wait header,.wait .words{visibility:hidden}header,.words{animation:arrive .3s backwards}@keyframes arrive{from{opacity:0}}.wait :is(header,.words){animation:none}
+#big{position:absolute;left:50%;top:0;width:1240px;height:800px;margin-left:-620px;transform-origin:50% 0}#big.moving{will-change:transform}
+/* The sky's light on the browser: a bright upper edge, a glow behind it and a wash over its top. Colors fade in steps too small to see: every one makes the page work the browser out again. */
+#big{transition:--light 1.2s steps(14)}
+#big:before,#big:after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;--lit:inherit;--light:inherit;opacity:var(--lit)}#big:before{box-shadow:0 -30px 80px -26px var(--light,#fff),0 -7px 20px -8px var(--light,#fff)}#big:after{z-index:4;background:radial-gradient(75% 46% at 50% 0,color-mix(in srgb,var(--light,#fff) 20%,transparent),transparent);box-shadow:inset 0 1.5px 0 color-mix(in srgb,var(--light,#fff) 85%,#fff);mask:linear-gradient(#000,transparent 60%)}
+/* What stands in it: a picture, then the film, then Margin itself (scripts/show.js). */
+#big :is(picture,img,video,iframe){position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:inherit;display:block}#big img{object-fit:cover}#big video{opacity:0}#big video.on{opacity:1}
+.live{z-index:2;opacity:0;pointer-events:none;color-scheme:light}.live.on{opacity:1;transition:opacity .3s}
+/* With the Tab key: a way into the window, which is passed by otherwise. */
+.enter{position:absolute;z-index:5;left:0;right:0;bottom:24px;width:fit-content;margin:auto;opacity:0;pointer-events:none}.enter:focus-within{opacity:1;pointer-events:auto}.enter button{all:unset;cursor:pointer;background:#fff;color:#030407;font-size:17px;font-weight:700;padding:12px 22px;border-radius:12px;box-shadow:0 6px 24px #0008}.enter button:focus-visible{outline:3px solid #6fb0ff;outline-offset:3px}
+
+/* Sliders, the same in every browser. --at: how far along, 0 to 1 (scripts/range.js). */
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;margin:0;background:none;cursor:pointer;border-radius:8px}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--full) calc(10px + (100% - 20px)*var(--at,0)),var(--rail) 0)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #00000024,0 2px 6px #0005;transition:scale .15s}input[type=range]:active::-webkit-slider-thumb{scale:1.12}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--rail)}input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--full)}input[type=range]::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #00000024,0 2px 6px #0005}
+
+/* The sky on its own: see scripts/alone.js. */
+#sky{user-select:none;-webkit-user-select:none}.free #sky{cursor:grab;touch-action:none}.free #sky:active{cursor:grabbing}
+.alone{position:fixed;z-index:3;left:0;right:0;bottom:28px;width:fit-content;margin:auto;opacity:0;pointer-events:none;transition:opacity .4s}.alone button{all:unset;cursor:pointer;background:var(--ui);color:var(--g);font-size:17px;font-weight:700;padding:12px 22px;border-radius:12px}.alone button:focus-visible{outline:3px solid #6fb0ff;outline-offset:2px}
+/* Back is there for fingers, and for the Tab key. With a mouse, scrolling down or Escape goes back. */
+.free .alone:focus-within{opacity:1;pointer-events:auto}@media (pointer:coarse){.free .alone{opacity:1;pointer-events:auto}}
+
+/* The words of each part, beside the browser. */
+.scene{position:absolute;inset:0;display:flex;align-items:center;padding:80px 44px 60px;opacity:0;transform-origin:20% 50%}main .scene:not(.on) *,main .words:not(.on) *{pointer-events:none}
+.scene>div{max-width:min(620px,var(--room,38vw))}.scene.right{padding-left:calc(var(--left,50vw) + 64px)}.scene.right>div{max-width:560px}.scene h2{font-size:clamp(44px,3.7vw,72px)}.scene p{font-size:clamp(20px,1.5vw,26px);line-height:1.45;margin-top:22px;max-width:27em;text-wrap:balance}
+.ways{margin-top:28px;border-radius:18px;background:#0d0f14;font-size:17px;text-shadow:none;pointer-events:auto;max-width:480px}.ways section{padding:17px 22px}.ways section+section{border-top:1px solid #ffffff2b;padding-bottom:10px}.ways h3{font-size:20px}.scene .ways section>p{font-size:17px;line-height:1.38;margin-top:4px;color:#c6ccd7;max-width:none;text-wrap:pretty}.ways small{display:block;margin-top:7px;font-size:15px;line-height:1.35;color:#a5adba}.make{margin-top:4px}.make label,.pick{display:grid;grid-template-columns:142px minmax(0,1fr);gap:14px;align-items:center;padding:9px 0}.make label+*,.pick+.pick{border-top:1px solid #ffffff1c}.make label{grid-template-columns:142px minmax(0,1fr) 44px}.make output{text-align:right;color:#c6ccd7;font-variant-numeric:tabular-nums}.make input{--full:#fff;--rail:#ffffff2b}
+.scene .pick p{display:flex;flex-wrap:wrap;gap:4px;margin:0;font-size:16px;line-height:1.2;max-width:none}.pick button{all:unset;box-sizing:border-box;cursor:pointer;padding:7px 11px;border-radius:9px;color:#c6ccd7;transition:background .2s}.pick button:hover{background:#ffffff1f}.pick button[aria-pressed=true]{background:#fff;color:#0d0f14;font-weight:700}.pick button:focus-visible{outline:3px solid #6fb0ff;outline-offset:2px}
+.scene .pick .dots{gap:12px;padding:3px 0 3px 4px}.pick .dots button{width:28px;height:28px;padding:0;border-radius:50%;background:var(--c)}.pick .dots button[aria-pressed=true]{background:var(--c);box-shadow:0 0 0 2px #0d0f14,0 0 0 4px #fff}
+
+footer{position:relative;z-index:2;color:#eef1f6;background:linear-gradient(transparent,#030407 90px);padding:150px 44px 40px;display:grid;grid-template-columns:1.6fr repeat(3,1fr);gap:48px 40px;max-width:1328px;margin:auto;font-size:18px}footer:before{content:"";position:absolute;z-index:-1;inset:0 -100vw;background:inherit}
+footer img{display:block;height:36px;width:auto}footer img+p{max-width:19em;margin-top:16px;color:#c3c9d4}footer nav{display:block}footer h2{font-size:18px;font-weight:700;margin-bottom:9px}footer li{margin-top:4px}footer li a{display:inline-block;padding:5px 0;color:#c3c9d4}footer a:hover{color:#fff;text-decoration:underline;text-underline-offset:4px}footer .legal{grid-column:1/-1;font-size:16px;color:#a5adba;border-top:1px solid #ffffff24;padding-top:22px;max-width:none}
+footer :focus-visible{outline-color:#8fc4ff}
+
+/* Tall screens: words on top, the browser under them, running off the foot of the screen. */
+.tall .scene{align-items:flex-start;padding:96px 44px 0}.tall .scene>div{max-width:620px}
+@media (max-width:1000px){footer{grid-template-columns:repeat(3,1fr)}footer>div{grid-column:1/-1}}
+@media (max-width:960px){header nav{gap:18px}}
+@media (max-width:760px){
+  footer{padding:120px 20px 32px;grid-template-columns:1fr 1fr}
+  body{font-size:19px}header{padding:16px 20px}header nav a:not(.go,.gh){display:none}h1{font-size:36px}.scene h2{font-size:44px}
+  .get{flex-direction:column;gap:8px;margin-top:14px}.words{max-width:calc(100% - 40px)}.sub{font-size:17px;margin-top:10px}
+  .tall .scene{padding:92px 20px 0}header:before{bottom:-6px}.scene p{font-size:20px;margin-top:16px}.ways{margin-top:14px}.ways section{padding:11px 14px}.scene .ways section>p{font-size:15px;line-height:1.32}.scene:has(.ways)>div>p{font-size:16px;line-height:1.35;margin-top:10px}.ways small,.make .pick:has([data-option=marginRows]),.make .pick:has([data-option=marginFont]){display:none}.make label,.pick{padding:5px 0;gap:10px;grid-template-columns:104px minmax(0,1fr)}.make label{grid-template-columns:104px minmax(0,1fr) 40px}.scene .pick p{font-size:15px}.pick button{padding:7px 9px}.logo img{height:26px}
+  #big{width:620px;height:900px;margin-left:-310px}
+}

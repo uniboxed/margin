@@ -1,0 +1,61 @@
+---
+// After the browser has gone: plain words on the sky. The small things, what it works with, what it keeps to itself, how to get it, what isn't there yet, and questions.
+// Every fact here is checked against SPEC.md, PRIVACY.md, README.md and the code. Change it there first.
+import { download, out, repo, version } from '../data/latest.js';
+import { THEMES } from '../data/themes.js';
+const file = p => `${repo}/blob/main/${p}`;
+const small = [
+  'Pins and folders keep the pages you always come back to.', 'When a tab behind you is playing, its controls wait beside your tabs.', 'Say which sites belong to which space, and their links open there.',
+  'Press <kbd>⌥⌘N</kbd> for a quick look-up that leaves no tab behind.', 'Type a site’s name, press Tab, and search it directly.', 'Give any site another typeface, size or tone, and it stays that way.',
+  'And every shortcut can be yours.',
+];
+const never = ['No account.', 'No analytics.', 'No ads.'];
+const stays = [
+  ['Your logins and passwords', 'They stay in your browser. Margin never asks for them.'],
+  ['Your tabs, spaces and settings', 'They’re kept in a folder on your Mac and in your browser’s own storage. There’s no copy with us.'],
+  ['Your history in Margin', 'Kept on your Mac, 90 days at most. Clear it, or turn it off.'],
+  ['What macOS lets Margin see', 'Margin asks for permission to place other apps’ windows, so your browser and your apps can sit inside it. What Margin sees this way stays on your Mac. We don’t collect it, and it isn’t sent to anyone.'],
+];
+const online = [
+  ['Search suggestions', 'What you type in the command bar goes to your own search engine as you type, without cookies. On by default. One switch in Settings turns it off.'],
+  ['Ask', 'Margin’s assistant is off until you pick an AI for it, and it asks before the first question goes there. Your question, and what it needs to answer it, go to that provider. Pick On This Mac, where your Mac has it, and your question stays there. If you never use Ask, it sends nothing.'],
+  ['What you share', 'A theme, a site’s style or an Easel, Margin’s boards for links and notes, goes to Margin’s server only when you share it. An Easel is encrypted before it leaves. A problem report opens on GitHub for you to read first.'],
+  ['The theme catalog', 'The list of other people’s themes is fetched from Margin’s server when you open it.'],
+  ['The sites you’re on', 'In Safari, Margin fetches a site’s icon from that site. In any browser it may fetch one of a page’s own style sheets again. Both without cookies.'],
+];
+const soon = [
+  ['Older versions of macOS', 'Pages and apps inside Margin’s window need macOS 27. On macOS 14 to 26 Margin keeps your spaces, and pages open in your browser’s own window.'],
+  ['The Chrome Web Store', 'It still has an old version that doesn’t work with this one. For now Chrome, Edge and Brave take Margin’s extension from a folder.'],
+  ['Windows', 'There’s an early build to try out. It isn’t signed and isn’t ready for every day.'],
+  ['Firefox', 'It works from source on the Mac. A version to install comes later.'],
+  ['Updates by themselves', 'Margin doesn’t update itself yet. New versions come out on GitHub.'],
+];
+const asks = [
+  ['So is it a browser?', 'No. Safari, Chrome, Edge or Brave still opens the pages. Margin draws the tabs, the address bar, the menus and everything else around them.'],
+  ['Do I have to move anything?', 'No. Your bookmarks, logins, passwords, sync and extensions stay in your browser. If you stop using Margin, your browser is still there, the way you left it.'],
+  ['What does it cost?', 'Nothing. Margin is free and open source, under the GNU GPL.'],
+  ['Why does it ask for permission to control my Mac?', 'macOS asks before one app may move another’s windows. It’s called Accessibility, or System &amp; App Protection Override from macOS 27.3. Margin uses it to put your browser and your apps where the page goes. What Margin sees this way stays on your Mac. We don’t collect it, and it isn’t sent to anyone.'],
+  ['Why does the extension ask for every website?', 'Because it fits every page beside Margin’s window as you browse. It doesn’t change anything on a page but its layout, unless you give that site a style of your own.'],
+  ['Which AI does it use?', 'Yours, or none. Margin has no AI of its own and doesn’t need one. With a subscription you already have, there’s no key to paste: Claude (through Claude Code), ChatGPT (through Codex), Gemini (through Antigravity), Copilot or Grok. Or use your own key for Anthropic, OpenAI, Google or OpenRouter. Or a model on your Mac: Ollama, LM Studio or Apple’s own. Every change it makes can be taken back.'],
+  ['Are those my real apps?', 'In Margin on your Mac, yes. Open Notes and it’s the same Notes, with the same notes, standing where a page would. On this page the apps, tabs and pages are made up.'],
+  ['Is that window up there real?', 'It’s Margin’s own interface, the same code the Mac app draws its window with. The pages, the apps and the tabs in it are invented for this page, and nothing you do in it goes anywhere.'],
+  ['Can someone else’s theme do any harm?', 'A theme is only HTML and CSS. It can’t run scripts and it can’t reach the network, so it can’t see what you do or send it anywhere.'],
+];
+---
+<div class="facts"><div>
+  <section><h2>And the small things.</h2><p class="run">{small.map(t => <><span set:html={t} />{' '}</>)}</p></section>
+  <section id="works"><h2>Works with what you already use.</h2><p class="big">Safari, Chrome, Edge and Brave on the Mac.</p><p>Margin needs macOS 14 or newer, on Apple silicon or Intel. Pages and apps inside its own window, as on this page, need macOS 27.</p></section>
+  <section id="privacy"><h2>What you browse is your business.</h2><p class="big">{never.join(' ')}</p><dl>{stays.map(([t, d]) => <div><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
+    <h3>What does go online</h3><p>Only this, and only when you use it:</p><dl>{online.map(([t, d]) => <div><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
+    <p>Don’t take our word for it. <a href={file('PRIVACY.md')}>Read the whole privacy page</a>, or <a href={repo}>the source itself</a>.</p></section>
+  <section id="get"><h2>{out ? 'Get it running.' : 'Almost there.'}</h2>
+    {out ? <><ol class="how">
+      <li><b>Download it.</b> Take <em>Margin-{version}-macOS.zip</em> from <a href={download}>the newest release</a>, open it, and move Margin to your Applications folder. It’s signed and notarized by Apple.</li>
+      <li><b>Open Margin.</b> Bring your bookmarks along or start empty, and pick a look.</li>
+      <li><b>Turn on its extension.</b> In Safari you tick Margin under Extensions and allow it on every website. In Chrome, Edge and Brave you turn on Developer mode and drag Margin’s folder onto the extensions page. Margin opens both for you.</li>
+      <li><b>Let it place windows.</b> On macOS 27, macOS asks for its permission before Margin may put pages and apps in its window.</li>
+    </ol><p>It’s early, so expect rough edges. <a href={file('docs/INSTALL.md')}>Every step, and why each permission is asked</a>.</p><p><a class="go" href={download}>Download Margin {version}</a></p></>
+    : <><p class="big">Version 0.2.0 is the one you see on this page. It isn’t out yet.</p><p>It will be on GitHub, free, signed and notarized for the Mac. The code is already there, so you can watch it being made, or build it yourself.</p><p><a class="go" href={repo}>Follow it on GitHub</a></p></>}</section>
+  <section id="soon"><h2>What isn’t there yet.</h2><dl>{soon.map(([t, d]) => <div><dt>{t}</dt><dd>{d}</dd></div>)}</dl></section>
+  <section id="questions"><h2>Questions.</h2>{asks.map(([q, a]) => <details name="ask"><summary>{q}</summary><p set:html={a} /></details>)}</section>
+</div></div>

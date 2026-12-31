@@ -1,0 +1,4 @@
+---
+const cols = [['To do', ['Paint the new sign', 'Call about the lamps', 'Pick a day for the photos']], ['Doing', ['Menu for the opening', 'Find a second van']], ['Done', ['Keys from the landlord', 'Chairs, all forty of them', 'Name on the window']]];
+---
+<div class="board"><h2>Opening week</h2><div>{cols.map(([t, l], c) => <section><h3>{t}</h3>{l.map((x, i) => <p class={c === 1 && !i ? 'hot' : c === 2 ? 'done' : ''}>{x}</p>)}</section>)}</div></div>

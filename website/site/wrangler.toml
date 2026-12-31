@@ -1,0 +1,12 @@
+# Margin's website on Cloudflare (margin.style, in the "margin" account): static files only.
+# To put it live: CLOUDFLARE_ACCOUNT_ID=<the margin account> npm run live. It builds, checks, publishes, and looks at the live pages again.
+# public/_headers says how each file is kept and what a page may load. The redirect from www and HTTPS only are set in the zone.
+name = "margin-site"
+compatibility_date = "2026-10-01"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "margin.style", custom_domain = true }]
+
+[assets]
+directory = "./dist"
+not_found_handling = "404-page"

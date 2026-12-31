@@ -1,0 +1,70 @@
+// The live window: Margin's real page, with this script and live/app.js as the app under it. The pages and apps in it are made up (pages/window.astro).
+import css from '../styles/pages.css?inline';
+import { play, warm } from './live/app.js';
+import { NAMES, inFront } from './live/library.js';
+import { SPACES, address, at, first, shows } from './live/first.js';
+import { tour } from './live/tour.js';
+
+const $ = s => document.querySelector(s), less = matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+// Nothing in here takes the keyboard from the page around it until somebody has clicked in here.
+let theirs = parent === window; const focus = HTMLElement.prototype.focus; HTMLElement.prototype.focus = function (...a) { if (theirs) focus.apply(this, a); };
+
+// A change of theme that's asked for while the last one still shows ends that one early. That's as it should be, and not an error to report.
+addEventListener('unhandledrejection', e => { if (e.reason?.name === 'AbortError') e.preventDefault(); });
+
+// ---- The pages. They lie under Margin's page, in a root no theme reaches, each where Margin says. Made once a tab and kept.
+const under = (id, before) => { const e = document.createElement('div'); e.id = id; document.documentElement.insertBefore(e, before); const root = e.attachShadow({ mode: 'open' }); root.innerHTML = `<style>${css}</style>`; return root; };
+const pages = under('pages', document.body), over = under('card', null), made = new Map();
+function pageOf(item) {
+  const key = item.id + ' ' + item.url; let e = made.get(key); if (e && made.seen?.[item.id] === item.seen) return e; const name = shows(item.url);
+  e = document.createElement('div'); e.className = 'page'; e.append($('#' + name).content.cloneNode(true)); if (name === 'plain') e.querySelector('h2').textContent = item.title || item.url; if (name === 'search') e.querySelector('h2').textContent = item.title;
+  made.set(key, e); (made.seen ??= {})[item.id] = item.seen; return e;
+}
+const set = (e, [x, y, w, h], radii) => Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', borderRadius: radii.map(r => (r || 0) + 'px').join(' ') });
+function lay(places) { const now = new Set(); for (const p of places) { const e = pageOf(p.item); set(e, p.rect, p.radii); if (e.parentNode !== pages) pages.append(e); now.add(e); } for (const e of pages.querySelectorAll('.page')) if (!now.has(e)) e.remove(); }
+
+// ---- The preview card: Margin draws the card, its page comes in here.
+let peek = null, there = null; // what it shows; its page's place
+const showCard = () => { const on = peek?.in && there; for (const e of over.querySelectorAll('.page')) if (!on || e !== peek.page) e.remove(); if (!on) return; set(peek.page, there.rect, Array(4).fill(there.radius)); if (!peek.page.isConnected) over.append(peek.page); };
+const card = place => { there = place; showCard(); };
+function preview(url, from) { peek = { url, title: NAMES[url] ?? url, page: pageOf({ id: 'card', url, title: NAMES[url] ?? url }) }; app.send('peek', { peek: { url, title: peek.title, from, loading: true, growing: !less } }); }
+const PEEK = {
+  'peek.grown': () => { if (!peek) return; peek.in = true; app.send('peek', { peek: { url: peek.url, title: peek.title, loading: false } }); requestAnimationFrame(showCard); },
+  'peek.close': () => { if (!peek) return; peek = null; showCard(); app.send('peek', { peek: null, into: true, gone: true }); },
+  'peek.expand': () => { if (!peek) return; const { url } = peek; peek = null; showCard(); app.lib.ask('newTab', { url }); },
+  'peek.go': a => { const url = a.url ?? 'https://search.example/?q=' + encodeURIComponent(a.query); NAMES[url] ??= a.query ?? url; peek = null; preview(url); },
+};
+
+// ---- What else the app would do.
+const say = text => app.send('toast', { text });
+const DID = {
+  ...PEEK, copyUrl: a => navigator.clipboard?.writeText(a.url).catch(() => {}), dark: () => {},
+  'window.close': () => say('This window stays: it’s the demo'), 'window.minimize': () => say('This window stays: it’s the demo'), 'window.fullscreen': () => { const e = document.documentElement; document.fullscreenElement ? document.exitFullscreen() : e.requestFullscreen?.().catch(() => {}); },
+};
+let heard = null;
+const began = await first();
+const app = await play({ first: began, lay, card, did: (name, a) => { DID[name]?.(a); heard?.(name, a); } });
+
+// ---- Links in a page. A click goes there, with Shift it opens in a preview card, with ⌘ in a tab behind.
+const free = e => !app.over(e.clientX, e.clientY);
+// (Margin's page takes the pointer only where it has something, as in the app.)
+const let_ = e => { const f = free(e); if (document.body.style.pointerEvents !== (f ? 'none' : '')) document.body.style.pointerEvents = f ? 'none' : ''; };
+for (const t of ['pointermove', 'pointerdown', 'wheel']) addEventListener(t, let_, { capture: true, passive: true });
+const linkAt = e => e.composedPath().find(x => x.matches?.('a.link')) ?? (free(e) ? pages.elementsFromPoint(e.clientX, e.clientY).find(x => x.matches?.('a.link')) : null);
+addEventListener('click', e => {
+  const a = linkAt(e); if (!a) return; e.preventDefault(); const url = a.href, card = a.getRootNode() === over; if (card) return; const b = a.getBoundingClientRect(), i = app.area.insets;
+  if (e.shiftKey) preview(url, [b.x - i.left, b.y - i.top, b.width, b.height]); else if (e.metaKey || e.ctrlKey) app.lib.ask('newTab', { url, background: true }); else app.lib.ask('navigateTab', { tabId: null, url });
+}, true);
+addEventListener('pointerdown', e => { theirs = true; if (free(e)) app.send('pressOutside'); }, true);
+
+// ---- For the page around this one (scripts/home.js) and the films (tools/film.ts).
+app.shutCard = () => { if (peek) PEEK['peek.close'](); };
+document.body.insertAdjacentHTML('afterend', '<svg id="hand" width="26" height="32" viewBox="0 0 26 32" aria-hidden="true"><path d="M3 2v22.500l5.600-5.200 3.900 9 4.300-1.900-3.900-8.800 7.600-.7z" fill="#111" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>');
+const mine = { get theirs() { return theirs; }, set theirs(on) { theirs = on; } }, show = tour({ app, first: began, hand: $('#hand'), preview, pages, less, mine });
+addEventListener('pointerdown', e => { if (e.isTrusted) show.stop(); }, true); addEventListener('keydown', e => { if (e.isTrusted) show.stop(); }, true);
+window.margin = {
+  app, lib: app.lib, tour: show, SPACES, address, at, preview, warm, mine, set heard(f) { heard = f; },
+};
+if (parent !== window) addEventListener('pointermove', e => parent.dispatchEvent(new CustomEvent('over', { detail: [e.clientX, e.clientY] })), { passive: true });
+document.documentElement.dataset.ready = ''; parent !== window && parent.dispatchEvent(new CustomEvent('window-ready'));

@@ -1,0 +1,5 @@
+---
+const next = [['9:00', 'Slow boats, part two'], ['10:00', 'Songs with rain in them'], ['11:30', 'The kitchen hour'], ['13:00', 'Old ferries, new records']];
+const bars = Array.from({ length: 46 }, (_, i) => Math.round(18 + 70 * Math.abs(Math.sin(i * .52) * Math.cos(i * .23 + .6))));
+---
+<div class="radio"><div class="on"><i aria-hidden="true"></i><div><h2>Sunday radio</h2><p>Slow boats, part two</p></div></div><div class="bars" aria-hidden="true">{bars.map((h, i) => <i style={`height:${h}%;--i:${i}`}></i>)}</div><ul>{next.map(([t, n], i) => <li class={i ? '' : 'now'}><b>{t}</b><span>{n}</span></li>)}</ul></div>

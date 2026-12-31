@@ -1,0 +1,43 @@
+---
+// The homepage: one window through the first part, then words on the sky. What moves, and when, is in scripts/home.js.
+import '../styles/story.css';
+import Page from '../layouts/Page.astro';
+import Header from '../components/Header.astro';
+import Hero from '../components/Hero.astro';
+import Looks from '../components/Looks.astro';
+import Part from '../components/Part.astro';
+import Tour from '../components/Tour.astro';
+import Make from '../components/Make.astro';
+import AllThemes from '../components/AllThemes.astro';
+import Facts from '../components/Facts.astro';
+import Footer from '../components/Footer.astro';
+import poster from '../films/themes.webp?url';
+import slim from '../films/themes-phone.webp?url';
+import { download, out, repo } from '../data/latest.js';
+const line = 'It’s the one you have, with everything around it changed.';
+---
+<Page path="/" title="Margin: keep your browser, change everything around it" description="Margin isn’t another browser. It’s a new interface for the one you have: Safari, Chrome, Edge or Brave on the Mac. Free, open source, no account.">
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <Header />
+  <main id="top">
+    <div class="film">
+      <i id="themes"></i><i id="yours"></i><i id="features"></i><i id="make"></i>
+      <div class="pin">
+        <div class="win" id="big"><picture><source media="(max-width:760px)" srcset={slim}><img src={poster} width="2480" height="1600" alt="Margin’s window: tabs, pins and spaces in a sidebar in the space’s color, and a page about weekend plans on a card beside it." fetchpriority="low"></picture></div>
+        <div class="enter"><button type="button">Try the window with the keyboard</button></div>
+        <Hero line={line} />
+        <section class="said"><h2>Margin is the space around your apps.</h2></section>
+        <Looks />
+        <Part side="right" title="Your browser stays yours." line="Your logins, passwords and extensions stay right where they are. Margin works with Safari, Chrome, Edge and Brave, and leaves what’s on the page alone." />
+        <Tour />
+        <Part title="Make your own." line="Pick a theme and change it, or write a whole one in HTML and CSS. Every change can be taken back."><Make /></Part>
+      </div>
+    </div>
+    <AllThemes />
+    <Facts />
+    <section class="end"><h2>Keep your browser.</h2><p>Change everything around it.</p>{out ? <a class="go" href={download}>Download for Mac</a> : <a class="go" href={repo}>Follow it on GitHub</a>}<small>{out ? 'Free. macOS 14 or newer.' : 'Coming soon to the Mac.'}</small></section>
+  </main>
+  <Footer />
+  <div class="alone" inert><button>Back</button></div>
+  <script>import '../scripts/home.js';</script>
+</Page>

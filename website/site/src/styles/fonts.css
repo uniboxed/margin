@@ -1,0 +1,7 @@
+@font-face{font-family:"Alegreya Sans";src:url(/fonts/alegreya-sans-medium.woff2);font-weight:500;font-display:block}
+@font-face{font-family:"Alegreya Sans";src:url(/fonts/alegreya-sans-bold.woff2);font-weight:700;font-display:block}
+@font-face{font-family:"Alegreya Sans";src:url(/fonts/alegreya-sans-black.woff2);font-weight:900;font-display:block}
+/* The figures, upright: the files above have only old-style ones. Made by tools/figures.mjs. */
+@font-face{font-family:"Alegreya Sans";src:url(/fonts/alegreya-sans-medium-figures.woff2);font-weight:500;font-display:block;unicode-range:U+30-39}
+@font-face{font-family:"Alegreya Sans";src:url(/fonts/alegreya-sans-bold-figures.woff2);font-weight:700;font-display:block;unicode-range:U+30-39}
+@font-face{font-family:"Alegreya Sans";src:url(/fonts/alegreya-sans-black-figures.woff2);font-weight:900;font-display:block;unicode-range:U+30-39}

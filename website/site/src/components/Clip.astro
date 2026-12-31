@@ -1,0 +1,10 @@
+---
+// A film of Margin (src/films/, made by tools/film.ts from Margin's own page). It plays while it's in sight (scripts/clips.js), without sound; for someone who asked for less motion it's its first picture until they press play.
+interface Props { name: string; what: string }
+const { name, what } = Astro.props;
+const films = import.meta.glob<string>('../films/*.{mp4,webp}', { eager: true, query: '?url', import: 'default' }), film = (end: string) => films[`../films/${name}${end}`];
+---
+<div class="clip">
+  <video muted loop playsinline disablepictureinpicture preload="none" poster={film('.webp')} width="1240" height="800" aria-label={what}><source src={film('.av1.mp4')} type='video/mp4; codecs="av01.0.12M.08"'><source src={film('.mp4')} type="video/mp4"></video>
+  <button type="button" aria-label="Play"></button>
+</div>

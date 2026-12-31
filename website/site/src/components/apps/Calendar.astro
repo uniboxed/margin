@@ -1,0 +1,6 @@
+---
+// day, from (in half hours after 8), how long, what, colour
+const days = ['Mon 8', 'Tue 9', 'Wed 10', 'Thu 11', 'Fri 12', 'Sat 13', 'Sun 14'], things = [[0, 2, 3, 'Landlord, keys', 0], [0, 9, 4, 'Paint', 1], [1, 4, 3, 'Dentist', 2], [2, 2, 5, 'Van and chairs', 1], [2, 11, 3, 'Rehearsal', 3], [3, 5, 4, 'Menu, first try', 0], [4, 3, 2, 'Photos', 2], [4, 10, 6, 'The Boathouse', 3], [5, 2, 3, 'Coffee and a bun', 2], [5, 5, 3, 'Park and pond', 2], [5, 8, 3, 'Book market', 0], [5, 12, 5, 'Ferry back', 1], [6, 4, 6, 'Nothing', 3]];
+---
+<div class="app week"><section><div class="tools"><h2>June</h2><span class="far"></span><span class="seg"><b>Day</b><b class="now">Week</b><b>Month</b></span><span class="seg"><b>Today</b></span></div>
+  <div class="grid">{days.map((d, i) => <b class={i === 5 ? 'now' : i < 4 ? 'early' : ''} style={`grid-area:1/${i + 1}`}>{d}</b>)}{days.map((_, i) => <i class={i < 4 ? 'early' : ''} style={`grid-area:2/${i + 1}/20/${i + 2}`}></i>)}{things.map(([d, at, long, what, c]) => <p class={'c' + c + (d < 4 ? ' early' : '')} style={`grid-area:${at + 2}/${d + 1}/span ${long}`}>{what}</p>)}</div></section></div>

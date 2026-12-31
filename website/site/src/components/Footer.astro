@@ -1,0 +1,15 @@
+---
+import { download, out, repo } from '../data/latest.js';
+const { home = '' } = Astro.props;
+const file = p => `${repo}/blob/main/${p}`;
+const groups = [
+  ['Margin', [out ? ['Download', download] : ['Releases', repo + '/releases'], ['Themes', home + '#all'], ['Features', home + '#features'], ['Questions', home + '#questions'], ['What’s new', '/changelog/']]],
+  ['Get involved', [['Source code', repo], ['Write a theme', file('app/shared/ui/themes/README.md')], ['Contribute', file('CONTRIBUTING.md')], ['Report a problem', repo + '/issues']]],
+  ['Fine print', [['Privacy', file('PRIVACY.md')], ['Security', file('SECURITY.md')], ['License', file('LICENSE')]]],
+];
+---
+<footer>
+  <div><img src="/logo/margin-lockup-white.svg" width="140" height="36" alt="Margin" loading="lazy"><p>A new interface for the browser you already use.{!out && ' Coming soon to the Mac.'}</p></div>
+  {groups.map(([t, links]) => <nav aria-label={t}><h2>{t}</h2><ul>{links.map(([n, to]) => <li><a href={to}>{n}</a></li>)}</ul></nav>)}
+  <p class="legal">Margin is free software under the GNU GPL, version 3 or later. Safari, Mac and macOS are trademarks of Apple, Chrome of Google, Edge and Windows of Microsoft, Brave of Brave Software, Firefox of Mozilla. A theme is named after what it’s like. Those names belong to their owners, and none of them has anything to do with Margin. The shapes of the nebulas come from pictures by NASA, ESA, CSA and STScI.</p>
+</footer>

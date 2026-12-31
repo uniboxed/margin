@@ -1,0 +1,70 @@
+// The site's films, recorded from the live window itself (pages/window.astro: Margin's real page over made-up tabs, pages and apps), in WebKit, the
+// engine Margin.app draws with. Its clock is held (tests/theme/film-spaces.ts), so every frame is exactly a 60th of a second after the one before
+// and none is missed, however slow this Mac is. Nothing on this Mac's screen is recorded, and nothing of anyone's is in it.
+//   npm run build && node tools/film.ts frames <folder> <play> [phone]     each frame that differs, as a PNG, and strip.json: which, and for how long
+//   node tools/film.ts make <folder> <name> <width>                        those as src/films/<name>.mp4, .av1.mp4 and .webp (the first frame)
+// play: what the hand does (PLAYS in src/scripts/live/tour.js), once round. src/films/README.md has the commands for all of them.
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { existsSync, linkSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { extname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { webkit } from 'playwright';
+
+const site = fileURLToPath(new URL('..', import.meta.url)), [, , job, where = '.', name, more] = process.argv, folder = resolve(where), FRAME = 1000 / 60;
+const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2' };
+
+async function frames(play: string, phone: boolean) {
+  process.chdir(join(site, '../..')); const { holdClock } = await import('../../../tests/theme/film-spaces.ts'); // (which builds from the project's own folder)
+  rmSync(folder, { recursive: true, force: true }); mkdirSync(folder, { recursive: true });
+  const browser = await webkit.launch(), page = await browser.newPage({ viewport: phone ? { width: 620, height: 900 } : { width: 1240, height: 800 }, deviceScaleFactor: 2 }), wrong: string[] = [];
+  page.on('pageerror', (e) => wrong.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') wrong.push(m.text()); });
+  // The built site, from its folder: no server.
+  await page.route('http://margin.test/**', (r) => { let f = join(process.env.FILM_DIST ?? join(site, 'dist'), decodeURIComponent(new URL(r.request().url()).pathname)); if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html'); return existsSync(f) ? r.fulfill({ body: readFileSync(f), contentType: TYPES[extname(f)] ?? 'application/octet-stream' }) : r.fulfill({ status: 404 }); });
+  // The same day and minute in every film; every closed root kept, for the clock (holdClock) and to see when something changes.
+  await page.addInitScript(() => {
+    const w = window as any, Real = Date, day = new Real(2026, 5, 13, 10, 9).getTime(); w.roots = new WeakMap(); w.touched = 0;
+    w.Date = class extends Real { constructor(...a: any[]) { if (a.length) super(...(a as [any])); else super(day); } static now() { return day + performance.now(); } };
+    const seen = new MutationObserver(() => { w.touched++; }), what = { subtree: true, childList: true, attributes: true, characterData: true }, attach = Element.prototype.attachShadow; w.every = [];
+    Element.prototype.attachShadow = function (o) { const root = attach.call(this, o); w.roots.set(this, root); w.every.push(new WeakRef(root)); seen.observe(root, what); return root; };
+    document.addEventListener('DOMContentLoaded', () => seen.observe(document, what));
+    // Whether the next frame can differ from this one.
+    w.moving = () => { const was = w.touched; w.touched = 0; return was > 0 || [document, ...w.every.map((r: WeakRef<ShadowRoot>) => r.deref()).filter((r: ShadowRoot) => r?.host.isConnected)].some((r) => r.getAnimations().some((a: Animation) => a.playState !== 'finished' && a.timeline === document.timeline)); };
+  });
+  await page.goto('http://margin.test/window/'); await page.waitForSelector('html[data-ready]', { state: 'attached' });
+  await page.evaluate(async () => { const m = (window as any).margin; await Promise.all(m.SPACES.map((s: any) => m.warm(s.theme))); await document.fonts.ready; }); await page.waitForTimeout(2500); // (the space beside the first is drawn ahead by then, as in the app)
+  await holdClock(page); await page.evaluate((p) => (window as any).margin.tour.go(p), play);
+  const tick = () => page.evaluate(async (ms) => { const w = window as any; await w.tick(ms); const a = w.margin.app.about; return { moving: w.moving(), rounds: w.margin.tour.rounds, space: w.margin.tour.here(), drawn: a.themeDrawn === w.margin.app.theme && !a.swapsPending }; }, FRAME);
+  // From the middle of a rest to the same place one round later, so the end meets the beginning.
+  let at = await tick(); while (at.rounds < 1) at = await tick(); const into = play === 'hero' ? 130 : 0; for (let i = 0; i < into; i++) at = await tick();
+  const strip: { file: string, frames: number, space: string }[] = []; let n = 0, last = '', quiet = 0, checked = 0, after = 0;
+  for (; (at.rounds < 2 || after++ < into) && n < 60 * 60; n++) {
+    // A picture of each frame that can differ, two more after it comes to rest, and one now and then to be sure.
+    if (at.moving) quiet = 0; else quiet++;
+    if (quiet < 3 || quiet % 20 === 0) {
+      const png = await page.screenshot({ caret: 'hide' }); await page.evaluate(() => { (window as any).touched = 0; }); // (it hides the caret with a sheet of its own)
+      const hash = createHash('sha1').update(png).digest('hex');
+      if (hash === last) strip.at(-1)!.frames++; else { if (quiet >= 3) checked++; const file = `${String(strip.length).padStart(5, '0')}.png`; writeFileSync(join(folder, file), png); strip.push({ file, frames: 1, space: at.space }); last = hash; }
+    } else strip.at(-1)!.frames++;
+    at = await tick();
+  }
+  await browser.close(); if (wrong.length) throw Error(wrong.join('\n'));
+  // Where it stands still, for the page to change places with Margin itself (src/scripts/show.js).
+  let from = 0; const cues = strip.flatMap((p) => { const at = from; from += p.frames; return p.frames > 50 ? [{ space: p.space, from: +(at / 60).toFixed(3), to: +(from / 60).toFixed(3) }] : []; });
+  const same = (a: string, b: string) => readFileSync(join(folder, a)).equals(readFileSync(join(folder, b)));
+  writeFileSync(join(folder, 'strip.json'), JSON.stringify({ play, frames: n, cues, strip }, null, 1));
+  console.log(play, phone ? 'phone' : '', `${(n / 60).toFixed(1)} s, ${strip.length} pictures`, checked ? `(${checked} changed while it seemed to rest)` : '', same(strip[0].file, strip.at(-1)!.file) ? 'ends as it begins' : 'ends on another picture', cues.map((c) => c.space).join(' '));
+}
+
+function make(name: string, width: string) {
+  const { strip, cues } = JSON.parse(readFileSync(join(folder, 'strip.json'), 'utf8')) as { strip: { file: string, frames: number }[], cues: object[] }, row = join(folder, 'row'), out = join(site, 'src/films', name);
+  rmSync(row, { recursive: true, force: true }); mkdirSync(row); let n = 0; for (const { file, frames } of strip) for (let i = 0; i < frames; i++) linkSync(join(folder, file), join(row, `${String(n++).padStart(5, '0')}.png`));
+  const from = ['-y', '-loglevel', 'error', '-framerate', '60', '-i', join(row, '%05d.png'), '-vf', `scale=${width}:-2:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p`, '-an', '-map_metadata', '-1', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'iec61966-2-1', '-movflags', '+faststart'];
+  execFileSync('ffmpeg', [...from, '-c:v', 'libx264', '-preset', 'veryslow', '-crf', '25', '-g', '300', '-bf', '3', '-tune', 'animation', out + '.mp4'], { stdio: 'inherit' });
+  execFileSync('ffmpeg', [...from, '-c:v', 'libsvtav1', '-preset', '4', '-crf', '38', '-g', '300', '-svtav1-params', 'scm=0:tune=0', out + '.av1.mp4'], { stdio: 'inherit' });
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(folder, strip[0].file), '-vf', `scale=${width}:-2:flags=lanczos`, join(folder, 'first.png')]); execFileSync('cwebp', ['-quiet', '-q', '86', '-m', '6', '-metadata', 'none', join(folder, 'first.png'), '-o', out + '.webp']);
+  if (name === 'themes') writeFileSync(join(site, 'src/data/film.json'), JSON.stringify({ cues }) + '\n');
+  rmSync(row, { recursive: true }); for (const e of ['.mp4', '.av1.mp4', '.webp']) console.log(name + e, Math.round(statSync(out + e).size / 1024), 'KB');
+}
+
+if (job === 'frames') await frames(name, more === 'phone'); else if (job === 'make') make(name, more ?? '1984'); else console.log('node tools/film.ts frames <folder> <play> [phone] | make <folder> <name> <width>');
