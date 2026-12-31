@@ -159,7 +159,9 @@ The Brief is a themed part, as Settings and the preview card are (`app/shared/ui
 ## 7. Local Brief on the Mac
 
 **Open Brief…** in **Settings › AI** leads to this space’s recap and the controls for activity, Calendar and morning
-updates. Disabling a feature also stops its work. Clearing what the Brief keeps leaves chat history alone.
+updates. Under it, **In your Brief** has a switch for each thing it may use: **Local Brief**, **Morning updates**,
+**App activity** and **Calendar**. Disabling a feature also stops its work. Clearing what the Brief keeps leaves chat
+history alone.
 
 ### App activity
 

@@ -518,7 +518,7 @@ fn failed(b: Backend, why: &str) -> AiError {
     let label = b.label();
     match why {
         "no-key" => {
-            AiError::new(Trouble::NoKey, format!("Add your {label} key in Settings › Smart Intelligence › AI."))
+            AiError::new(Trouble::NoKey, format!("Add your {label} key in Settings › AI."))
         }
         "not-installed" => match b {
             Backend::OnDevice => AiError::new(Trouble::NotInstalled, "This Mac's on-device model isn't available."),

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { work, mountOverlay, stored } from './overlay-fixture.ts';
+import { home, work, mountOverlay, stored } from './overlay-fixture.ts';
 import { eventually } from '../support/wait.ts';
 
 for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
@@ -97,6 +97,61 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       }), { state: initial, theme: slow });
       assert.ok(seen.every(([on]) => on > 0), 'some are on');
       assert.deepEqual(seen.map(([, turning]) => turning), [0, 0, 0], 'each on at once');
+    } finally { await browser.close(); }
+  });
+}
+
+// (The features Margin.app says it has, Ask among them: tests/support/app-platform.ts.)
+for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
+  test(`a theme that can't be drawn: the notice leads to the Theme row, which says why; and each of the Brief's switches is on the AI page, ${name}`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await mountOverlay(page);
+      await page.evaluate(({ arcadia, broken }) => {
+        const w = window as any;
+        w.marginFallbackTheme = arcadia; // (dist/app/arcadia.js, beside the overlay)
+        w.send('theme', { theme: broken });
+      }, { arcadia: home, broken: { ...work, manifest: '{' } });
+      await page.getByText('Settings › Appearance says why').waitFor({ timeout: 5000 });
+      await page.evaluate(() => { (window as any).requests.length = 0; });
+      await page.getByRole('button', { name: 'Settings', exact: true }).last().click();
+      await eventually(async () => assert.deepEqual(await page.evaluate(() => (window as any).requests.filter((m: any) => m.type === 'openLauncher').map((m: any) => m.payload.settings)), [true]));
+      // As Margin.app answers: Settings in front, in the same space.
+      await page.evaluate(({ state }) => {
+        const w = window as any;
+        w.send('state', { state });
+        w.send('marginPage', { page: 'settings' });
+        w.send('pageHosted', { on: false });
+        w.send('hostedFrame', { rect: null });
+        w.send('pageState', { state: 'empty' });
+      }, { state: stored(true) });
+      const form = page.locator('.settings-page');
+      await form.waitFor({ timeout: 5000 });
+      assert.equal(await form.locator('.settings-category[aria-current="true"]').getAttribute('data-category'), 'appearance', 'at Appearance');
+      const row = form.locator('.settings-form').getByText('Margin couldn’t draw the theme chosen here');
+      assert.equal(await row.count(), 1);
+      assert.match(await row.textContent() ?? '', /\(.+\), so it’s using Arcadia\./, 'with the reason');
+      assert.equal(await form.getByRole('button', { name: 'Change Theme…' }).count(), 1, 'and the way to another');
+
+      const patches = () => page.evaluate(() => (window as any).requests.splice(0).filter((m: any) => m.type === 'updateSettings').map((m: any) => m.payload.patch));
+      await form.locator('.settings-category[data-category="brief"]').click();
+      await patches();
+      for (const [label, id] of [['Local Brief', 'smartLocal'], ['Morning updates', 'smartMorning'], ['App activity', 'smartApps'], ['Calendar', 'smartCalendar']]) {
+        await form.getByLabel(label, { exact: true }).uncheck({ timeout: 2000 });
+        assert.deepEqual(await patches(), [{ [id]: false }], label);
+      }
+      // All of it off from before, by the one switch this page doesn't draw: one turned on comes alone, never the others with it.
+      const off = stored(true);
+      Object.assign(off.settings, { smartIntelligence: false });
+      await page.evaluate((state) => (window as any).send('state', { state }), off);
+      const calendar = form.getByLabel('Calendar', { exact: true });
+      await eventually(async () => assert.equal(await form.getByLabel('Local Brief', { exact: true }).isChecked() || await calendar.isChecked(), false));
+      await calendar.check({ timeout: 2000 });
+      assert.deepEqual(await patches(), [{ smartIntelligence: true, smartAsk: false, smartLocal: false, smartMorning: false, smartApps: false, smartCalendar: true }]);
+      assert.deepEqual(errors, []);
     } finally { await browser.close(); }
   });
 }

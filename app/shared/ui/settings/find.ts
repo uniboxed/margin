@@ -11,7 +11,7 @@ const aliases: Record<string, string> = {
   trackpadTicks: 'buzzing vibrating', archiveAfterHours: 'deleting vanishing vanished',
   themeStore: 'dark mode light night theme gallery dracula nord retro compact',
   favoritesScope: 'favourites', whenQuit: 'sure confirm closing popup',
-  smartAsk: 'smart intelligence brief summary calendar usage', openAtSignIn: 'mac autostart sign-in',
+  smartAsk: 'smart intelligence usage', openAtSignIn: 'mac autostart sign-in',
   spaceBrowser: 'profile chrome profile', searchWith: 'perplexity kagi', spaceTransition: 'changing',
 };
 const plain = (s: string) => s.normalize('NFD').toLowerCase().replace(/[\u0300-\u036f’']/g, '');

@@ -13,7 +13,7 @@ export const PAGES = [
   { id: 'brief', label: 'AI', help: 'Choose who answers your questions.' },
 ] as const;
 export type Page = typeof PAGES[number]['id'];
-export type Condition = 'manyThemes' | 'ticks' | 'usesTabs' | 'usesWindows' | 'manyProfiles' | 'takesLinks' | 'manyPlaces';
+export type Condition = 'manyThemes' | 'ticks' | 'usesTabs' | 'usesWindows' | 'manyProfiles' | 'takesLinks' | 'manyPlaces' | 'aiOn' | 'localBrief';
 export type Row = {
   id: string, at: Page, name: string, kind: 'toggle' | 'choice' | 'button' | 'list' | 'shortcut' | 'info',
   group?: string, note?: string, button?: string, comes?: boolean | string | number | null | string[],
@@ -104,9 +104,20 @@ export const ROWS: readonly Row[] = [
   { id: 'hideAppsFromDock', at: 'apps', name: 'Hide app icons in the Dock', kind: 'toggle', comes: true, feature: 'appDock',
     note: 'While an app is in Margin’s window. Some, like Music, always show theirs.', find: 'remove too many icons dock' },
   { id: 'smartAsk', at: 'brief', name: 'Ask in Margin', kind: 'toggle', feature: 'ask', comes: true, find: 'ai intelligence chat chatgpt connect provider assistant model usage' },
+  // (What the Brief may use, each its own switch: the app reads the same keys, ShellBrief.swift `smartEnabled`.)
   { id: 'briefOpen', at: 'brief', name: 'Daily summary', kind: 'button', button: 'Open Brief…', feature: 'briefAi',
+    when: 'aiOn', otherwise: 'Turn on what it may use first.',
     note: 'What you looked at, written on this Mac. Morning updates, apps and Calendar are in it.',
     find: 'brief recap summary summaries morning update calendar activity history today day smart intelligence' },
+  { id: 'smartLocal', at: 'brief', group: 'In your Brief', name: 'Local Brief', kind: 'toggle', feature: 'briefAi', comes: true,
+    note: 'Sums up the pages you opened in a space, on this Mac.', find: 'ai intelligence brief recap summarize pages' },
+  { id: 'smartMorning', at: 'brief', group: 'In your Brief', name: 'Morning updates', kind: 'toggle', feature: 'briefAi', comes: true,
+    when: 'localBrief', otherwise: 'Turn on “Local Brief” first.',
+    note: 'Lets you choose one space whose Brief is ready in the morning.', find: 'ai brief automatic daily schedule background' },
+  { id: 'smartApps', at: 'brief', group: 'In your Brief', name: 'App activity', kind: 'toggle', feature: 'briefAi', comes: true,
+    note: 'Lets you list the apps shown in a space, and when. Never what’s in them.', find: 'ai brief apps used tracking privacy record recording watch' },
+  { id: 'smartCalendar', at: 'brief', group: 'In your Brief', name: 'Calendar', kind: 'toggle', feature: 'briefAi', comes: true,
+    note: 'Lets you show today’s and tomorrow’s events. They stay on this Mac.', find: 'ai brief events meetings schedule privacy' },
 ];
 
 export const rowById = new Map(ROWS.map(r => [r.id, r]));

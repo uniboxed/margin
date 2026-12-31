@@ -457,6 +457,7 @@ function windowFields(s: any, f: any, ui: SettingsContext, keys: SettingsField[]
   if (access && !s.browserSetup?.older) add(access, 'browsing');
   for (const r of ROWS) {
     const { id, kind, at, name } = r;
+    if (at === 'brief' && !f.ask) continue; // (No Ask there: that page is the Brief's own, below.)
     if (r.feature && !f[r.feature] || !mac && ['trackpadTicks', 'autoPip', 'pageToolbar', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'newTabHint', 'hideAppsFromDock', 'appIcon'].includes(id)) continue;
     if (id === 'importBrowser' && !f.importing) continue;
     // (A press opens the pictures: ui/behaviors/app-icon.ts.)
@@ -472,10 +473,6 @@ function windowFields(s: any, f: any, ui: SettingsContext, keys: SettingsField[]
       }
       continue;
     }
-    if (id === 'smartAsk') {
-      add(field({ id, kind, label: name, checked: smartState(s).on && smartState(s).ask }), at);
-      continue;
-    }
     let help = r.note ?? '', disabled = false;
     let value = valueOf(id, s, r.comes);
     if (r.retired) {
@@ -484,6 +481,8 @@ function windowFields(s: any, f: any, ui: SettingsContext, keys: SettingsField[]
     }
     if (id === 'pageToolbar') value = ui.toolbar === true;
     if (id === 'themeStore') help = `${themeText(title, 40)}, in this space. Each space has its own.`;
+    // (Why Margin draws Arcadia in place of the theme chosen, as it says when it does: app/shared/host/overlay.ts fallBack.)
+    const why = id === 'themeStore' ? status.theme : undefined;
     if (id === 'sidebarSide' && ui.theme) {
       const sides = themeSides(ui.theme.layout);
       const own = ownChoice(s, wornId(ui.theme));
@@ -537,7 +536,7 @@ function windowFields(s: any, f: any, ui: SettingsContext, keys: SettingsField[]
     if (values.length && !values.some(([key]) => key === value)) value = r.comes;
     const options = values.map(([key, text]) => ({ id: String(key), label: !mac && id === 'searchWith' && key === DEFAULT_BROWSER ? 'Automatic' : text, selected: key === value }));
     add(field({ id, kind, label: r.button || name, title: r.button ? name : '', help, disabled, inactive: !!missing,
-      status: id === 'forgetPalette' ? help : '',
+      status: why?.text || (id === 'forgetPalette' ? help : ''), error: !!why?.error,
       placeholder: kind === 'list' ? 'mail.example.com' : '', options, value: String(value ?? ''), checked: value === true,
     }), at, r.retired ? 'From before' : r.group);
     if (id === 'openAtSignIn' && s.openAtSignInTurnedOff && mac) {

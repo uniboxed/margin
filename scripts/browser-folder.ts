@@ -1,6 +1,6 @@
 // Run before the outer app is signed. A development build can lack a signed file.
 // Always replace this build product so it can't inherit a file from an older release.
-import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 
@@ -17,8 +17,11 @@ export function bundleBrowsers(dist: string, resources: string, build = Date.now
   writeFileSync(worker, 'globalThis.marginBuild = ' + build + ';\n');
   appendFileSync(worker, script);
   writeFileSync(join(folder, 'margin-build.txt'), String(build));
-  const file = join(dist, 'signed', 'margin-' + version + '-firefox.xpi');
-  if (existsSync(file)) copyFileSync(file, join(root, 'Margin.xpi'));
+  // (Mozilla signs a version once, so each file has a fourth number, the commit's count: scripts/sign-firefox.sh. The last one.)
+  const signed = join(dist, 'signed'), name = new RegExp('^margin-' + RegExp.escape(version) + '\\.(\\d+)-firefox\\.xpi$');
+  const count = (file: string) => Number(name.exec(file)?.[1] ?? NaN);
+  const file = (existsSync(signed) ? readdirSync(signed) : []).filter((f) => count(f) >= 0).sort((a, b) => count(b) - count(a))[0];
+  if (file) copyFileSync(join(signed, file), join(root, 'Margin.xpi'));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) bundleBrowsers('dist', process.argv[2]);
