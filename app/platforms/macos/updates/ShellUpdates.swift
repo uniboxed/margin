@@ -252,7 +252,7 @@ enum UpdateCare {
             now = state()
             if now == .still { now = .lost } // (it never ends by itself)
         }
-        if now == .lost { again() } else if updated, now == .runs { note("margin-helper started again, the new one") }
+        if now == .lost { again(service) } else if updated, now == .runs { note("margin-helper started again, the new one") }
     }
 
     nonisolated private static func keepsExtension(_ app: URL, version: String) {
@@ -265,13 +265,19 @@ enum UpdateCare {
         note("macOS didn't list Safari's extension of this version: registered again, \(listed() ? "listed" : "still not listed")")
     }
 
-    // Only one that's on: the person may have turned it off.
-    nonisolated private static func again() {
-        let agent = SMAppService.agent(plistName: "\(helper).plist")
-        guard agent.status == .enabled else { return }
+    // Never one the person turned off (macOS waits for their word then). macOS may know nothing of it any more while launchd
+    // goes on trying the place that's gone (seen 2026-12-31, tried for more than a day): there's nothing to take back then, but
+    // launchd's own is ended first.
+    nonisolated static func mayAddAgain(_ status: SMAppService.Status) -> Bool { status != .requiresApproval }
+    nonisolated private static func again(_ service: String) {
+        let agent = SMAppService.agent(plistName: "\(helper).plist"), status = agent.status
+        guard mayAddAgain(status) else { return }
         Task {
             do {
-                try await agent.unregister()
+                if status == .enabled { try await agent.unregister() } else {
+                    _ = run("/bin/launchctl", ["bootout", service])
+                    for _ in 0..<20 where run("/bin/launchctl", ["print", service]) != nil { try await Task.sleep(for: .milliseconds(100)) }
+                }
                 try agent.register()
                 note("macOS had lost margin-helper: added again")
             } catch { note("macOS had lost margin-helper, and it couldn't be added again: \(error.localizedDescription)") }

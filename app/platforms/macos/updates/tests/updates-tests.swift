@@ -5,6 +5,7 @@
 
 import AppKit
 import Foundation
+import ServiceManagement
 
 private final class FakeEngine: UpdateEngine {
     var says: (UpdateWord) -> Void = { _ in }
@@ -180,6 +181,8 @@ private func updateCares() {
     let still = "gui/501/com.unibox.margin.helper = {\n\tstate = not running\n\tlast exit code = 0\n}"
     check("care: margin-helper runs, is off, stands still, or macOS can't find it any more",
           UpdateCare.helperState(runs) == .runs && UpdateCare.helperState(nil) == .none && UpdateCare.helperState(still) == .still && UpdateCare.helperState(lost) == .lost)
+    check("care: a helper macOS lost is added again, also one it knows nothing of any more; never one the person turned off",
+          [.enabled, .notRegistered, .notFound].allSatisfy(UpdateCare.mayAddAgain) && !UpdateCare.mayAddAgain(.requiresApproval))
     let line = "     com.unibox.margin.Extension(0.2.1)\t3CC96202-5DEA-4D26-AE48-381734C2A019\t2026-12-31 09:45:06 +0000\t/Applications/Margin.app/Contents/PlugIns/Margin Extension.appex\n (1 plug-in)"
     let app = URL(fileURLWithPath: "/Applications/Margin.app")
     check("care: Safari's extension listed as this version, from here",

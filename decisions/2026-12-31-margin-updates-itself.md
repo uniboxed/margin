@@ -16,7 +16,7 @@ Until now a new version had to be downloaded and dragged into Applications. 0.1.
   Before, any quit for a new build brought back one window. An ordinary quit still does.
 - **margin-helper is put right after an update.** macOS notes where an app that asks about its login items runs from. An installer that moves the running Margin aside, puts the new one there and deletes the old one leaves the helper with
   a place that's gone: launchd tried to start it every 10 s for days on one Mac (`78: EX_CONFIG`). Margin's own update waits for the quit first, so it doesn't cause this. Each start asks whether the helper is still known, once more a
-  minute later (an installer's last steps come after the start), and adds it again if not. Only when it was on. Proven with a stand-in and the real helper: lost by such an install, running again after the next start
+  minute later (an installer's last steps come after the start), and adds it again if not. Never when the person turned it off. macOS may also know nothing of the helper any more, with launchd alone still trying (a real Mac, the same day): launchd's own is ended then, and it's added anew. Proven with a stand-in and the real helper: lost by such an install, running again after the next start
   (`npm run test:updates -- helper`).
 - **The sidebar's card asks one thing, "Restart to Update".** Beside it an "i" with what's new in that version, on Margin's website, and a cross that puts the card away for now. How versions come isn't asked there: it's chosen once, in Settings, and downloading by
   itself is on from the start. "For now" is a day: many people never quit Margin, and a version that's never spoken of again would never get in place. The notice at the start is still said once.
