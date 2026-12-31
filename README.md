@@ -158,6 +158,8 @@ elsewhere.
 
 ## License
 
+Copyright © 2026 The Margin authors.
+
 Margin is free software: you can use, study, share and change it under the
 [GNU General Public License, version 3 or later](LICENSE). Anything built from Margin and shared with others must be
 shared under the same license, with its source. The built-in themes' fonts, and the open icon sets a few of them use,

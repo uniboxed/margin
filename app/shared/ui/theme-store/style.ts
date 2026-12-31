@@ -111,6 +111,7 @@ h1{font-size:25px;line-height:1.15;font-weight:680;letter-spacing:-.018em}
 .foot p{max-width:68ch}
 
 .foot h2{font-size:15px;font-weight:650;color:var(--m-ink)}
+.names{margin-top:22px;max-width:68ch}
 .add{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}.add .b{color:var(--m-ink);width:150px}.add p:not(.line){flex:1 1 300px}
 .line{color:var(--m-ink)}.line.no{color:light-dark(#ae1e2c,#ffb1b6)}.lines{display:grid;gap:4px;margin-bottom:12px}.lines:empty{display:none}
 .more{margin-top:20px}

@@ -421,7 +421,8 @@ export function installThemeStore(rt: Rt) {
     const space = h('span', { class: 'pick' }, h('i', { 'aria-hidden': 'true' }, 'for'), picker, down()), order = h('span', { class: 'pick' }, sort, down());
     const find = h('span', { class: 'find' }, svg('M9.2 9.2 12.5 12.5M10 6A4 4 0 1 1 2 6 4 4 0 0 1 10 6'), field);
     const foot = h('section', { class: 'foot', 'aria-label': 'Add a theme' });
-    body = h('div', { class: 'body', tabindex: -1, scroll: () => { kept.top = body.scrollTop; top.classList.toggle('under', kept.top > 0); drawings.quiet(); } }, grid, nothing, foot);
+    const names = h('p', { class: 'names soft' }, 'The themes are Margin\u2019s own drawings, in the style of the things they\u2019re named after. Those names belong to their owners, and Margin isn\u2019t connected with them.');
+    body = h('div', { class: 'body', tabindex: -1, scroll: () => { kept.top = body.scrollTop; top.classList.toggle('under', kept.top > 0); drawings.quiet(); } }, grid, nothing, foot, names);
     store.replaceChildren(...arranged(rt.theme?.own, 'theme-store', doc, { title, space, find, modes, done, groups, sort: order, body }, () => {
       top.append(h('div', { class: 'bar' }, title, space, h('span', { class: 'gap' }), find, modes, done), h('div', { class: 'bar second' }, groups, h('span', { class: 'gap' }), order));
       return [top, body];
