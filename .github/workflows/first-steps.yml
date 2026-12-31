@@ -129,23 +129,24 @@ jobs:
           look() { echo "=== $1"; top "$1"; shot "$1"; }
           row() { ./probe press Margin AXButton "$2" >/dev/null 2>&1 && { echo "--- pressed “$2”"; return 0; }; ./probe press Margin AXButton "$1"; sleep 1; echo "--- press “$2”"; ./probe press Margin AXButton "$2" || ./probe tree Margin | grep AXButton | cut -c1-110 | head -24; }
           hear() { log show --last "$1" --info --style compact --predicate 'process == "Margin" AND subsystem == "com.unibox.margin"' | cut -c12-23,70-300 | grep -iE "browser|front|safari|card|warn|person|allowed|setup" | tail -24; }
+          whole() { log show --last 12m --info --debug --style compact --predicate 'process == "Margin" AND subsystem == "com.unibox.margin"' > "out/log-$1.txt"; }
           open /Applications/Margin.app; till 40 ./probe press Margin AXButton "Get Started"; till 20 ./probe press Margin AXButton "Start Empty"; till 20 ./probe press Margin AXButton "Continue"; sleep 3; steps
           echo "##### 1 the extension"; till 20 ./probe press Margin AXButton "Open Safari’s Extensions"
           till 60 ./probe press Safari AXCheckBox "com.unibox.margin.Extension (VSNN5UW99X)-checkbox"; top "ticked"; shot a-ticked
           till 30 ./probe press Safari AXButton action-button-2; sleep 2; look a-on; steps
           till 20 ./probe press Safari AXButton "Always Allow on Every Website"; sleep 2; ./probe tree Safari | grep -iE "AXSheet|action-button|allow" | cut -c1-140 | head; shot a-every
-          till 5 ./probe press Safari AXButton action-button-1; sleep 6; look a-allowed; steps; hear 3m
+          till 5 ./probe press Safari AXButton action-button-1; sleep 6; look a-allowed; steps; hear 3m; whole 1
           echo "##### 2 the permission"; row "Let Margin place windows" "Open System Settings"; sleep 8; look b-settings
           sudo sqlite3 "$DB" "CREATE TEMP TABLE t AS SELECT * FROM access WHERE service='kTCCServiceAccessibility' AND client LIKE '%bash' LIMIT 1; UPDATE t SET client='com.unibox.margin', client_type=0, csreq=NULL; INSERT OR REPLACE INTO access SELECT * FROM t;"; sudo pkill tccd; sleep 6
           sleep 6; steps
           ./probe tree Margin | grep -E "AXButton" | grep -iE "system settings" && { echo "not noticed: Margin again"; pkill -x Margin; sleep 3; open /Applications/Margin.app; sleep 14; ./probe words Margin >/dev/null; steps; }
-          look b-allowed; hear 1m
+          look b-allowed; hear 1m; whole 2
           echo "##### 3 Safari once"; row "Quit Safari once" "Quit Safari"; sleep 10; look b-quit; steps
           echo "##### 4 Compact"; row "Use Safari’s Compact tabs" "Use Compact"; for t in 1 2 3 4 5 6; do sleep 2; top "Compact, ${t}"; done; shot c-compact; steps; hear 1m
           echo "##### 5 new tabs"; row "Open new Safari tabs with Margin" "Use Margin"; for t in 1 2 3 4 5 6; do sleep 2; top "Margin's tabs, ${t}"; done; shot c-tabs; steps; hear 1m
           sudo plutil -convert json -o - ~/Library/Containers/com.apple.Safari/Data/Library/Preferences/com.apple.Safari.plist 2>/dev/null | python3 -c 'import json,sys; d=json.load(sys.stdin); print({k: v for k, v in d.items() if "TabBar" in k or "OverridePage" in k or "NewWindowBehavior" in k or "NewTabBehavior" in k})'
           echo "##### 6 the end"; till 5 ./probe press Margin AXButton "Start Browsing" || till 5 ./probe press Margin AXButton "Do This Later"; sleep 5; look d-end; ./probe words Margin | head -30
-          echo "##### 7 Safari's settings from Margin's"; ./probe menuof com.unibox.margin 1 "Settings" press; sleep 5; ./probe words Margin >/dev/null; ./probe press Margin AXButton "Browsers"; sleep 2; ./probe press Margin AXButton "Show Safari"; sleep 1; ./probe press Margin AXButton "Safari’s Settings"; for t in 1 2 3 4 5; do sleep 2; top "settings, ${t}"; done; shot e-settings; ./probe closesettings; sleep 2; top "closed"; hear 1m
+          echo "##### 7 Safari's settings from Margin's"; ./probe menuof com.unibox.margin 1 "Settings" press; sleep 5; ./probe words Margin >/dev/null; ./probe press Margin AXButton "Browsers"; sleep 2; ./probe press Margin AXButton "Show Safari"; sleep 1; ./probe press Margin AXButton "Safari’s Settings"; for t in 1 2 3 4 5; do sleep 2; top "settings, ${t}"; done; shot e-settings; ./probe closesettings; sleep 2; top "closed"; hear 1m; whole 3
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: steps, path: out }
