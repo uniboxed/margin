@@ -68,7 +68,7 @@ nonisolated final class PrivateDoorAX: BrowserToolbarAX, PrivateDoor, @unchecked
     func startsAgain(_ pid: pid_t, at address: String) async -> Bool {
         guard !PrivateCalls.inTests, let program = NSRunningApplication(processIdentifier: pid)?.executableURL else { return false }
         let start = Process()
-        (start.executableURL, start.arguments) = (program, GeckoSetup.privately(address))
+        (start.executableURL, start.arguments) = (program, GeckoSetup.privately(address) + GeckoSetup.profileArguments())
         (start.standardOutput, start.standardError) = (FileHandle.nullDevice, FileHandle.nullDevice)
         return (try? start.run()) != nil
     }
@@ -418,11 +418,11 @@ extension HostEngine {
         unasked = unasked.filter { there.contains($0.key) }
     }
     private func unaskedBrowser(_ w: ServerWindow) -> Browser? {
-        guard let app = launched[w.pid], starting[w.pid] == nil, !quickComes, !quickWindows.contains(w.number), !passing(w), lent == nil,
+        guard let app = launched[w.pid], starting[w.pid] == nil, !quickComes, !quickWindows.contains(w.number), !passing(w), lent == nil, forPerson[w.pid] == nil,
               let b = Browsers.all.first(where: { $0.bundles.contains(app.bundleId) }), b.tabbed || HostTarget.itemBrowser(b.id)?.bundle == app.bundleId else { return nil }
         // sortWindows may have put a new Safari window over the page it came from. Its own address field and
         // the copies' lists below tell it apart from a sign-in popup.
-        if b.tabbed { guard let run = safari, run.app.pid == w.pid, !run.forPerson, !run.lends, !run.asksNow else { return nil } }
+        if b.tabbed { guard let run = safari, run.app.pid == w.pid, !run.lends, !run.asksNow else { return nil } }
         let its = Set(hosts.values.filter { $0.pid == w.pid }.map(\.window))
         return sys.associatedWindows(w.number).map { its.isDisjoint(with: $0) } ?? true ? b : nil
     }

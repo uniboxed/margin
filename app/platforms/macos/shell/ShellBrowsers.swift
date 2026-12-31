@@ -181,7 +181,9 @@ extension Shell {
         openingSettings[id] = (token, profile)
         browserStages[id] = "opening"
         hostedSettings?.readBrowserSetup()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in self?.settingsOpened(id, token, false) }
+        let running = { NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first { !$0.isTerminated } }
+        // (Firefox starts with a window of its own first, closed again once its copy has linked.)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (b.developerMode == nil && running() == nil ? 30 : 10)) { [weak self] in self?.settingsOpened(id, token, false) }
         if b.developerMode != nil {
             if !showSettingsWhenReady(id) { Task { _ = await host?.start(bundleId: bundle) } }
             return
@@ -190,32 +192,42 @@ extension Shell {
         // Settings command. Find it by the menu shortcut in any language.
         Task { [weak self] in
             guard let self, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else { return }
-            let existing = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first
-            let app: NSRunningApplication?
-            if let existing { app = existing }
-            else { app = try? await NSWorkspace.shared.openApplication(at: url, configuration: .init()) }
-            guard let app, openingSettings[id]?.token == token else { return }
+            // (Margin's own started where it may: opened by macOS it would be the person's, to be quit again before a page.)
+            if running() == nil, SafariAX.trusted, let own = await host?.start(bundleId: bundle) { await host?.startWindowGone(own.pid) }
+            if running() == nil { _ = try? await NSWorkspace.shared.openApplication(at: url, configuration: .init()) }
+            guard let app = running(), openingSettings[id]?.token == token else { return }
+            let opens = { [weak self] in
+                let ok = await BrowserToolbarAX().settingsMenu(app.processIdentifier)
+                self?.settingsOpened(id, token, ok)
+            }
+            if await host?.browserForPerson(bundle, opens) == true { return }
             await OpensOver.comes(bundle, pid: app.processIdentifier) {}
-            let ok = await BrowserToolbarAX().settingsMenu(app.processIdentifier)
-            settingsOpened(id, token, ok)
+            await opens()
         }
     }
 
     @discardableResult func showSettingsWhenReady(_ id: String) -> Bool {
         guard let (token, profile) = openingSettings[id], browserStages[id] == "opening",
-              let url = Browsers.named(id)?.settingsPage,
+              let b = Browsers.named(id), let url = b.settingsPage,
               let link = links.values.map(\.connection).first(where: {
                   $0.isUp && $0.hello.browser == id && (profile == nil || $0.hello.profile == profile)
               }) else { return false }
         browserStages[id] = "showing"
         Task { [weak self] in
-            let answer = try? await link.request(type: "hostBrowserPage", payload: ["page": "settings", "url": url], windowId: nil) { request in
-                DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak pending = link] in _ = pending?.cancel(request) }
+            await self?.inFront(b.bundle) {
+                let answer = try? await link.request(type: "hostBrowserPage", payload: ["page": "settings", "url": url], windowId: nil) { request in
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak pending = link] in _ = pending?.cancel(request) }
+                }
+                let opened = (answer?["result"] as? JSONObject)?["windowId"] != nil
+                self?.settingsOpened(id, token, opened)
             }
-            let opened = (answer?["result"] as? JSONObject)?["windowId"] != nil
-            self?.settingsOpened(id, token, opened)
         }
         return true
+    }
+    // A browser in front of Margin with what `opens` brings up there: Margin's own where that one runs, else the person's.
+    private func inFront(_ bundle: String, _ opens: () async -> Void) async {
+        if await host?.browserForPerson(bundle, opens) == true { return }
+        await OpensOver.comes(bundle, opens)
     }
 
     private func settingsOpened(_ id: String, _ token: UUID, _ opened: Bool) {
@@ -325,7 +337,7 @@ extension Shell {
             let file = browser == GeckoSetup.id ? ExtensionFolder.signedFile ?? URL(string: "https://github.com/uniboxed/margin/releases/latest") : nil
             let folder = b.developerMode == nil ? nil : ExtensionFolder.current?.url
             Task {
-                await OpensOver.comes(bundle) { _ = try? await NSWorkspace.shared.open([file ?? page], withApplicationAt: app, configuration: .init()) }
+                await inFront(bundle) { _ = try? await NSWorkspace.shared.open([file ?? page], withApplicationAt: app, configuration: .init()) }
                 // (The folder to drag there, over it.)
                 if let folder { await OpensOver.comes("com.apple.finder") { NSWorkspace.shared.activateFileViewerSelecting([folder]) } }
             }
@@ -370,13 +382,15 @@ extension Shell {
         guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle), let address = Self.privateSwitchPage(b), let page = URL(string: address) else { return }
         let link = b.developerMode == nil ? nil : links.values.map(\.connection).first { $0.isUp && $0.hello.browser == browser }
         Task {
-            if let link {
-                let answer = try? await link.request(type: "hostBrowserPage", payload: ["page": "settings", "url": address], windowId: nil) { request in
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak pending = link] in _ = pending?.cancel(request) }
+            await inFront(bundle) {
+                if let link {
+                    let answer = try? await link.request(type: "hostBrowserPage", payload: ["page": "settings", "url": address], windowId: nil) { request in
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak pending = link] in _ = pending?.cancel(request) }
+                    }
+                    if (answer?["result"] as? JSONObject)?["windowId"] != nil { return }
                 }
-                if (answer?["result"] as? JSONObject)?["windowId"] != nil { return }
+                _ = try? await NSWorkspace.shared.open([page], withApplicationAt: app, configuration: .init())
             }
-            await OpensOver.comes(bundle) { _ = try? await NSWorkspace.shared.open([page], withApplicationAt: app, configuration: .init()) }
         }
     }
     // Chrome's, Edge's and Brave's page for that extension alone has the switch on it; Firefox's list has none of its own.

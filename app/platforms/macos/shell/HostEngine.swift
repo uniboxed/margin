@@ -38,6 +38,7 @@ final class HostEngine {
         var nextWindowWait = 3.0 // a window gone while its app starts (a splash): its next one by then
         var safariBundle = safariIdentifier
         var safariBareArguments: () -> (arguments: [String]?, why: String) = { (nil, "not asked for") }
+        var browserArguments: (String) -> [String] = { _ in [] } // what a browser is started with, read as it starts (by its id)
         var safariBareRepair: @Sendable ([String], Bool) -> [String] = { _, _ in [] }
         // (Its windows appear in place in one go: macOS grows and fades each in for ~0.25 s, and an app's first open showed it
         // half see-through in the page, 2026-12-23. AppKit's own setting, for this run of the app alone.)
@@ -401,7 +402,8 @@ final class HostEngine {
     var openedOutside: [pid_t: Double] = [:]
     var outsiders: [pid_t: Outside] = [:] // apps not Margin's, on their way to the person's Desktop (HostOutside.swift)
     var outsideFronted: pid_t? // the last of them that came in front
-    var personsTurn: (() -> Void)? // Safari is the person's for now, or Margin's again (`safariForPerson`)
+    var forPerson: [pid_t: Int] = [:] // Margin's own browsers in front for the person, and the window that's for, 0: none (`browserForPerson`)
+    var personsTurn: (() -> Void)? // one is the person's for now, or Margin's again
     var invited: [String: Double] = [:] // ...that stay on Margin's Desktop, until then (`invites`)
     var outsideSeen: Set<Int> = [] // their windows over Margin that were looked at
     var comesHomeWith: (() -> Void)? // Margin's own shown, where it wouldn't either
@@ -3622,6 +3624,7 @@ final class HostEngine {
         guard let pid, !quitting else { return }
         if pid != fronts.pid { fronts = (pid, fronts.pid, sys.now()); leftTo = nil }
         frontAt[pid] = sys.now()
+        if forPerson[pid] != nil { return }
         if let run = safari, run.app.pid == pid, run.asksNow { return } // (its question is on the screen, for the person to answer)
         guard !hidden else {
             // (One of its apps opened with Margin hidden, by its Dock icon or ⌘Tab: never there without Margin. One that comes

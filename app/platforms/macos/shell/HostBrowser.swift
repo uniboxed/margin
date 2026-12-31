@@ -42,7 +42,7 @@ extension HostEngine {
         let t1 = sys.now()
         guard let its = HostTarget.itemBrowser(bundle: bundle) else { return .failed(.launch, "not a browser Margin hosts") }
         // (Those with no word an address is read from take an app's too: its windows in place at once, not grown and faded in.)
-        let arguments = its.arguments + (its.readsWords ? [] : options.appArguments) + options.squareArguments
+        let arguments = its.arguments + options.browserArguments(its.id) + (its.readsWords ? [] : options.appArguments) + options.squareArguments
         // (One that starts with a window starts hidden. Firefox: with a Dock icon always, as it takes one with the first window
         // it shows, its nsCocoaWindow::Show, and started without it came to the front by that, over Margin, 2026-12-26.)
         let hidden = its.startsWithWindow

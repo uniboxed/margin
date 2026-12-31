@@ -35,6 +35,16 @@ nonisolated enum GeckoSetup {
     // A private window at that address: Firefox started with it, or started once more as it runs (that start hands it over and
     // ends).
     static func privately(_ address: String? = nil) -> [String] { ["-private-window"] + (address.map { [$0] } ?? []) }
+    // Which profile that is, where Firefox would ask at every start ("Choose a profile"): the one it was used with last, as it is
+    // without that question. Hidden behind Margin nobody saw it, and Firefox never got further (2026-12-31).
+    static func profileArguments(data: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Firefox")) -> [String] {
+        guard let ini = try? String(contentsOf: data.appendingPathComponent("profiles.ini"), encoding: .utf8) else { return [] }
+        let all = sections(ini), asks = all.filter { $0.name.hasPrefix("Profile") && $0.values["ShowSelector"] == "1" }
+        let last = all.filter { $0.name.hasPrefix("Install") }.compactMap { $0.values["Default"] }
+        guard let its = asks.first(where: { last.contains($0.values["Path"] ?? "") }) ?? asks.first, let folder = folder(its.values, data),
+              FileManager.default.fileExists(atPath: folder.path) else { return [] }
+        return ["--profile", folder.path]
+    }
     static func read(root: URL, connector: URL?) -> ChromiumSetup.Files {
         let (state, on) = extensionState(data: root.appendingPathComponent("Firefox"))
         return ChromiumSetup.Files(hostFile: hostFile(root: root, connector: connector), extensionState: state, profilesOn: on)
@@ -66,20 +76,20 @@ nonisolated enum GeckoSetup {
     private static func extensions(_ profile: URL) -> URL { profile.appendingPathComponent("extensions.json") }
 
     // The folders profiles.ini lists: `Path` in each `[Profile…]`, under Firefox's own folder unless `IsRelative=0`.
-    static func profiles(_ ini: String, _ data: URL) -> [URL] {
-        var out: [URL] = [], path: String?, relative = true, inProfile = false
-        func ends() { if inProfile, let path, !path.isEmpty { out.append(relative ? data.appendingPathComponent(path) : URL(fileURLWithPath: path)) } }
+    static func profiles(_ ini: String, _ data: URL) -> [URL] { sections(ini).filter { $0.name.hasPrefix("Profile") }.compactMap { folder($0.values, data) } }
+    private static func folder(_ its: [String: String], _ data: URL) -> URL? {
+        guard let path = its["Path"], !path.isEmpty else { return nil }
+        return its["IsRelative"] == "0" ? URL(fileURLWithPath: path) : data.appendingPathComponent(path)
+    }
+    private static func sections(_ ini: String) -> [(name: String, values: [String: String])] {
+        var out: [(name: String, values: [String: String])] = []
         for line in ini.split(whereSeparator: \.isNewline).map({ $0.trimmingCharacters(in: .whitespaces) }) {
             if line.hasPrefix("[") {
-                ends()
-                (path, relative, inProfile) = (nil, true, line.hasPrefix("[Profile"))
-            } else if line.hasPrefix("Path=") {
-                path = String(line.dropFirst(5))
-            } else if line == "IsRelative=0" {
-                relative = false
+                out.append((line.trimmingCharacters(in: CharacterSet(charactersIn: "[]")), [:]))
+            } else if !out.isEmpty, let at = line.firstIndex(of: "=") {
+                out[out.count - 1].values[String(line[..<at])] = String(line[line.index(after: at)...])
             }
         }
-        ends()
         return out
     }
 }

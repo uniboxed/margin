@@ -41,6 +41,7 @@ extension Shell {
         engine.options.safariBundle = UserDefaults.standard.string(forKey: "MarginHostedSafari") ?? safariIdentifier
         // (Safari with no toolbar of its own: SafariBare.swift. Without Full Disk Access or Accessibility it keeps it.)
         engine.options.safariBareRepair = { _, after in SafariBare.repair(ids: nil, final: after) }
+        engine.options.browserArguments = { $0 == GeckoSetup.id ? GeckoSetup.profileArguments() : [] }
         engine.options.safariBareArguments = {
             let put = SafariBare.repairBeforeLaunch()
             let before = put.isEmpty ? "" : "; \(put.count) saved hidden by a pinned Safari before, put back as they were"
@@ -83,7 +84,7 @@ extension Shell {
     func join(_ engine: HostEngine, _ windows: MarginWindows) {
         guard windows.options.onDesktop else { return }
         let desktop = windows.desktop // (none in a harness: the Dock, the menu bar and the Desktops there are the person's)
-        desktop?.ours = { [weak engine] pid in pid == ProcessInfo.processInfo.processIdentifier || engine?.pids.contains(pid) == true && engine?.lentToPerson != pid }
+        desktop?.ours = { [weak engine] pid in pid == ProcessInfo.processInfo.processIdentifier || engine?.pids.contains(pid) == true && engine?.isLent(pid) != true }
         engine.personsTurn = { [weak desktop] in desktop?.front(NSWorkspace.shared.frontmostApplication) }
         OpensOver.invites = { [weak engine] in engine?.invites($0) }
         windows.heldWindows = { [weak engine] in engine?.heldWindows ?? [] }
