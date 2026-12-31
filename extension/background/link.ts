@@ -55,9 +55,8 @@
 // once its handlers are on: a background that finds the note left (it never
 // got past a constructor, or Safari quit just then) makes no socket for the
 // rest of that Safari session; found again in a later session, for OFF_MS
-// (24 h). Never longer, and the new-tab page's Try again ends it at once
-// (every build is version 0.1.0, so the old "until another version" was
-// never). Each time it turns sockets off it says so in Margin.app's log, and
+// (24 h). Never longer (nor "until another version": builds share one for
+// weeks). Each time it turns sockets off it says so in Margin.app's log, and
 // in the next hello.
 //
 // Margin.app's log gets the link's notes (note): the background starting
@@ -132,7 +131,7 @@ const OFF_KEY = 'appLinkOff';
 // Sockets off for this Safari session: { at, why } (storage.session).
 const SESSION_OFF_KEY = 'appLinkSessionOff';
 // How many Safari sessions found the opening note left, and when last: { count, at } (storage.local;
-// cleared once a link opens, or by Try again).
+// cleared once a link opens).
 const HUNG_KEY = 'appLinkHung';
 export const OFF_MS = 24 * 3600_000;
 // How the last link here ended, for the next background's start note: { what: 'linked' | 'dropped' |
@@ -830,7 +829,7 @@ export function createLink({
   // one never got past opening one (the note was left). The first Safari
   // session to find it: off for the rest of that session. Found again in a
   // later session (the count kept in storage.local): off for OFF_MS. Then
-  // tried again; Try again (retrySockets) ends it at once.
+  // tried again.
   async function noSockets() {
     if (guard && !(guard.off && guard.until != null && Date.now() >= guard.until)) return guard.off;
     const [kept, got] = await Promise.all([
@@ -866,12 +865,12 @@ export function createLink({
         const until = at + T.offFor;
         await Promise.resolve(local().set({ [HUNG_KEY]: hung, [OFF_KEY]: { at, until, count, why } })).catch(() => {});
         guard = { off: true, at, why, until };
-        note(`the socket guard turned the link off: ${why}, in ${count} Safari sessions; no link until ${new Date(until).toISOString()} (Try again on the new-tab page ends it)`);
+        note(`the socket guard turned the link off: ${why}, in ${count} Safari sessions; no link until ${new Date(until).toISOString()}`);
       } else {
         await Promise.resolve(local().set({ [HUNG_KEY]: hung })).catch(() => {});
         await Promise.resolve(session()?.set({ [SESSION_OFF_KEY]: { at, why } })).catch(() => {});
         guard = { off: true, at, why, until: null };
-        note(`the socket guard turned the link off: ${why}; no link for the rest of this Safari session (Try again on the new-tab page ends it)`);
+        note(`the socket guard turned the link off: ${why}; no link for the rest of this Safari session`);
       }
       return true;
     }
