@@ -1,9 +1,10 @@
 # Margin windows: a window per profile for each window (design)
 
-**Since 2026-12-23 every Margin window lies on Margin's one Desktop, its apps and pages ordinary windows over it
-(`docs/WINDOWED-HOSTING.md`); none has a full-screen Space of its own.** Still holds: each window with its own space and
-sidebar, and an item live in one window at a time, the one in front (§9). History, gone with the overlay on 2026-11-16: a
-window per profile for each, their switches and parking (§1 to §8).
+**No Margin window has a full-screen Space of its own since 2026-12-23: its apps and pages are ordinary windows over it
+(`docs/WINDOWED-HOSTING.md`), and since 2026-12-30 ⌘N opens it on a Desktop of its own
+(`decisions/2026-12-30-a-desktop-per-window.md`).** Still holds: each window with its own space and sidebar, and an item live in
+one window at a time (§9), the one that asked for it last. History: a window per profile for each, their switches and parking
+(§1 to §8), gone with the overlay on 2026-11-16, and how §9 was built.
 
 Decided 2026-11-09:
 

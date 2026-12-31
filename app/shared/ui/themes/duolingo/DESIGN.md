@@ -23,7 +23,7 @@ pages about the same things: <https://design.duolingo.com/> (color, type, button
 | Progress | a gray track, a green bar with a light stripe on it, both fully round, 0.4 s | loading, downloads, the ring round a coin |
 | Answer bar | from the bottom edge, 0.2 s, `cubic-bezier(.35, 1.8, .35, .83)` | the toast |
 | Pop | from nothing to full in 0.3 s | `duolingo-pop` (a smaller start: things here are larger) |
-| Type sizes | 13, 14, 15, 17, 19, 25, 32, 48 | the same steps |
+| Type sizes | 13, 14, 15, 17, 19, 25, 32, 48 | close to them: 13 to 19 for words, 20 to 46 for titles |
 
 ## Colors, light and dark
 

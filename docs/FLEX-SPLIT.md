@@ -1,5 +1,10 @@
 # Flexible split view
 
+**Built, all four steps (2026-11-28); kept as written.** Still holds: how a pane opens (step 1), dropping a row (as step 3 has
+it: step 2's `between` and split of four are gone), the tree, the layouts and the keys. History: `panesFit` (it's `treeMin`),
+the others folding as a pane opens (they only get narrower), and how a window is cut (`layout::cut`, `host/model/panes.rs`):
+it lies from its pane's top left corner (`docs/WINDOWED-HOSTING.md`).
+
 Asked for (2026-11-28), after the prototype: three changes to the split view (docs/PEEK-SPLIT.md §4, §4b), in
 this order.
 

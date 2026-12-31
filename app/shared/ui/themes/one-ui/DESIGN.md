@@ -26,7 +26,7 @@ artwork, type or marks is used.
 | Sizes | row 40, a row of Settings 46 and more, address 32 in the page's bar, 46 in the sidebar, taskbar's pills 50, the page's bar 48 |
 | Lines | between rows of a card only, from where the words begin; no line round anything, but a hairline of light round what floats in dark, where a dark page would swallow it |
 | Shadows | only under what floats: a pill `0 3px 14px` at 11%, a sheet `0 8px 30px` at 20% |
-| States | under the pointer 5% of the ink, chosen 7%, pressed 10%, or the pale wash with the accent's words; focus is a ring of 2 |
+| States | under the pointer 5% of the ink, chosen 7%, pressed 10% (8, 11 and 15% in dark), or the pale wash with the accent's words; focus is a ring of 2 |
 | Motion | 180 to 320 ms, `cubic-bezier(.22, .25, 0, 1)`, a small spring on what's pressed; sheets and pills come up from below; transform and opacity only, none with reduced motion |
 
 ## What each surface is modelled on

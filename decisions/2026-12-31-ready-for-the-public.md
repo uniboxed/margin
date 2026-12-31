@@ -1,7 +1,7 @@
 # The repository says what Margin does, and nobody's name (`chore/public-ready`, 2026-12-31)
 
-Margin's code, notes and history of decisions are read by people who don't know the project. So before the first
-release every tracked file was read once, and what was only for the people who made it is out.
+Margin's code, notes and history of decisions are read by people who don't know the project. So before 0.2.0
+every tracked file was read once, and what was only for the people who made it is out.
 
 - **People:** no name, account, email, home folder or machine of anybody's. Where a person is needed it's "the
   maintainer". A date alone says when something was decided. Conversations aren't quoted: the decision is written down.
@@ -19,5 +19,10 @@ release every tracked file was read once, and what was only for the people who m
   template keys still have the word they were first given: a library or somebody's theme has it in it. New ones are named
   for what they do.
 - **The themes keep their names.** They're Margin's own drawings in the style of the things they're named after; the
-  README and the theme guide say so, that the names belong to their owners and that Margin isn't connected with them.
-- **Not touched:** the history of the repository, its tags and its branches.
+  README, the theme guide and the theme store say so, that the names belong to their owners and that Margin isn't
+  connected with them.
+- **Boosts and Easels keep their names too:** ordinary words for what they are.
+- **Copyright: "The Margin authors"**, in the README and in Margin.app's About window (`scripts/make-xcode.sh`).
+- **The empty Library's texts** are Margin's own words now.
+- **Not touched, for good:** the history of the repository, its tags and its branches. Rewriting it would break every
+  copy people have.

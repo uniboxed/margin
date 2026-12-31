@@ -10,23 +10,23 @@ outside link comes to Margin and the same rules decide where it lands.
 
 - A link no rule matches opens where it was opened from: an outside link, in the space of the Margin window in front.
 - A rule picks a space only: the space's own profile (and browser) is the link's, as for any item of that space.
-- A link a rule moved to another space says so: a short notice in the theme, "Opened in Work (a link rule for
-  github.com)", with **Open Here Instead** (the item moved to the space it was opened from, shown there) and OK. A link
-  opened where it was opened from says nothing.
+- A link a rule moved to another space says so: a short notice in the theme, "Opened in Work: a link rule sends
+  github.com there.", with **Open Here Instead** (the item moved to the space it was opened from, shown there) and
+  **Change…**. A link opened where it was opened from says nothing.
 - Margin as the default browser: asked once (a notice after the start, while Margin isn't the default), and a switch in
-  Settings › Browsing, "Open links from other apps in Margin", that shows and changes macOS's own setting (macOS asks
+  Settings › Browsers, "Open links from other apps in Margin", that shows and changes macOS's own setting (macOS asks
   its own confirmation). Turned off: the browser that was the default before Margin is again (kept as Margin becomes it),
   Safari where there was none or it's gone (2026-12-28).
 
 ## The shape (where each part goes: docs/CORE-REFACTOR.md)
 
 **margin-core** (the rules, one copy for the Mac and Windows):
-- `openLink` (session/requests.rs, a flow beside `openApp`): an `http`/`https` address only (anything else refused
-  and noted); the front Margin window (none yet: the link kept, at most 20, and opened in the first window that opens,
+- `openLink` (session/links.rs `open_link`, a flow beside `openApp`): an `http`/`https` address only (anything else refused
+  and noted); the front Margin window, never a private one (none yet: the link kept, at most 20, and opened in the first window that opens,
   `windowOpened`, after the item it shows again: one copy of that rule for both OSes); the rule it matches (the library's `routeUrl`); the library's
   `newTab` for the window (which applies the same rule); when the rule's space isn't the window's, the notice
   (`hostNote` `link-routed`: the space's name, the rule's pattern) and the item kept as the one the notice is about.
-- `linkHere` (session/ui.rs, the notice's Open Here Instead): that item moved to the space it was opened from
+- `linkHere` (session/links.rs `link_here`, the notice's Open Here Instead): that item moved to the space it was opened from
   (`moveTabToSpace`) and shown in the window; nothing when the notice is about no item any more.
 - The ask-once rule for the default browser: asked when Margin isn't the default and it was never asked
   (`defaultBrowserAsked`, a lasting setting), at most once per start.
@@ -64,8 +64,8 @@ switch (app/shared/ui/settings-form.ts, its help by the OS).
 ## Not looping
 
 Margin never opens a web address through the system: its app launches are of app bundles (Windows: AppsFolder ids),
-its own pages load only `overlay.html` (MarginWindowController's navigation policy), and web items open in Safari
-(Windows: Chrome and Edge) through Margin's own copy. So a link that reaches Margin never goes back to the default
+its own pages load only `overlay.html` (MarginWindowController's navigation policy), and web items open in
+their space's browser through Margin's own copy. So a link that reaches Margin never goes back to the default
 browser, which is Margin. The one way round on Windows, a Start menu entry that is an internet shortcut (a `.url`)
 picked in Margin's palette, reaches Margin once through Windows and opens as a web item: one hop, no loop.
 
@@ -91,9 +91,9 @@ else that of the item it shows), and with it the profile (that space's).
 | In Margin | its launcher (nothing hosted) | a new item there, as before |
 | Elsewhere (another app, on another Desktop) | anything | **a quick window** where they are, when the chosen space's browser can make one and its copy is linked |
 | Elsewhere, Margin hidden or with no window open, on its own Desktop otherwise | | Margin's window, with a new item (2026-12-23: macOS shows a hidden browser again itself as it hands it a link) |
-| Elsewhere, no quick window possible (the copy refused or isn't linked; Windows) | anything | a new item in Margin's window, shown, as before |
+| Elsewhere, no quick window possible (the space's browser isn't Safari, the copy refused or isn't linked; Windows) | anything | a new item in Margin's window, shown, as before |
 | Margin not running (the link starts it) | | as before: Margin's window opens with the link (decided: "A link that starts Margin" below) |
-| Quick windows turned off (Settings › Browsing) | anything | a new item in Margin's window, shown, as before |
+| Quick windows turned off (Settings › Browsers) | anything | a new item in Margin's window, shown, as before |
 
 A rule's space, where the card or quick window opens, says nothing more (no `link-routed` notice): the card's Expand
 and the quick window's button name where it goes.
@@ -149,7 +149,8 @@ menu of the other spaces. Several can be open.
   (`quick:<id>`, never a library item's tag). It's never one of Margin's hosted windows (not `madeForApp`, not in the
   core's `safari_windows`), so the engine never places, parks, covers or closes it, Margin's page features never run in
   it (the copy's `hostedWindow` is false), and the restored-window sweep (session/restored.rs) only runs at a profile's
-  first link of a Safari run, before any quick window. A copy started again forgets it: from then it's the person's.
+  first link of a Safari run, before any quick window. A copy started
+  again that doesn't find it by its page (above) forgets it: from then it's the person's.
 - **Its chrome: Margin's own bar (2026-12-05)**, laid over Safari's title bar and toolbar (their
   height read by Accessibility: 52 pt on Safari 27.2; 32 once Margin has taken the toolbars out of Safari's windows, all at
   once: read again then) in a panel of Margin's (QuickBar.swift), drawn by the theme's
@@ -203,7 +204,7 @@ menu of the other spaces. Several can be open.
 opens as before. Its items are popups already (a quick window there would be a popup at `quick_rect`, its Open in
 Margin the same `hostPromoteQuick`, made `inPlace` as the card's Expand is): later, with the Windows session.
 
-**Turned off:** Settings › Browsing › "Open links from other apps in a quick window" (on unless turned off; Margin.app
+**Turned off:** Settings › Browsers › "Small window for links from other apps" (on unless turned off; Margin.app
 on the Mac only: `features.quickWindows`): off, a link from elsewhere opens in Margin's window, as before (core
 session/quick.rs `QUICK_SETTING`, read with each link).
 
@@ -244,7 +245,7 @@ covered by other apps, in Stage Manager, Mission Control and ⌘-Tab as one. Not
 |---|---|---|
 | Margin's bar joined to Safari's window by the window server (`SLSAddWindowToWindowOrderingGroup`, `SLSAddWindowToWindowMovementGroup`, then `SLSMoveWindowWithGroup`, `SLSOrderWindowWithGroup`) | across two processes every call returns 0 and nothing follows: the other process's window moved 40 pt and raised, the bar stayed (both ways round: bar as parent, bar as child); in one process the same calls move both | dead: windows of two processes can't be grouped |
 | Margin's bar window kept on Safari's toolbar by Margin (AX moves, the app's activation, a press, AX main/focused window) | a drag of the bar moving the other window by AX: 12 of 418 samples (4 ms) a step apart, at most 4 pt (AX move 0.4 ms on the stand-in). **Stage Manager (on here, used daily):** every switch to another app sends the window to the strip and every switch back grows it out again, a 0.6–0.7 s spring (its top moving about 20 pt a frame at the start); the bar isn't moved with it, whatever its collection behaviour (`canJoinAllApplications`, `auxiliary`, `transient`); kept in step it either hides for the spring (Safari's toolbar shown, then the bar over it) or chases it a frame or more behind (about 20 pt). Mission Control and the strip show the window without the bar (a `transient` bar) | fragile: comes apart on every app switch with Stage Manager; not shipped |
-| One window: Safari's window in its own full screen (no toolbar), sized by its Space's reserved edges and made a member of the desktop Space (memory "floating-pane-windowed") | one window under Stage Manager, but: a full-screen entry per quick window (the screen left for its Space once, seen 2026-11-14), moved and sized only through its reserved edges (each change crossfades: no drag), its own full-screen Space listed in Mission Control while it can move, and Margin's bar would have to be drawn inside the page, over its top (the page box is gone) | not built |
+| One window: Safari's window in its own full screen (no toolbar), sized by its Space's reserved edges and made a member of the desktop Space | one window under Stage Manager, but: a full-screen entry per quick window (the screen left for its Space once, seen 2026-11-14), moved and sized only through its reserved edges (each change crossfades: no drag), its own full-screen Space listed in Mission Control while it can move, and Margin's bar would have to be drawn inside the page, over its top (the page box is gone) | not built |
 | Both windows in a private Space of Margin's | the Space is drawn as one layer above every app's windows: never covered by another app (not an ordinary window); the 2026-11-12 input repairs | ruled out |
 
 First verdict (superseded the same day by the follower, "built" above): keep Safari's toolbar. The table's second row

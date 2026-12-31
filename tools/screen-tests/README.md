@@ -10,7 +10,7 @@ nothing of how Margin works now, until they're brought over (`decisions/follow-u
 
 ```sh
 npm run test:screen -- --dry-run              # the plan: every part, scenario and step, what it touches. Touches nothing.
-npm run test:screen                           # every Chameleon part (about 30 min), each part its own process
+npm run test:screen                           # every Chameleon part (about 80 min), each part its own process
 npm run test:screen -- --part behaviours-2    # one part
 npm run test:screen -- --part app-startup     # first launch, document handoff and toolbar placement
 npm run test:screen -- --part app-switching   # switch three full-screen apps, close one, then repeat with two
@@ -19,7 +19,7 @@ npm run test:screen -- --part app-toolbar     # exercise both clipped and alread
 npm run test:screen -- --part app-relaunch    # 27.3 independent Spaces, quit and resume a selected test app
 npm run test:screen -- --part app-displays    # opt in to restoring a test document from display 2 onto display 1
 npm run test:screen -- --part app-question    # a question before the first window
-npm run test:screen -- --real-apps            # adds the part with the person's own apps (opt-in)
+npm run test:screen -- --real-apps            # adds the parts with the person's own apps (opt-in)
 npm run test:screen -- --margin /path/Margin.app   # default: xcode/build/Build/Products/Release/Margin.app (npm run safari's build)
 npm run test:screen -- --restore              # put the Mac back after a part that was killed (from build/state.json)
 npm run test:screen -- --self-check           # the verdict rules that need no screen (suite/Verdicts.swift). Touches nothing.
@@ -27,8 +27,7 @@ npm run test:screen -- --self-check           # the verdict rules that need no s
 
 `run.sh` builds the Chameleon copies and the suite, prints the whole plan, then runs each part with a hard 10-minute
 limit. Logs: `build/logs/<time>-<part>.log` (PASS/FAIL/SKIP per step with numbers, then the summary per scenario and
-Margin's own log lines); the run's summary at the end. Many behaviour scenarios are **expected to fail** against
-today's engine: that's the baseline stage 3 (the reconciler) turns green.
+Margin's own log lines); the run's summary at the end.
 
 ## Safety (check10's rules, all kept)
 
@@ -107,14 +106,14 @@ The stand-in world plays the same switches off screen: `app/platforms/macos/shel
 - `app-startup` checks the first launch with a Dock icon, activation before the first window, fixed and resizable
   windows replaced by documents, a clipped title row and a second attached toolbar row. Copy 4 isolates the remembered launch policy. The toolbar check reads
   the exact child window the copy made and checks its position throughout the hold.
-- `behaviours-1…4`: the behaviour scenarios are defined ONCE, for this suite and the off-screen stand-in tests alike, in
+- `behaviours-1…5`: the behaviour scenarios are defined ONCE, for this suite and the off-screen stand-in tests alike, in
   `apps/Chameleon/BehaviourScenarios.swift` (`behaviourScenarios`: name, switches, world-neutral steps, the outcome
   wanted; `BehaviourRule.judge` the desired state's rule both read by). Add or change a scenario there, not in
   `suite/Scenarios.swift` (which only turns each step into its own) nor in
   `app/platforms/macos/shell/tests/host-behaviour-tests.swift` (which plays the same list through the stand-in world):
   a scenario added there runs in both worlds; one the stand-in can't play says why (`screenOnly`). Each part opens
   Margin and hosts Chameleon 1 plain, then one scenario per behaviour class with
-  Chameleon 3: set its switches (prime it for `restore`), host it, check it read them, check the design's desired
+  Chameleon 3 (2 for `implicitFullScreen`): set its switches (prime it for `restore`), host it, check it read them, check the design's desired
   state, any class-specific steps (park and back, its own window closed, an extra window asked), then the desired
   state held for 30 s, then its item removed. Desired state (read from the window server): exactly one main window at
   the page area (inside it for a fixed size), on screen, in Margin's Space only, under Margin's panel; no other
@@ -145,7 +144,8 @@ The stand-in world plays the same switches off screen: `app/platforms/macos/shel
   on it. Then 8 timed clicks back and forth (Margin's key time under the 120 ms cap; the press's post to the copy's
   click), a click in the pane with the keys (straight through, nothing said), Margin's idle cost with the tap on, and
   Margin's quit.
-- `panes-active` and `panes-active-crash` (Margin's `PanesActive.swift`: every pane of a split draws active): Chameleon
+- `panes-active` and `panes-active-crash` (every pane of a split draws active, which ended with the tiles: only the
+  app in front does): Chameleon
   1 and 2 made a split as pane-clicks does; each copy's own word asked by its notification (`test.margin.chameleon.state`:
   Chameleon logs `state active … key … main … editing …`, AppKit's own state): both active, each its pane's window key,
   the focused one the front app; a grid click and a field click (its key typed reaches only it) with both active after
@@ -201,8 +201,8 @@ The stand-in world plays the same switches off screen: `app/platforms/macos/shel
   alone, including protected domains. Apps may save window state on quit.
   Cleanup checks both the PID and launch date before a polite quit, restores
   the test items and checks the selected Space on every display.
-- `real-apps` (opt-in, `--real-apps`): Maps, Phone, Messages, Mail, WhatsApp, Safari, Notes, Calculator (the list at the
-  top of `suite/RealApps.swift`; skipped if not installed). Recorded first (running, pid, windows, saved-state defaults
+- `real-apps` (opt-in, `--real-apps`): Maps, Phone, Messages, Mail, WhatsApp, Safari, Notes, Calculator, FaceTime (the list
+  at the top of `suite/RealApps.swift`; skipped if not installed, Safari if it isn't running). Recorded first (running, pid, windows, saved-state defaults
   keys, Margin's library items); each hosted through the dev hook only and its desired state held 30 s; a switch to
   each (99 ms or less); Margin quit: those it started quit, those that were running still running with a normal window
   and a Dock icon. **No click or key is posted in this part.** After: changed saved-state keys written back and read

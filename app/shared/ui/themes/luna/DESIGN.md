@@ -25,7 +25,7 @@ icon, sound, wallpaper or font of Microsoft's.
 - **Behind another window.** The title bar goes a pale, grayer blue, its words and buttons with it, all still there to press.
 - **States.** Under the pointer a button's inside is lit orange, a link underlined, a row pale blue. Pressed: sunk, the
   light gone. With the keys: a dotted line inside. The one Return presses: lit blue. Off: grey on pale tan.
-- **Motion.** Next to none: menus and windows fade in 90 to 130 ms. The green blocks step along while a page loads.
+- **Motion.** Next to none: menus and windows fade in 80 to 160 ms. The green blocks step along while a page loads.
 - **Icons.** On 24 by 24: a shape in its colour, its edge a darker one of it, a light at its upper left
   ([how the system's were drawn](https://learn.microsoft.com/previous-versions/ms997636(v=msdn.10))).
 

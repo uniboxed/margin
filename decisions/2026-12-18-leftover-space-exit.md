@@ -7,8 +7,8 @@ Mission Control: a full-screen Space holding only placeholder tiles of closed wi
 
 - **Mission Control can remove it.** Its exit button on the leftover's black "Fullscreen" thumbnail removes it, so the
   Dock can, though none of the calls in `decisions/2026-12-18-placeholder-tiles.md` could.
-- **Margin can send the same request.** It's the Dock's full-screen service (`com.apple.dock.fullscreen`), message 2:
-  AppKit's `_NSFullScreenDockConnectionSendExitForSpace`. Its keys:
+- **Margin can send the same request.** It's the Dock's full-screen service (`com.apple.dock.fullscreen`), message 2.
+  Its keys:
   - `wid`: the placeholder's window;
   - `spid`: the leftover;
   - `subspid`: the placeholder's tile;

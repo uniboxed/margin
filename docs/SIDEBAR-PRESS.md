@@ -4,6 +4,9 @@ Two changes, one design: a press on Margin's own UI never takes the keyboard fro
 double-click on an empty part of the sidebar opens the command palette. Built on `feat/sidebar-press`
 off `refactor/hosted-only` (e5650a99). File and line references are to that commit.
 
+**Built, and it works this way**, but for two things: "What happens today" is how it was before, and a press goes to the panel
+through AppKit's own queue in Margin (`PanelEvents.queue`), never with `postToPid` (the screen runs below say why).
+
 ## What happens today
 
 - **The panel.** Margin's UI is drawn in `MarginPanel`, a borderless non-activating panel over Margin's
@@ -100,15 +103,15 @@ is the front app; both unchanged. Its comment says so.
 
 A point of the theme is empty when, walking up from the element under it to the theme's root:
 
-- nothing on the way is one of Margin's slots or parts (`m-page`, `m-page-loader`, `m-palette`, `m-menu`, `m-editor`,
-  `m-notice`, `m-prompt`, `m-toast`, `m-preview`, `m-launcher`, `m-settings`, `m-window-controls`, `m-drag-region`),
-  nor marked `m-empty="never"` by the theme;
+- nothing on the way is one of Margin's slots or parts (`m-page`, `m-page-loader`, `m-pane`, `m-divider`, `m-palette`,
+  `m-menu`, `m-folder-card`, `m-editor`, `m-notice`, `m-prompt`, `m-toast`, `m-preview`, `m-preview-page`, `m-quick-bar`,
+  `m-launcher`, `m-settings`, `m-window-controls`, `m-drag-region`), nor marked `m-empty="never"` by the theme;
 - up to the nearest element that holds a control or a row, nothing:
   - runs an action, or has one of the handles `m-drag`, `m-resize`, `m-rename`, `m-input`, `m-peek`;
-  - is a control: `a`, `button`, `input`, `textarea`, `select`, `label`, `[contenteditable]`, `[tabindex]` (0 or
-    more), `[draggable="true"]`, an interactive ARIA role (`button`, `link`, `menuitem`, `option`, `radio`,
-    `checkbox`, `switch`, `tab`, `slider`, `textbox`, `combobox`, `searchbox`, `spinbutton`, `treeitem`, `gridcell`,
-    `scrollbar`);
+  - is a control: `a`, `button`, `input`, `textarea`, `select`, `label`, `summary`, `details`, `iframe`,
+    `[contenteditable]`, `[tabindex]` (0 or more), `[draggable="true"]`, an interactive ARIA role (`button`, `link`,
+    `menuitem` and its two kinds, `option`, `radio`, `checkbox`, `switch`, `tab`, `slider`, `textbox`, `combobox`,
+    `searchbox`, `spinbutton`, `treeitem`, `gridcell`, `scrollbar`);
   - is a row of one of the theme's lists (an `<m-for>`'s item: a tab, a pin, a folder, a favourite, a space's chip);
   - is a bar: an element two or more of whose children are controls or rows side by side (their boxes on one line),
     as a space switcher, a header of buttons, a favourites grid or a mini player's buttons are; the edge handles

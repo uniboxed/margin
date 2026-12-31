@@ -2,7 +2,9 @@
 
 **Since 2026-12-23 the Mac's `HostEngine.swift` is another engine (`docs/WINDOWED-HOSTING.md`): ordinary windows on a Desktop of
 its own, its order of steps in Swift.** The steps below moved the flow of the engine before it. What they put into
-margin-core still drives Windows; the Mac uses the waits (step 1) and the choice of a window, nothing else of it.
+margin-core still drives Windows; the Mac uses the waits (step 1), the choice of a window and whether a running app is the
+launch it knew (step 2), nothing else of it. Kept as written: `bring_in`, `front_plan` and `events_complete` are no
+longer in the code.
 
 Decided 2026-11-30: the hosting engine's remaining OS-independent flow moves out of the Mac's
 `HostEngine.swift` into margin-core **before** Windows builds its engine (step 6b-2 of

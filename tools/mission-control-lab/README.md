@@ -1,5 +1,8 @@
 # Mission Control geometry investigation
 
+**History (2026-11-10), of the overlay Margin drew over Safari's full-screen windows then**, "Product boundary" included.
+Since 2026-12-23 Margin's window and those it hosts are ordinary ones on a Desktop of their own (`docs/WINDOWED-HOSTING.md`).
+
 Diagnostic sources only; neither is compiled into Margin. Run a no-argument dry run first.
 
 - `observe.swift`: bounded 90-second metadata observer. `--observe` reads Safari/Margin geometry, model bounds and transforms, and subscribes to candidate notifications. No UI actions, created windows, screenshots, titles or URLs. Notification 1327/1328 means Space creation/destruction, **not** Mission Control entry/exit. Those callbacks are not adopted in the product. AX notification registration succeeding does not establish that an event is delivered.

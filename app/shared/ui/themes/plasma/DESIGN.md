@@ -9,7 +9,8 @@ and Plasma's logos, icon set, wallpapers and sounds are not used and must not be
 - **Colors:** Breeze Light and Breeze Dark ([light](https://invent.kde.org/plasma/breeze/-/raw/master/colors/BreezeLight.colors),
   [dark](https://invent.kde.org/plasma/breeze/-/raw/master/colors/BreezeDark.colors)): header `#dee0e2` / `#292c30`, window `#eff0f1` /
   `#202326`, page and fields `#ffffff` / `#141618`, buttons `#fcfcfc` / `#292c30`, words `#232629` / `#fcfcfc`, blue `#3daee9`. Lines are a fifth of
-  the words' color. Muted words are 75% of them (Breeze's own gray is only 3.7:1).
+  the words' color. Muted words are 75% of them in light (Breeze's own gray is only 3.7:1 there), Breeze's
+  `#a1a9b1` in dark.
 - **Sizes:** title bar 30, toolbar 46, a row 28 with 2 between, panel 46 with 8 round it, a task 52, corners 5, icons 16 and 22, menu margin 4
   ([breezemetrics.h](https://invent.kde.org/plasma/breeze/-/raw/master/kstyle/breezemetrics.h),
   [units.cpp](https://invent.kde.org/frameworks/kirigami/-/raw/master/src/platform/units.cpp)).

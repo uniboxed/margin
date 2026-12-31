@@ -1,11 +1,17 @@
 # Chrome, Edge and Windows on the hosted design (plan, 2026-11-22)
 
 **On the Mac since 2026-12-23** (`docs/WINDOWED-HOSTING.md`, `decisions/2026-12-23-mac-chromium-popups.md`): apps and pages are
-ordinary windows on a Desktop of Margin's own, and a page of Chrome's or Edge's is a popup window, as on Windows. §3.3's full
-screen, tiles and "Margin full screen" are history there. The rest holds, Part B (Windows) in full.
+ordinary windows on a Desktop of Margin's own, and a page of Chrome's, Edge's, Brave's or Firefox's is a popup window, as on
+Windows. §3.3 is history there, and so is "Not started: step 7" in §12.
+
+**On Windows built, 2026-11-30 to 12-03** (§12): `app/platforms/windows/README.md` says how it works today,
+`docs/windows/UNVERIFIED.md` what a PC has shown. Part B holds but for what the build decided otherwise: a browser's pages take
+the covered route, never the framed one (§4.4), the library's rules are margin-core's, no JavaScript runner (§4.5, §9), and
+§5's "wake counter" was never made; `margin.log` in §5 is `hosted.log`. §5's budgets are what the end-to-end checks'
+`--budgets` holds Margin to. §1 is the state of 2026-11-22: the overlay parts it names are gone.
 
 Asked for on 2026-11-22: Chrome and Edge hosted exactly as Safari is on the Mac, on the Mac and on Windows, and the
-Windows shell on the hosted design, "properly, without mistakes", with no rise in CPU or memory and no loss of speed.
+Windows shell on the hosted design, with no rise in CPU or memory and no loss of speed.
 The Mac's hosted design is docs/MARGIN-APP.md, its core docs/HOSTING-CORE.md and docs/ARCHITECTURE-PLAN.md (the core
 decides **what**, each OS's adapter decides **how**), split view and the preview card docs/PEEK-SPLIT.md.
 

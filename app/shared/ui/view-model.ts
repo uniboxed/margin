@@ -1493,10 +1493,10 @@ const LIBRARY_SEARCH: Record<string, string> = { easels: 'Search Easels…', rou
 export const noResults = (typed: string) => `No results found for \u201c${typed.trim().slice(0, 60)}\u201d`;
 // (docs/SIDEBAR.md "The Library's sections".)
 const LIBRARY_EMPTY: Record<string, { title: string, text: string, x?: boolean, after?: string }> = {
-  media: { title: '', text: 'Save media to your Documents, Desktop, and Download Folders to see them here, alongside your Captures.' },
-  downloads: { title: 'Nothing here yet!', text: 'Come back after you\u2019ve found some cool stuff to save.' },
-  boosts: { title: 'Site Boosts', text: 'Adjust the look and motion of individual sites on this device.' },
-  archive: { title: 'Nothing here yet!', text: 'Hover your mouse over a tab and press the ', x: true, after: ' to archive it.' },
+  media: { title: '', text: 'Pictures and videos in your Desktop, Documents and Downloads folders show here.' },
+  downloads: { title: 'No downloads yet', text: 'Files you download show here.' },
+  boosts: { title: 'Site Boosts', text: 'Change a site\u2019s colors, text and motion.' },
+  archive: { title: 'Nothing archived yet', text: 'Point at a tab and press ', x: true, after: ' to archive it.' },
 };
 
 // The archive keeps this many (margin-core library/model/kept.rs ARCHIVE_CAP).

@@ -28,7 +28,7 @@ and hidden, with the same links in the same order everywhere).
   (34 with its gap), the foot 48, a link's card's bar 52 (its page is a window, whose own toolbar rests that
   far over it). A button is 32, a sign alone 28, a menu's row 36, a field 40 (32 in a row).
 - **Corners**: 4 a key, 6 a row, a button, a field and a card in Settings, 12 what floats. The page and every cell of the grid: none.
-- **Lines**: 1 px, `#ebebeb` and `#2e2e2e` (gray 400). A line parts things; a shadow only lifts what floats.
+- **Lines**: 1 px, `#ebebeb` and `#2e2e2e` (gray 400); the window's own `#e6e6e6` in light. A line parts things; a shadow only lifts what floats.
 
 ## Colors
 
@@ -42,7 +42,7 @@ and hidden, with the same links in the same order everywhere).
 | the filled button | `#171717` | `#ededed` | gray 1000 |
 | what has the keys, links | `#0072f5`, `#0068d6` | `#52a8ff` | blue 700, 900 |
 | destructive | `#cb2a2f` | `#ff6166` | red 900 |
-| state: ready, busy, failed, waiting | `#50e3c2`, `#f5a623`, `#ee0000`, gray | the same | status dot |
+| state: ready, busy, failed, waiting | `#50e3c2`, `#f5a623`, `#ee0000`, gray | the same, failed `#ff3333` | status dot |
 
 There is **no accent**: what's in front is ink. Blue is only for links and for what has the keys. The space's own color is in one
 place, the disc before its name (and wherever you choose the space itself). Its background, if it has one, is the ground of the bar

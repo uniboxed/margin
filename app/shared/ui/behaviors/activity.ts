@@ -261,7 +261,7 @@ export function installActivity(rt: Rt) {
         grid!.append(tile);
       }
       if (!found.length && kept.refused.length < 3) result.append(query ? nothing() : filter !== 'all' ? hint(filter === 'images' ? 'No pictures' : 'No videos', '')
-        : hint('Nothing here yet!', 'Pictures and videos in your Desktop, Documents and Downloads folders show here.'));
+        : hint('Nothing here yet', 'Pictures and videos in your Desktop, Documents and Downloads folders show here.'));
       put(result);
     }
     const send = async (type: string, payload: object) => {
@@ -455,9 +455,9 @@ export function installActivity(rt: Rt) {
       }
       if (!found.length && !now.length && query) result.append(nothing());
       else if (!found.length && !now.length) {
-        const [title, text] = pages && off ? ['Nothing here yet!', 'Keep history is off in Settings, so Margin doesn’t remember these pages.']
-          : visits ? ['Nothing here yet!', 'Pages you visit will appear here.'] : !downloads ? ['Nothing here yet!', 'Pages playing video or audio will appear here.']
-          : pages ? ['Nothing here yet!', 'Pages you download a file from will appear here.'] : ['Nothing here yet!', 'Come back after you’ve found some cool stuff to save.'];
+        const [title, text] = pages && off ? ['Nothing here yet', 'Keep history is off in Settings, so Margin doesn’t remember these pages.']
+          : visits ? ['Nothing here yet', 'Pages you visit show here.'] : !downloads ? ['Nothing here yet', 'Pages playing video or audio show here.']
+          : pages ? ['Nothing here yet', 'Pages you download a file from show here.'] : ['No downloads yet', 'Files you download show here.'];
         result.append(hint(title, text));
       }
       put(result);

@@ -4,18 +4,17 @@ This follows [An ordinary Safari window can lose its toolbar for good](2026-12-1
 
 ## Safari's states and the toggle
 
-- **States.** `prepareForWindowToEnterFullScreen` sets 1, `windowWillEnterFullScreen:` sets 2 and `windowDidEnterFullScreen:` sets 3.
+- **States.** 1 just before a window enters, 2 while it enters, 3 once it has.
 - **Menu validation.** The menu item is enabled at 2 or 3.
 - **The toggle.** At 3 it flips auto-hide. Below that it switches the window's toolbar off.
 - **Nothing outside can tell 2 from 3.**
-  - `isTogglingFullScreenMode` (2 or 5) is read only by `constrainFrameRect:toScreen:` and the address field.
   - The window's `AXToolbarButton` has no value.
-  - AppKit's toolbar context menu never offers Hide Toolbar (`_allowsShowHideToolbarContextMenuItem` returns NO).
+  - AppKit's toolbar context menu never offers Hide Toolbar in Safari.
 
 ## Ways to send the toggle, and what happened
 
 - **Accessibility press.**
-  - An Accessibility press runs later, in a block on Safari's main thread, and goes by the item's last-validated enabled flag.
+  - An Accessibility press runs later and goes by the item's last-validated enabled flag.
   - Safari validates its menus only on input events. During an entry started by `AXFullScreen` or Accessibility's press of View › Enter Full Screen, the flag stayed stale until about 1 s, after state 3.
   - Neither a Shift press nor a lone key release sent to Safari refreshed it.
   - A normal window raised through the Window menu re-validated to disabled, so a stale enabled flag can't be counted on either way.

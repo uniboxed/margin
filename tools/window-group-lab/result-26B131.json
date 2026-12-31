@@ -1,6 +1,5 @@
 {
   "excerpt": true,
-  "evidence_id": "ev_0672265891a11f6159ac261b1a24186944f242c1c78fe9d9d2b8d4b42e9b830f",
   "operation": "capture_process_scenario",
   "authority": "controlled-replay",
   "environment": {

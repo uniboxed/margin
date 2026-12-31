@@ -4,10 +4,7 @@ Asked whether Safari can be shown in full screen with no toolbar at all, one tha
 
 ## An ordinary window: no
 
-- **Disassembly (AppKit, 27.3).**
-  - `-[_NSFullScreenMenuBarCompanionController windowDidChangeSheetNotification:]` calls `_enableFullScreenForceVisibleForToolbar:` on every `NSWindowWillBeginSheetNotification` of the window.
-  - It checks only the controller's own state. There is no preference, user default or delegate answer that skips it.
-  - About 650 AppKit defaults were listed. None of them turns this off.
+- **AppKit brings it down for every sheet of the window (27.3).** No preference, user default or delegate answer that skips it is known.
 - **What brings the toolbar down over the page.** The toolbar rests at y −18 and comes down to y 34. These triggers bring it down:
   - Print (⌘P and `print()`), Save (⌘S), ⌘L, ⌘F, ⌘D;
   - the geolocation, notification and camera prompts;
