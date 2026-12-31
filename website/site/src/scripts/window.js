@@ -41,7 +41,7 @@ const card = place => { there = place; showCard(); };
 function preview(url, from) { peek = { url, title: NAMES[url] ?? url, page: pageOf({ id: 'card', url, title: NAMES[url] ?? url }) }; app.send('peek', { peek: { url, title: peek.title, from, loading: true, growing: !less } }); }
 const PEEK = {
   'peek.grown': () => { if (!peek) return; peek.in = true; app.send('peek', { peek: { url: peek.url, title: peek.title, loading: false } }); requestAnimationFrame(showCard); },
-  'peek.close': () => { if (!peek) return; peek = null; showCard(); app.send('peek', { peek: null, into: true, gone: true }); },
+  'peek.close': () => { if (!peek) return; peek = null; showCard(); requestAnimationFrame(() => app.send('peek', { peek: null, into: true, gone: true })); }, // (a frame later: until then Margin holds the card, and hears of it only while it does)
   'peek.expand': () => { if (!peek) return; const { url } = peek; peek = null; showCard(); app.lib.ask('newTab', { url }); },
   'peek.go': a => { const url = a.url ?? 'https://search.example/?q=' + encodeURIComponent(a.query); NAMES[url] ??= a.query ?? url; peek = null; preview(url); },
 };
@@ -53,10 +53,30 @@ const DID = {
   
   'window.close': () => say('This window stays: it’s the demo'), 'window.minimize': () => say('This window stays: it’s the demo'), 'window.fullscreen': () => { const e = document.documentElement; document.fullscreenElement ? document.exitFullscreen() : e.requestFullscreen?.().catch(() => {}); },
 };
-let heard = null;
+let heard = null; const around = (name, detail) => { if (parent !== window) parent.dispatchEvent(new CustomEvent(name, { detail })); };
 const start = location.hash === '#first' ? await import('./live/start.js') : null, normal = await first(), began = start?.begun(normal) ?? normal;
-const app = await play({ first: normal, lay, card, features: start?.FEATURES, did: (name, a) => { DID[name]?.(a); heard?.(name, a); } });
+const app = await play({ first: normal, lay, card, features: start?.FEATURES, did: (name, a) => { DID[name]?.(a); heard?.(name, a); }, touched: () => { turning ||= requestAnimationFrame(follow); } });
 if (start) { const { past, ...did } = start.answers(app); Object.assign(DID, did); app.past = past; app.lib.back(began); }
+
+// ---- From space to space: the page around this one has a dial with the same themes (scripts/dial.js), and the two agree.
+const here = () => app.lib.state.activeSpaceByWindow[1], place = id => SPACES.findIndex(s => s.id === id); let was = here(), wanted = null, going = false, turning = 0, tidy = 0;
+const rested = () => app.about.themeDrawn === app.theme && !app.about.swapsPending && !document.querySelector('[m-swipe=spaces].m-swiping');
+app.on(() => { const id = here(); if (id === was) return; was = id; around('look', place(id)); clearTimeout(tidy); tidy = setTimeout(async function done() { if (!rested()) { tidy = setTimeout(done, 300); return; } app.lib.rest(); for (const by of [1, -1]) { const next = SPACES[place(id) + by]; if (next && id === here()) await ahead(next.id); } }, 700); });
+// How far the fingers have brought the next one in, while they do; where it goes once they lift; and, when it has come to rest, where it is.
+let waits = 0; function follow() {
+  const e = document.querySelector('[m-swipe=spaces]'), on = e?.classList.contains('m-swiping'), by = on ? -(parseFloat(e.style.getPropertyValue('--m-swipe-offset')) || 0) / (e.offsetWidth || 1) : 0, goes = on && e.classList.contains('m-settling'); turning = 0;
+  if (!on) { if (++waits < 12) { turning = requestAnimationFrame(follow); return; } around('look', place(here())); waits = 0; return; } waits = 0;
+  if (!goes) around('turning', place(here()) + by); else around('look', place(Math.abs(by) > .5 ? SPACES[place(here()) + Math.sign(by)]?.id ?? here() : here())); turning = requestAnimationFrame(follow);
+}
+/** To a space, however far: one slide, the theme there before it begins. Asked for again meanwhile: that one next. */
+async function go(id) {
+  wanted = id; if (going) return; going = true; show.stop();
+  while (wanted && wanted !== here()) {
+    const to = wanted, limit = ms => new Promise(r => setTimeout(r, ms)); await Promise.race([Promise.all([warm(SPACES[place(to)].theme), ahead(to)]), limit(2500)]); for (let i = 0; i < 60 && !rested(); i++) await limit(50); if (wanted !== to) continue;
+    app.lib.near(to); await limit(60); app.press('space.switch', to); await limit(700);
+  }
+  going = false;
+}
 
 // ---- Links in a page. A click goes there, with Shift it opens in a preview card, with ⌘ in a tab behind.
 const free = e => !app.over(e.clientX, e.clientY);
@@ -76,11 +96,12 @@ document.body.insertAdjacentHTML('afterend', '<svg id="hand" width="26" height="
 const mine = { get theirs() { return theirs; }, set theirs(on) { theirs = on; } }, show = tour({ app, first: began, hand: $('#hand'), preview, pages, less, mine });
 addEventListener('pointerdown', e => { if (e.isTrusted) show.stop(); }, true); addEventListener('keydown', e => { if (e.isTrusted) show.stop(); }, true);
 window.margin = {
-  app, lib: app.lib, tour: show, SPACES, address, at, preview, warm, ahead, mine, set heard(f) { heard = f; },
+  app, lib: app.lib, tour: show, SPACES, address, at, preview, warm, ahead, go, mine, set heard(f) { heard = f; },
+  /** Where one types, in the theme that's worn. */ field: () => [...document.querySelectorAll('.margin-sidebar [aria-label="Search or enter address"]')].find(e => e.getBoundingClientRect().width),
 };
 // A turn of the wheel that nothing in here takes is for the page around this one.
 if (parent !== window) addEventListener('wheel', e => {
-  if (e.defaultPrevented || e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+  if (e.defaultPrevented || e.ctrlKey || app.sideways || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
   for (const x of e.composedPath()) if (x instanceof Element && x.scrollHeight > x.clientHeight + 1 && (e.deltaY < 0 ? x.scrollTop > 0 : x.scrollTop + x.clientHeight < x.scrollHeight - 1) && /auto|scroll/.test(getComputedStyle(x).overflowY)) return;
   e.preventDefault(); parent.scrollBy({ top: e.deltaY * [1, 18, innerHeight][e.deltaMode], behavior: 'instant' });
 }, { passive: false });

@@ -1,0 +1,6 @@
+---
+// The themes on a dial beside the window: a tick for each and its name, the one that's worn in the middle. How it turns: scripts/dial.js.
+// Each is a space of the live window (scripts/live/first.js), so the dial and a swipe in the window's sidebar do the same.
+import { THEMES } from '../data/themes.js';
+---
+<div class="dial" role="listbox" tabindex="0" aria-label="Themes" aria-activedescendant={`look-${THEMES[0].id}`} inert>{THEMES.map((t, i) => <div role="option" id={`look-${t.id}`} aria-selected={i ? 'false' : 'true'}><i></i><span>{t.name}</span></div>)}</div>

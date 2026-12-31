@@ -10,7 +10,7 @@ import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { webkit } from 'playwright';
 
-const THEMES = process.argv[2]?.split(',') ?? ['arcadia', 'crowd', 'material', 'metro']; // the first is the one the live window starts in
+const THEMES = process.argv[2]?.split(',') ?? ['arcadia', 'dots', 'crowd', 'material']; // the first is the one the live window starts in
 const site = fileURLToPath(new URL('..', import.meta.url)), out = join(site, 'src/films/layers'), rough = mkdtempSync(join(tmpdir(), 'layers-'));
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });

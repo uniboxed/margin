@@ -10,7 +10,7 @@ const day = d => new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'lo
 ---
 <Page path="/changelog/" title="What’s new in Margin" description="Every release of Margin, in plain words: what’s new, and what isn’t there yet.">
   <canvas id="sky" aria-hidden="true"></canvas>
-  <Header home="/" />
+  <Header home="/" here="/changelog/" />
   <main class="log">
     <h1 class="sr">What’s new in Margin</h1>
     {RELEASES.map(r => <article class="release" id={id(r)}>

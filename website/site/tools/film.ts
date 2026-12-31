@@ -38,40 +38,36 @@ async function frames(play: string, phone: boolean) {
   await page.goto('http://margin.test/window/' + (play === 'begin' ? '#first' : '')); await page.waitForSelector('html[data-ready]', { state: 'attached' });
   await page.evaluate(async () => { const m = (window as any).margin; await Promise.all(m.SPACES.map((s: any) => m.warm(s.theme))); await document.fonts.ready; }); await page.waitForTimeout(2500); // (the space beside the first is drawn ahead by then, as in the app)
   await holdClock(page); await page.evaluate((p) => (window as any).margin.tour.go(p), play);
-  const tick = () => page.evaluate(async (ms) => { const w = window as any; await w.tick(ms); await Promise.all(w.every.flatMap((r: WeakRef<ShadowRoot>) => [...r.deref()?.querySelectorAll('.page img') ?? []]).filter((i: HTMLImageElement) => i.offsetWidth && !(i.complete && i.naturalWidth)).map((i: HTMLImageElement) => { i.loading = 'eager'; return i.decode().catch(() => {}); })); const a = w.margin.app.about; return { moving: w.moving(), rounds: w.margin.tour.rounds, space: w.margin.tour.here(), drawn: a.themeDrawn === w.margin.app.theme && !a.swapsPending }; }, FRAME);
+  const tick = () => page.evaluate(async (ms) => { const w = window as any; await w.tick(ms); await Promise.all(w.every.flatMap((r: WeakRef<ShadowRoot>) => [...r.deref()?.querySelectorAll('.page img') ?? []]).filter((i: HTMLImageElement) => i.offsetWidth && !(i.complete && i.naturalWidth)).map((i: HTMLImageElement) => { i.loading = 'eager'; return i.decode().catch(() => {}); })); const a = w.margin.app.about; return { moving: w.moving(), rounds: w.margin.tour.rounds, drawn: a.themeDrawn === w.margin.app.theme && !a.swapsPending }; }, FRAME);
   // (A picture in a page that's still loading is waited for: with the clock held, no time passes in the film.)
-  // From the middle of a rest to the same place one round later, so the end meets the beginning.
-  let at = await tick(); while (at.rounds < 1) at = await tick(); const into = play === 'themes' ? 130 : 0; for (let i = 0; i < into; i++) at = await tick();
-  const strip: { file: string, frames: number, space: string }[] = []; let n = 0, last = '', quiet = 0, checked = 0, after = 0;
-  for (; (at.rounds < 2 || after++ < into) && n < 60 * 60; n++) {
+  // From the middle of a rest to the same place one round later, so the end meets the beginning. (The round before it is drawn in the same way, and not kept: a photo stays as fine or as coarse as WebKit painted it while it last moved. The first start only comes once.)
+  const first = play === 'begin' ? 1 : 2; let at = await tick(), still = 0; const before = async () => { still = at.moving ? 0 : still + 1; if (first > 1 && still < 3) { await page.screenshot({ caret: 'hide' }); await page.evaluate(() => { (window as any).touched = 0; }); } at = await tick(); };
+  while (at.rounds < first) await before(); const into = play === 'themes' ? 130 : 0; for (let i = 0; i < into; i++) await before();
+  const strip: { file: string, frames: number }[] = []; let n = 0, last = '', quiet = 0, checked = 0, after = 0;
+  for (; (at.rounds <= first || after++ < into) && n < 60 * 60; n++) {
     // A picture of each frame that can differ, two more after it comes to rest, and one now and then to be sure.
     if (at.moving) quiet = 0; else quiet++;
     if (quiet < 3 || quiet % 20 === 0) {
       const png = await page.screenshot({ caret: 'hide' }); await page.evaluate(() => { (window as any).touched = 0; }); // (it hides the caret with a sheet of its own)
       const hash = createHash('sha1').update(png).digest('hex');
-      if (hash === last) strip.at(-1)!.frames++; else { if (quiet >= 3) checked++; const file = `${String(strip.length).padStart(5, '0')}.png`; writeFileSync(join(folder, file), png); strip.push({ file, frames: 1, space: at.space }); last = hash; }
+      if (hash === last) strip.at(-1)!.frames++; else { if (quiet >= 3) checked++; const file = `${String(strip.length).padStart(5, '0')}.png`; writeFileSync(join(folder, file), png); strip.push({ file, frames: 1 }); last = hash; }
     } else strip.at(-1)!.frames++;
     at = await tick();
   }
   await browser.close(); if (wrong.length) throw Error(wrong.join('\n'));
-  // Where it stands still, for the page to change places with Margin itself (src/scripts/show.js).
-  let from = 0; const cues = strip.flatMap((p) => { const at = from; from += p.frames; return p.frames > 50 ? [{ space: p.space, from: +(at / 60).toFixed(3), to: +(from / 60).toFixed(3) }] : []; });
   const same = (a: string, b: string) => readFileSync(join(folder, a)).equals(readFileSync(join(folder, b)));
-  writeFileSync(join(folder, 'strip.json'), JSON.stringify({ play, frames: n, cues, strip }, null, 1));
-  console.log(play, phone ? 'phone' : '', `${(n / 60).toFixed(1)} s, ${strip.length} pictures`, checked ? `(${checked} changed while it seemed to rest)` : '', same(strip[0].file, strip.at(-1)!.file) ? 'ends as it begins' : 'ends on another picture', cues.map((c) => c.space).join(' '));
+  writeFileSync(join(folder, 'strip.json'), JSON.stringify({ play, frames: n, strip }, null, 1));
+  console.log(play, phone ? 'phone' : '', `${(n / 60).toFixed(1)} s, ${strip.length} pictures`, checked ? `(${checked} changed while it seemed to rest)` : '', same(strip[0].file, strip.at(-1)!.file) ? 'ends as it begins' : 'ends on another picture');
 }
 
 function make(name: string, width: string) {
-  const { strip, cues } = JSON.parse(readFileSync(join(folder, 'strip.json'), 'utf8')) as { strip: { file: string, frames: number }[], cues: object[] }, row = join(folder, 'row'), out = join(site, 'src/films', name);
+  const { strip } = JSON.parse(readFileSync(join(folder, 'strip.json'), 'utf8')) as { strip: { file: string, frames: number }[] }, row = join(folder, 'row'), out = join(site, 'src/films', name);
   rmSync(row, { recursive: true, force: true }); mkdirSync(row); let n = 0; for (const { file, frames } of strip) for (let i = 0; i < frames; i++) linkSync(join(folder, file), join(row, `${String(n++).padStart(5, '0')}.png`));
   const looks = `scale=${width}:-2:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p`, FADE = .4;
   const from = ['-y', '-loglevel', 'error', '-framerate', '60', '-i', join(row, '%05d.png'), ...(round ? ['-loop', '1', '-framerate', '60', '-t', String(FADE), '-i', join(folder, strip[0].file), '-filter_complex', `[0:v]format=gbrp[a];[1:v]format=gbrp[b];[a][b]xfade=transition=fade:duration=${FADE}:offset=${n / 60 - FADE},${looks}`] : ['-vf', looks]), '-an', '-map_metadata', '-1', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'iec61966-2-1', '-movflags', '+faststart'];
   execFileSync('ffmpeg', [...from, '-c:v', 'libx264', '-preset', 'veryslow', '-crf', '23', '-g', '600', '-bf', '3', '-tune', 'animation', out + '.mp4'], { stdio: 'inherit' });
   execFileSync('ffmpeg', [...from, '-c:v', 'libsvtav1', '-preset', '4', '-crf', '46', '-g', '600', '-svtav1-params', 'scm=2:tune=0', out + '.av1.mp4'], { stdio: 'inherit' });
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(folder, strip[0].file), '-vf', `scale=${width}:-2:flags=lanczos`, join(folder, 'first.png')]); execFileSync('cwebp', ['-quiet', '-q', '86', '-m', '6', '-metadata', 'none', join(folder, 'first.png'), '-o', out + '.webp']);
-  // (The homepage's first picture: smaller, for a phone on a slow line.)
-  if (name.startsWith('themes')) execFileSync('avifenc', ['-q', '65', '-s', '2', '-y', '444', '--ignore-exif', '--ignore-xmp', '--ignore-icc', join(folder, 'first.png'), out + '.avif'], { stdio: 'ignore' });
-  if (name === 'themes') writeFileSync(join(site, 'src/data/film.json'), JSON.stringify({ cues }) + '\n');
   rmSync(row, { recursive: true }); for (const e of ['.mp4', '.av1.mp4', '.webp']) console.log(name + e, Math.round(statSync(out + e).size / 1024), 'KB');
 }
 

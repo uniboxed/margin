@@ -1,19 +1,12 @@
 ---
-// The two ways to change Margin: ask an AI of your own, or do it by hand. Who works with it: app/shared/core/src/chat/providers.rs.
-// The controls are options from Margin's own Settings, by their own names (app/shared/ui/theme-options.ts). The window beside them is Margin, so they do here what they do there.
-const picks = [
-  ['marginCorners', 'Corners', [['square', 'Square'], ['', 'Normal'], ['more', 'More']]],
-  ['marginFont', 'Font', [['', 'Theme’s own'], ['rounded', 'Rounded'], ['serif', 'Serif'], ['mono', 'Mono']]],
-  ['marginRows', 'Row height', [['compact', 'Compact'], ['', 'Normal'], ['roomy', 'Roomy']]],
-];
-const colors = [['Blue', '#7fb3fe'], ['Yellow', '#ffcf4a'], ['Pink', '#ff8fb8'], ['Green', '#7ec993'], ['Orange', '#ff9a62']];
+// The two ways to change Margin, in a few words: ask an AI of your own (who works with it: app/shared/core/src/chat/providers.rs), or do it by hand
+// (what there is to change: app/shared/ui/theme-options.ts and the theme page in Settings; a theme of one's own: app/shared/ui/themes/README.md).
 ---
-<div class="ways">
-  <section><h3>Ask your own AI<span class="beta">Beta</span></h3><p>Say what you want: calmer, rounder, all in green. It works with the subscription you have, a key, or a model on your Mac. Ask is in beta: it’s new and can get things wrong.</p><small>Claude, ChatGPT, Gemini, Copilot, Grok, OpenRouter, Ollama, LM Studio, Apple’s own model</small></section>
-  <section><h3>Or change it by hand</h3>
-    <div class="make" role="group" aria-label="Change this window">
-      <label><span>Space around the page</span><input type="range" min="0" max="28" value="8" data-option="marginGap"><output>8 px</output></label>
-      {picks.map(([key, name, of]) => <div class="pick" role="group" aria-label={name}><span aria-hidden="true">{name}</span><p>{of.map(([v, n]) => <button type="button" data-option={key} data-value={v} aria-pressed={v ? 'false' : 'true'}>{n}</button>)}</p></div>)}
-      <div class="pick" role="group" aria-label="Color"><span aria-hidden="true">Color</span><p class="dots">{colors.map(([n, c], i) => <button type="button" data-color={c} style={`--c:${c}`} aria-label={n} aria-pressed={i ? 'false' : 'true'}></button>)}</p></div>
-    </div></section>
-</div>
+<section class="part make" id="make">
+  <h2>Make your own.</h2>
+  <div class="ways">
+    <div><h3>Ask your own AI<span class="beta">Beta</span></h3><p>Say what you want: calmer, rounder, all in green. It works with the subscription you have, a key, or a model on your Mac.</p></div>
+    <div><h3>Or do it by hand</h3><p>Change the colors, fonts, corners, spacing and row height of any theme in Settings. Or write a whole one, in HTML and CSS.</p></div>
+  </div>
+  <p class="small">Every change can be taken back.</p>
+</section>

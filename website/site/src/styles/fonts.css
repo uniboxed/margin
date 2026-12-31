@@ -5,3 +5,5 @@
 @font-face{font-family:"Alegreya Sans";src:url(/fonts/alegreya-sans-medium-figures.woff2);font-weight:500;font-display:block;unicode-range:U+30-39}
 @font-face{font-family:"Alegreya Sans";src:url(/fonts/alegreya-sans-bold-figures.woff2);font-weight:700;font-display:block;unicode-range:U+30-39}
 @font-face{font-family:"Alegreya Sans";src:url(/fonts/alegreya-sans-black-figures.woff2);font-weight:900;font-display:block;unicode-range:U+30-39}
+/* A hand, for the notes beside the window. Made by tools/hand.mjs. */
+@font-face{font-family:Mynerve;src:url(/fonts/mynerve.woff2);font-display:block}

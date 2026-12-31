@@ -1,20 +1,18 @@
 ---
-// The homepage: one window through the first part, then words on the sky. What moves, and when, is in scripts/home.js.
+// The homepage: the window, first taken apart and then to try, with the themes on a dial beside it. Then, in a few words, how to make one's own, and questions.
+// What moves, and when, is in scripts/home.js. Everything else has a page of its own.
 import '../styles/story.css';
 import Page from '../layouts/Page.astro';
 import Header from '../components/Header.astro';
 import Hero from '../components/Hero.astro';
-import Looks from '../components/Looks.astro';
-import Part from '../components/Part.astro';
-import Tour from '../components/Tour.astro';
+import Dial from '../components/Dial.astro';
+import Hints from '../components/Hints.astro';
 import Make from '../components/Make.astro';
-import AllThemes from '../components/AllThemes.astro';
-import Facts from '../components/Facts.astro';
+import Questions from '../components/Questions.astro';
 import Footer from '../components/Footer.astro';
 import Layers from '../components/Layers.astro';
 import { shown } from '../others/index.js';
 import Tags from '../components/Tags.astro';
-import { download, out, repo } from '../data/latest.js';
 // The first two screens' words: what Margin is, and then the window itself, to try. That one only shows once Margin is there and takes a click (scripts/show.js).
 const line = 'It’s the space around your browser and apps.', tryIt = 'Try it yourself.', real = 'This is Margin, running right here.' + (shown.length ? ' The pages in it are pictures.' : '');
 ---
@@ -23,22 +21,19 @@ const line = 'It’s the space around your browser and apps.', tryIt = 'Try it y
   <Header />
   <main id="top">
     <div class="film">
-      <i id="themes"></i><i id="yours"></i><i id="features"></i><i id="make"></i>
+      <i id="themes"></i>
       <div class="pin">
         <div class="win" id="big"><p class="sr">Margin’s window, taken apart into its layers: Margin’s own part with tabs, pins and spaces in a sidebar, over it a page in your browser, and an app beside the page.</p><Layers /></div>
         <Tags />
         <div class="enter"><button type="button">Try the window with the keyboard</button></div>
         <Hero line={line} />
         <section class="said"><h2>{tryIt}</h2><p>{real} <span class="click">Click anything.</span><span class="tap">Tap anything.</span></p></section>
-        <Looks />
-        <Part side="right" title="Your browser stays yours." line="Your logins, passwords and extensions stay right where they are. Margin works with Safari, Chrome, Edge and Brave, and leaves what’s on the page alone." />
-        <Tour />
-        <Part title="Make your own." line="Pick a theme and change it, or write a whole one in HTML and CSS. Every change can be taken back."><Make /></Part>
+        <Hints />
+        <Dial />
       </div>
     </div>
-    <AllThemes />
-    <Facts />
-    <section class="end"><h2>Keep your browser.</h2><p>Change everything around it.</p>{out ? <a class="go" href={download}>Download for Mac</a> : <a class="go" href={repo}>Follow it on GitHub</a>}<small>{out ? 'macOS 27 or later' : 'Coming soon, for macOS 27 or later'}</small></section>
+    <Make />
+    <Questions />
   </main>
   <Footer />
   <div class="alone" inert><button>Back</button></div>

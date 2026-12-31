@@ -1,17 +1,17 @@
-// What the live window shows by itself: a hand presses Margin's own buttons, types in its command bar, swipes its sidebar. Nothing here draws or moves
-// anything of Margin's. The homepage says what to show (go); it goes round until the next is asked for, or somebody takes over.
+// What the live window shows by itself, for the films (tools/film.ts): a hand presses Margin's own buttons, types in its command bar, swipes its sidebar. Nothing here
+// draws or moves anything of Margin's. It goes round until the next is asked for (go), or somebody takes over. On the homepage it only stands there to be tried.
 import { frontOf } from './library.js';
 import { SPACES, address, at, paired, title } from './first.js';
 import { real } from '../../others/index.js';
 
 export function tour({ app, first, hand, preview, pages, less, mine }) {
-  const pair = first.settings.firstStart ? first : paired(first), PAIR = ['hero', 'space', 'themes']; let base = first; // base: what's open at the start. While the page around it says what Margin is and shows its themes, an app stands beside the first page
+  const pair = first.settings.firstStart ? first : paired(first), PAIR = ['hero', 'themes']; let base = first; // base: what's open at the start. On the homepage and in the film of the themes an app stands beside the first page
   const lib = app.lib, all = s => [...document.querySelectorAll(s)], one = s => all(s).find(e => e.getBoundingClientRect().width), here = () => lib.state.activeSpaceByWindow[1], slim = innerWidth < 900; let rounds = 0;
-  let pressed = 0, last = ''; const press = (...a) => { pressed = performance.now(); app.press(...a); }, command = (...a) => { pressed = performance.now(); app.command(...a); };
+  const press = (...a) => app.press(...a), command = (...a) => app.command(...a);
   let run = { on: false }, clean = lib.state; const wait = ms => { const r = run; return new Promise(go => setTimeout(() => r.on && go(), ms)); }, frame = () => { const r = run; return new Promise(go => requestAnimationFrame(() => r.on && go())); };
 
   // ---- As it was at the start, in the space that's shown or another.
-  const standing = (space, front) => { const t = front ? Object.values(base.tabs).find(t => t.url === address(front) && base.tabSpace[t.id] === space) : frontOf(base, space); return { ...base, activeSpaceByWindow: { 1: space }, tabs: Object.fromEntries(Object.values(base.tabs).map(x => [x.id, { ...x, active: x.id === t?.id, ...(x.id === t?.id && { lastActive: Date.now() }) }])) }; };
+  const standing = (space, front) => { const t = front ? Object.values(base.tabs).find(t => t.url === address(front) && base.tabSpace[t.id] === space) : frontOf(base, space); return { ...base, near: SPACES.slice(0, 6).map(s => s.id), activeSpaceByWindow: { 1: space }, tabs: Object.fromEntries(Object.values(base.tabs).map(x => [x.id, { ...x, active: x.id === t?.id, ...(x.id === t?.id && { lastActive: Date.now() }) }])) }; };
   // Put there at once: one theme doesn't blend into the other. (Nobody sees it. And a page of Chrome's goes down when themes blend in a frame while the panes change too.)
   let once = 0; const atOnce = to => {
     const mine = ++once, t0 = performance.now(), drawn = () => { if (mine !== once) return; const { themeDrawn, swapsPending } = app.about; if (performance.now() - t0 < 4000 && (themeDrawn !== app.theme || swapsPending)) setTimeout(drawn, 60); else delete document.startViewTransition; };
@@ -19,11 +19,8 @@ export function tour({ app, first, hand, preview, pages, less, mine }) {
   };
   const shut = () => { app.send('blur'); app.send('pressOutside'); app.shutCard?.(); };
   const back = (space = here(), front) => { if (lib.state !== clean || front) { shut(); atOnce(standing(space, front)); } clean = lib.state; };
-  const to = space => { if (here() !== space) press('space.switch', space); clean = null; };
+  const to = space => { if (here() !== space) { lib.near(space); setTimeout(() => press('space.switch', space), 34); } clean = null; };
   const same = () => { clean = lib.state; }; // (what the tour did itself is as good as new)
-
-  // The theme the first space wears. Only the homepage's first screen gives it another.
-  const worn = () => lib.state.spaces.find(s => s.id === 'weekend').theme, dress = theme => { if (worn() !== theme) lib.ask('setSpaceTheme', { spaceId: 'weekend', theme }); };
 
   // ---- The hand.
   const point = { x: innerWidth * .6, y: innerHeight * .55 }, put = () => { const transform = `translate(${point.x}px,${point.y}px)`; hand.animate([{ transform }, { transform }], { duration: 1, fill: 'forwards' }); }; // (said twice: from the one before it could be taken for from nowhere)
@@ -78,7 +75,7 @@ export function tour({ app, first, hand, preview, pages, less, mine }) {
       }
     },
     // Only for a film: from space to space, each in a theme of its own.
-    async themes() { back('weekend'); for (;;) { rounds++; for (const _ of SPACES) { await wait(3600); next(); } } },
+    async themes() { back('weekend'); for (;;) { rounds++; for (const { id } of [...SPACES.slice(1, 6), SPACES[0]]) { await wait(3600); to(id); same(); } } },
     // Only for a film: a swipe that changes its mind, then one that doesn't.
     async follow() { back('weekend'); await wait(500); for (;;) { rounds++; await wait(700); await swipe(1, [...Array(16).fill(9), ...Array(10).fill(0), ...Array(18).fill(-8), ...Array(12).fill(0)]); await wait(1300); for (const way of [1, 1, 1, -1, -1, -1]) { await swipe(way); same(); await wait(1500); } } },
   };
@@ -87,29 +84,17 @@ export function tour({ app, first, hand, preview, pages, less, mine }) {
     bar() { back('weekend'); command('palette'); const f = field(); if (f) { f.value = said('soup'); f.dispatchEvent(new Event('input', { bubbles: true, composed: true })); } }, spaces: () => to('trip'), apps() { back('weekend'); press('pin.open', 'weekend-notes'); }, split() { back('weekend', 'soup'); beside(); },
     peek() { back('weekend', 'lemons'); requestAnimationFrame(() => preview(linkIn().href)); }, tidy() { back('weekend'); for (const n of ['tonight', 'crane', 'lemons', 'soup']) lib.ask('closeTab', { tabId: at(lib.state, n).id }); }, room() { back('weekend'); press('sidebar.toggle'); },
   };
-  const next = () => { const i = SPACES.findIndex(s => s.id === here()); to(SPACES[(i + 1) % SPACES.length].id); same(); };
   const stop = () => { run.on = false; rest(); };
-  // Someone who scrolls fast asks for the next thing while a press is still on its way: that one lands first. (From space to space Margin turns by itself.)
   function go(what) {
-    stop(); const r = run = { on: true }, left = pressed + 650 - performance.now(), kind = what.split(':')[0], flows = kind === 'space' && last === kind; last = kind;
-    if (left > 0 && !flows) setTimeout(() => { if (r.on) start(what); }, left); else start(what);
-  }
-  function start(what) {
-    if (mine.theirs) { mine.theirs = false; document.activeElement?.blur(); shut(); if (lib.state !== clean) back(); }
-    const [kind, space] = what.split(':'); if (lib.state.settings.sidebarPinnedOpen !== first.settings.sidebarPinnedOpen || lib.state.settings.pageToolbar !== first.settings.pageToolbar) { clean = null; back(); }
-    const wants = PAIR.includes(kind) ? pair : first; if (wants !== base && !(kind === 'space' && space !== 'weekend' && here() === 'weekend')) { base = wants; clean = null; } // (never in sight: the first space is put right while another is shown, or as what's asked for opens)
-    if (kind === 'hero') { back(); to('weekend'); same(); } // (it stands still: whoever is there is asked to try it)
-    else if (kind === 'space') { back(); if (space !== 'weekend') to(space); else if (here() === 'weekend') dress(SPACES[0].theme); else { dress(SPACES[0].theme); to(space); } same(); } else if (kind === 'mail') { const r = run, far = here() !== 'weekend'; back(); if (far) to('weekend'); setTimeout(() => { if (r.on) { press('favorite.open', 'fav-mail'); same(); } }, far ? 700 : 30); }
-    else if (kind === 'make') { back('weekend', 'lemons'); same(); } else (less ? STILL : PLAYS)[kind]?.();
+    stop(); run = { on: true }; if (mine.theirs) { mine.theirs = false; document.activeElement?.blur(); shut(); if (lib.state !== clean) back(); }
+    if (lib.state.settings.sidebarPinnedOpen !== first.settings.sidebarPinnedOpen || lib.state.settings.pageToolbar !== first.settings.pageToolbar) { clean = null; back(); }
+    const wants = PAIR.includes(what) ? pair : first; if (wants !== base) { base = wants; clean = null; } if (what === 'hero') { back(); to('weekend'); same(); } else (less ? STILL : PLAYS)[what]?.(); // (hero: it stands still, whoever is there is asked to try it)
   }
   return {
-    go, stop, next, back, here, swipe, reach, nudge, drag, type, enter, row, one, all, rest, hit, point, same, get running() { return run.on; }, /** How often what plays has begun again. */ get rounds() { return rounds; },
-    /** In a space at once, nothing moving: for taking the film's place. */
+    go, stop, back, here, swipe, reach, nudge, drag, type, enter, row, one, all, rest, hit, point, same, get running() { return run.on; }, /** How often what plays has begun again. */ get rounds() { return rounds; },
+    /** In a space at once, nothing moving, as it was at the start. theme: the first space in another one, for the layers' pictures (tools/layers.ts). */
     stand(space, theme = SPACES[0].theme) { base = pair; const s = standing(space); shut(); atOnce({ ...s, spaces: s.spaces.map(x => x.id === 'weekend' ? { ...x, theme } : x) }); mine.theirs = false; },
     /** Whether it stands there already, as nobody has touched it. */
-    stands: (space, theme) => base === pair && lib.state === clean && here() === space && (!theme || worn() === theme), /** The theme of the first space, or null when something else is in sight or was changed. */
-    get look() { return lib.state === clean && here() === 'weekend' && !mine.theirs ? worn() : null; },
-    /** What the visitor changes at "Make your own": the first space's color, and its theme's own options. */
-    make(patch) { lib.ask('updateThemeSettings', { themeId: 'arcadia', patch }); same(); }, paint(color) { lib.ask('renameSpace', { spaceId: 'weekend', color }); same(); },
+    stands: space => base === pair && lib.state === clean && here() === space,
   };
 }

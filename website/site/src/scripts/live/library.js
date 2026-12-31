@@ -32,6 +32,18 @@ const byPos = l => [...l].sort((a, b) => a.pos - b.pos);
 // A row put before another of its list, or last.
 const placed = (list, row, before) => { const rest = byPos(list.filter(x => x.id !== row.id)), at = before == null ? -1 : rest.findIndex(x => x.id === before); rest.splice(at < 0 ? rest.length : at, 0, row); return new Map(rest.map((x, i) => [x.id, i])); };
 
+// near: the spaces Margin is shown, in a row: as many as somebody has, though there's one for every theme. The row goes on once its first or its last is reached; the space
+// just left stays in it until the next one is there (rest).
+const ROW = 6, rowAt = (s, id, stays) => {
+  const all = s.spaces.map(x => x.id), i = all.indexOf(id), [a, b] = [s.near[0], s.near.at(-1)].map(x => all.indexOf(x)), end = all.length - 1, whole = s.near.length === ROW && b - a === ROW - 1;
+  const from = whole && (i > a || (!a && !i)) && (i < b || (b === end && i === end)) ? a : Math.max(0, Math.min(end + 1 - ROW, i <= a ? i - 3 : i - 2)); return { ...s, near: all.filter((x, n) => (n >= from && n < from + ROW) || x === stays) };
+};
+/** What Margin is told: the spaces in the row, and what's in them. */
+export function told(s) {
+  if (!s.near) return s; const { near, ...rest } = s, has = new Set(near), of = list => list.filter(x => has.has(x.spaceId)), tabs = Object.fromEntries(Object.entries(s.tabs).filter(([id]) => has.has(s.tabSpace[id])));
+  return { ...rest, spaces: s.spaces.filter(x => has.has(x.id)), tabs, tabSpace: Object.fromEntries(Object.keys(tabs).map(id => [id, s.tabSpace[id]])), pins: of(s.pins), folders: of(s.folders), splits: of(s.splits) };
+}
+
 /** What the core says ahead for a click: the row each space shows, the one after a close, the one a split is made with. */
 export function picks(s) {
   const spaces = {}, afterClose = {}, splitWith = {}, afterClear = {};
@@ -49,7 +61,7 @@ const ON = {
     const kept = t.pinId || t.favoriteId || /^margin:/.test(t.url) ? s.archive : [{ id: 'a' + id, url: t.url, title: t.title, spaceId: s.tabSpace[id], favIconUrl: '', closedAt: Date.now() }, ...s.archive];
     return t.active ? front({ ...base, archive: kept }, to || null) : { ...base, archive: kept };
   },
-  setSpace: (s, p) => { if (!s.spaces.some(x => x.id === p.spaceId)) return; const t = frontOf(s, p.spaceId), to = { ...s, activeSpaceByWindow: { [W]: p.spaceId } }; return t ? front(to, t.id) : front(to, null); },
+  setSpace: (s, p) => { if (!s.spaces.some(x => x.id === p.spaceId)) return; const t = frontOf(s, p.spaceId), was = shownSpace(s), to = { ...(s.near ? rowAt(s, p.spaceId, was) : s), activeSpaceByWindow: { [W]: p.spaceId } }; return t ? front(to, t.id) : front(to, null); },
   openPin: (s, p) => { const x = s.pins.find(y => y.id === p.pinId); if (!x) return; const has = values(s.tabs).find(t => t.pinId === x.id); if (has) return front(s, has.id); const [id, to] = opened(s, x.title, x.url, { pinId: x.id }, x.spaceId); return front(to, id); },
   resetPin: (s, p) => ON.openPin(s, p),
   openFavorite: (s, p) => { const x = s.favorites.find(y => y.id === p.favoriteId); if (!x) return; const has = values(s.tabs).find(t => t.favoriteId === x.id && s.tabSpace[t.id] === shownSpace(s)); if (has) return front(s, has.id); const [id, to] = opened(s, x.title, x.url, { favoriteId: x.id }); return front(to, id); },
@@ -85,11 +97,11 @@ const ON = {
   pinFavorite: (s, p) => { const x = s.favorites.find(y => y.id === p.favoriteId); if (!x) return; const [id, to] = opened(s, x.title, x.url), less = ON.removeFavorite(to, p); return ON.closeTab(ON.pinTab(less, { tabId: id, folderId: p.folderId, beforeId: p.beforeId }), { tabId: id }); },
   moveFavorite: (s, p) => { const x = s.favorites.find(y => y.id === p.favoriteId), at = x && placed(s.favorites, x, p.beforeId); return x && { ...s, favorites: byPos(s.favorites.map(y => ({ ...y, pos: at.get(y.id) }))) }; },
   // Spaces
-  createSpace: (s, p) => { const id = 'space-' + fresh(), space = { id, name: p.name || 'New Space', emoji: p.emoji || '', color: p.color || '#8fb8a0', theme: p.theme ?? s.settings.theme }; return [{ ...front({ ...s, spaces: [...s.spaces, space] }, null), activeSpaceByWindow: { [W]: id } }, { spaceId: id }]; },
+  createSpace: (s, p) => { const id = 'space-' + fresh(), space = { id, name: p.name || 'New Space', emoji: p.emoji || '', color: p.color || '#8fb8a0', theme: p.theme ?? s.settings.theme }; const at = s.near ? s.spaces.findIndex(x => x.id === s.near.at(-1)) + 1 : s.spaces.length, spaces = s.spaces.toSpliced(at, 0, space); return [{ ...front({ ...s, spaces, ...(s.near && { near: [...s.near, id] }) }, null), activeSpaceByWindow: { [W]: id } }, { spaceId: id }]; },
   renameSpace: (s, p) => ({ ...s, spaces: s.spaces.map(x => x.id !== p.spaceId ? x : { ...x, ...Object.fromEntries(['name', 'emoji', 'color', 'painted'].filter(k => p[k] !== undefined).map(k => [k, p[k]])), ...(p.theme !== undefined && { theme: p.theme ?? s.settings.theme }), ...('background' in p && { background: backgroundOf(p.background) }) }) }),
   setSpaceTheme: (s, p) => ({ ...s, spaces: s.spaces.map(x => x.id === p.spaceId ? { ...x, theme: p.theme ?? s.settings.theme } : x) }),
-  orderSpaces: (s, p) => ({ ...s, spaces: p.spaceIds.map(id => s.spaces.find(x => x.id === id)).filter(Boolean) }),
-  deleteSpace: (s, p) => { if (s.spaces.length < 2) return; const gone = t => s.tabSpace[t.id] === p.spaceId, to = { ...s, spaces: s.spaces.filter(x => x.id !== p.spaceId), pins: s.pins.filter(x => x.spaceId !== p.spaceId), folders: s.folders.filter(x => x.spaceId !== p.spaceId), splits: s.splits.filter(x => x.spaceId !== p.spaceId), tabs: Object.fromEntries(values(s.tabs).filter(t => !gone(t)).map(t => [t.id, t])) }; return shownSpace(s) === p.spaceId ? ON.setSpace(to, { spaceId: to.spaces[0].id }) : to; },
+  orderSpaces: (s, p) => { const has = new Set(p.spaceIds), row = p.spaceIds.map(id => s.spaces.find(x => x.id === id)).filter(Boolean); return { ...s, spaces: s.spaces.map(x => has.has(x.id) ? row.shift() : x), ...(s.near && { near: p.spaceIds }) }; },
+  deleteSpace: (s, p) => { if (s.spaces.length < 2) return; const gone = t => s.tabSpace[t.id] === p.spaceId, to = { ...s, spaces: s.spaces.filter(x => x.id !== p.spaceId), ...(s.near && { near: s.near.filter(x => x !== p.spaceId) }), pins: s.pins.filter(x => x.spaceId !== p.spaceId), folders: s.folders.filter(x => x.spaceId !== p.spaceId), splits: s.splits.filter(x => x.spaceId !== p.spaceId), tabs: Object.fromEntries(values(s.tabs).filter(t => !gone(t)).map(t => [t.id, t])) }; return shownSpace(s) === p.spaceId ? ON.setSpace(to, { spaceId: (to.near ?? to.spaces.map(x => x.id))[0] ?? to.spaces[0].id }) : to; },
   // Splits. A pane is its row's item.
   addToSplit: (s, p) => {
     const id = idOf(s, p.tabId), m = mid(id); if (!s.tabs[id]) return; let g = p.splitId && s.splits.find(x => x.id === p.splitId); const base = s.splits.some(x => x.panes.includes(m)) ? without(s, m) : s;
@@ -138,5 +150,9 @@ export function library(first, changed) {
       set(l); return said;
     },
     back(to) { past.length = 0; set(to); },
+    /** A space far off put in the row beside the one shown, for one slide to it. */
+    near(id) { if (!s.near || s.near.includes(id)) return; const { near } = rowAt(s, id, shownSpace(s)); set({ ...s, near }); },
+    /** The space that was left goes from the row. */
+    rest() { if (!s.near) return; const to = rowAt(s, shownSpace(s)); if (to.near.join() !== s.near.join()) set(to); },
   };
 }

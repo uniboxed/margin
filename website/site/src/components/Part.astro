@@ -1,8 +1,0 @@
----
-// The words of one part of the page. The browser and the sky beside them are moved by scripts/home.js.
-interface Props { title: string; line: string; side?: 'left' | 'right' }
-const { title, line, side = 'left' } = Astro.props;
----
-<section class:list={['scene', { right: side === 'right' }]}>
-  <div><h2>{title}</h2><p>{line}</p><slot /></div>
-</section>

@@ -2,7 +2,7 @@
 // The files in public/fonts have the old-style ones, which stand at different heights: "0.1.0" reads like letters and times look uneven.
 // node tools/figures.mjs <folder with the full AlegreyaSans-*.ttf>
 import { readFileSync, writeFileSync } from 'fs';
-import { brotliCompressSync, constants } from 'zlib';
+import { woff2 } from './woff2.mjs';
 const from = process.argv[2], out = new URL('../public/fonts/', import.meta.url);
 
 function make(file) {
@@ -28,11 +28,6 @@ function make(file) {
   const copy = (t, f) => { const c = Buffer.from(t); f(c); return c; }, words = (...w) => { const c = Buffer.alloc(w.length * 2); w.forEach((v, i) => c.writeUInt16BE(v & 65535, i * 2)); return c; };
   const sub = words(4, 32, 0, 4, 4, 1, 0, 57, 65535, 0, 48, 65535, 1 - 48, 1, 0, 0);
   const tables = { cmap: Buffer.concat([words(0, 1, 3, 1, 0, 12), sub]), 'cvt ': T['cvt '], fpgm: T.fpgm, gasp: T.gasp, glyf: Buffer.concat(parts), head: copy(T.head, c => { c.writeUInt32BE(0, 8); c.writeUInt16BE(1, 50); }), hhea: copy(T.hhea, c => c.writeUInt16BE(keep.length, 34)), hmtx: Buffer.concat(keep.flatMap(g => [width(g), side(g)])), loca, maxp: copy(T.maxp, c => c.writeUInt16BE(keep.length, 4)), name: T.name, 'OS/2': T['OS/2'], post: copy(T.post.subarray(0, 32), c => c.writeUInt32BE(0x30000, 0)), prep: T.prep };
-  // written out as WOFF2: a list of the tables, then all of them pressed together
-  const KNOWN = ['cmap', 'head', 'hhea', 'hmtx', 'maxp', 'name', 'OS/2', 'post', 'cvt ', 'fpgm', 'glyf', 'loca', 'prep', 'CFF ', 'VORG', 'EBDT', 'EBLC', 'gasp'], names = Object.keys(tables).sort((a, c) => a < c ? -1 : 1).filter(n => n !== 'loca').flatMap(n => n === 'glyf' ? ['glyf', 'loca'] : [n]);
-  const base128 = v => { const o = [v & 127]; while (v >>= 7) o.unshift(v & 127 | 128); return o; }, list = Buffer.from(names.flatMap(n => [KNOWN.indexOf(n) | (n === 'glyf' || n === 'loca' ? 192 : 0), ...base128(tables[n].length)]));
-  const raw = Buffer.concat(names.map(n => tables[n])), data = brotliCompressSync(raw, { params: { [constants.BROTLI_PARAM_MODE]: constants.BROTLI_MODE_FONT, [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: raw.length } });
-  const head = Buffer.alloc(48), total = 48 + list.length + data.length, full = 12 + names.length * 16 + names.reduce((s, n) => s + (tables[n].length + 3 & ~3), 0); head.write('wOF2', 0, 'latin1'); head.writeUInt32BE(0x10000, 4); head.writeUInt32BE(total + 3 & ~3, 8); head.writeUInt16BE(names.length, 12); head.writeUInt32BE(full, 16); head.writeUInt32BE(data.length, 20); head.writeUInt16BE(1, 24);
-  return Buffer.concat([head, list, data, Buffer.alloc(-total & 3)]);
+  return woff2(tables);
 }
 for (const w of ['Medium', 'Bold', 'Black']) { const f = make(`${from}/AlegreyaSans-${w}.ttf`), name = `alegreya-sans-${w.toLowerCase()}-figures.woff2`; writeFileSync(new URL(name, out), f); console.log(name, f.length); }

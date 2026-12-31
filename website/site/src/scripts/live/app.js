@@ -1,7 +1,8 @@
 // Margin.app's side of the live window. The page above it is Margin's own (public/margin/app.js, made by tools/app.ts from app/shared/host/overlay.ts):
 // it draws, slides, blends and opens its menus by itself, as in the app. What the app does for it is played here: keep the library, hand over
 // themes, put each page or app's window where the page says, and turn light or dark. Nothing here goes online but the site's own theme files.
-import { library, picks, shownSpace, inFront, splitOf, known, W } from './library.js';
+import { fingers } from './fingers.js';
+import { library, picks, shownSpace, inFront, splitOf, known, told as toldOf, W } from './library.js';
 
 const wait = ms => new Promise(r => setTimeout(r, ms)), values = Object.values;
 const packages = {}, theme = id => packages[id] ??= fetch(`/margin/themes/${id}.json`).then(r => r.ok ? r.json() : Promise.reject(Error(id))).catch(e => { delete packages[id]; throw e; });
@@ -9,13 +10,13 @@ export const warm = id => theme(id).catch(() => {});
 
 /**
  * first: the library it starts with. lay(places): where each page or app stands, in front of nothing else: [{ item, rect, radii }]. card({ rect, radius }): the
- * preview card's page, or null. did(what, more): what the visitor asked of the app itself. extra: more answers, by the request's name.
+ * preview card's page, or null. did(what, more): what the visitor asked of the app itself. touched(): two fingers begin to swipe. extra: more answers, by the request's name.
  */
-export async function play({ first, lay, card = () => {}, did = () => {}, extra = {}, features = [] }) {
+export async function play({ first, lay, card = () => {}, did = () => {}, touched = () => {}, extra = {}, features = [] }) {
   const lib = library(first, changed), listeners = new Set(); let hits = [], whole = false, area = null, told = '', space = null, page = null, none = false, dark = null, kept = false, ready, up = new Promise(r => { ready = r; });
   const send = (type, more) => globalThis.marginApp?.receive(JSON.stringify({ type, ...more }));
   const its = () => lib.state.spaces.find(s => s.id === shownSpace(lib.state)), worn = s => (s ?? its())?.theme ?? lib.state.settings.theme;
-  const says = () => ({ ...lib.state, picks: picks(lib.state) });
+  const says = () => { const s = toldOf(lib.state); return { ...s, picks: picks(s) }; };
 
   // The window's light or dark is the space's own, or the system's: here always light.
   const query = { matches: false, media: '(prefers-color-scheme: dark)', onchange: null, heard: new Set(), addEventListener(_, f) { this.heard.add(f); }, removeEventListener(_, f) { this.heard.delete(f); }, addListener(f) { this.heard.add(f); }, removeListener(f) { this.heard.delete(f); } };
@@ -86,12 +87,25 @@ export async function play({ first, lay, card = () => {}, did = () => {}, extra 
   // The page's own script, once the app is there to answer.
   await new Promise((done, fail) => document.head.append(Object.assign(document.createElement('script'), { src: '/margin/app.js', onload: done, onerror: fail }))); await up;
 
-  // A swipe over the sidebar: the app tells the page when the fingers touch and lift. A browser doesn't say, so a rest in the wheel's events is the lift (what plays by itself says it: lift).
-  let resting = 0, down = false; const phase = name => send('wheelPhase', { phase: name });
+  // A swipe over the sidebar: the app tells the page when the fingers touch and lift. A browser doesn't say: it's read from the turns themselves (live/fingers.js).
+  let resting = 0, since = 0; const gesture = fingers((phase, { up, ...more } = {}) => { send('wheelPhase', { phase, ...(up !== undefined && { up, now: performance.now() }), ...more }); if (phase === 'began') touched(); });
+  // (Late itself, the page was busy: what the fingers did meanwhile is heard first.)
+  const rest = () => { if (performance.now() - since > gesture.wait + 40) { since = performance.now(); resting = setTimeout(() => gesture.rest(), 50); } else gesture.rest(); };
   addEventListener('wheel', e => {
-    if (!down) { if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; down = true; phase('mayBegin'); phase('began'); }
-    clearTimeout(resting); if (e.isTrusted) resting = setTimeout(() => { down = false; phase('ended'); phase('momentum'); phase('momentumEnd'); }, 90);
-  }, { capture: true, passive: true });
+    const now = performance.now(), t = e.timeStamp > now - 1000 && e.timeStamp <= now + 1 ? e.timeStamp : now, mouse = e.deltaMode || e.shiftKey || e.ctrlKey || (e.wheelDeltaX && e.wheelDeltaX % 120 === 0 && Math.abs(Math.abs(e.wheelDeltaX) - Math.abs(e.deltaX) * 3) > 3);
+    if (!e.isTrusted) return gesture.told(t, e.deltaX, e.deltaY); clearTimeout(resting); const sideways = !mouse && gesture.turn(t, e.deltaX, e.deltaY); since = now; if (!mouse) resting = setTimeout(rest, gesture.wait);
+    if (e.cancelable && !e.ctrlKey && (sideways || Math.abs(e.deltaX) > Math.abs(e.deltaY))) e.preventDefault(); // (sideways never goes back or on in the browser)
+  }, { capture: true, passive: false });
+  // One finger on glass does what two do on a trackpad, and there the browser says when it lifts. The sidebar goes as far as the finger.
+  let finger = null; const push = (x, y, t) => { const by = finger.x - x; finger.x = x; for (let left = by * 2; Math.abs(left) > .01;) { const d = Math.max(-110, Math.min(110, left)); left -= d; const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, deltaX: d, deltaY: 0, clientX: x, clientY: y }); Object.defineProperty(e, 'timeStamp', { value: t }); finger.on.dispatchEvent(e); } };
+  addEventListener('touchstart', e => { const [a] = e.touches, on = e.composedPath()[0]; finger = e.touches.length === 1 && on instanceof Element && on.closest('[m-swipe=spaces]') ? { on, x: a.clientX, y: a.clientY, is: '' } : null; }, { capture: true, passive: true });
+  addEventListener('touchmove', e => {
+    if (!finger) return; const [a] = e.touches, x = a.clientX - finger.x, y = a.clientY - finger.y; if (!finger.is) { if (Math.hypot(x, y) < 7) return; if (Math.abs(x) <= Math.abs(y)) { finger = null; return; } finger.is = 'on'; finger.x += Math.sign(x) * 6; }
+    if (e.cancelable) e.preventDefault(); push(a.clientX, a.clientY, Math.min(performance.now(), e.timeStamp || Infinity));
+  }, { capture: true, passive: false });
+  for (const n of ['touchend', 'touchcancel']) addEventListener(n, () => { if (finger?.is) gesture.lift(); finger = null; }, { capture: true, passive: true });
+  // (And it never drags a tab along, as a mouse does: most of the sidebar is tabs.)
+  addEventListener('pointermove', e => { const on = e.composedPath()[0]; if (e.pointerType === 'touch' && on instanceof Element && on.closest('[m-swipe=spaces]') && !on.closest('[m-resize],input')) e.stopImmediatePropagation(); }, true);
   // The keys a browser leaves to a page.
   addEventListener('keydown', e => { const c = e.altKey && !e.metaKey && !e.ctrlKey && e.code === 'KeyS' ? { name: 'toggle-sidebar' } : e.ctrlKey && !e.metaKey && !e.altKey && /^Digit[1-9]$/.test(e.code) ? { name: 'space-index', index: +e.code[5] } : null; if (c) { e.preventDefault(); send('command', c); } }, true);
 
@@ -101,7 +115,7 @@ export async function play({ first, lay, card = () => {}, did = () => {}, extra 
     /** Whether a place is Margin's: all that's round the page is, and over the page what it says it has there. */
     over(x, y) { const { insets: i, container: c } = area; return whole || x < i.left || y < i.top || x >= c.width - i.right || y >= c.height - i.bottom || hits.some(([a, b, w, h]) => x >= a && x < a + w && y >= b && y < b + h); },
     /** The fingers of a swipe over the sidebar, lifted. */
-    lift() { clearTimeout(resting); if (down) { down = false; phase('ended'); phase('momentum'); phase('momentumEnd'); } },
+    lift: () => gesture.lift(), /** Whether the wheel turns sideways now, or runs out from it. */ get sideways() { return gesture.sideways; },
   };
 }
 const SUGGESTED = ['tomato soup', 'tomato soup with basil', 'tomato seeds', 'train times', 'tram map', 'weather this weekend', 'winter lemons', 'where to swim', 'bike repair', 'bread that rises', 'paper crane', 'night sky tonight', 'lemon tree care', 'low tide times'];

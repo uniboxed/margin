@@ -31,10 +31,12 @@ export function layers(box, tags, { still }) {
   // (the next one lies there already, too faint to see: the first time a picture is drawn takes a moment, and that one shouldn't be in a change)
   const settle = () => { const next = (at + 1) % IDS.length; pictures.forEach((p, i) => { put(p, 'opacity', i === at ? 1 : i === next && loaded[i] ? .004 : 0); put(p, 'zIndex', i === at ? 1 : 0); }); const src = pictures[at].currentSrc || pictures[at].src; if (over.src !== src) over.src = src; };
   function set(id) { const i = IDS.indexOf(id); at = Math.max(0, i); turning = null; now = rect(at); settle(); }
-  function turn() { const to = (at + 1) % IDS.length; if (turning || !loaded[to]) return false; turning = { t: 0, from: now, to: rect(to), was: at }; at = to; return true; }
+  function turn(to = (at + 1) % IDS.length, quick = 1) { if (turning || !loaded[to]) return false; turning = { t: 0, from: now, to: rect(to), was: at, quick }; at = to; return true; }
+  /** Back to the first one, which is the theme the live window starts in: soon, as somebody scrolls. */
+  const home = () => { if (turning) turning.quick = 2.4; else if (at) turn(0, 2.4); };
   /** The next moment of a change of theme. Whether one is under way. */
   function step(dt) {
-    if (!turning) return false; const t = turning.t = Math.min(1, turning.t + dt / .75), k = 1 - (1 - t) ** 3; now = turning.from.map((r, i) => r.map((v, j) => mix(v, turning.to[i][j], k)));
+    if (!turning) return false; const t = turning.t = Math.min(1, turning.t + dt * turning.quick / .75), k = 1 - (1 - t) ** 3; now = turning.from.map((r, i) => r.map((v, j) => mix(v, turning.to[i][j], k)));
     // (the new one comes over the old one, and only then the old one goes: the sky never shines through)
     pictures.forEach((p, i) => { put(p, 'opacity', i === at ? Math.max(.004, clamp(t / .55)) : i === turning.was ? 1 - clamp((t - .5) / .5) : 0); put(p, 'zIndex', i === at ? 1 : 0); }); if (t === 1) { turning = null; settle(); } return true;
   }
@@ -59,5 +61,5 @@ export function layers(box, tags, { still }) {
     put(tags, 'opacity', shown); if (shown > 0 && ends.length) lines.forEach((e, i) => { const [a, b] = point(FROM[mode][i], g), px = x + a * k, py = y + b * k, [q, r] = ends[i], d = `M${px.toFixed(1)},${py.toFixed(1)}L${q.toFixed(1)},${r.toFixed(1)}`; if (e.was !== d) { e.was = d; e.firstElementChild.setAttribute('d', d); e.lastElementChild.setAttribute('cx', px); e.lastElementChild.setAttribute('cy', py); } });
   }
   now = rect(0);
-  return { measure, extent, name, draw, step, turn, set, warm, ids: IDS, get theme() { return IDS[at]; }, get turning() { return !!turning; }, /** Whether it's out of sight, under Margin itself. */ hide(on) { put(host, 'visibility', on ? 'hidden' : ''); } };
+  return { measure, extent, name, draw, step, turn, home, set, warm, ids: IDS, get theme() { return IDS[at]; }, get turning() { return !!turning; }, /** Whether it's out of sight, under Margin itself. */ hide(on) { put(host, 'visibility', on ? 'hidden' : ''); } };
 }
