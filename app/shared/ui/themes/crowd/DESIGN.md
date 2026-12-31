@@ -17,7 +17,7 @@ plate on paper, a white one on a sign. No glass, no tint of a tint, no gradient 
 | Stops | a ring of 12 (black, white inside), 16 with a dot in the line's color for the one in front; a pin that sleeps is a tick |
 | Rows | 26; 23, 20.5 and 18.5 as tabs add up (an option), no gap between them |
 | Signs | corners 6, a hairline round them, the band 5; buttons 30 high with corners of 4, a plate for a pictogram 26 to 32 |
-| Icons | our own pictograms: solid shapes and strokes of 2.3 with cut ends, arrows with mitred points |
+| Icons | our own pictograms: solid shapes and strokes of about 2 with cut ends, arrows of 2.3 with mitred points |
 
 ## Colors
 
@@ -31,7 +31,7 @@ casing on light paper, as on a printed map; no other has one.
 ## States
 
 Under the pointer a plate comes and goes at once; pressed, a darker one. A sleeping tab's stop is gray, one that changed is
-yellow, one that loads blinks. The keys' focus is a ring of 2: yellow on a sign, blue on light paper. Can't be used: 42 %.
+yellow, one that loads blinks. The keys' focus is a ring of 2: yellow on a sign, blue on light paper. Can't be used: 40 to 45 %.
 
 ## Motion
 

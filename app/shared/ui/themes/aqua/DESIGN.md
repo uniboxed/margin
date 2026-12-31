@@ -67,7 +67,7 @@ line round it, a bright one under its upper edge.
 
 Only moves and fades. What came quickly then comes quickly here.
 
-- A sheet drops from under the title bar, 180 ms. A menu is there at once and goes in 90.
+- A sheet drops from under the title bar, 180 ms. A menu is there at once and goes in 110.
 - The default button breathes, 850 ms each way. The barber pole turns, 900 ms.
 - A page that loads: its icon hops, as in the Dock. With no icon, spokes.
 - A chosen section of the Library nods. The Dock's drop under the pointer grows in 110.

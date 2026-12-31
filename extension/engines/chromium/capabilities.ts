@@ -38,7 +38,7 @@ export const capabilities: Capabilities = {
   // Not needed (and a page-wide non-passive wheel listener costs scroll
   // performance in Chrome).
   blockGestures: false,
-  // chrome.search.query: Chrome's default engine.
+  // The engine is named as the browser's own, not by a guess at which (shared/search.ts engineLabel).
   search: 'browser',
   // Chrome's service worker opens WebSockets fine: no socket guard.
   socketInWorker: true,

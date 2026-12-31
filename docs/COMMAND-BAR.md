@@ -5,12 +5,12 @@ bar is each theme's to draw; the sizes here are Arcadia's.
 
 ## 1. Place and look
 
-- Its top at **32.2% of the window's height**, centred across it, 766 pt wide at most, growing down with its rows: it never
-  moves as the list changes.
+- Its top **168.5 pt above the window's middle** at any height, centred across it, 766 pt wide at most, growing down with
+  its rows: it never moves as the list changes.
 - The field's row about 64 pt tall: the selected row's icon (a magnifier for a search), then the text. A hairline under it.
-- Rows 46 pt tall, 4 apart, 10 in from the sides, corners 4: icon, title, a quieter subtitle after a dash (a site's domain,
-  a page's address), and on the right a pill (a favorite's space, "Switch to Tab") and an arrow button. The selected row has
-  the space's colour; in a site's search, the site's.
+- Rows 46 pt tall, 4 apart, 10 in from the sides, corners 6: icon, title, a quieter subtitle after a dash (a site's domain,
+  a page's address), and on the right where it is in words (a favorite's space, "Switch to Tab") and an arrow button. The
+  selected row has the space's colour; in a site's search, the site's.
 - It opens and closes at once, with no motion.
 
 ## 2. Completion
@@ -26,10 +26,9 @@ A site's row is its title and its domain, from open tabs, pins, favorites and th
 
 ## 4. Site search
 
-Typing a site's name offers its own search: **Tab** (or Space, a setting) enters it. The field shows a pill with the
-site's name in its colour, and the list is emptied. Backspace at the start leaves it with what was typed before put
-back; Escape leaves it with the field emptied, and a second Escape closes the bar. The built-in sites are in
-`extension/shared/site-search.ts`; a person's own are in Settings.
+Typing a site's name offers its own search: **Tab** enters it. The field shows a pill with the site's name in its
+colour, and the list is emptied. Backspace at the start leaves it with what was typed before put back; Escape leaves
+it with the field emptied, and a second Escape closes the bar. The sites are in `extension/shared/site-search.ts`.
 
 ## 5. Commands
 
@@ -46,23 +45,27 @@ back; Escape leaves it with the field emptied, and a second Escape closes the ba
 - **Commands in:** Focus on <space> (key ⌃1–9), Move to <space> and … and Switch There, Pin / Unpin Tab (⌘D),
   Favorite / Unfavorite Tab, Pin to <folder> (a pinned tab: Move to <folder>), Open <folder>, Create New Folder (the
   sidebar's own name field), Collapse / Expand All Folders, Rename Current Tab…, Duplicate Current Tab, Copy URL (⇧⌘C),
-  Close Tab (Archive Tab), Restore Last Closed Tab (⇧⌘T), Clear Unpinned Tabs, Add Split View (⌃⇧=: a new split, or a
-  pane more), Flip Split View (to Stacked / to Side by Side), Close This Split Pane, Separate Page from Split View,
-  Mute / Unmute All Tabs (the open rows of the window drawn, `muteTab` each), Toggle Sidebar (⌥S), New Quick Tab
-  (⌥⌘N), New Space…, View Library, View Archive, Settings, each Settings category (Appearance, Themes, Tab, Browsing,
-  App Settings, Link Rules, Edit Keyboard Shortcuts; one the platform's Settings doesn't draw is left out).
+  Reload Page, Go Back, Go Forward, Reset Pinned Tab (a favorite: Reset Favorite), Close Tab (Archive Tab), Restore Last
+  Closed Tab (⇧⌘T), Clear Unpinned Tabs, Add Split View (⌃⇧=: a new split, or a pane more), Flip Split View (to Stacked /
+  to Side by Side), Close This Split Pane, Separate Page from Split View, Mute / Unmute All Tabs (the open rows of the
+  window drawn, `muteTab` each), Toggle Sidebar (⌥S), Show / Hide Toolbar (⇧⌘D), Full Page (or Full Screen), New Window
+  (⌘N), Close Window, View History, Media History, Downloads, Boost Gallery, Edit Site Boost, Create Easel, View Easels,
+  New Quick Tab (⌥⌘N), New Private Window (⇧⌘N), Picture in Picture, New Space…, View Library, View Archive, Settings,
+  Import from Another Browser, Set Up Margin, Themes, each Settings category (Appearance, Tab, Browser, Apps & Startup,
+  AI, Link Rules, Edit Keyboard Shortcuts; one the platform's Settings doesn't draw is left out).
 - **Undo and Redo** are the sidebar's since 2026-12-28 (`decisions/2026-12-28-undo-and-clear.md`, ⌘Z and a toast's button).
 - **The Actions scope**: **Tab with nothing typed** (as Tab enters a site's search; Tab again with nothing typed leaves it;
   Backspace on nothing or Escape too): its pill "Actions" in the space's colour, commands only, all of them in the
   catalogue's order before anything is typed.
 - Outside the scope, commands come from two characters typed, matched when every typed word starts a word of the title or
-  another name (three letters or more: anywhere in it, or its letters in order). No commands with nothing typed.
+  another name (three letters or more: anywhere in it, or its letters each starting a word). No commands with nothing typed.
 
 ## 6. Ranking
 
 - **The rule, one copy: margin-core `library/ranking.rs`** (its words in full there). Every row that matches (each
   typed word in its title or address, a command's in one of its phrases) scores
-  `match + prior + recency + often + domain + app + learned − current − searchPage`:
+  `match + prior + recency + often + visits + domain + app + learned − current − searchPage` (`visits`: a history row's,
+  section 7):
   - `match`: per typed word, a title's start 160, another word's start 120,
     inside a word 100, letters in order (5 next to the last, 1 apart, +3 at a word's start); +2 a letter typed, −0.1 a
     place in, −0.01 a letter of the field; the address 10 lower than the title; a command all its words in one phrase,
@@ -99,16 +102,17 @@ back; Escape leaves it with the field emptied, and a second Escape closes the ba
   order and scores, for 64 cases: titles, addresses, accents, other scripts, emoji, apps, commands, the Actions scope,
   learning); `tests/command-bar-ranking.test.ts` runs every case through the TypeScript and asks for the same answer and
   the same weights. Either side changed alone fails. Text is compared by UTF-16 units on both sides.
-- **Privacy:** typed text stays in Margin.app's folder; the log says counts only; Settings › Browsing has "Clear what
-  the command bar learned" (`paletteForget`: the file and its backup removed).
+- **Privacy:** typed text stays in Margin.app's folder; the log says counts only; Settings › Browsers has "Clear What
+  It Learned" (`paletteForget`: the file and its backup removed).
 - **New Window** is the core's command (⌘N's key cap), `window.new` → `newWindow` → the core's `newWindow` route →
-  the Mac's MarginWindows.open (as ⌘N); Windows has one Margin window yet, so it's greyed there (`newWindows: false`).
+  the app's own way to open one (as ⌘N; the Mac's MarginWindows.open). An app with one window says `newWindows: false`
+  and it's greyed there.
 
 ## 7. History
 
 - **What's recorded** (margin-core `library/history.rs`, `session/visits.rs`): a visit (the address, the page's title,
-  the time, the item and its space) for a page loaded in a tab Margin hosts: Safari on the Mac, Chrome and Edge on
-  Windows `--hosted`. Never the browser's own history: no Full Disk Access, no folder to pick. The signal is the copy's
+  the time, the item and its space) for a page loaded in a tab Margin hosts, in any of its browsers, or in its preview
+  card or a quick window. Never the browser's own history: no Full Disk Access, no folder to pick. The signal is the copy's
   (`push visit`, from the `tabs.onUpdated` the hosted module already hears: a load done, a site's own address change once
   loaded, the title after), only for its tabs tagged as items in the windows the app hosts, never a private window's or the
   person's own; the core checks the item is open in Margin for that profile (Safari: in one of its hosted windows), a web
@@ -138,10 +142,10 @@ back; Escape leaves it with the field emptied, and a second Escape closes the ba
   capital stays a letter's delete), or ⇧⌦: the page's visits removed (`historyDelete`), the bar open.
 - **View History** (the core's command, since 2026-12-28; `activity.history`): every page visited, newest first, by day,
   in the panel of Media and Downloads (`ui/behaviors/activity.ts`): searched by any words, opened in a new tab, deleted.
-- **Settings › Browsing** (Margin.app): "Keep history" (on unless turned off; off: nothing more kept, no History rows
+- **Settings › Browsers** (Margin.app): "Keep history" (on unless turned off; off: nothing more kept, no History rows
   shown (the core answers none; the store stays until cleared), and Margin's prompt offers to clear: The Last Hour,
-  Today, All History, Keep It), "Clear history…" (the same ranges, Today since
-  this computer's midnight). "Clear what the command bar learned" stays its own.
+  Today, Everything, Keep It), "Clear history" (the same ranges, Today since this computer's midnight; Everything also
+  clears what the command bar learned, which has a button of its own too).
 
 ## 8. ⏎ with modifiers
 
@@ -156,7 +160,8 @@ each way's request is `app/shared/ui/actions.ts` `paletteWayRequest`. Ctrl stand
 | ⌥⏎, ⌥⇧⏎ | a split with the tab in front, the new pane on the right; in a split, a pane more | a new tab in front |
 | ⌘⏎ | a new tab behind, the bar staying open with its text | the same |
 | ⌥⌘⏎ | the preview card | the preview card |
-| ⇧⌘⏎, ⌥⇧⌘⏎, ⌃⏎ | nothing | nothing |
+| ⇧⌘⏎ (the Mac's) | a private window | a private window |
+| ⌥⇧⌘⏎, ⌃⏎ | nothing | nothing |
 
 - **⌥⏎**: a tab's row (open or not; a pin's with its tab) `addToSplit`; an address, a past or archived page, a pin with no
   tab, a search or a suggestion `newTab`/`search` with `split` (margin-core's newTab makes the item and puts it in the

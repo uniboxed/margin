@@ -93,7 +93,7 @@ A new color: `NAMED` in `palette.ts`, with the names people have for it.
 
 Start in `app/shared/ui/theme-code/piece.ts`. Give the part a name in `parts` using its template attribute or class. `guide` reads the current clean tree. Asking for `window sidebar top rows` opens those groups together so a change can move something from one to another. A `data-keep` span refers to a whole existing part. Keep the protected slots and their ancestors out of the drawing layer.
 
-A new button uses the action table in `ui/actions.ts`. Add a command to `otherWays` only when it is reachable without the button. Keep inputs, labels, list bindings, the window controls and the ways to reach Settings, Ask, tabs and spaces.
+A new button uses the action table in `ui/actions.ts`. Any button may be left out of a drawing, its action being in a menu, the keys or the command bar too; an action with no other way in goes in `STAYS` (`piece.ts`), and what people call a button goes in `called` there. Keep inputs, labels, list bindings, the window controls and the ways to reach Settings, Ask, tabs and spaces.
 
 Use `draw_theme` with a part alone for its description, then the same part with a short name and HTML, CSS or both. List requested removals in `remove`. The window returns faults or a verdict through `ask.drawing`. The core saves its own copy as one change. Never put the code in a change's label.
 

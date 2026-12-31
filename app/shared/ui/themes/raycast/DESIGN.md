@@ -58,5 +58,5 @@ Copy URL, ⌃1 to ⌃9 with a space's name, Return and Tab in the command bar. (
 
 ## Motion
 
-It's there at once. The command bar and a menu come from 97.5% in 130 ms and go without one; the slab never slides; an icon
+It's there at once. The command bar comes from 97.5% in 130 ms and goes at once; a menu fades in, 80, and out, 90; the slab never slides; an icon
 gives a little when it's pressed. Loading is a thin red line run along the line under the search.

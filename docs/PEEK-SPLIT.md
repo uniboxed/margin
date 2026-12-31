@@ -1,10 +1,12 @@
 # The preview card, Quick Tab and split view in Margin.app (design, 2026-11-21)
 
 **Since 2026-12-23 every pane and card is an ordinary window on Margin's own Desktop (`docs/WINDOWED-HOSTING.md`).** Still
-holds: the decisions, the words, the card (§2), Quick Tab (§3), how a split is laid out and its least sizes (§4). History:
-the engine's part of §1 (tiles, members, parking), "Every pane draws active" (only the app in front does), and §4b and §4c
-where they speak of tiles. How a pane smaller than its app is shown now (from its top left corner, the rest under the panes
-beside and below it) is in `docs/WINDOWED-HOSTING.md`; §4c's floor holds only where the private calls that takes aren't there.
+holds: the decisions, the words, the card (§2), Quick Tab (§3), how a split is laid out and its least sizes (§4). A split
+takes up to 16 panes, in rows and columns (`docs/FLEX-SPLIT.md`). History: the engine's part of §1 (tiles, members, parking: a
+window that isn't shown lies under Margin's), "Every pane draws active" (only the app in front does), and §4b and §4c where
+they speak of tiles. How a pane smaller than its app is shown (from its top left corner, the rest under the panes beside and
+below it) is in `docs/WINDOWED-HOSTING.md`. §4c's floor holds where the private calls for that are gone, and in part at an edge
+with another display beside it.
 
 Margin.app showed one hosted window per Margin window. The preview card, Quick Tab and split view need several at once, each at a
 rect of its own, in one page area. This is the plan they're built from. Track 2's UI pieces (feat/arc-suite, M2.5 and

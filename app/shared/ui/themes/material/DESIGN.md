@@ -8,19 +8,19 @@ is all the space's; the character is in shape, and in how shapes answer a press.
 ## The numbers
 
 - **Type**: Google Sans Flex. 14/20 at 500 for rows, fields and menus (600 for what's in front and for buttons); 12/16 at 500 for a
-  rail's labels; 13/18 for help; 16/24 for a bar's title; 22/28 for a pane's headline (the space's name, a dialog's, the
-  Library's); 28/36 to 36/44 for a page's (Settings, the store). No capitals, no spaced letters.
+  rail's labels; 13/18 for help; 16/24 for a bar's title; 20/28 to 24/32 for a pane's headline (the space's name 20, a
+  dialog's 22, the Library's 24); 28/36 to 36/44 for a page's (Settings, the store). No capitals, no spaced letters.
 - **Grid**: 4 px. The bar is 64 high (48 with the page's own toolbar), the rail 52 wide with signs of 44 (the Library's 76, with their names), the list's padding 10. Rows are 40 high
-  with 2 between them, menus' rows 44 to 48, search bars 44 to 56, icon buttons 36 to 40, the window's buttons 32, New Tab 40.
+  with 2 between them, menus' rows 40 (less in a low window), search bars 48 to 64, icon buttons 36 to 40, the window's buttons 32, New Tab 40.
 - **Corners**: a search bar, a button and a chosen row are whole pills. Cards in a group are 18 at the group's ends and 6 between.
-  The big button 18, a menu 16, a card 20 to 24, a dialog and the page 24 to 28, a snackbar 16, a tooltip 8, a filter chip 10.
+  New Tab 13, a menu 18, a card 20 to 24, a dialog and the page 24 to 28, a snackbar 16, a tooltip 8, a chip 9.
 - **Elevation**: colour first. A thing on the ground is a lighter tone with no line and no shadow; only what floats (a menu, a
   dialog, the panel over the page) has one.
 
 ## Colours
 
 Every tone comes from the space's colour, each role at a lightness of its own, so a yellow space has as readable an accent as
-a blue one. The store's Palette option (Tonal, Vibrant, Expressive, Neutral) changes how strong they are.
+a blue one. The store's Color style option (Tonal, Vibrant, Expressive, Neutral) changes how strong they are.
 
 | role | light | dark | where |
 |---|---|---|---|
@@ -36,14 +36,14 @@ a blue one. The store's Palette option (Tonal, Vibrant, Expressive, Neutral) cha
 
 ## States
 
-A state layer of the words' own colour over the ground: 8 % under the pointer, 12 % pressed; at once, never faded in. In front: the
+A state layer of the words' own colour over the ground: 9 % under the pointer, 14 % pressed; at once, never faded in. In front: the
 secondary container, a whole pill among cards, 600. The keys: a 3 px ring in the accent, 2 px off (inside where there's no room).
 Off: 38 to 50 %. Pressed, a button's corners tighten; let go, they spring back.
 
 ## Motion
 
-What opens or moves on the screen uses the emphasized easing, `cubic-bezier(.2, 0, 0, 1)`, 220 to 400 ms, from its own place; what
-leaves goes in 160 ms. A shape that changes uses a light spring, `cubic-bezier(.34, 1.45, .64, 1)`, 200 to 260 ms. A page loading is a
+What opens or moves on the screen uses the emphasized easing, `cubic-bezier(.2, 0, 0, 1)`, 200 to 320 ms, from its own place; what
+leaves goes in 100 to 160 ms. A shape that changes uses a light spring, `cubic-bezier(.34, 1.45, .64, 1)`, 200 to 260 ms. A page loading is a
 wave along the bar's foot; a page opening, two rounded squares turning through each other. With Reduce Motion, only fades.
 
 ## What each part is after

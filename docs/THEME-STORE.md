@@ -13,9 +13,9 @@ An edit made in Ask consists of choices that Margin already knows how to draw.
 
 ```text
 Margin.app ──────────────► themes server (Cloudflare Worker)
-  The theme store (margin://themes)      /v1/themes …    D1: users, themes, versions, reports
+  The theme store (margin://themes)      /v1/themes …    D1: keys, themes, versions, reports
   install: verify signature,             SQLite Durable Objects: packages, signed index
-    the same import check + preview      Browser Rendering: the screenshots, rendered from the package
+    the same import check + preview
 ```
 
 - **Server code in this repo** (`cloud/themes/`, TypeScript, Wrangler), next to the app's code it shares (the zip
@@ -41,9 +41,9 @@ the pictures. A theme that draws the store in a part of its own (`own-theme-stor
 
 | Piece | Where |
 |---|---|
-| The store's rules: the index read and its signature checked, versions compared, an update offered, an installed theme's source (`store`, `linked`, `file`), a linked folder's reload rule | margin-core (`data::themes` and a new `themes::store`), one copy for the Mac and Windows |
-| HTTP, the Keychain (the install's key), the proof of work's hashing, App Attest if it's used, watching a linked folder (FSEvents; Windows: ReadDirectoryChangesW) | each platform: mechanism only |
-| The checks (`checkImport`, `sanitizeTheme`) | `app/shared/ui` as today, also run by the server |
+| The store's rules: the index read and its signature checked, versions compared, an update offered, an installed theme's source (`store`, `linked`, `file`), a linked folder's reload rule, the install's key and the proof of work | margin-core (`data::themes` and `data::theme_store`), one copy for the Mac and Windows |
+| HTTP, watching a linked folder (FSEvents) | the platform: mechanism only. The Mac's; Windows has neither the store nor Load Unpacked |
+| The checks (`checkImport`, `sanitizeTheme`) | `app/shared/ui`; the server runs only the zip reader and `theme.json`'s schema |
 | The theme store and Share | Margin's own UI parts (`app/shared/ui/theme-store/`, closed to the theme: only Margin's words), in every theme's colours |
 | Uploads, moderation, limits | the server |
 
@@ -52,9 +52,10 @@ the pictures. A theme that draws the store in a part of its own (`own-theme-stor
 - The theme store's **Load Unpacked…** picks a folder. Margin keeps a link to it (not a copy) and draws it as the
   space's theme, its page saying that Margin follows a folder.
 - Margin watches the folder. On each save it reads the folder again (the same caps as a folder import), checks it, and
-  redraws. A theme that fails keeps the last good version on screen, with the reasons shown in a small panel (file and
-  rule, the same words the import uses).
-- **Unlink** goes back to the theme from before. A linked theme is per Mac, like imports.
+  redraws. A theme that fails keeps the last good version on screen, with the reasons shown under Load Unpacked… (file
+  and rule, the same words the import uses).
+- **Unlink** stops following the folder: the theme stays as it was last drawn, as a copy. A linked theme is per Mac, like
+  imports.
 - `npm run theme:check <folder>`: the same check from the command line (for people writing themes and for the skill).
 - The checker and packer list potential motion issues with line numbers. Import previews and linked folder
   updates show a summary. These suggestions leave the CSS intact and never block a valid theme.
@@ -84,20 +85,18 @@ update a theme, so each install has a key of its own:
 
 - On macOS the Share confirmation checks the saved theme’s CSS locally, even while a different theme is
   on screen. Any motion advice appears before confirmation. Cancelling sends nothing to the store.
-- **Share Theme…** on an imported or linked theme: name, description, tags, then upload.
+- **Share…** on an imported or linked theme asks first, then uploads the theme as it's stored.
 - The app sends the `.margintheme` package. The server, in order:
   1. checks the signature, and the key's and the network's rates (5 uploads a day per key, 20 per network);
   2. checks its size, its zip's shape and caps and its `theme.json` (the full check is the app's, before it uploads and
      on every device that installs it: the free plan's 10 ms of CPU is too little for it here);
   3. stores the package in a SQLite-backed Durable Object named by its SHA-256;
-  4. renders screenshots with Browser Rendering (the theme's own template over a fixed sample state, light and dark:
-     never a picture the uploader sent);
-  5. records a version, in review.
-- **Review**: a key's uploads are reviewed by the maintainer (a small admin page behind a secret: screenshots, the cheap
-  checks' notes, approve or reject, block the key) until two of them are approved. After that the key is trusted: its new
-  versions publish at once and can still be reported. Reports (`POST /v1/reports`, one per key per theme) hide a theme
-  after three, pending review.
-- **The author's name** is the display name typed when sharing (40 characters at most, controls and bidi characters
+  4. records a version, in review.
+- **Review**: a key's uploads are reviewed by the maintainer (a small admin page behind a secret: the theme's
+  facts and its package, approve or reject, block the key) until two of them are approved. After that the key is trusted:
+  its new versions publish at once and can still be reported. Reports (`POST /v1/reports`, one per key per theme) hide a theme
+  after three from different networks, pending review.
+- **The author's name** is the one in its `theme.json` (40 characters at most, controls and bidi characters
   removed), shown with the key's short id so two authors can't pass as each other.
 - Names: unique slugs; names that impersonate Margin, Apple or another author are refused in review.
 
@@ -115,7 +114,7 @@ decisions/2026-12-27-theme-store-page.md). Before, a category of Settings.
   every space (Margin's bar at the window's foot has Undo), Use it for new spaces; each space tried in keeps its own Put
   Back, and one not shown comes in front; for one from outside Update, Share…,
   Save a Copy…, Report…, Unlink, Remove…. Save a Copy is the theme as Margin keeps it, as a .margintheme file where the
-  person says; Import Theme… reads it back. Not for Margin's own (decisions/2026-12-27-theme-copies.md).
+  person says; Import Theme… reads it back. Not for Margin's own or one made in Ask (decisions/2026-12-27-theme-copies.md).
 - **A theme's options** (`app/shared/ui/theme-options.ts`, decisions/2026-12-27-theme-options.md), on its page, saved as
   they're changed and drawn at once wherever the theme is in use:
 
@@ -163,6 +162,12 @@ decisions/2026-12-27-theme-store-page.md). Before, a category of Settings.
   | Duolingo | Button color. Favorites' path: Winding, Straight. Counters over the page |
   | Teenage Engineering | Body: Gray, Black, In the space's color. Knob. Display: Black glass, Gray LCD |
   | Raycast | Glass: Graphite, Ember, Fern and more. Favorites as a grid or a list. Keys in the sidebar |
+  | Mac OS 9 | Variation: Lavender, Azul, Bondi and more. Highlight color. Large system font. Desktop: Woven, Plain |
+  | NeXTSTEP | Workspace: From the space, Slate, Gray. Display: Color, MegaPixel. Dock: Beside the page, In the sidebar, Hidden |
+  | MS-DOS | Colors: Commander, Turbo, Mono green, amber or white. Lines on the screen: 25, 43, 50. Row of keys |
+  | Ubuntu | Color. Dock: Along the whole edge, As long as its icons. Wallpaper |
+  | KDE Plasma | Color scheme: Breeze, Twilight, Classic. Panel: Floating, On the window's edge |
+  | Omarchy | A palette for dark (Tokyo Night and more) and one for light (Flexoki and more). Spaces in the bar |
 
   Kept with the theme's own settings (`settings.themes[id]`) as `margin…`, only what isn't the theme's own; a `null` puts
   one back. A theme people add has its text size here, and what its `theme.json` offers while it's in use.

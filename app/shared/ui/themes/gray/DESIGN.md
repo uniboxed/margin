@@ -16,7 +16,7 @@ The model is Windows 95 as it shipped in August 1995, drawn anew: no artwork, ic
 - **Colors**: the face `#c0c0c0`, `#ffffff`, `#dfdfdf`, `#808080`, `#000000`, the caption and what's chosen `#000080`, a tip `#ffffe1`,
   the desktop `#008080`. A caption is one color, as in 1995 (its fade is 1998's). What's chosen and the captions follow the
   theme store's accent; the color schemes there recolor all of it, so colors are written out.
-- **Type**: Tahoma 12 on 16, bold for captions and the tree's branches; one size everywhere. (The system's own face was a
+- **Type**: Tahoma 12 on 16, bold for captions and the tree's branches; one size nearly everywhere. (The system's own face was a
   bitmap; Tahoma is what followed it, and is on every Mac and Windows PC.)
 - **States**: chosen is navy with a dotted line in yellow, what navy inverts to; the keys are a dotted line inside; pressed is a
   black line and a point down and right; on (a space, the split's front pane, muted) is dithered and sunken; can't be used

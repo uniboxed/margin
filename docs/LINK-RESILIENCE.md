@@ -2,8 +2,8 @@
 
 Decided 2026-11-24, after two probes on a real Mac: no new permission (Accessibility stays Margin's only one), no relay
 through pages or Margin's own page (paths A and B dropped), so: **resilience, a start-up that never sticks, and a
-WebKit bug report**. This is the design only; nothing here is built
-yet. Line numbers are at `fix/waker-quit` (94bd90ab).
+WebKit bug report**. This is the design as it was written before it was built; what holds today is in
+`docs/PROTOCOL.md` ("Requests" and "Transport (Safari)"). Names and line numbers are at `fix/waker-quit` (94bd90ab).
 
 ## Summary
 
