@@ -64,8 +64,10 @@ describe('a new version’s card', { concurrency: 4 }, () => {
             assert.equal(await button.evaluate((b) => b.matches(':hover')), true, `${which}: nothing lies over it`);
             const over = await look(i);
             assert.notEqual(over, rest, `${which}: it answers the pointer`);
+            const size = () => button.evaluate((b) => [(b as HTMLElement).offsetLeft, (b as HTMLElement).offsetTop, (b as HTMLElement).offsetWidth, (b as HTMLElement).offsetHeight]), place = await size();
             await page.mouse.down();
             assert.notEqual(await look(i), over, `${which}: it answers a press`);
+            assert.deepEqual(await size(), place, `${which}: it keeps its size and place under a press`); // (WebKit lets go of one that grows)
             await page.mouse.move(viewport.width - 200, 300); // (let go of elsewhere: nothing is done)
             await page.mouse.up();
             await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
