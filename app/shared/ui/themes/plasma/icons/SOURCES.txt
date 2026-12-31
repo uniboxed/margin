@@ -4,4 +4,4 @@ on, filled only where something plays, pins or speaks. The folders are the only
 ones in color. None is from Breeze's icon set, and none is KDE's or Plasma's own
 mark.
 
-Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt
+Licence (Margin's own, the GNU General Public License 3.0 or later): LICENSE-Margin.txt

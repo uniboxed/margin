@@ -3,4 +3,4 @@ one ink, lines of one point, corners as steps. Shown at 16 or 32 points, so
 every square of them is on whole points. None is one of the system's own, and
 none was traced from the pictures of 1984.
 
-Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt
+Licence (Margin's own, the GNU General Public License 3.0 or later): LICENSE-Margin.txt

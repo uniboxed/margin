@@ -4,5 +4,5 @@ set has a sign for is that sign, in its dots: the arrows, triangles, notes, the
 check mark, + - x i, the face and the sun, from BlockZone
 (../fonts/SOURCES.txt); the rest are Margin's own.
 
-Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt;
+Licence (Margin's own, the GNU General Public License 3.0 or later): LICENSE-Margin.txt;
 the letters' (SIL Open Font License 1.1): ../fonts/OFL-BlockZone.txt

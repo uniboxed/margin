@@ -3,4 +3,4 @@ of 1.6 with square ends and corners, circles and straight cuts, and one solid
 figure where a sign has a head, a body or a lamp (an arrow's tip, a speaker, a
 pane). Not from any machine or website.
 
-Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt
+Licence (Margin's own, the GNU General Public License 3.0 or later): LICENSE-Margin.txt
