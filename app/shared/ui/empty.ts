@@ -1,5 +1,5 @@
 // What's an empty part of the theme (docs/SIDEBAR-PRESS.md "The double-click's rule"): where a double-click opens the
-// command palette, as Arc's sidebar does (ui/behaviors/empty.ts). Shared by every theme and every host: nothing here
+// command palette (ui/behaviors/empty.ts). Shared by every theme and every host: nothing here
 // is a theme's own choice but `m-empty="never"`, which only ever makes less of a theme empty.
 //
 // A point is empty when the element under it, and every element up to the theme's root:

@@ -5,8 +5,7 @@
 // left of the main display: below the menu bar, clear of the Dock). Pure: no DOM, no clock of its own (the caller
 // steps it each frame), so the unit tests run it as its page does (tests/pip.test.ts).
 //
-// Numbers: Arc 1.174.3's where they could be read (its last size, 442×249 at a corner; its springs' presets), Margin's
-// own choices otherwise; nothing of Arc's goes into Margin but numbers. The doc's "Arc's picture in picture" says which.
+// Numbers: the doc's "Its numbers".
 
 export type Box = { left: number, top: number, width: number, height: number };
 export type Point = { x: number, y: number };
@@ -19,17 +18,17 @@ export type Corner = 'tl' | 'tr' | 'bl' | 'br';
 export type Rest = { corner: Corner, tucked: null | 'left' | 'right', at?: Point | null };
 
 export const PIP = Object.freeze({
-  /** Its distance from the display's edges at rest (Arc's: 10, measured on screen 2026-12-05). */
+  /** Its distance from the display's edges at rest. */
   inset: 10,
-  /** Its default width as a share of its display's width (Arc's: 442 on a 1512-wide display), and its bounds. */
+  /** Its default width as a share of its display's width, and its bounds. */
   defaultShare: 0.3,
   defaultMin: 320,
   defaultMax: 640,
   /** Its least and largest width (a pinch stops there): at least 200, as large as 90% of the display's visible frame
-   * (its height within 90% of the frame's height): Arc's goes up to its `large` size class and past it. */
+   * (its height within 90% of the frame's height). */
   minWidth: 200,
   maxShare: 0.9,
-  /** Its corners' radius (Arc's: about 10 on screen). */
+  /** Its corners' radius. */
   radius: 10,
   /** What shows of it when tucked. */
   tuckedStrip: 28,
@@ -37,16 +36,14 @@ export const PIP = Object.freeze({
   project: 0.2,
   /** Tucked when its middle would end past the edge of the display by this share of its width. */
   tuckShare: 0.25,
-  /** A drag let go faster than this (points a second) is a throw: it glides to the corner it's thrown to (Arc's, its
-   * throw measured at about 2,500); slower, it stays where it's left. Two fingers never throw it: it stays where they
-   * leave it (Tirth, 2026-12-05). Margin's own number. */
+  /** A drag let go faster than this (points a second) is a throw: it glides to the corner it's thrown to; slower, it
+   * stays where it's left. Two fingers never throw it: it stays where they leave it (2026-12-05). */
   throwSpeed: 500,
-  /** The glide to rest: a spring, `response` s (its period undamped) and `damping` ratio (1: no overshoot). Arc's
-   * picture in picture's own, fitted to its window's frames on screen (2026-12-05: a throw to a corner, 0.007 RMS of
-   * the way): 0.42 s, 0.92, carrying the throw's speed; at rest about 0.42 s after the release. */
+  /** The glide to rest: a spring, `response` s (its period undamped) and `damping` ratio (1: no overshoot): 0.42 s,
+   * 0.92, carrying the throw's speed; at rest about 0.42 s after the release. */
   response: 0.42,
   damping: 0.92,
-  /** A pinch's or a resize's settle (no velocity of its own): Arc's `firm`. */
+  /** A pinch's or a resize's settle (no velocity of its own). */
   resizeResponse: 0.25,
   resizeDamping: 0.9,
   /** The aspect when the video hasn't said its own. */
@@ -108,7 +105,7 @@ export function cornerOf(area: Box, b: Box): Corner {
 
 /**
  * Where it rests when it's left at a place (`at`, its top left), not thrown: there (to the point), kept inside the area
- * (where it's left, Arc's free place: its `WindowPosition.absolute`). More than `PIP.tuckShare` of its width past the left or
+ * (where it's left). More than `PIP.tuckShare` of its width past the left or
  * right edge: tucked at that edge.
  */
 export function restAt(area: Box, size: { width: number, height: number }, at: Point): Rest {
@@ -141,7 +138,7 @@ export function pinchAnchor(box: Box, rest: Rest, fingers?: Point | null): Point
 }
 
 /**
- * Its place kept for the next picture in picture (Arc keeps its own: `LastPiPPosition`): the display it was on (its
+ * Its place kept for the next picture in picture: the display it was on (its
  * visible frame), where on it (a corner, or where it was left: never tucked), and the person's own width (null: the
  * display's default).
  */
@@ -286,7 +283,7 @@ export function screenOf(screens: readonly Box[], b: Box): Box | null {
   return screens.reduce((best, s) => (away(s) < away(best) ? s : best));
 }
 
-/** Its size class at a width (Arc's four: its buttons laid out for each). */
+/** Its size class at a width (its buttons laid out for each). */
 export type SizeClass = 'tiny' | 'small' | 'normal' | 'large';
 export const SIZE_CLASSES: readonly [SizeClass, number][] = [['tiny', 0], ['small', 260], ['normal', 380], ['large', 640]];
 export function sizeClass(width: number): SizeClass {

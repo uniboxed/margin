@@ -1,6 +1,6 @@
 # Each theme's own sidebar side over the one for every theme (`feat/theme-side-override`, 2026-12-11)
 
-Follows [the sidebar on the left or the right](2026-12-11-sidebar-side.md). Tirth (2026-12-11): one sidebar position
+Follows [the sidebar on the left or the right](2026-12-11-sidebar-side.md). Decided 2026-12-11: one sidebar position
 for every theme, and each theme able to override it.
 
 **Decided:**

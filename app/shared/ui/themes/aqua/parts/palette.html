@@ -6,12 +6,12 @@
       <div class="palette" m-class:dark-ink="{{palette.darkInk}}" role="dialog" aria-label="Margin command palette" m-style:--site="{{palette.site.color}}" m-style:--site-ink="{{palette.site.ink}}">
         <div class="find-title"><span class="find-lights"><button class="gem gem-red" tabindex="-1" aria-label="Close the command bar" m-action="palette.close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4.6 4.6 9.4 9.4M9.4 4.6 4.6 9.4"></path></svg></button><span class="gem" aria-hidden="true"></span><span class="gem" aria-hidden="true"></span></span><span class="find-name" aria-hidden="true">Find</span></div>
         <div class="search">
-          <!-- The selected row's picture (a site's icon), as Arc's field shows it; else the magnifier. -->
+          <!-- The selected row's picture (a site's icon); else the magnifier. -->
           <m-if test="palette.fieldIcon">
             <img class="field-icon" alt="" m-icon="{{palette.fieldIcon}}">
             <m-else><!-- icon: search --><svg class="search-icon"></svg></m-else>
           </m-if>
-          <!-- Site search (Arc's, shared/site-search.ts): the site searched as a pill in its colour; "Search <site>" with Tab while what's typed names one. -->
+          <!-- Site search (shared/site-search.ts): the site searched as a pill in its colour; "Search <site>" with Tab while what's typed names one. -->
           <m-if test="palette.site"><span class="site-pill" m-style:--site="{{palette.site.color}}" m-style:--site-ink="{{palette.site.ink}}">{{palette.site.name}}</span></m-if>
           <input class="query" type="text" m-input="palette" placeholder="Search or Enter URL…" aria-label="Command palette" spellcheck="false" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="margin-results">
           <m-if test="palette.siteHint"><button class="site-hint" type="button" m-action="palette.scope">{{palette.siteHint.verb}} {{palette.siteHint.name}} <kbd>Tab</kbd></button></m-if>
@@ -22,7 +22,7 @@
             <!-- A run of rows from one place (iCloud Tabs: "On Nora's iPhone"): its heading. -->
             <m-if test="r.sectionStart"><div class="result-section" aria-hidden="true">{{r.section}}</div></m-if>
             <a class="result" role="option" data-id="{{r.id}}" title="{{r.title}}" m-class:command="{{r.isCommand}}" m-class:disabled="{{r.disabled}}" m-attr:aria-selected="{{r.selected}}" m-attr:aria-disabled="{{r.disabled}}" m-attr:aria-description="{{r.section}}" m-action="palette.run" m-arg="{{r.id}}">
-              <!-- One of Margin's commands, as Arc's: its icon in a rounded box, its title's words and capsules (a space's
+              <!-- One of Margin's commands: its icon in a rounded box, its title's words and capsules (a space's
                    name with its icon or colour, a folder's), its keys on the right; greyed when it can't run now. -->
               <m-if test="r.isCommand">
                 <span class="cmd-icon" aria-hidden="true"><img alt="" m-icon="{{r.icon}}"></span>
@@ -59,7 +59,7 @@
                 <m-if test="r.subtitle"><span class="detail">— {{r.subtitle}}</span></m-if>
                 <span class="spacer"></span>
                 <m-if test="r.badge"><span class="badge">{{r.badge}}</span></m-if>
-                <!-- A page of Margin's history: its ✕ (Arc's "Delete Suggestion"), on the hovered or selected row. -->
+                <!-- A page of Margin's history: its ✕ ("Delete Suggestion"), on the hovered or selected row. -->
                 <m-if test="r.deletable"><button class="go-button row-x" type="button" aria-label="Delete Suggestion" title="Delete Suggestion" m-action="palette.forget" m-arg="{{r.id}}"><!-- icon: close --><svg></svg></button></m-if>
                 <m-if test="r.goes">
                   <span class="go-button"><!-- icon: forward --><svg class="arrow-icon"></svg></span>

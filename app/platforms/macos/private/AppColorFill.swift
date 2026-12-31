@@ -12,7 +12,7 @@ import ObjectiveC
 // The part of the screen a set of sheets covers, always drawn as one. As an app changes, the window server draws only that
 // part of the screen again, and gives a backdrop only that part to read: a sheet that draws it somewhere else was drawn from
 // nothing. An app scrolling took the page's colour and the cover over its buttons away, see-through until Margin's window was
-// next drawn itself (Tirth, 2026-12-22, Phone). A blur has the window server draw everything within its reach again with what
+// next drawn itself (2026-12-22, Phone). A blur has the window server draw everything within its reach again with what
 // changed, so a blur that reaches right across, too faint to see and coarse enough to cost next to nothing, goes with each
 // set. (Tried on 27.3 with the live screen read as a stream, a list scrolling in part of a window: with none, or a filter on
 // the sheets themselves, parts gone or left as they were; with it, every frame right. A screenshot never shows it: the whole
@@ -112,7 +112,7 @@ final class AppColorSheet {
 // something else (a sidebar, a toolbar's end, a photo or a line of text scrolled there) is outvoted by the other two, and
 // nothing can run out across the page. (It first carried each edge on outwards, a sidebar's too. Calculator's history is
 // glass, a little different at each point of its edge: patches and stripes over half the page, and its keys' colours
-// streaked across it as it opened. Tirth, 2026-12-22.)
+// streaked across it as it opened. 2026-12-22.)
 final class AppColorFill {
     static var available: Bool { AppColorSheet.available }
 

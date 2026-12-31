@@ -122,9 +122,9 @@ test('M2.5 Preview: the view model\'s card: loading until its window is in place
   const ready = vm({ url: 'https://docs.example.org/a', loading: false })!;
   assert.deepEqual([ready.loading, ready.ready], [false, true]);
   assert.equal(vm({ url: 'https://docs.example.org/a', loading: false, closing: true })!.ready, false, 'going: covered again');
-  const arc = vm({ url: '', littleArc: true, query: 'exa' })!;
-  assert.deepEqual([arc.quickTab, arc.isQuickTab, arc.loading, arc.ready, arc.query, arc.host], [true, true, false, false, 'exa', '']);
-  assert.equal(arc.labels.search, 'Search or enter address');
+  const quick = vm({ url: '', littleArc: true, query: 'exa' })!;
+  assert.deepEqual([quick.quickTab, quick.isQuickTab, quick.loading, quick.ready, quick.query, quick.host], [true, true, false, false, 'exa', '']);
+  assert.equal(quick.labels.search, 'Search or enter address');
   assert.equal(vm({ url: '', loading: true })?.loading, true, 'a search on its way: its card loading with no address yet');
   assert.equal(vm({ url: '', loading: false }), null);
   assert.equal(vm(null), null);

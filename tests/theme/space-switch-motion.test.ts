@@ -537,7 +537,7 @@ body:not(.new) main::before{content:"";position:absolute;left:250px;top:200px;wi
       assert.equal(held.cls, 'new', 'the new theme drawn');
       assert.deepEqual(held.cut, [300, 120, 500, 300], 'cut at the old card');
       assert.deepEqual(held.slot, [306, 126, 488, 288], 'the new page at the old card, its own 6 px in');
-      // (Its corners the old card's, less its inset, not the new theme's square ones from the start: Tirth, 2026-12-10,
+      // (Its corners the old card's, less its inset, not the new theme's square ones from the start: 2026-12-10,
       // Material's rounded page in Pixel's square card, black between the two.)
       assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.slot')!).borderTopLeftRadius), '16px', 'its corners the old card\'s, less its inset');
       assert.deepEqual(held.mark.slice(0, 2), [306, 126], 'its left edge where the cut shows it');
@@ -566,7 +566,7 @@ body:not(.new) main::before{content:"";position:absolute;left:250px;top:200px;wi
       assert.equal(await page.evaluate(() => (globalThis as any).begin('cloth')), true);
       await page.waitForFunction(() => (globalThis as any).grow && (globalThis as any).under, null, { timeout: 5000 });
       assert.deepEqual(await page.evaluate(() => (globalThis as any).box('.slot')), [246, 86, 608, 388], 'the smaller new page at the bigger old card');
-      // (The new theme's own ground, drawn by its root outside its own card only, not drawn in the card in between: Tirth,
+      // (The new theme's own ground, drawn by its root outside its own card only, not drawn in the card in between:
       // 2026-12-10, Pixel's dots over the left of the page before the card had moved.)
       const [ground] = await pixels(page, [[270, 220]]);
       assert.ok(!close(ground, [255, 0, 255], 40), `the root's ground not drawn in the card in between: ${ground}`);
@@ -597,7 +597,7 @@ body:not(.new) main::before{content:"";position:absolute;left:250px;top:200px;wi
       const [fill] = await pixels(page, [[265, 450]]);
       assert.ok(!close(fill, OLD_FILL, 40) && !close(fill, NEW_FILL, 40), `the new card's fill not drawn in the card in between either: ${fill}`);
       // (Nor in its own box's corners, outside its rounded ones (22 px), where its fill is drawn too: those stood in the
-      // card in between as the new card's corners, over the page, until it had moved. Tirth, 2026-12-11: Arcadia to
+      // card in between as the new card's corners, over the page, until it had moved. 2026-12-11: Arcadia to
       // Liquid Glass, "border radius coming through".)
       const wedges = await pixels(page, [[301, 419], [799, 419], [799, 121]]);
       for (const w of wedges) assert.ok(!close(w, OLD_FILL, 40) && !close(w, NEW_FILL, 40), `the new card's fill not drawn in its corners in the card in between: ${w}`);

@@ -1,7 +1,7 @@
 # Picture in picture is a floating panel of its own, in every Space, resting in its display's corners (`feat/picture-in-picture`, 2026-12-05)
 
-Tirth tried the first version by hand: it showed only in Margin's own Space (it was drawn in Margin's window), rested in
-the page area's corners, looked like "a cheaper Arc picture in picture", and a pinch didn't resize it. Design:
+The first version, tried by hand, showed only in Margin's own Space (it was drawn in Margin's window), rested in
+the page area's corners, looked unfinished, and a pinch didn't resize it. Design:
 docs/PICTURE-IN-PICTURE.md; follows decisions/2026-12-05-picture-in-picture-frames.md.
 
 - **A panel of its own** (app/platforms/macos/shell/PipPanel.swift: the panel only). Borderless and non-activating (a
@@ -21,16 +21,14 @@ docs/PICTURE-IN-PICTURE.md; follows decisions/2026-12-05-picture-in-picture-fram
   (`pipPinch`), as it passes a press's drags with their place on screen (`pipDrag`: the panel moves under the pointer,
   and WebKit's `screenX`/`screenY` aren't the window server's: in Playwright's WebKit `screenY` counts from the bottom),
   the trackpad's scroll phases and the pointer's place (WebKit's :hover follows nothing in a window that isn't key).
-- **Its look:** Arc 1.174.3's picture in picture, read from its binary and assets: a black video, rounded, a 20%
-  white hairline (`DocumentPiPHairlineColor`), its buttons over the video on a material (`NSVisualEffectView` and
-  SwiftUI's `ultraThin`: Arc's app links no `glassEffect`; the "Liquid Glass" strings in ArcCore are Chromium's glass
-  frame for its window). Margin's buttons are on macOS's own glass (`-apple-visual-effect:
+- **Its look:** a black video, rounded, a 20% white hairline, its buttons over the video. The buttons are on macOS's own
+  glass (`-apple-visual-effect:
   -apple-system-glass-material`, its web view's system appearance on), a blurred dark fill where that isn't there. It's
   Margin's own page, not a theme's: it looks the same under every theme, so Arcadia's theme.css (12 bytes under its
   limit) isn't touched.
-- **Its size classes** (Arc's four): tiny under 260 (play and close only), small under 380 (no skips, no time),
+- **Its size classes**: tiny under 260 (play and close only), small under 380 (no skips, no time),
   normal, large from 640 (bigger buttons).
-- **Arc on screen** (2026-12-05 afternoon): its window at the floating level, 10 pt in, its glide a 0.42 s, 0.92
-  spring carrying the throw's speed (fitted to its window's frames): Margin's now (it was Arc's `firmSlow` preset,
-  0.35 s, 0.90, before it could be measured). The panel checked on screen: over Arc's full-screen Space, never
-  activating, tucked and back, its glass; the pinch and a real Space swipe need his hands.
+- **Its motion:** 10 pt in from the display's edges, its glide a spring of 0.42 s, damping 0.92, carrying the throw's
+  speed (it was
+  0.35 s, 0.90). The panel checked on screen: over another app's full-screen Space, never activating, tucked and back,
+  its glass; the pinch and a real Space swipe need a person's hands.

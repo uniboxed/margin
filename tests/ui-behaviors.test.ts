@@ -354,7 +354,7 @@ test('view model: the space editor\'s themes: the space\'s own, else the profile
 });
 
 // Whether a bar's items fit (ui/behaviors/fit.ts, M2.10): crowded only when its roomy layout overflows, never when it
-// isn't laid out. (In real engines, Arc's switcher's numbers: tests/theme/arcadia.test.ts.)
+// isn't laid out. (In real engines, with the switcher's numbers: tests/theme/arcadia.test.ts.)
 test('m-fit: a bar is crowded only while its items overflow it laid out roomy', async () => {
   const { overflows } = await import('../app/shared/ui/behaviors/fit.ts');
   assert.equal(overflows({ scrollWidth: 222, clientWidth: 222 }), false, 'exactly fits');

@@ -3,7 +3,7 @@
 Supersedes the picture of `decisions/2026-12-08-space-switch-motion.md` (its motion is unchanged) and the held swap's
 view transition of 2026-11-20 (`94552d77`).
 
-**What happened.** After the space-switch motion was installed, Tirth switched back and forth between two or three spaces
+**What happened.** After the space-switch motion was installed, switching back and forth between two or three spaces
 with different themes, and Margin's memory reached about 3 GB. Margin's page process read 2567 MB with `footprint -p`:
 2104 MB "Owned physical footprint (unmapped) (graphics)" and 410 MB WebKit Malloc. It stayed there 13 minutes later, idle.
 

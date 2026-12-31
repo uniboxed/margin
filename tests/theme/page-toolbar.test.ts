@@ -1,4 +1,4 @@
-// Arcadia's page toolbar laid out as Arc's (docs/ARC-SIDEBAR.md "The page toolbar"): where each button and the address
+// Arcadia's page toolbar as it's laid out (docs/SIDEBAR.md "The page toolbar"): where each button and the address
 // sit, what gives way in a narrow bar, a split's panes, Stop while a page loads, and the page's corner as its colour.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -40,7 +40,7 @@ const bars = (page: Page) => page.locator('m-page-toolbar').evaluateAll((all) =>
     over: bar.scrollWidth - bar.clientWidth,
   };
 }));
-const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) <= 0.6, `${what}: ${a}, Arc's ${b}`);
+const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) <= 0.6, `${what}: ${a}, wanted ${b}`);
 
 for (const [name, engine] of ENGINES) {
   test('Safari\'s own warning over a page: the bar in the warning\'s colour, only the page under it to go back to, in ' + name, { skip: absent(engine) }, async () => {
@@ -307,7 +307,7 @@ for (const [name, engine] of ENGINES) {
     } finally { await browser.close(); }
   });
 
-  test('the page toolbar sits as Arc\'s, whatever is pinned and however narrow, in ' + name, { skip: absent(engine) }, async () => {
+  test('the page toolbar sits as it should, whatever is pinned and however narrow, in ' + name, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {
       const page = await browser.newPage({ viewport: { width: 1200, height: 600 } });
@@ -366,7 +366,7 @@ for (const [name, engine] of ENGINES) {
   });
 
   // The keys go with the pointer: a button gone or moved, or another name in one of the bars, blinked at every move from pane to
-  // pane (2026-12-27: "why are we changing the toolbar").
+  // pane (2026-12-27).
   test('a split\'s toolbars hold the same whichever pane has the keys in ' + name, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {

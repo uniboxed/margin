@@ -167,7 +167,7 @@ fn js_json_is_js_rs() {
         assert_eq!(len16(s(&r[0])) as u64, r[1].as_u64().unwrap());
     }
     for r in rows(&js, "cuts") {
-        // JSC's units, less a broken half at the end (Tirth's answer 3).
+        // JSC's units, less a broken half at the end (answer 3).
         let mut units: Vec<u16> = r[2].as_array().unwrap().iter().map(|u| u.as_u64().unwrap() as u16).collect();
         if units.last().is_some_and(|u| (0xd800..0xdc00).contains(u)) {
             units.pop();
@@ -226,7 +226,7 @@ fn js_json_is_js_rs() {
     for r in rows(&js, "lower") {
         assert_eq!(s(&r[0]).to_lowercase(), s(&r[1]));
     }
-    // Addresses as the browsers parse them (`url`: Node with a URL, Tirth's answer 11). (`jscUrl` is what JSC's bare
+    // Addresses as the browsers parse them (`url`: Node with a URL, answer 11). (`jscUrl` is what JSC's bare
     // context, with no URL, gave back before the switch: the address as given, no pattern matching; kept as recorded.)
     assert_eq!((&js["url"]["hasUrl"], &js["jscUrl"]["hasUrl"]), (&json!(true), &json!(false)));
     let normalized = js["url"]["normalized"].as_array().unwrap();

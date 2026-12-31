@@ -8,7 +8,7 @@ background video, a preview on hover, a feed's or an ad's) and a `play()` that n
 So no mini player and no picture in picture for them. The mini player's buttons act on the heard element only, and
 picture in picture takes the largest video playing with sound before a larger muted one (`content/pip.ts` `pickVideo`).
 
-**Why.** Tirth, 2026-12-07: a page with a video he never played showed it in the sidebar's mini player as he went to
+**Why.** 2026-12-07: a page with a video never played showed it in the sidebar's mini player on going to
 another tab. The page reported any element not paused, so a muted video playing on its own counted, and once said it
 stayed for 30 s as paused after it stopped (a hover preview, a feed scrolled past).
 

@@ -1,5 +1,5 @@
-//! Windows' sorter for the library's rules (docs/CORE-REFACTOR.md step 4, Tirth's answer after commit 1: the system's
-//! sorter, handed to margin-core as its `LocaleCompare`): JavaScript's `localeCompare` over Windows' own ICU, icu.dll
+//! Windows' sorter for the library's rules (docs/CORE-REFACTOR.md step 4: the system's sorter, handed to margin-core as
+//! its `LocaleCompare`): JavaScript's `localeCompare` over Windows' own ICU, icu.dll
 //! (Windows 10 1903 and later: ICU's C API under its unversioned names, the SDK's icu.lib), set as JavaScriptCore sets
 //! its collator on the Mac (margin-ffi collation.rs: tertiary strength, no case level, case first off, no numeric
 //! ordering, punctuation not ignored, normalization on), for ICU's default locale (the user's). Checked on a PC

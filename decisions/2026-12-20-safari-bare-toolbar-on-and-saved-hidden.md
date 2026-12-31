@@ -1,6 +1,6 @@
 # With Safari bare, the toolbar on gives every split pane its own bar, and Margin puts back a toolbar Safari saved hidden (`feat/arcadia-library`, 2026-12-20)
 
-This follows [Safari's windows in Margin are made with no toolbar at all](2026-12-20-safari-bare-built.md). Asked (Tirth, once Margin had Full Disk Access): "make sure it works properly with toolbar on and showing toolbar in all of the split windows".
+This follows [Safari's windows in Margin are made with no toolbar at all](2026-12-20-safari-bare-built.md). It has to work with the toolbar on too, and in every window of a split.
 
 ## The toolbar on: a bar for every pane, stacked ones too
 

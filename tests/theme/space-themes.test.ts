@@ -1,4 +1,4 @@
-// A theme per space (2026-11-20, Tirth): every built-in theme's space editor says the space's theme on one button, and a
+// A theme per space (2026-11-20): every built-in theme's space editor says the space's theme on one button, and a
 // space's menu has Change Theme…; both open the theme store for that space (docs/THEME-STORE.md; the store itself:
 // theme-store.test.ts), what was typed in the editor saved first. Real engines (WebKit, Chromium), real mouse clicks on
 // the theme's own button; nothing of the theme removed by the sanitizer (loadBuiltin's ok).

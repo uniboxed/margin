@@ -1,11 +1,11 @@
 # Link resilience: a slow Safari never leaves Margin stuck (design)
 
-Tirth, 2026-11-24, after two probes on his Mac: no new permission (Accessibility stays Margin's only one), no relay
+Decided 2026-11-24, after two probes on a real Mac: no new permission (Accessibility stays Margin's only one), no relay
 through pages or Margin's own page (paths A and B dropped), so: **resilience, a start-up that never sticks, and a
-WebKit bug report**. "Yes please do it properly. make no mistakes." This is the design only; nothing here is built
+WebKit bug report**. This is the design only; nothing here is built
 yet. Line numbers are at `fix/waker-quit` (94bd90ab).
 
-## Summary (for Tirth)
+## Summary
 
 Safari sometimes runs Margin's extension in slow motion: right after the Mac starts, or when the Mac is very busy,
 the extension's own timers and its connection to Margin.app can run 7 to 30 seconds late, while the events Safari
@@ -386,7 +386,7 @@ reports) and acks late.
 switch parts, and the split/card parts that ask the copy (`hostShow` with `role: 'card'`, `hostPromotePeek`). Run
 whole once before merging, as the gate says.
 
-**Measurements, before and after** (the same build otherwise, the installed app, his real Safari):
+**Measurements, before and after** (the same build otherwise, the installed app, a real Safari):
 - **Start-up:** from launch to the first item shown (`hosted: … shown` after `Margin.app opened`), and to "browser
   prepared in". Cold after boot and warm, 3 runs each.
 - **A switch:** `host: … switched in` and the `hostShow` round trip, median and p95 over 40 switches on a quiet Mac.

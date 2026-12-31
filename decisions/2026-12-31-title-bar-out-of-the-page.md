@@ -1,8 +1,7 @@
 # The browsers' own title bar is out of the page, not only painted over (`feat/arcadia-library`, 2026-12-31)
 
-Tirth, of Hide Toolbar: "we are just covering safari/chrome/etc browsers's top toolbar", "i need you to research on removing teh toolbar
-not just hiding it", with an external screen too, and then "build it properly for all browsers and make sure to have fallback to our
-current methods if the private api fails". It was said here before that macOS lets no window lie higher. That was wrong: it's
+Hide Toolbar only painted over the browsers' own title bar. It should be out of the page, on an external screen too, for every
+browser, with the painted strip as the fallback where the private call fails. It was said here before that macOS lets no window lie higher. That was wrong: it's
 the browser's own AppKit that puts it back, and not while its edge is pulled or it's being dragged.
 
 - **The window goes up by its title bar**, behind the black band, or past the top edge of a display without one. The page has its whole height,

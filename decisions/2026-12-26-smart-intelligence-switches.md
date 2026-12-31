@@ -1,6 +1,6 @@
 # Smart Intelligence gets a master off switch and one per feature, enforced in the app (`feat/smart-intelligence-controls`, 2026-12-26)
 
-Tirth asked for user controls over the whole AI feature: a way to turn the entire thing off, and a
+Asked for: controls over the whole AI feature: a way to turn the entire thing off, and a
 way to turn each feature off on its own. This adds them to **Settings › Smart Intelligence**
 (docs/BRIEF.md §7).
 

@@ -1,11 +1,12 @@
-# A drifted pin's icon is its way back, and ⌘ separates it, as Arc's (`feat/arcadia-library`, 2026-12-18)
+# A drifted pin's icon is its way back, and ⌘ separates it (`feat/arcadia-library`, 2026-12-18)
 
 ## What was asked
 
-Tirth compared Arcadia's pinned tab away from its pinned address with Arc's, in a picture and a recording.
+A pinned tab away from its pinned address should say so more clearly, and its way back should be easier to find.
 
-- **Ours:** a ↻ glyph in the slash's place under the pointer, its own small square. Its tooltip, "Reset to pinned URL", was a light capsule. The row's close button stayed.
-- **Arc's (the recording):**
+- **Before:** a ↻ glyph in the slash's place under the pointer, its own small square. Its tooltip, "Reset to pinned
+  URL", was a light capsule. The row's close button stayed.
+- **Wanted:**
   - The slash between the icon and the title goes under the pointer. The icon stays.
   - The room before the title shades, with the row's left corners.
   - The title rises and "Back to Pinned URL" shows under it, small and muted.
@@ -20,7 +21,7 @@ Tirth compared Arcadia's pinned tab away from its pinned address with Arc's, in 
   - Under the pointer, that room shades (`--press`), the slash hides, the title rises 6 pt, and an 11 pt muted line shows under it at the title's start: "Back to Pinned URL".
   - The close button hides meanwhile.
   - The tooltip is the tab's title, drawn as Arcadia's dark pill over a space dot (`data-help-kind="row"`).
-- **⌘ separates**, as Arc's (Tirth confirmed Arc uses ⌘, 2026-12-18; Arc's help documents only the reset).
+- **⌘ separates** (2026-12-18).
   - The rule is one line in `runtime.ts` `themeClick`.
   - While ⌘ is held, the theme's root has `m-command`, from the keys while the window has them and from each pointer move's own modifiers (a sidebar over another app's window gets no keys), and the line reads "Separate From Pinned Tab".
   - A ⌘-click runs `pin.separate`.

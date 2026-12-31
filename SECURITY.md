@@ -10,8 +10,9 @@ Only the latest release and `main` get security fixes while Margin is early.
 
 ## What Margin protects, and how
 
-- **Nothing leaves your computer.** Margin has no servers, accounts or analytics. In Safari it fetches sites' own
-  icons (without cookies), since Safari gives extensions none; nothing else is requested.
+- **Your library stays on your computer.** Margin has no accounts, ads or analytics. What it does request (sites' own
+  icons in Safari, search suggestions, the theme catalog, sharing and an AI you choose yourself) is in
+  [PRIVACY.md](PRIVACY.md), each with when and why.
 - **The link between the extension and the app** is a WebSocket on `127.0.0.1` only, opened with a token and a key
   that only Margin's extension gets (through the browser's native messaging, from Safari's extension handler or
   Margin's connector). A connection without them is refused. ([docs/PROTOCOL.md](docs/PROTOCOL.md))

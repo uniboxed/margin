@@ -4,7 +4,7 @@
 // keeps its block, field and all, for the next time); typing re-ranks the
 // rows (the view model ranks them: shared/search.ts); ↓/↑ (and ⌃N/⌃P) move
 // the selection, wrapping; Enter runs the selected row (palette.run), ⌥⏎ in a split, ⌘⏎ in a tab behind (the palette
-// staying open), ⌥⌘⏎ in the preview card (Arc's: extension/shared/palette-ways.ts); Escape
+// staying open), ⌥⌘⏎ in the preview card (extension/shared/palette-ways.ts); Escape
 // closes. Tab: a site's search (on a site's name), or the Actions scope (with
 // nothing typed: Margin's commands only; Tab again leaves it), as does a press on the hint that says so (palette.scope).
 // The pointer resting on a row selects it. The field keeps the keys whatever of the bar is pressed. A history row's ✕
@@ -143,11 +143,11 @@ export function installPalette(rt: Rt) {
       }
       return;
     }
-    // Site search (Arc's): Tab on a site's name or domain searches that site (its pill in the field, what was typed
+    // Site search: Tab on a site's name or domain searches that site (its pill in the field, what was typed
     // kept to come back to); a Backspace in the empty field leaves it, what was typed back; Escape leaves it with the
-    // field emptied, the palette open (seen on Arc 1.174.3, 2026-12-05). Tab otherwise keeps the focus in the field.
-    // The Actions scope (Arc's, its "Actions" pill: Margin's commands only, shared/search.ts ACTIONS_SCOPE): Tab with
-    // nothing typed, and Tab again with nothing typed back out (Arc's toggle between the two), or as a site's.
+    // field emptied, the palette open (2026-12-05). Tab otherwise keeps the focus in the field.
+    // The Actions scope (its "Actions" pill: Margin's commands only, shared/search.ts ACTIONS_SCOPE): Tab with
+    // nothing typed, and Tab again with nothing typed back out (a toggle between the two), or as a site's.
     // (⇧Tab does nothing: nothing else of the bar's takes the keys.)
     if (e.key === 'Tab' && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
@@ -155,7 +155,7 @@ export function installPalette(rt: Rt) {
       return;
     }
     if (rt.ui.palette.site && e.key === 'Backspace' && (e.target as HTMLInputElement).value === '') { e.preventDefault(); leaveSite(); return; }
-    // A history row deleted from the keys (Arc's "Delete Suggestion"): ⇧⌫ on one reached with ↑/↓, or ⇧⌦ (Chrome's
+    // A history row deleted from the keys ("Delete Suggestion"): ⇧⌫ on one reached with ↑/↓, or ⇧⌦ (Chrome's
     // ⇧Delete) on the selected one. The palette stays open, the next row in its place.
     if (e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && ((e.key === 'Backspace' && navigated) || e.key === 'Delete')) {
       const row = rt.vm?.palette.rows.find((r) => r.selected);
@@ -169,7 +169,7 @@ export function installPalette(rt: Rt) {
     if (e.key === 'ArrowDown' || (e.key === 'n' && e.ctrlKey)) move(1);
     else if (e.key === 'ArrowUp' || (e.key === 'p' && e.ctrlKey)) move(-1);
     else if (e.key === 'Enter') {
-      // (With ⌥, ⌘ or both held: in a split, behind, in the preview card, Arc's: the runtime asks
+      // (With ⌥, ⌘ or both held: in a split, behind, in the preview card: the runtime asks
       // extension/shared/palette-ways.ts from the keys this event carries. Keys that open nothing: nothing.)
       const id = rt.vm?.palette.selected;
       if (id != null) rt.dispatch('palette.run', id, 'behavior', { event: e });
@@ -197,7 +197,7 @@ export function installPalette(rt: Rt) {
   });
   // A click outside the palette's own layer (the field's ancestor at the top of the theme's tree: its backdrop and
   // its panel), its press begun with it open, closes it, and goes on to what it's on: a theme that leaves the sidebar the person's while it's open
-  // (Arcadia's, as Arc's command bar: its rows hovered, scrolled, pressed). A theme whose layer covers the window has
+  // (Arcadia's: its rows hovered, scrolled, pressed). A theme whose layer covers the window has
   // no outside to press (its scrim's own press closes it). At the click, not the press: the press saw it open (a
   // double-click on the sidebar's empty part then closes it, never opening it again: ui/behaviors/empty.ts).
   // (Only a press begun with it open: the click that ends a press begun before it opened (the press that opened it, a
@@ -291,12 +291,12 @@ export function installPalette(rt: Rt) {
           field = input;
           if ((!wasOpen || editing) && list) list.scrollTop = 0;
           fitResults(vm);
-          // (Searching a site: "Search…" ("Ask…" for ChatGPT), Arc's; else the theme's own words, kept from the first
+          // (Searching a site: "Search…" ("Ask…" for ChatGPT); else the theme's own words, kept from the first
           // time it's drawn.)
           if (!input.dataset.mPlaceholder) input.dataset.mPlaceholder = input.placeholder;
           const placeholder = vm.palette.site ? `${vm.palette.site.verb}…` : rt.ui.palette.split ? 'Open in Split View…' : input.dataset.mPlaceholder;
           if (input.placeholder !== placeholder) input.placeholder = placeholder;
-          // (What's typed, and the selected row's completion after it, selected: Arc's inline completion.)
+          // (What's typed, and the selected row's completion after it, selected: the inline completion.)
           const want = vm.palette.query + vm.palette.completion;
           if (!composing && input.value !== want) {
             input.value = want;

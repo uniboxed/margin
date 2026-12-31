@@ -1,6 +1,6 @@
 # In a split, the pane the pointer comes into has the keys (`fix/press-under-a-neighbour`, 2026-12-27)
 
-Tirth: "we have to focus split apps on hover instead of on clicks please". Until now a pane had the keys after a click in it.
+A split's pane gets the keys as the pointer comes onto it. Until now a pane had the keys after a click in it.
 
 **Decided:**
 

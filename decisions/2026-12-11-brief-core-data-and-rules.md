@@ -2,11 +2,9 @@
 
 Plan: docs/BRIEF.md.
 
-Tirth asked for Dia's daily Brief in Margin, as close to Dia's in what it does and how it reads, Margin's own in code,
-words and prompts, drawn by each theme and more accurate than Dia's. Dia 1.61.0 was read from its app bundle (its
-prompts, agent config and page are files there); the reference material is kept outside the repo (`~/Downloads/dia/`),
-and docs/BRIEF.md is the plan, as docs/ARC-COMMAND-BAR.md was for the palette.
-- **Decided as recommended (Tirth, 2026-12-11), docs/BRIEF.md §9:** D1 the Brief may send the person's work data to an
+Asked for: a daily Brief in Margin, a short page of what changed and what needs an answer, accurate first, Margin's own
+in code, words and prompts, drawn by each theme.
+- **Decided as recommended (2026-12-11), docs/BRIEF.md §9:** D1 the Brief may send the person's work data to an
   AI *they* choose (off by default, each source opted in, on-device where there is one, nothing to Margin: no Margin
   server or account); D2 signed-in sites are read by the extension's background requests, a script in an open tab only
   where a service needs it (read-only, said in Settings), nothing drawn in pages; D3 the installed CLIs (Claude Code,

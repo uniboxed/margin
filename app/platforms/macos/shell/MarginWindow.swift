@@ -639,7 +639,7 @@ enum MarginMenu {
     }
 }
 
-// What a hosted app's see-through parts show (Tirth, 2026-11-19: Notes', Weather's and WhatsApp's glass sidebars showed
+// What a hosted app's see-through parts show (2026-11-19: Notes', Weather's and WhatsApp's glass sidebars showed
 // the yellow wallpaper macOS draws behind every window of a full-screen Space, its WindowManager's backdrop; "plain grey,
 // like macOS"): a window of Margin's own behind them, opaque in the system's window background colour (light or dark as
 // the Mac is), at the display's frame, below every normal window and above that backdrop. Margin's window's child, as
@@ -667,9 +667,10 @@ final class MarginBackdrop: NSWindow {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    // The whole display, not only Margin's window (its full-screen area starts below the menu bar's band, 33 pt on Tirth's
-    // display): a hosted app's toolbar reaches up into that band (Safari's at -11), under the see-through menu bar, and
-    // its glass showed the wallpaper there (2026-11-19, the second look). A window with no display (a test's): its frame.
+    // The whole display, not only Margin's window (its full-screen area starts below the menu bar's band, 33 pt on a
+    // 14-inch MacBook Pro): a hosted app's toolbar reaches up into that band (Safari's at -11), under the see-through
+    // menu bar, and its glass showed the wallpaper there (2026-11-19, the second look). A window with no display (a
+    // test's): its frame.
     static func frame(window: NSRect, screen: NSRect?) -> NSRect { screen ?? window }
 
     // Its layer as the window server has it, told its level once more if the first read isn't below the apps.

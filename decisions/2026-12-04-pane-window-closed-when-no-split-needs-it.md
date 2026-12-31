@@ -1,7 +1,7 @@
 # A Safari pane window no split needs is closed at once, not 15 minutes later (`fix/close-pane-when-split-gone`, 2026-12-04)
 
-Tirth asked (2026-12-04): close a split's pane window as soon as the split is gone; keep the 15-minute wait for a
-split he has only switched away from.
+Asked for on 2026-12-04: close a split's pane window as soon as the split is gone; keep the 15-minute wait for a
+split that was only switched away from.
 
 - **Before:** a profile's pane windows (`#pane1`…`#pane3`, shared by every split of that profile) were given back only
   15 minutes after they left every layout (`pane_idle`), whether the split still existed or had been closed or broken

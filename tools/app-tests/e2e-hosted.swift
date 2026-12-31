@@ -298,7 +298,7 @@ func hostedScenario() async {
   } else { check("the pin's row", false) }
 
   // ---- Toggle Sidebar: Keep open off; with nothing hosted (the launcher) the sidebar hides as on any page ----
-  // (Tirth, 2026-11-25: every page, Margin's own too, can hide the sidebar; until then the launcher kept it beside it.)
+  // (2026-11-25: every page, Margin's own too, can hide the sidebar; until then the launcher kept it beside it.)
   let before = page
   windows.perform(.toggleSidebar)
   check("View › Toggle Sidebar: Keep open off, asked of the source", await until(3, { source.asked.contains { $0.type == "updateSettings" } }), "\(source.asked.map(\.type))")
@@ -794,7 +794,7 @@ func hostedScenario() async {
       } else {
         check("Mondrian's package beside the app's page (dist/webkit/themes/blocks)", false, themes.path)
       }
-      // ---- a swipe begun while a theme is on its way (2026-12-09, Tirth: swiping fast back and forth, it slowed down and
+      // ---- a swipe begun while a theme is on its way (2026-12-09: swiping fast back and forth, it slowed down and
       // stopped between spaces): the theme gives way, its runtime (the swipe's) kept, drawn once the swipe has landed ----
       do {
         // (A swipe as the sidebar marks its own, `m-swiping` on its part: ui/behaviors/swipe.ts. Removed: it has landed.)
@@ -952,7 +952,7 @@ func hostedScenario() async {
         if !wasHosted { await send(["type": "pageHosted", "on": false]) }
       }
       // ---- the theme of a space a swipe landed on: held while the swipe's momentum still comes (the next swipe of a run
-      // may begin), then drawn with the transition chosen, as a click's switch is (2026-12-11, Tirth: "play chosen
+      // may begin), then drawn with the transition chosen, as a click's switch is (2026-12-11: "play chosen
       // transition in single and multiple swipe"; here the circle, chosen: with none the space comes in in its own theme) ----
       do {
         var chosen = source.state

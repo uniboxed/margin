@@ -1,6 +1,6 @@
 # Nothing of the wallpaper, or of another app, in what Margin shows (`feat/windowed-trial`, 2026-12-24)
 
-Tirth, 2026-12-24: sidebars of Apple's apps look orange, a see-through app (Warp) shows the app beside it, and the strip over the
+Seen 2026-12-24: sidebars of Apple's apps look orange, a see-through app (Warp) shows the app beside it, and the strip over the
 menu bar shows the wallpaper for a while on the way back to Margin's Desktop.
 
 **The apps' own tint.** macOS mixes the wallpaper's colour into sidebars and window grounds ("Tint window background with wallpaper

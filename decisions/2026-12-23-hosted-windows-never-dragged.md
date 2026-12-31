@@ -1,7 +1,7 @@
 # A hosted app's window can't be dragged at all (`feat/arcadia-library`, 2026-12-23)
 
-Tirth, 2026-12-23: "i am able to drag the apps from its place and it's showing it's buttons until the drag is over and when
-the drag is over it goes back to its normal position but i shouldn't be able to drag the apps at all". Supersedes "It stays
+Seen 2026-12-23: an app could be dragged from its place, its buttons showing, and went back once let go. It shouldn't
+move at all. Supersedes "It stays
 where Margin puts it" in `2026-12-22-windowed-apps-stay-put.md`, which put a window back once the button was let go.
 
 A window only ever moves by the pull after a press, never by the press itself. So the press tap (`PaneClickTap.swift`) lets

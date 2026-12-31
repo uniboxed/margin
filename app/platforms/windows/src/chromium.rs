@@ -91,7 +91,7 @@ pub struct PopupEvidence {
     pub title: Option<String>,
 }
 
-/// A popup's evidence is strict, as it replaces the mark (MacPro, 2026-12-01): a candidate is a top-level frame of the
+/// A popup's evidence is strict, as it replaces the mark (2026-12-01): a candidate is a top-level frame of the
 /// browser whose main process is `root`, not there before the ask (`before`), a popup (its title not a browser
 /// window's: `browser_titled`), visible, its bounds the answered ones within a DIP each way, and titled as the copy's
 /// tab was when it answered, where it had a title. Exactly one: it; none, or several: none taken (`NotYet` while it may
@@ -359,7 +359,7 @@ mod tests {
         assert!(!browser_titled("Chrome - a review"));
     }
 
-    // MacPro's rule (2026-12-01): exactly one new popup of that browser at the answered bounds (±1 DIP), titled as the
+    // The rule (2026-12-01): exactly one new popup of that browser at the answered bounds (±1 DIP), titled as the
     // copy's tab was; anything else never bound.
     #[test]
     fn a_popup_bound_only_by_strict_evidence() {

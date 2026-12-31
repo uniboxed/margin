@@ -1,6 +1,6 @@
 # The Dock goes with the swipe, and doesn't stay up over Margin (`feat/windowed-trial`, 2026-12-24)
 
-Tirth, 2026-12-24: "i noticed at some point that somehow the dock stayes open while i was navigating smth an moving between windows".
+Seen 2026-12-24: the Dock stayed open while moving between windows.
 
 **Found:** the Dock, hidden on Margin's Desktop, is up with the pointer in it (one of its icons clicked, or just passed) as another
 Desktop comes. macOS takes the Dock away with the Desktop and never hears that the pointer left it. The next time Margin hides it, it

@@ -1,11 +1,10 @@
-// The Arc features' data as the page reads it: a pin's or favorite's tab (pinnedBy, favoriteId) found by its pin or
+// The library's data as the page reads it: a pin's or favorite's tab (pinnedBy, favoriteId) found by its pin or
 // favorite, open or asleep, and never a Today row; a tab moved to another space a Today row there; a pin's guess by
 // address never taking another's tab; favorites' scope as the sidebar shows them; splits' panes found by Margin tab
 // ids; link rules removed and turned off from the menu and Settings. What binds, moves, closes, keeps and splits do to
 // the state (customTitle, pinnedBy and favoriteId kept through every way a Margin tab goes, a binding dropped as its
 // tab changes space, splits cleaned up as their tabs go, favorites' cap and what one can be, link rules' cap) is
-// margin-core's library's, spec'd by tests/fixtures/library/cases/recorded-arc-data.json and the core's own tests.
-// The background's side (the handlers, against a fake Safari) is in tests/arc-data-background.test.ts.
+// margin-core's library's, spec'd by tests/fixtures/library/cases/recorded-library-data.json and the core's own tests.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as V from '../extension/shared/view.ts';
@@ -28,7 +27,7 @@ const SAFARI = { kind: 'web', browser: 'safari', profile: null };
 
 // ---- 1. bindings through every way a Margin tab goes -----------------------------------------------------------
 
-test('arc data: a pin\'s and a favorite\'s tab opened again as its Margin tab, with its name and binding: found by its pin and favorite', () => {
+test('library data: a pin\'s and a favorite\'s tab opened again as its Margin tab, with its name and binding: found by its pin and favorite', () => {
   const s = plainState({
     spaces: TWO_SPACES, windows: { 1: 'personal' },
     pins: [{ id: 'p1', spaceId: 'personal', url: 'https://gh.example/repo', title: 'Repo', pos: 0 }],
@@ -45,7 +44,7 @@ test('arc data: a pin\'s and a favorite\'s tab opened again as its Margin tab, w
 
 // ---- 5. a binding holds in its own space only ---------------------------------------------------------------------
 
-test('arc data: a pin\'s tab moved to another space, unbound, is a Today row of its new space', () => {
+test('library data: a pin\'s tab moved to another space, unbound, is a Today row of its new space', () => {
   const s = plainState({
     spaces: TWO_SPACES, windows: { 1: 'work' },
     pins: [{ id: 'p1', spaceId: 'personal', url: 'https://docs.example/', title: 'Docs', pos: 0 }],
@@ -56,7 +55,7 @@ test('arc data: a pin\'s tab moved to another space, unbound, is a Today row of 
 
 // ---- 11. a sticky pin's item closed: the pin stays, not open ------------------------------------------------------
 
-test('arc data: Margin.app: a sticky pin whose item closed is drawn not open, with no Today row', () => {
+test('library data: Margin.app: a sticky pin whose item closed is drawn not open, with no Today row', () => {
   // As the UI draws the library's snapshot: the pin, no item.
   const state = plainState({
     spaces: LIBRARY_SPACES, windows: { 1: 'a' },
@@ -81,7 +80,7 @@ function drawn(open: boolean, pinnedBy?: string) {
   });
 }
 
-test('arc data: Margin.app: a pin\'s item is drawn as the pin\'s tab: not in Today, the pin open and active, its address shown', () => {
+test('library data: Margin.app: a pin\'s item is drawn as the pin\'s tab: not in Today, the pin open and active, its address shown', () => {
   const state = drawn(true, 'p-inbox');
   const sb = V.sidebar(state, 1, 1);
   assert.deepEqual(sb.pins.map((p) => [p.id, p.tabId, p.active]), [['p-inbox', 1, true]], 'the pin is open and active (its row highlighted)');
@@ -93,14 +92,14 @@ test('arc data: Margin.app: a pin\'s item is drawn as the pin\'s tab: not in Tod
   assert.deepEqual([asleep.tabs.length, asleep.pins[0].tabId], [0, null]);
 });
 
-test('arc data: Margin.app: an unpinned item, still open, is Today\'s again', () => {
+test('library data: Margin.app: an unpinned item, still open, is Today\'s again', () => {
   const sb = V.sidebar(drawn(true), 1, 1);
   assert.deepEqual(sb.tabs.map((t: any) => t.mid ?? t.id), ['t-inbox'], 'back in Today, still open');
 });
 
 // ---- 8. a pin's search by address never takes another's tab -------------------------------------------------------
 
-test('arc data: a pin\'s guess by address skips a tab another pin or a favorite has (view, pinned rules)', () => {
+test('library data: a pin\'s guess by address skips a tab another pin or a favorite has (view, pinned rules)', () => {
   const pins = [
     { id: 'p1', spaceId: 'personal', url: 'https://app.example/', title: 'App', pos: 0 },
     { id: 'p2', spaceId: 'personal', url: 'https://app.example/other', title: 'Other', pos: 1 },
@@ -117,7 +116,7 @@ test('arc data: a pin\'s guess by address skips a tab another pin or a favorite 
 
 // ---- 4, 9. favorites: their scope, and what one can be --------------------------------------------------------------
 
-test('arc data: favorites scoped by profile as the sidebar shows them: the window\'s space profile\'s', () => {
+test('library data: favorites scoped by profile as the sidebar shows them: the window\'s space profile\'s', () => {
   const web = (profile: string | null) => ({ kind: 'web', browser: 'safari', profile });
   // Window 1 on space b (profile "work"), favoritesScope profile (favoriteScopeOf with the profile's settings).
   const state = plainState({
@@ -134,7 +133,7 @@ test('arc data: favorites scoped by profile as the sidebar shows them: the windo
 
 // ---- 6. splits by Margin tab ids ------------------------------------------------------------------------------------
 
-test('arc data: a split\'s panes are Margin tab ids: the view finds them by their tabs\' new ids after a restart, and a kept one', () => {
+test('library data: a split\'s panes are Margin tab ids: the view finds them by their tabs\' new ids after a restart, and a kept one', () => {
   // Safari restarted: two of its tabs open again with new ids (window 9), the third asleep.
   const s = plainState({
     spaces: TWO_SPACES, windows: { 9: 'personal' },
@@ -151,7 +150,7 @@ test('arc data: a split\'s panes are Margin tab ids: the view finds them by thei
 
 // ---- 7. Link Rules: removing and turning off rules -------------------------------------------------------------
 
-test('arc data: linkRules.remove and linkRules.toggle: checked and sent; the tab menu removes the rule routing it', () => {
+test('library data: linkRules.remove and linkRules.toggle: checked and sent; the tab menu removes the rule routing it', () => {
   const figma = { id: 9, url: 'https://www.figma.example/file/1', title: 't9', active: true, lastActive: NOW };
   const rule = { id: 'r1', pattern: '*.figma.example', spaceId: 'work', enabled: true, order: 0 };
   const s = plainState({ spaces: TWO_SPACES, windows: { 1: 'personal' }, airTraffic: [rule], tabs: [figma] });
@@ -172,7 +171,7 @@ test('arc data: linkRules.remove and linkRules.toggle: checked and sent; the tab
   assert.equal(menuItems({ kind: 'tab', id: 9 }, { state: off, space: vm.space }).some((i) => i.action === 'linkRules.remove'), false);
 });
 
-test('arc data: Settings › Browsing lists every link rule: a toggle and Remove each; they send the rule\'s own requests', () => {
+test('library data: Settings › Browsing lists every link rule: a toggle and Remove each; they send the rule\'s own requests', () => {
   const rules = [{ id: 'r2', pattern: 'b.example', spaceId: 'gone', enabled: false, order: 1 }, { id: 'r1', pattern: '*.a.example', spaceId: 'work', order: 0 }];
   const spaces = [{ id: 'work', name: 'Work', emoji: '💼' }];
   const fields = fieldsIn(settingsFields({}, {}, { airTraffic: { rules, spaces } }), 'browsing');

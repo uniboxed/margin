@@ -142,7 +142,7 @@ export function installMenus(rt: Rt) {
     if (button || open.length || said.size) say([...(button ? [button] : []), ...open]);
   }
 
-  // The theme's way of drawing "+" (`--m-add-menu` on its root: `arc`, Arc's popover and items; M2.10).
+  // The theme's way of drawing "+" (`--m-add-menu` on its root: `arc`, the popover and its items; M2.10).
   const lookOf = (kind: string) => {
     if (kind !== 'add') return arcadiaBuilt(rt.themeInfo.id) && ['tab', 'pin', 'folder', 'space', 'archived', 'private', 'profile'].includes(kind) ? 'compact' : null;
     const root = rt.view.rootElement?.();
@@ -327,7 +327,7 @@ export function installMenus(rt: Rt) {
       if (!menu) return false;
       const item = menuItems(menu, { state: rt.viewState(), space: rt.vm?.space, favorites: rt.vm?.favorites, features: (rt.host.platform as any)?.features ?? null }).find((i) => i.id === itemId && !i.separator);
       if (!item) return false;
-      // (Drawn, doing nothing: Arc's Boost. The menu stays.)
+      // (Drawn, doing nothing. The menu stays.)
       if (item.inert) return false;
       if (item.group !== undefined) {
         stopHover();

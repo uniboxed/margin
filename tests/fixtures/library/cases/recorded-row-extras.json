@@ -1,9 +1,9 @@
 {
-  "about": "tests/arc-qol.test.ts's calls of library.ts, as the test made them (npm run library:vectors).",
+  "about": "tests/row-extras.test.ts's calls of library.ts, as the test made them (npm run library:vectors).",
   "from": "recorded",
   "cases": [
     {
-      "about": "arc-qol.test.ts: M2.1: library duplicateTab, unloadTab, muteTab, and restoreLastArchive",
+      "about": "row-extras.test.ts: M2.1: library duplicateTab, unloadTab, muteTab, and restoreLastArchive",
       "values": {
         "spaces": {"personal":{"name":"Personal","emoji":"🏠","color":"#6c5ce7","order":0,"browser":"safari","profile":null}},
         "pins": {},
@@ -19,7 +19,7 @@
       ]
     },
     {
-      "about": "arc-qol.test.ts: M2.1: library duplicateTab, unloadTab, muteTab, and restoreLastArchive #2",
+      "about": "row-extras.test.ts: M2.1: library duplicateTab, unloadTab, muteTab, and restoreLastArchive #2",
       "values": {
         "spaces": {"personal":{"name":"Personal","emoji":"🏠","color":"#6c5ce7","order":0,"browser":"safari","profile":null}},
         "pins": {},

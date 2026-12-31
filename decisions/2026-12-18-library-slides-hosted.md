@@ -1,9 +1,9 @@
-# The Library slides a hosted app's live window past the screen's edge, as Arc's (`feat/arcadia-library`, 2026-12-18)
+# The Library slides a hosted app's live window past the screen's edge (`feat/arcadia-library`, 2026-12-18)
 
 ## What was asked
 
-- Tirth: opening the Library should move the page to the right, but it hid the page's left side instead.
-- A first fix made room (the app narrower from its left). Tirth: it should slide the page as Arc's does, not shrink it.
+- Opening the Library should move the page to the right, but it hid the page's left side instead.
+- A first fix made room (the app narrower from its left). It should slide the page, not shrink it.
 - Asked to research how, keeping the feature.
 - Then: make it slide for the sidebar on the right too.
 

@@ -883,8 +883,8 @@ impl Core {
     /// A window a profile's copy made for Margin, into full screen (focused) or out of it, by that copy
     /// (`setWindowState`). True: Safari was asked. Into full screen it's never given up for a pick that moved on: a window
     /// once on its way finishes in its own full-screen Space, out of sight, and is kept for the profile's next show (its
-    /// open given up half-way left it on the Desktop, then closed and opened again: windows seen moving, Tirth,
-    /// 2026-12-10); it still ends on the link's evidence and at Margin's quit (`ask_held`). Out of it, as before.
+    /// open given up half-way left it on the Desktop, then closed and opened again: windows seen moving, 2026-12-10);
+    /// it still ends on the link's evidence and at Margin's quit (`ask_held`). Out of it, as before.
     pub(crate) async fn safari_full_screen(&self, profile: Option<&str>, window_id: i64, on: bool) -> bool {
         let p = self.resolve(profile);
         let window_id = self.id_now(&p, window_id);

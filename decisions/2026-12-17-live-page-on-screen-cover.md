@@ -2,7 +2,7 @@
 
 ## What happened
 
-Opening an app, the loader looked stuck for a moment before the app showed (Tirth, the real Mac, 27.3). Two things
+Opening an app, the loader looked stuck for a moment before the app showed (the real Mac, 27.3). Two things
 held it still:
 
 - **The freeze.** The window server holds every frame still while the app's window moves into Margin's Space. That
@@ -51,4 +51,4 @@ A loader drawn natively on the cover was turned down: it would look the same in 
   - Lent, the web view is on the cover at the panel's place and size, and it's lent only once.
   - Back, it's in its panel, on top, at its size.
   - It's the same page throughout (a mark set before lending is still there), never loaded again.
-- **Not checkable here:** how the move looks on the real screen. That's for Tirth's look after the install.
+- **Not checkable here:** how the move looks on the real screen. That's to look at after the install.

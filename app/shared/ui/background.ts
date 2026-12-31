@@ -25,9 +25,9 @@
 // space redrawn (an edit, a drag in the picker) changes in place. To or from none it's at once (the theme's own ground
 // is above this layer: nothing to fade under).
 //
-// While a space slides in (a swipe, or a click's or key's switch with Arc's feel: ui/behaviors/swipe.ts), its background
-// is drawn over the one shown as far as it has come (`blend`: its opacity the slide's progress, frame by frame), as Arc
-// changes its colour with the slide (docs/ARC-SIDEBAR.md "The space's colour in a switch"); when it lands that set is
+// While a space slides in (a swipe, or a click's or key's switch: ui/behaviors/swipe.ts), its background
+// is drawn over the one shown as far as it has come (`blend`: its opacity the slide's progress, frame by frame): the
+// colour changes with the slide (docs/SIDEBAR.md "The space's colour in a switch"); when it lands that set is
 // the one shown (no cross-fade after it). From a space with none, it's drawn whole under the theme's ground, which
 // gives way to it as far as it's come (the theme's, told by the root's `m-space-blend-background`: the runtime's
 // blendSpace); to one with none, the theme's ground comes in over this layer the same way.
@@ -40,7 +40,7 @@
 // window as it's drawn (on the underlay) gives the samples the look reads its contrast against (`PictureSamples`);
 // until then it's drawn as without, and `onChange` says when it's ready, to be drawn again.
 //
-// The sidebar out over the page (Tirth, 2026-11-25: a hidden sidebar brought out showed a flat colour, not the space's
+// The sidebar out over the page (2026-11-25: a hidden sidebar brought out showed a flat colour, not the space's
 // background with its grain): the layer is cut out where the page card is, and the panel floats there, over the page.
 // The theme marks the panel `m-ground="float"`; while Margin's sidebar is hidden or out (`float`), a second copy of the
 // layer is drawn inside it: the same parts, as large as the window and placed so they line up with the window's (its
@@ -791,7 +791,7 @@ export function createBackground({ doc, container, onChange, panes }: {
     },
     /**
      * Each space's own background drawn in an element of the theme's (`m-ground="space"`, its `data-space-id`: the
-     * Library's Spaces cards, as Arc's draws each its space's colours and grain): the whole look laid out at the
+     * Library's Spaces cards, each in its space's colours and grain): the whole look laid out at the
      * element's own size (its gradient across the card, not the window), its texture, its picture once loaded, under
      * the element's content, clipped to its corners, the element isolated. None for a space with no background (the
      * theme's own colour there). Each drawn again only when its space's background, the appearance or its size

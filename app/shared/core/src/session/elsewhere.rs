@@ -17,7 +17,7 @@ use crate::browsers;
 use crate::hosted_browser::Role;
 use crate::page::Pace;
 
-/// A picture a card takes (the Swift's rule: a JPEG or PNG data address, no cap on its size: Tirth, 2026-11-23).
+/// A picture a card takes (the Swift's rule: a JPEG or PNG data address, no cap on its size: 2026-11-23).
 pub fn picture(data: Option<&str>) -> Option<&str> {
     data.filter(|d| d.starts_with("data:image/jpeg;base64,") || d.starts_with("data:image/png;base64,"))
 }

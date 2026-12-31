@@ -1,6 +1,6 @@
 # Nothing over the page is drawn that does nothing (`fix/page-split`, 2026-12-28)
 
-Arcadia drew Arc's controls Margin didn't have yet, inert (Tirth's choice of 2026-11-25). In the site panel that left Share and Capture Text
+Arcadia drew controls Margin didn't have yet, inert (chosen 2026-11-25). In the site panel that left Share and Capture Text
 looking like working buttons, Automatic Picture-in-Picture "Unavailable" while it was on, and two dead tools in Developer Mode's bar. That
 choice ends here: a control works or isn't drawn.
 
@@ -22,4 +22,4 @@ their items. Only the tests' splits were named by numbers.
 
 Not seen on the real screen: Share's menu (whether it stays as Margin comes in front), Capture Text on a real page.
 
-Tests: tests/theme/toolbar-arc.test.ts, chrome.test.ts, tests/split-view.test.ts, session-rules-tests.swift.
+Tests: tests/theme/page-toolbar.test.ts, chrome.test.ts, tests/split-view.test.ts, session-rules-tests.swift.

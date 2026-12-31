@@ -14,7 +14,7 @@
 //! - `new URL`: **a bare JSContext has none** (`URL` is WebCore's, not JavaScriptCore's): `new URL(…)` throws a
 //!   ReferenceError, which model.ts's `normalizeUrl` and air-traffic.ts's `patternMatchesUrl` catch, so Margin.app's
 //!   JSC rules match an address as given and no link rule ever matches. The core parses addresses as the browsers'
-//!   copies do ([`RULES_PARSE_URLS`], Tirth's answer 11: [`url_parts`], [`normalize_url_whatwg`], WHATWG through the
+//!   copies do ([`RULES_PARSE_URLS`], answer 11: [`url_parts`], [`normalize_url_whatwg`], WHATWG through the
 //!   `url` crate), so since the switch (step 4 commit 6) Margin.app's link rules route and its addresses match as there.
 //! - The import's ids hash ([`fingerprint`]) and the ids an action makes ([`Ids`]).
 
@@ -31,7 +31,7 @@ pub fn len16(s: &str) -> usize {
     if s.is_ascii() { s.len() } else { s.chars().map(char::len_utf16).sum() }
 }
 
-/// `s.slice(0, max)`, cut at a character: a surrogate pair the cut goes through is dropped whole (Tirth, 2026-11-23:
+/// `s.slice(0, max)`, cut at a character: a surrogate pair the cut goes through is dropped whole (2026-11-23:
 /// JS keeps its first half, which no Rust string can hold, nor JSONSerialization write). The input itself when it's
 /// short enough (no copy: a prefix of it either way).
 #[inline]
@@ -145,7 +145,7 @@ pub fn locale_compare(collation: &dyn LocaleCompare, a: &str, b: &str) -> Orderi
 
 /// `a.localeCompare(b)`: ICU's collation for the engine's default locale (`Intl.Collator` with its defaults: usage
 /// sort, sensitivity variant (tertiary), punctuation not ignored, no numeric ordering, case first off), which the
-/// platform hands in (Tirth, 2026-11-23: the system's sorter): the Mac's is libicucore's `ucol_strcoll` with the
+/// platform hands in (2026-11-23: the system's sorter): the Mac's is libicucore's `ucol_strcoll` with the
 /// person's preferred language, set as JavaScriptCore sets it (margin-ffi collation.rs), Windows' its icu.dll's. A
 /// tailored locale changes even ASCII's order (Danish `aa` after `z`), so the platform gives the one the app runs in.
 ///
@@ -344,7 +344,7 @@ pub fn property_key(v: Option<&Value>) -> Cow<'_, str> {
 // ---- addresses: `new URL` -------------------------------------------------------------------------------------------
 
 /// Whether the library's rules parse addresses (`new URL`): yes, as the browsers' copies of model.ts and air-traffic.ts
-/// do (Tirth's answer 11, 2026-11-23, step 4 open question 11). Margin.app's rules in JavaScriptCore didn't (a bare
+/// do (answer 11, 2026-11-23, step 4 open question 11). Margin.app's rules in JavaScriptCore didn't (a bare
 /// JSContext has no `URL`): there `normalizeUrl` gave the address as it is and `patternMatchesUrl` was false for every
 /// address (measured 2026-11-23 with dist/app/library.js in a `JSContext`: `routeUrl` of a matching address answered
 /// null, `addFavorite` of `https://a.com` beside `https://a.com/` added a second). With it on, the link rules route and

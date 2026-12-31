@@ -24,7 +24,7 @@
 //   it, its drags and its release with the pointer's place on screen (`pipDrag`: the panel moves under the pointer, and
 //   WebKit's screen coordinates aren't the window server's).
 // - **Its place kept**: where it rested last (its page's `place`), in Margin's own defaults (`pipPlace`), given to its
-//   page in `hello` for the next one (Arc keeps its own: `LastPiPPosition`).
+//   page in `hello` for the next one.
 
 import AppKit
 import WebKit

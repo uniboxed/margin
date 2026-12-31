@@ -1,9 +1,8 @@
 # A theme switch's card edge: no line of the new theme over the old, whole points, the window sized before the card moves (`fix/theme-card-edge`, 2026-12-11)
 
-Tirth (2026-12-11): going from a space of one theme to a space of another, the new space's border and corner showed on
-top of the old space's before the page had taken its new size ("I noticed it on the right top border but it might be
-happening on each side"), and a pixel or two at the top right shifted in another colour. He asked for it fixed for
-every side and every theme.
+Seen 2026-12-11: going from a space of one theme to a space of another, the new space's border and corner showed on
+top of the old space's before the page had taken its new size (first seen at the top right, possibly on every side), and
+a pixel or two at the top right shifted in another colour. The fix is for every side and every theme.
 
 **What the screen showed (full-resolution captures of both directions, liquid-glass ↔ Arcadia, the hosted Safari
 window's bounds polled alongside):**

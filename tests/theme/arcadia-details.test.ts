@@ -1,6 +1,6 @@
-// Arcadia's details against Arc's (decisions/2026-12-27-arcadia-details.md), in real engines (Playwright's WebKit and
+// Arcadia's details (decisions/2026-12-27-arcadia-details.md), in real engines (Playwright's WebKit and
 // Chromium, headless, every network request refused): every space's icon in the bottom bar is seen on its ground, light
-// and dark, greyed too; favorites side by side as Arc balances them, fewer in a narrow sidebar; the bottom bar has its
+// and dark, greyed too; favorites side by side in balanced rows, fewer in a narrow sidebar; the bottom bar has its
 // edge only while the list goes on under it. `npm run test:theme`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

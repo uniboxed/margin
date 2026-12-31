@@ -300,7 +300,7 @@ extension HostedEngine {
 
 extension HostEngine: HostedEngine {}
 
-// The browser web items open in (UserDefaults `MarginDefaultBrowser`, decided by Tirth 2026-11-16, default "safari";
+// The browser web items open in (UserDefaults `MarginDefaultBrowser`, decided 2026-11-16, default "safari";
 // Settings › Browser sets it), by the setting's value: the core's table (session/choice.rs `default_browser`): Safari,
 // Chrome, Edge or Firefox. An unsupported value: Safari, said.
 enum DefaultBrowser {
@@ -356,11 +356,11 @@ protocol HostedWindow: AnyObject {
     // `picture`: a web item's page as Safari last showed it (a data URL, the copy's `hostPicture`), drawn faded under
     // the card's words; nil: the card alone. In memory only, never logged.
     func setElsewhere(_ label: String?, app: String?, picture: String?)
-    // Its item's app has only minimized windows (Tirth, 2026-12-03): the page card says so, with a click to bring it
+    // Its item's app has only minimized windows (2026-12-03): the page card says so, with a click to bring it
     // back when `restorable`; nil: no card.
     func setMinimized(_ label: String?, app: String?, restorable: Bool)
-    // Its item's app is open outside Margin, a window of the person's own that its open would have taken (Tirth,
-    // 2026-12-07): the page card says so, with Open in Margin; nil: no card. `why`: a browser asked to quit for it, and what
+    // Its item's app is open outside Margin, a window of the person's own that its open would have taken (2026-12-07):
+    // the page card says so, with Open in Margin; nil: no card. `why`: a browser asked to quit for it, and what
     // that waits for (margin-core session/outside.rs `outside_stage`).
     func setOutside(_ label: String?, app: String?, why: String?)
     // Its item couldn't be shown: the page card says so, and why (margin-core session/failed.rs); nil: no card.
@@ -557,17 +557,17 @@ final class HostedSession {
         var pageWait = 3.0 // its page area measured (its layout in full screen, hosting)
         var every = 0.05
         var safariBundles = Set(Browsers.all.filter(\.tabbed).flatMap(\.bundles))
-        var closesRestoredSafariWindows = true // (Tirth, 2026-11-15) a Safari Margin started: its restored windows closed
-        var preparesBrowser = true // (Tirth, 2026-11-16) the default browser's window made ready out of sight at launch
+        var closesRestoredSafariWindows = true // (2026-11-15) a Safari Margin started: its restored windows closed
+        var preparesBrowser = true // (2026-11-16) the default browser's window made ready out of sight at launch
         var prepareWindowWait = 30.0 // a Margin window in full screen with its page area measured, at launch
         var refitRetryAfter = 1.5 // a placing again that left the window out of full screen: shown again once, this long after
-        var resumesLast = true // (Tirth, 2026-11-17) at launch, the item the window showed last is shown again, behind the loader
-        var startupWait = 15.0 // (Tirth, 2026-11-18) at launch, how long the default browser's start holds the item shown last
+        var resumesLast = true // (2026-11-17) at launch, the item the window showed last is shown again, behind the loader
+        var startupWait = 15.0 // (2026-11-18) at launch, how long the default browser's start holds the item shown last
         var pictureWait = 0.4 // a web item's picture for its card in the other window, asked before its window leaves: no longer
         var wokenLate = 3.0 // closed this soon after the link, the profile's windows that came since are the press's too
         var wokenGrace = 5.0 // a window opened to wake a profile, still open this long after its copy linked with no request under way: closed
         var restoredWait = 3.0 // a Safari Margin started: its restored windows of a profile just linked, closed and waited for (with their full-screen Spaces) at most this long
-        var cycleWindow = 1.0 // (Tirth, 2026-11-20) a pick this soon after the next/previous-tab key in its window: a cycle's
+        var cycleWindow = 1.0 // (2026-11-20) a pick this soon after the next/previous-tab key in its window: a cycle's
         var cycleHold = 0.35 // ...an app not running yet held this long before it's started: one only passed over is never started
         var paneIdle = 900.0 // (docs/PEEK-SPLIT.md §4) a split's pane window of a profile unused this long: closed
         var quitWait: Double? // the engine's own (HostEngine.Options.quitWait), set as they're joined: at quit, a copy's request it waits for no longer
@@ -1399,7 +1399,7 @@ final class HostedSession {
     // core's).
     func appMinimumsChanged() { drive(core.input(["type": "appMinimumsChanged"])) }
 
-    // A pane's least size, Arc's 220×220 (the core's session/layout.rs `PANE_LEAST`). A pane's window may be wider:
+    // A pane's least size, 220×220 (the core's session/layout.rs `PANE_LEAST`). A pane's window may be wider:
     // it's shown cut (docs/PEEK-SPLIT.md §4b).
     nonisolated static let paneLeast: CGSize = {
         let n = (SessionRules.constants["paneLeast"] as? [NSNumber])?.map(\.doubleValue) ?? []
@@ -1566,7 +1566,7 @@ final class HostedSession {
 
     // ---- at launch: the item the window showed last ----
 
-    // Asked by Tirth (2026-11-17): "open Margin and that's it, show a loader until the data is shown". As a browser
+    // Asked for on 2026-11-17: "open Margin and that's it, show a loader until the data is shown". As a browser
     // reopens its last tab: the first Margin window opened in a run shows the item selected in its space when Margin
     // last quit, behind the loader from its first frame; the start screen first while the default browser gets ready.
     // The core's (core/session/start.rs `resume_last`); `defaults write com.unibox.margin MarginResumeLast -bool NO`:
@@ -1617,7 +1617,7 @@ final class HostedSession {
     // The window given to `resumeLast`, held as the Swift flow held it (`held`), let go once it's no longer resumed.
     private var opened: HostedWindow?
 
-    // ---- an item in another Margin window (Tirth, 2026-11-18) ----
+    // ---- an item in another Margin window (2026-11-18) ----
 
     // One Margin window hosts at a time. Another one's item stays on it as a card, faded; the window brought in front
     // takes the item back (the core's, core/session/elsewhere.rs). Each window's item, by window.
@@ -1655,9 +1655,9 @@ final class HostedSession {
         drive(core.input(["type": "presence", "front": front, "shown": shown.sorted(), "preparing": preparing]))
     }
 
-    // ---- the start (Tirth, 2026-11-18): the default browser first, behind "Getting you started" ----
+    // ---- the start (2026-11-18): the default browser first, behind "Getting you started" ----
 
-    // The start screen (Tirth, 2026-11-19): while the default browser gets ready, Margin's window is the start screen
+    // The start screen (2026-11-19): while the default browser gets ready, Margin's window is the start screen
     // alone, nothing of Margin's usable; held up, what's wrong is said with Try Again and Continue Without Safari. The
     // core's (core/session/start.rs); whether it's up (typed: read per key press and menu check) and Try again's count
     // read here.
@@ -1725,7 +1725,7 @@ final class HostedSession {
 
     // ---- the default browser made ready at launch ----
 
-    // Decided by Tirth (2026-11-16): the person's default browser made ready in the background at Margin's launch, out
+    // Decided 2026-11-16: the person's default browser made ready in the background at Margin's launch, out
     // of sight (the core's `prepare_browser`, its four steps). Called by the shell once the library and the engine are
     // up; it never delays Margin's own window.
     func prepareBrowser(setting: String?) async {

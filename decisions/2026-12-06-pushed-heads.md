@@ -1,6 +1,6 @@
 # The tests' list of what Margin's window pushed keeps a large push as its head only (`perf/pushed-heads`, 2026-12-06)
 
-The memory pass (Margin's own process on Tirth's Mac, 2026-12-06): `heap <Margin's pid>` found 27 whole copies of the
+The memory pass (Margin's own process on a real Mac, 2026-12-06): `heap <Margin's pid>` found 27 whole copies of the
 `state` push (seq 686–712, 168 kB each, 4.9 MB) and Arcadia's theme push (298 kB). They were held by
 `MarginWindowController.pushed`, the last 50 pushes kept for the Swift tests. At 50 states that's 8.4 MB on this library,
 and more as a library grows. The tests only ever read small pushes from it (toasts, peeks, notes, `command`, `settings`).

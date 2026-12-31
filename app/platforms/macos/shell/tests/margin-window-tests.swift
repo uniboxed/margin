@@ -77,7 +77,7 @@ func marginWindowTests() {
         PageLayout(left: l, top: t, right: r, bottom: b, radius: radius, radii: [radius, radius, radius, radius], width: w, height: h, mode: "windowed")
     }
 
-    // ---- the trackpad's phases told to the page (the space swipe as Arc's, 2026-11-20) ----
+    // ---- the trackpad's phases told to the page (the space swipe follows the fingers, 2026-11-20) ----
     do {
         func name(_ p: NSEvent.Phase, _ m: NSEvent.Phase = []) -> String? { MarginWindowController.wheelPhaseName(phase: p, momentum: m) }
         check("trackpad phases: touched, began, lifted, cancelled; the momentum's start and end; a move or none: nothing told",
@@ -327,7 +327,7 @@ func marginWindowTests() {
     let items = bar.items.flatMap { $0.submenu?.items ?? [] }
     let fullScreen = items.first { $0.action == #selector(NSWindow.toggleFullScreen(_:)) }
     check("hosted: Enter Full Screen is the window's own (⌃⌘F, titled by AppKit), no target", fullScreen?.keyEquivalent == "f" && fullScreen?.keyEquivalentModifierMask == [.command, .control] && fullScreen?.target == nil)
-    // (Tirth, 2026-11-15) while hosting is on Margin is always full screen: no item to leave it. ⌃⌘F is the page alone, and
+    // (2026-11-15) while hosting is on Margin is always full screen: no item to leave it. ⌃⌘F is the page alone, and
     // the way back from it (decisions/2026-12-28-full-page-way-back.md).
     let over = MarginMenu.build(target: target, fullScreenItem: false)
     let always = over.items.flatMap { $0.submenu?.items ?? [] }

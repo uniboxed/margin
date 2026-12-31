@@ -1,6 +1,6 @@
 //! A page that closes itself (a sign-in, a payment, "Connect" opened in a new tab: `window.close()`), or is closed in its
 //! browser, never by Margin: its row goes as ⌘W closes it, into the archive (a pin's or a favourite's page is only no longer
-//! open), and the page it was opened from comes back, as in Arc. Left, its row named a page that was gone.
+//! open), and the page it was opened from comes back. Left, its row named a page that was gone.
 //!
 //! In Safari a page is a tab of a window all share: its copy says so (`hostTabClosed`). In the others each has a window of its
 //! own, which goes with it: the engine's word (events.rs `windowClosed`). A browser about to quit closes its windows one by one

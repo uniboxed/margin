@@ -1,5 +1,5 @@
-// A name edited in place stays as it was (behaviors/rename.ts, ui/render.ts): Arc's, seen in a picture of a tab being
-// renamed. Every built-in theme and the theme kit's example, for the space's name, a tab, a pin, a folder, and a
+// A name edited in place stays as it was (behaviors/rename.ts, ui/render.ts). Every built-in theme and the theme kit's
+// example, for the space's name, a tab, a pin, a folder, and a
 // favorite's or a split's part where the theme shows its name: with the pointer over it and while it's edited the text
 // starts at the same point in the same letters, nothing beside it moves, and no box, line or colour comes round it.
 // The proof is a picture: with nothing selected and the caret hidden, the sidebar being edited is the sidebar that

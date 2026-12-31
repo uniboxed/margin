@@ -4,11 +4,13 @@ A theme is HTML and CSS, no JavaScript. Margin's runtime (`app/shared/ui/`)
 renders it from a view model, runs its buttons as checked actions, and
 gives it behaviors (drag and drop, resizing, menus…) through attributes.
 The built-in themes are packages like any other: `arcadia/` (Margin's
-default: the window in the space's colour) and twenty-four looks on Arcadia's own window, each
+default: the window in the space's colour) and thirty looks on Arcadia's own window, each
 with parts of its own ("Margin's looks" below), among them `liquid-glass/` (macOS's
 own glass where Margin.app has it, plain fills elsewhere: "The system's
 materials" below) and `material/` (Material 3: every colour role worked out from
 the space's colour, at Material's tones with relative `oklch()` colours).
+The themes are Margin's own drawings, in the style of the things they're named after.
+Those names belong to their owners, and Margin isn't connected with them.
 The kit's example, `skills/margin-theme/template/` ("the example" below), is a theme with a
 window of its own: an 8-bit game, light and dark, with every binding, behavior and part.
 Read it next to this guide. The plan behind it is `PLAN.md` §3 and §4.
@@ -575,7 +577,7 @@ list's height, its scrollbar and every drawn row's place are what they'd be with
 
 ### A quick window's bar (the `quick-bar` part)
 
-A link from another app while you're elsewhere opens in a quick window (Little Arc's): a Safari window with Margin's own
+A link from another app while you're elsewhere opens in a quick window: a Safari window with Margin's own
 bar laid over its toolbar, in a panel of its own (docs/LINK-ROUTING.md). The theme draws that bar in its guarded
 `quick-bar` part, alone in the panel's page: give the part's root your theme's root class (its variables), and draw the
 bar as tall as `--qb-height` (the toolbar it covers) with its top corners at `--qb-radius`. `quickBar` has `field` (the
@@ -592,7 +594,7 @@ profile and the host, or "Copied"; the two apart as `profile` and `where`), `ope
   `iconless`, `color`, `chosen`: the one Return takes), `hasChoices`, and `labels.search` and `labels.none`.
 - **The menu's room**: 12 rows of 30 pt and 8 more, or as your root says: `--quick-rows`, `--quick-row`, `--quick-menu`.
 
-Arcadia draws Little Arc's; the four themes with a layout of their own, their preview card bar's look (`.preview-bar`,
+Arcadia draws its own; the four themes with a layout of their own, their preview card bar's look (`.preview-bar`,
 `.preview-btn`, `.preview-host`).
 
 ### A closed folder's card (the `folder-card` part)
@@ -807,8 +809,7 @@ window Margin can place there (a tile of its full-screen Space, which macOS
 keeps past the display's edge). It's off for a hosted window placed another
 way, and never there over a browser's own page.
 
-When something of yours pushes the page aside (Arcadia's Library, Arc's
-way), key how it moves on this:
+When something of yours pushes the page aside (Arcadia's Library), key how it moves on this:
 
 - With `m-page-slides`: slide the page, its width kept (move its right edge
   with its left), the rest past the window's edge. A hosted window then only
@@ -880,12 +881,12 @@ style them.
 |---|---|---|
 | `m-page[m-split]` | nothing new | `display: flex` (row or column) |
 | `m-split-group` | nothing (a node of the split's tree, docs/FLEX-SPLIT.md step 3: rows inside columns inside rows; `m-split="row\|column"`, `m-path`) | `display: flex`, its size; panes and dividers are inside it as inside `m-page`, so style `m-pane` and `m-divider` without `m-page >` |
-| `m-pane` | each pane as a card of its own (2026-11-27): its edge and shadow as your page card's (a `box-shadow` outside the box, on every side, the gap's too: panes paint above the gap), its corners (`border-radius`: your card's inside its border), the colour its inner corners are masked in over its window (`--m-pane-ground`: your gap's colour); the focused pane's ring (`m-pane[m-focused]`, the same way; or inside it, as Arc's: `m-pane[m-focused]::after`, `inset: 0`, `border-radius: inherit`, an inset `box-shadow` a few pixels wide, `pointer-events: none`). Nothing else inside it, no background or border: the pane's window shows there | its size: `flex-grow` by the split's ratios, `min-width` / `min-height` 220 (Arc's least; a window that needs more is shown cut, its arrows below); painting above the gap (`z-index: 1`, `<m-page>` isolated), the grip and band title above it (`z-index: 2`); the inner corners' mask (`m-pane::before`: `--m-pane-ground` outside its corners, only where it meets another pane; its outer corners are your page card's) |
+| `m-pane` | each pane as a card of its own (2026-11-27): its edge and shadow as your page card's (a `box-shadow` outside the box, on every side, the gap's too: panes paint above the gap), its corners (`border-radius`: your card's inside its border), the colour its inner corners are masked in over its window (`--m-pane-ground`: your gap's colour); the focused pane's ring (`m-pane[m-focused]`, the same way; or inside it: `m-pane[m-focused]::after`, `inset: 0`, `border-radius: inherit`, an inset `box-shadow` a few pixels wide, `pointer-events: none`). Nothing else inside it, no background or border: the pane's window shows there | its size: `flex-grow` by the split's ratios, `min-width` / `min-height` 220 (the least; a window that needs more is shown cut, its arrows below); painting above the gap (`z-index: 1`, `<m-page>` isolated), the grip and band title above it (`z-index: 2`); the inner corners' mask (`m-pane::before`: `--m-pane-ground` outside its corners, only where it meets another pane; its outer corners are your page card's) |
 | `m-pane[m-tools]` | nothing more: with the toolbar on, each pane has its own bar above it, and Margin draws your `m-pane`'s `box-shadow` (edge, ring, shadow) and corners round bar and page together, on an `<m-pane-card>` of its own, your pane's own taken off meanwhile (`[m-tools-card]`); a `::before` or `::after` of yours reaches up over the bar too | the card, its place and size, the bar's place |
 | `m-pane>m-pane-open` | a pane's arrow (docs/FLEX-SPLIT.md step 1): on a pane narrower or lower than its app, on the edge it's cut at (`[m-edge]`: `left`, `right`, `top`, `bottom`), its chevron (`::before`) pointing out; `[m-opened]` on the pane opened to fit its app, pointing back. Its background, colour, size, place along the edge, hover | when it's shown, what a press does (opens the pane to fit its app, or puts the split back), that it takes the pointer, the label |
 | `m-drop-zone` | where a tab dragged from your sidebar would drop on the page (docs/FLEX-SPLIT.md step 2), on your root while it's dragged: `[m-kind="side"]` the half of the page it would take beside the page shown, `[m-kind="beside"]` the half of a pane it would take beside it (any side: docs/FLEX-SPLIT.md step 3), `[m-kind="replace"]` the pane it would take the place of (colour, border, radius, transition; a blue tint by default) | its place and size (`position: fixed`, its box), when it's shown, the drop (`split.drop`, Margin's own action), the pointer (none) |
 | `m-divider` | the gap's colour (paint it as your frame around the page card: the ground Margin draws under the gap is that), a grip (`::after`), its hover, `:focus-visible` and drag (`[m-dragging]`; the root has `m-split-resizing` meanwhile); `[m-axis="row\|column"]` says which way its node runs (a column's divider is a horizontal bar: use `m-divider[m-axis="column"]`, not `m-page[m-split="column"] > m-divider`, which misses a nested node's) | the gap's size: `--m-split-gap` (8 px if you set none: set it on your root), the cursor, the pointer, the drag |
-| `m-divider[m-band]` | stacked, above a pane hosted in a Safari window (on Windows a Chrome or Edge window): the band its full-screen toolbar window (its own top band) rests in (Arc's pane header); style it as the gap, and its `<m-band-title>` (the pane's name and host, Margin's text: colour, font, opacity) | its height (52 pt at least, your gap if that's more; on Windows the Chrome or Edge window's own top band instead of 52), its title's text and place |
+| `m-divider[m-band]` | stacked, above a pane hosted in a Safari window (on Windows a Chrome or Edge window): the band its full-screen toolbar window (its own top band) rests in; style it as the gap, and its `<m-band-title>` (the pane's name and host, Margin's text: colour, font, opacity) | its height (52 pt at least, your gap if that's more; on Windows the Chrome or Edge window's own top band instead of 52), its title's text and place |
 | `m-pane[m-loading]` | that pane's loader while its window opens, as your page card's loader (its `<m-pane-loader>`: the app's icon `<img m-pane-icon>` when it's known (the loader has `[m-with-icon]` then), Margin's spinner `<m-pane-spinner>` and "Opening …" in `<m-pane-label>`; its ground (opaque: nothing behind it may show through), colours, font, the spinner's look, the places of the three and its `::before`/`::after` for a tile, a capsule or a bar; a split picked whose windows aren't open yet has every pane still opening loading at once, the split drawn) | when it's shown and when it goes (each pane once its window is in), its words, the icon's image, its box (the pane's, its corners); the other panes stay shown and usable |
 | `m-pane[m-unopened]` | that pane's word when it's kept in the split but its window didn't open (its `<m-pane-unopened>`: Margin's "Couldn’t open …" in `<m-pane-label>`, what to do in `<m-pane-detail>` and its one button, `<m-pane-retry>`; background, colour, font, the button's look) | when it's shown, its words, what its button does (Try Again shows the split again, its window asked again), that it takes the pointer; the other panes stay shown and usable |
 | `m-chrome` | Margin's bar over the top band of a hosted Chrome or Edge window on Windows (behaviors/chrome.ts), in its item's box (the page area's, or its split pane's): `<m-chrome-bar>` with `<m-chrome-title>` and `<m-chrome-host>`; its height `--m-chrome-bar`: background, colours, fonts, radii | when it's shown, its size and place, its words, that it takes the pointer |
@@ -1042,7 +1043,7 @@ host. Immutable: rows that didn't change are the same objects.
   `count`, `title`) and `hasSplits`,
   `today` (the other tabs, newest first), `hasToday`, `canClear` (`today.clear` closes something, a split's tabs too:
   what shows your Clear), `hasPinned`,
-  `rows` and `hasRows` (the tab list as Arc draws it: `today` with each of `splits` one row in its newest pane's place,
+  `rows` and `hasRows` (the tab list as it's drawn: `today` with each of `splits` one row in its newest pane's place,
   so a tab opened after a split is above it; `isSplit` tells them apart. Draw this list, not `splits` then `today`),
   `privates[]` and `hasPrivates` (the space's private windows, drawn above `rows`: `id`, `title` ("Private Window"),
   `browser`, `active`, `isPrivate` (draw your own mark for one; false: a window a browser opened by itself, with that
@@ -1051,7 +1052,9 @@ host. Immutable: rows that didn't change are the same objects.
   browser's whole window is one of these),
   `newTab.active`, `background` (the space's background as stored, null for none: Margin draws it, "A space's
   background" below).
-- `favorites`: `items[]` (web tabs & hosted apps, up to 12, sticky `open`/`active`/`drifted`/`rootUrl`/`audible`/`muted`/`sound`), `hasItems`, `columns` (1–4: how many tiles side by side, balanced as Arc does), `few` (in a sidebar too narrow for that many: at most 3, four of them two by two).
+- `favorites`: `items[]` (web tabs & hosted apps, up to 12, sticky
+  `open`/`active`/`drifted`/`rootUrl`/`audible`/`muted`/`sound`), `hasItems`, `columns` (1–4: how many tiles side by
+  side, balanced over the rows), `few` (in a sidebar too narrow for that many: at most 3, four of them two by two).
 - `media` (the background mini player: null unless a tab not in front of this window is playing, or paused within the last 30 s; hosted Mac apps later): `title`, `subtitle`, `artwork` (a data URL, or null), `icon`, `letter`, `color`, `playing`, `paused`, `muted`, `sound` (its speaker's name and tooltip: "Mute Tab", "Unmute Tab"), `canPrev`, `canNext`.
 - `toast` (null unless showing; guarded): `id`, `text`, `action` (its one button's label, Margin's: `Undo`), `hasAction`. Draw
   that button with `m-action="toast.run"` and give it `pointer-events: auto`; without one, Margin draws its own toast
@@ -1078,7 +1081,7 @@ host. Immutable: rows that didn't change are the same objects.
   page is loading, its page is being left (a link, ⌘R: before the next page
   arrives), or the site is running a navigation of its own. Draw it where it
   shows without a hover, the sidebar hidden too: Arcadia has a pill in the
-  frame's top strip, and its loading rows keep their icons, as Arc's sidebar does; the example runs a tiny
+  frame's top strip, and its loading rows keep their icons; the example runs a tiny
   sprite back and forth on the card's top edge.
 - Tab rows also have `open` and `notOpen`. Margin's sidebar is the real list
   of tabs: a tab whose browser tab is gone (its window closed, the browser
@@ -1091,8 +1094,8 @@ host. Immutable: rows that didn't change are the same objects.
   as an open tab's. It's never `active`, `audible`, `asleep` or `loading`.
 - `space.tabCount` counts the space's tabs open in this window and its tabs
   that aren't open.
-- `spaces[]` (chips: `active` and `number` too; `label`, the name; `iconless`, its icon removed: Arc draws it as a dot;
-  for Arc's tooltip, in Margin.app: `keys` (its key, a cap each: `⌃`, `2`) and `hasKeys`, `profile` (its profile's
+- `spaces[]` (chips: `active` and `number` too; `label`, the name; `iconless`, its icon removed: best a dot; for its
+  tooltip, in Margin.app: `keys` (its key, a cap each: `⌃`, `2`) and `hasKeys`, `profile` (its profile's
   name) and `hasProfile`), and `spaceAt`, which of them is `active`, from 0 (a knob or a hand that turns to it: `space.index`
   is the other one's only as it lands).
 - `tab` (the one in front), `archive[]`
@@ -1102,13 +1105,13 @@ host. Immutable: rows that didn't change are the same objects.
   an address, including a suggested homepage with the badge “Website”), `completion`
   (the suffix the field shows when this row is selected), `isApp` (an installed app, in
   Margin.app: its `icon` is the app's own shape, best drawn without a
-  tile), `icon`, `letter`, `color`, `selected`, `goes`; a command of Margin's (Arc's command rows, the core's:
-  `isCommand`): `icon` its line drawing (black lines: tint it, `iconLight` the same in white for a dark ground
+  tile), `icon`, `letter`, `color`, `selected`, `goes`; a command of Margin's (the core's: `isCommand`): `icon` its line
+  drawing (black lines: tint it, `iconLight` the same in white for a dark ground
   without a filter, `glyph` its name for one of your own), `parts[]` its title (`text`; `isText` words, else a
   capsule: `isSpace` with `emoji` and `color`, or `isFolder`), `keys` and `keyCaps[]` (`label`, a cap each;
   `hasKeys`), `disabled` (it can't run now: draw it greyed; `palette.run` on it does nothing); a page of Margin's own
   history (`isHistory`, its `badge` "History"): `deletable`, draw a ✕ in the row with `palette.forget` and the row's
-  `id` (Arc's "Delete Suggestion", best shown only on the hovered or selected row; in a `<button>` row an
+  `id` ("Delete Suggestion", best shown only on the hovered or selected row; in a `<button>` row an
   `<a role="button">`, never a button in a button); `hasRows`,
   `noMatches` (nothing found, not a site search waiting), `site` and `siteHint` (site search; `site` is also the
   Actions scope's pill, "Actions", while only commands are searched: Tab with nothing typed). `siteHint` says what Tab
@@ -1126,8 +1129,8 @@ host. Immutable: rows that didn't change are the same objects.
   `danger`), `launcher` (`pins`, `archive`, `hasPins`, `hasArchive`, `more`,
   `moreLabel`, `settingsOpen`, `settingsPage`, `hasSettings`), `settingsTab`
   (`title`, `categories[]`, `current`, `canSearch`, `searchLabel`, `query`, `searching`: Settings as its own page, above),
-  `settings`, `platform`, `library` and `newSpace` (Arc's ends, below).
-- `library` (Arc's Library, behind the box button and before the first space): `open`, `shown` (open, or a swipe
+  `settings`, `platform`, `library` and `newSpace` (the ends, below).
+- `library` (the Library, behind the box button and before the first space): `open`, `shown` (open, or a swipe
   toward it shows it: its rows only then), `section` and `sections[]` (`id`, `label`, `active`: Media, Downloads,
   Spaces, Boosts, Archived Tabs). Arcadia also lists Link Routing (first) and Easels (`extra` true).
   Each section also has a boolean for each section id. For example, inside a loop over `library.sections` as `sec`,
@@ -1137,13 +1140,14 @@ host. Immutable: rows that didn't change are the same objects.
   in every section but Spaces, whose list Margin draws under it (`.lib-main`'s last child, after your name and field; what
   you give `.lib-list`, its room and its rows', say again in `parts/activity.css` and `parts/library-panels.css`), with
   `searchLabel` (its placeholder, "Search Archive…") and `query`, `filter` (archive date ranges), `archive` (Archived Tabs shown) with `groups[]` (`label`: "Today", "Yesterday",
-  "3 days ago"…, Arc's headings; `rows[]`: an archived tab's face, `id`, `address`: its URL as Arc writes it),
+  "3 days ago"…; `rows[]`: an archived tab's face, `id`, `address`: its URL written short),
   `items[]` (the same as one list, for a windowed `<m-for>`: a day's heading, `day` true, `kind` 'day', `label`, before
-  its rows, `day` false, `kind` 'archived', each as in `rows[]`) and `hasGroups`, `empty` (Arc's own words for a section with nothing to list: `title` ('' for none), `text`, and `x` with
-  `after`: Arc's archive button drawn between them, "press the ✕ to archive it"; `search`: a search found nothing, draw a
+  its rows, `day` false, `kind` 'archived', each as in `rows[]`) and `hasGroups`, `empty` (the words for a section with
+  nothing to list: `title` ('' for none), `text`, and `x` with `after`: the archive button drawn between them, "press
+  the ✕ to archive it"; `search`: a search found nothing, draw a
   button for `library.searchHistory`), else null, `label` (the section's name), `note` (a line for the end of a full
   archive, or ''), `editing` (a space is being edited on its card: draw no `<m-editor>` in the sidebar then), and `wide` with `spaces[]`
-  (Spaces: Arc's space manager across the window, a card per space: `id`, `name`, `emoji`, `iconless`, `color`,
+  (Spaces: the space manager across the window, a card per space: `id`, `name`, `emoji`, `iconless`, `color`,
   `active`, `profile`, `hasProfile`, `ground` (a gradient of its background's colours, or ''), `pinned` (its folders
   and pins as its sidebar shows them, folders' pins after them), `today`, `hasPinned`, `hasToday`, `editing` (draw an
   `<m-editor>` on this card); only while shown) and `count` (how many cards there are, shown or not). Spaces is as wide
@@ -1158,7 +1162,7 @@ host. Immutable: rows that didn't change are the same objects.
   it has `m-grounded`, the space's own light or dark (`color-scheme`) and `--m-fg` and the rest. It has to be
   `position: relative`, or the background covers the section; let it be seen (at least the card's head or a frame),
   and draw what stands on it in `--m-fg` and `--m-fg-2`.
-- `newSpace` (Arc's Create a Space while it's open, else null): `name`, `emoji`, `color` (the colour the space will
+- `newSpace` (Create a Space while it's open, else null): `name`, `emoji`, `color` (the colour the space will
   get; `space.color` is it meanwhile, so the sidebar is drawn in it), `colors[]` (as the editor's), `hasProfiles`, `profile` (its name) and
   `profileId` (Margin.app's profiles of the space's browser, for its Profile menu) and `profileLabel` ("Profile: Work"), `canCreate` (a name typed) and
   `cannotCreate`.
@@ -1249,7 +1253,8 @@ else is ignored and logged.
   `theme.changes`. Each only where the app has it; elsewhere they do nothing.
 - Margin's own lists: `activity.history` (the pages visited), `activity.media`, `activity.downloads`.
 - Menus: `menu.open` (`add`: New Folder and New Space; `space`: the space in front's menu, as its name's right-click
-  opens it; `tab`: the open tab's, pin's or favorite's, as its row's), `menu.run` (an item), `menu.close`. Set `--m-add-menu: arc` on your root for Arc's "+" instead: New
+  opens it; `tab`: the open tab's, pin's or favorite's, as its row's), `menu.run` (an item), `menu.close`. Set
+  `--m-add-menu: arc` on your root for the longer "+" instead: New
   Space, New Folder, New Boost (drawn, doing nothing: `menu.items[].inert`, its `hint` saying so), New
   Split (where the host can make one), New Tab; each row's `keys` (`⌘T`) and `icon` (a glyph's name), and the menu's
   `arc`.
@@ -1267,7 +1272,7 @@ else is ignored and logged.
   `notice.close`, `prompt.close` (a notice that asks something once, closed this
   way, is answered "Not Now"). Draw a close on a notice, named
   `{{notice.closeLabel}}`: Escape closes it too.
-- Arc's Library: `library.open` (slid in where your swipe has Arc's ends, else at once), `library.close`,
+- The Library: `library.open` (slid in where your swipe has the ends, else at once), `library.close`,
   `library.section` (one of `library.sections[].id`). The search is `<input m-input="library-search">`, over every section (Escape clears it,
   then closes the Library; Enter opens the first row, ↓ goes to the first in sight; in Link Routing it finds a rule and adds one); a row restores its tab with `archive.restore` and deletes it with `archive.remove`.
   Opened by a press it focuses that field, else your `.lib-main` (give it `tabindex="-1"`). On a space's card:
@@ -1276,7 +1281,7 @@ else is ignored and logged.
 - Downloads: put an empty `<div class="downloads-slot">` in your `.margin-sidebar` (a look that owns `sidebar`: right over `bottom`) and Margin draws its cards there, in your
   `--fg`, `--muted`, `--field`, `--hover` and `--accent`; without one, a toast. `downloading` is null, or `part` (0 to 1) and
   `unsure` (not known yet), for a mark on your Library button. You never get a file's name.
-- Arc's Create a Space: `newSpace.open`, `newSpace.cancel`, `newSpace.create` (the space made with what's typed: its
+- Create a Space: `newSpace.open`, `newSpace.cancel`, `newSpace.create` (the space made with what's typed: its
   name, icon, colour and profile, and shown), `newSpace.color` (one of `newSpace.colors`, by its `id`), `newSpace.theme`
   (made, then Edit Theme Color for it), `menu.open` with `profile` (its profiles' menu); its fields are
   `<input m-input="new-space-name">` and `<input m-input="new-space-emoji">` (Enter creates, Escape cancels). Nothing is
@@ -1314,7 +1319,7 @@ Opt in with attributes; they stay on the element, so CSS can select them.
 | `m-scroll` | `tabs`, `palette`, `archive` | the list's scroll is remembered per window; what your theme has lying over the tab list's ends (a player, a title) is its `scroll-padding`: a tab opened by a key is scrolled clear of it |
 | `m-scroller` | `tabs` | your own scroller for the tab list: Margin sets `--m-scroller-top` and `--m-scroller-size` (px, in the list's box) for its knob and marks it `m-scrolling` while the list scrolls (0.9 s after the last scroll, or until the pointer comes onto `m-resize`) |
 | `m-swipe` | `spaces` | a sideways swipe moves between spaces |
-| `m-fit` | `items` | Margin sets `m-crowded` on the bar while its items, laid out by your rules without it, would overflow its width, or its height where they're in a column (read again whenever the bar's size or its items change, before anything is painted): draw the crowded bar another way (Arcadia, as Arc: the space in front's icon, the others as dots) |
+| `m-fit` | `items` | Margin sets `m-crowded` on the bar while its items, laid out by your rules without it, would overflow its width, or its height where they're in a column (read again whenever the bar's size or its items change, before anything is painted): draw the crowded bar another way (Arcadia: the space in front's icon, the others as dots) |
 | `m-clock` | `time`, `date`, `weekday`, `weekday-short`, `day` | on an empty `<time>`: Margin writes the time there as the system writes it, once a minute as it changes (nothing runs while the window isn't shown) |
 | `m-ground` | `float` | your sidebar's panel: while Margin's sidebar is hidden or out over the page (where the background is cut out for the page card), Margin draws the space's background inside it too, lined up with the window's, under its content and clipped to its corners (see "A space's background") |
 | `m-empty` | `never` | a double-click here never opens the palette (see below) |
@@ -1339,7 +1344,7 @@ directly, using `left` or `right` for the inset. This avoids updating the styles
 or another element needs that variable during the drag. A template binding `settings` always gets a full update.
 
 A double-click on an empty part of your sidebar opens the command palette,
-as the palette's key does (Arc's sidebar does this). You have nothing to
+as the palette's key does. You have nothing to
 opt into. The empty part is your sidebar's own background: your `m-swipe`
 column and the room in your lists (`m-scroll`, `m-drop`) below their rows.
 Nothing you draw that does something is ever empty: Margin's slots
@@ -1377,15 +1382,14 @@ Classes and variables Margin sets for you to style:
 - `--m-own-top: 1` (yours to set, on your root): something of your own runs along the window's top while the sidebar is there, a
   title bar or a panel say. Margin.app, whose window starts under the display's camera, then paints none of your ground over its first points.
   `--m-own-top-hidden: 1` says the same of the window with the sidebar hidden (the page's title in its frame, say);
-- `m-list-more` (the root: tab rows go on under the bottom bar. Arcadia draws the bar's edge then, as Arc);
+- `m-list-more` (the root: tab rows go on under the bottom bar. Arcadia draws the bar's edge then);
 - `m-crowded` (an `m-fit` bar while its items don't fit at their roomy size);
 - `m-row-ghost` (with `--m-rows-feel: arc`: a closed row's copy fading where it was, inert, none of its ids; a
   test that counts your rows skips it);
 - `m-swiping`, `m-settling` and `--m-swipe-offset` (the `m-swipe` element). By default
-  the offset jumps to its end under `m-settling`, for your own transition. Set
-  `--m-swipe-feel: arc` or `dia` on the `m-swipe` element for Arc's or Dia's own feel
-  instead (the sidebar at half the fingers' distance, their choice of space at the
-  lift, their rubber band). The 0.25 s spring supports trackpad feedback in the Mac app.
+  the offset jumps to its end under `m-settling`, for your own transition. Set `--m-swipe-feel: arc` or `dia` on the
+  `m-swipe` element for a page that follows the fingers instead (the sidebar at half the fingers' distance, their choice
+  of space at the lift, their rubber band). The 0.25 s spring supports trackpad feedback in the Mac app.
   Settings → Appearance → Swipe Feedback controls its cues. Both modes tick once at
   halfway or earlier on a quick flick. Subtle (the default) uses the lighter alignment pattern and
   Enhanced uses a level change. Both give a light tick at the edge. Off disables swipe ticks. Under `m-settling` Margin gives the settle's time and
@@ -1395,7 +1399,7 @@ Classes and variables Margin sets for you to style:
   transition that just ends back near its start for its last frame):
   `@keyframes my-settle { from { transform: translateX(var(--m-swipe-from, 0px)); } }` and
   `animation: my-settle var(--m-swipe-settle, 0s) forwards` (Arcadia does this).
-  A click's or a key's switch goes at Arc's own pace, more than half of the way in its first frame; `--m-swipe-click: soft`
+  A click's or a key's switch goes at its own pace, more than half of the way in its first frame; `--m-swipe-click: soft`
   there has it start from rest, for a theme whose whole window changes with the space's color (Liquid Glass does this);
 - what changes with every frame is one inherited variable on one element (`--m-swipe-offset` and `--m-pull` on the `m-swipe`
   element, `--m-library-progress` on the root), so by itself it has everything in that element styled anew each time, a long list too.
@@ -1423,8 +1427,8 @@ Classes and variables Margin sets for you to style:
   sidebar itself (an edge, a wash) goes by `m-space-blend-past` or `--space-shown`;
 - the space shown is `active` in `spaces` (and `spaceAt` its place there) from half way on too, from the press on with a click or a key,
   and the copy has its front row marked: give neither a rule that waits for the landing;
-- Arc's ends: set `--m-swipe-ends: arc` on your `m-swipe` element (with Arc's or Dia's feel) and Margin's swipe reaches
-  past the first space to `library` and past the last to Create a Space (docs/ARC-SIDEBAR.md "The ends of the
+- The ends: set `--m-swipe-ends: arc` on your `m-swipe` element (with either feel) and Margin's swipe reaches
+  past the first space to `library` and past the last to Create a Space (docs/SIDEBAR.md "The ends of the
   spaces"). Toward the Library nothing moves with the fingers: your root has `m-library-swipe` and
   `--m-library-progress` (0 to 1, how far it's come, every frame as it settles too; the box button's `library.open`
   and the back arrow's `library.close` slide it the same way), and you draw it (Arcadia: the Library sliding in, the
@@ -1443,9 +1447,9 @@ Classes and variables Margin sets for you to style:
   with the sidebar on the right (`window.side`), the ends swap so the Library comes in from its side with the fingers:
   the Library past the last space, the pull and Create a Space past the first (draw the pull at the sidebar's left
   edge, `--m-pull` growing as the fingers move right);
-- `--m-space-blend` and `--m-space-blend-color` (the root, while another space slides in: a swipe, or a click's or
-  key's slide with Arc's feel): how far it has come as drawn (0 to 1, on the slide's own curve, in fortieths) and its
-  colour, for a ground that changes with the slide as Arc's does; `--m-space-blend-color` is unset for a space with no
+- `--m-space-blend` and `--m-space-blend-color` (the root, while another space slides in: a swipe, or a click's or key's
+  slide): how far it has come as drawn (0 to 1, on the slide's own curve, in fortieths) and its
+  colour, for a ground that changes with the slide; `--m-space-blend-color` is unset for a space with no
   colour of its own (use your default then). Mix your ground toward the one coming in, e.g.
   `color-mix(in oklab, var(--space-color), var(--m-space-blend-color, <your default>) calc(var(--m-space-blend, 0) * 100%))`.
   With them, `m-space-blend-appearance` (`light` or `dark`): the one coming in's light or dark (its own, or the
@@ -1802,7 +1806,7 @@ with `data-highlight="true"`. The theme root has `m-instant-highlights` while th
 attribute to adapt any custom feedback. Child artwork, popup containers and CSS keyframes keep their own
 timing. Changing this setting leaves the saved theme untouched.
 
-For space swipes, put `m-swipe="spaces"` on the sidebar. Set `--m-swipe-feel: dia` there for Dia's response.
+For space swipes, put `m-swipe="spaces"` on the sidebar. Set `--m-swipe-feel: dia` there for the quick response.
 Group the moving rows in one `.space-pane` or use sibling `.swipes` elements for parts that move separately.
 Apply the same transform to the pane and its `.m-swipe-ghost` copy (see Behaviors above). Margin reuses the
 compiled template to prepare only the adjacent spaces. Keep fixed controls outside the moving parts so they
@@ -1810,9 +1814,10 @@ don't need a copy. Try reversing a swipe before it settles, including with a lon
 
 Margin slides the sidebar's rows as they come and go (ui/row-motion.ts: the rows after a new one make its room and it
 fades in; after one that went they close up), and what stands between them in the `m-scroll="tabs"` element: Today's line, New Tab, a
-heading, a box with a ground of its own around some rows. Set `--m-rows-feel: arc` on your root for Arc's own instead (Arcadia
-does): its measured curves for opening and closing, and new rows coming out from under the row above them, as a folder's
-do in Arc. A button outside the player that's only there while it plays can have `data-player-control` to move with it.
+heading, a box with a ground of its own around some rows. Set `--m-rows-feel: arc` on your root for another instead
+(Arcadia does): its own curves for opening and closing, and new rows coming out from under the row above them, as a
+folder's do. A button outside the player that's only there while it plays can have `data-player-control` to move with
+it.
 The player's room opens and closes as smoothly (ui/room-motion.ts), and the arrow back to the tab in front fades in: give
 neither a motion of your own.
 

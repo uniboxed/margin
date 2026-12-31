@@ -9,8 +9,8 @@
 //!    ("main wasn't shown"), each taken out of the layout; any failure takes that one out of it.
 //! 3. The held ones laid out again together (`layout_relay_held`): before the first one opened, so the panes shown take
 //!    their new rects at once and the newcomer comes in beside them under its own loader, nothing of the ones shown
-//!    moving after it (Tirth, 2026-12-20: a split grown showed its panes cropped at their old rects for ~2.5 s, then
-//!    each jumped to its new one as the screen's cover let go: "the other 2 should've just resized"). Once the hosts
+//!    moving after it (2026-12-20: a split grown showed its panes cropped at their old rects for ~2.5 s, then
+//!    each jumped to its new one as the screen's cover let go, where they should only have resized). Once the hosts
 //!    are through when none was opened.
 //! 4. What's no longer in the layout parked.
 //! 5. One left alone of a layout of several: at the page area (`layout_end_alone`); the focus (`layout_focus`).
@@ -18,7 +18,7 @@
 //! 7. Margin's window told the new holes; the arriving one's loader off last.
 //! 8. A switch's freeze (step 1) let go only once Margin's window's page says it drew those holes (page/drawn.rs), at
 //!    most the shell's own wait: told is not drawn, and the frame between showed the layout before
-//!    around the new windows (Tirth, 2026-11-30: "the space of the last split tab for a brief time"). The same for a
+//!    around the new windows (2026-11-30: "the space of the last split tab for a brief time"). The same for a
 //!    window-mode app's switch (its hole is its window's bounds).
 
 use std::collections::BTreeSet;
@@ -107,7 +107,7 @@ impl LayoutRun {
     }
 
     /// The keys with an app neither Margin's nor one of the layout's as it began (a pane's app closed in front, its row's
-    /// close hiding it first: the split already down to one before this layout, Tirth's ⌘W beep, 2026-12-06): fronted
+    /// close hiding it first: the split already down to one before this layout: ⌘W beeped, 2026-12-06): fronted
     /// as a split down to one is, so the keys come back to the one shown.
     pub fn keys_away(mut self, away: bool) -> Self {
         self.keys_away = away;

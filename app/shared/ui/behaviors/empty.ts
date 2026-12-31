@@ -1,4 +1,4 @@
-// A double-click on an empty part of the sidebar opens the command palette, as Arc's does (docs/SIDEBAR-PRESS.md):
+// A double-click on an empty part of the sidebar opens the command palette (docs/SIDEBAR-PRESS.md):
 // the same palette Margin's palette key opens (`rt.openPaletteAsKey`: in Margin's own window, the new-tab palette),
 // never closing it. Both of the double-click's clicks on empty points (ui/empty.ts: no row, button, field, handle,
 // drag region, menu or bar under them, nothing the theme marked `m-empty="never"`), with the main button and no

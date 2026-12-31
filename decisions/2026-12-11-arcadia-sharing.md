@@ -1,9 +1,7 @@
 # Shared Easels, Boost Gallery and recent activity (`feat/arcadia-workspace`, 2026-12-11)
 
 This updates the local-only scope in 2026-12-11-arcadia-tools.md. The requested optional service lives beside the
-theme service. There is no default endpoint, account, library sync or dependency on the AI work. The reference
-points were [Arc's Easel sharing and exports](https://resources.arc.net/hc/en-us/articles/25583851606039-How-Do-I-Export-My-Data-from-Arc)
-and its [Boosts and Library release notes](https://resources.arc.net/hc/en-us/articles/20498377604887-Arc-for-macOS-2023-Release-Notes).
+theme service. There is no default endpoint, account, library sync or dependency on the AI work.
 The same app-owned panels use the current theme, appearance and space tint in all five themes. A theme can
 request a panel. Its templates cannot see history rows, file names, invitations or the editable document.
 

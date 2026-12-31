@@ -20,7 +20,7 @@ TextEdit hosted as a member of Margin's single Space, an edited untitled documen
 The rule of 2026-12-01 covered a question up at the close's start, or one a press brought up. It didn't cover a
 question that answers the quit itself, after the window has gone home.
 
-Measured on the same Mac (probes in the session's scratchpad):
+Measured on the same Mac (probes, not kept):
 
 - The sheet came 0.3–0.6 s after the ask, as a separate 390×318 window of TextEdit's on its Desktop, off screen.
 - Accessibility listed none of TextEdit's windows then (off the current Space), so `HostSystem.asking` can't read the

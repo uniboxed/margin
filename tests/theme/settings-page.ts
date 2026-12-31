@@ -1,5 +1,5 @@
 // Settings as its own page, for each built-in theme's own file (Margin.app's Settings tab, margin://settings; the
-// new-tab page's #settings), decided by Tirth (2026-11-20): as macOS's System Settings, its categories in a sidebar
+// new-tab page's #settings), decided 2026-11-20: as macOS's System Settings, its categories in a sidebar
 // (Appearance, Tabs, Browsers, Keyboard, …) and the chosen one's settings beside it, with no start-page sections; a
 // category clicked shows its own fields; in Margin.app's own window, Settings is never under the launcher's search
 // field (its own tab there). In a real engine, the theme's own buttons clicked.

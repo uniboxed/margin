@@ -1,6 +1,6 @@
 # An app open outside Margin is asked for first; a hosted app the person opens brings Margin in front (`feat/outside-apps`, 2026-12-07)
 
-**Decision (2026-12-07, Tirth's ask).** Margin no longer silently takes a window the person already has open, and
+**Decision (2026-12-07).** Margin no longer silently takes a window the person already has open, and
 opening an app Margin hosts from outside Margin goes to Margin.
 
 **1. The outside card.** An app item's own open (the session's `host()`, `asksFirst`) that would take a window of an

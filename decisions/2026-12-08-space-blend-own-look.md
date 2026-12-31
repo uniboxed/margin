@@ -1,6 +1,6 @@
 # A space sliding in is drawn as it will be once it lands: its own light or dark, the default colour for none, its background to and from none (`fix/swipe-ground`, 2026-12-08)
 
-Tirth: swiping to a space in dark mode still changed the ground toward the light ground's colour, and a space with no
+Swiping to a space in dark mode still changed the ground toward the light ground's colour, and a space with no
 colour of its own (the theme's default colour and texture) didn't change it at all. The ground, and the copy of the
 space coming in, now follow that space as it will be drawn once it lands.
 
@@ -23,7 +23,7 @@ space coming in, now follow that space as it will be drawn once it lands.
   sliding in, and for the Library's space cards (which had the same mix-up).
 - **Cost:** no new per-frame work beyond the existing blend (one custom property on the root per frame); the background
   drawn under the ground doesn't change as it slides (no `will-change`, opacity 1), only the ground over it does.
-- **Every built-in theme** (Tirth, after the first install: the ground changed sliding from Arcadia to Neubrutalism,
+- **Every built-in theme** (after the first install: the ground changed sliding from Arcadia to Neubrutalism,
   never from Neubrutalism to Pixel and on; each space has its own theme, and only Arcadia drew the slide). Neubrutalism,
   Pixel, Liquid Glass and Material now draw it the same way, in rules that apply only while a space slides in
   (`[m-space-blend-appearance]`), so nothing changes at rest: the ground round the page card, its dots or lights, the

@@ -1,4 +1,4 @@
-// The command bar's command rows (docs/ARC-COMMAND-BAR.md step 5) in every built-in theme, in Playwright's WebKit and
+// The command bar's command rows (docs/COMMAND-BAR.md §5) in every built-in theme, in Playwright's WebKit and
 // Chromium (headless): Tab with nothing typed enters the Actions scope (its pill; Margin's commands only; Tab again
 // leaves it); each command row draws its icon in a box, its title's words and capsules (a space's with its icon, a
 // folder's), its key caps; a greyed one is drawn fainter and runs nothing (the bar stays open); Enter runs one through
@@ -133,7 +133,7 @@ for (const [engineName, engine] of ENGINES) {
             await page.keyboard.press('Escape');
           });
 
-          await t.test(`${scheme}: a space's command, a folder's, a key's, a greyed one: as Arc's`, async () => {
+          await t.test(`${scheme}: a space's command, a folder's, a key's, a greyed one`, async () => {
             await open();
             await page.keyboard.press('Tab');
             await page.keyboard.type('work');

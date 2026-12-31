@@ -1,9 +1,10 @@
 # A full-screen window's own toolbar is never parked, hosted or not (`fix/parked-strip-space`, 2026-12-11)
 
-Tirth (2026-12-11): while he swiped between spaces, the Music space kept flashing: Music, shown, went off screen and
+2026-12-11: while swiping between spaces, the Music space kept flashing: Music, shown, went off screen and
 was placed again under the screen cover, about a second each time, six times in two minutes (08:22-08:23).
 
-**What the log showed (his Margin only; the same lines from CI's test processes on this Mac are fakes, not this):**
+**What the log showed (the installed Margin only; the same lines from CI's test processes on this Mac are fakes, not
+this):**
 - Each time, Safari had just made a window of a profile Margin doesn't host (1512×949, `auxiliary`) in a full-screen
   Space of its own, its toolbar window (1512×52) at its top in the same Space. The toolbar was classified a strip (the
   page area's width, at most 150 pt tall) and the speaking host of Safari (a parked profile window) parked it (`park

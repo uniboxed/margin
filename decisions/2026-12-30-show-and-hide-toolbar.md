@@ -1,12 +1,11 @@
 # Show Toolbar and Hide Toolbar mean the same in every theme (`feat/arcadia-library`, 2026-12-30)
 
-Tirth, of "Show toolbar above the page": "most theme don't chang much when chose toolbar above page on/off", then "we might have
-to chnge our option to be more undertandable like show toolbar hide toolbar", and of the plan below "yes, build it this way for all
-themes properly". Until now the switch put Margin's own bar over the page, so in a theme whose window has an address bar already it
+"Show toolbar above the page" changed little in most themes, and its name didn't say what it did. Until now the switch
+put Margin's own bar over the page, so in a theme whose window has an address bar already it
 did next to nothing, or gave it a second one.
 
 - **Two words, one meaning.** Shown: the address, Back, Forward and Reload are above the page. Hidden: they're in the sidebar and the
-  page has the height. As Arc has it: Show Toolbar and Hide Toolbar in the View menu, its command bar and the site's menu, ⇧⌘D.
+  page has the height. Show Toolbar and Hide Toolbar in the View menu, its command bar and the site's menu, ⇧⌘D.
 - **Never two bars.** A theme with a bar of its own (`OWN_TOOLBAR`, 20 of 31) shows that one, the others Margin's. Hidden, the
   whole of the theme's bar goes, its title bar with it, and what was in it is laid out in the sidebar as it is while that's out over the
   page (`m-bar-away`). A taskbar or a dock isn't the toolbar: it stays.

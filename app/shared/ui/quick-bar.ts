@@ -1,5 +1,5 @@
-// Margin's own bar over a quick window (docs/LINK-ROUTING.md "Margin's bar over the quick window"; Tirth, 2026-12-05):
-// Little Arc's one bar, measured on the real Mac, drawn by the theme as its preview card's bar is. Margin.app lays it
+// Margin's own bar over a quick window (docs/LINK-ROUTING.md "Margin's bar over the quick window"; 2026-12-05):
+// one bar, drawn by the theme as its preview card's bar is. Margin.app lays it
 // over the quick window's Safari toolbar in a panel of its own and keeps it there (QuickBar.swift); what it shows and
 // what its buttons do are margin-core's (session/quick.rs `quick_bar`: its profile, its page's host, the space Open in
 // takes it to and the other spaces, its key); this page only draws it.
@@ -8,13 +8,13 @@
 //   `quickBar` is set; without one, Margin's own (`DEFAULT`, its plain look below). Its classes are the theme's own (the
 //   preview card's bar's, `.preview-bar`, `.preview-btn`, `.preview-host`, in every built-in theme), its variables the
 //   theme's root's (each part's own root carries the theme's root class).
-// - **Its buttons** (`m-action`): `quickBar.close`, `quickBar.minimize`, `quickBar.zoom` (its window's own buttons,
-//   Little Arc's traffic lights), `quickBar.copy` (its field: the link copied, "Copied" for a moment, as Arc's),
+// - **Its buttons** (`m-action`): `quickBar.close`, `quickBar.minimize`, `quickBar.zoom` (its window's own buttons, the
+//   traffic lights), `quickBar.copy` (its field: the link copied, "Copied" for a moment),
 //   `quickBar.open` (Open in ⟨space⟩, ⌘O), `quickBar.menu` (the spaces) and `quickBar.openIn` (one of them).
-// - **Its space's own look** (Little Arc's): `--space-color`, `quickBar.color`, and, in a part with an element marked
+// - **Its space's own look**: `--space-color`, `quickBar.color`, and, in a part with an element marked
 //   `m-ground="space"` (the bar), the space's background drawn there (ui/background.ts `cards`), the part's root told as
 //   the theme's is in Margin's window (`m-background`, `m-appearance`, `--m-fg` and the rest).
-// - **Its menu typed in** (Arc's "Search Spaces…"): a part with `<input m-input="quick-space">` has the keys while its menu
+// - **Its menu typed in** ("Search Spaces…"): a part with `<input m-input="quick-space">` has the keys while its menu
 //   is open (`keys`: the panel key then, and only then): what's typed picks among `quickBar.choices` (its own space
 //   first), ↑ ↓ and the pointer move the one chosen, Return opens it there, Esc closes. Without it the menu is the
 //   pointer's (`quickBar.spaces`: the others).
@@ -38,7 +38,7 @@ export type QuickBar = {
 };
 export type ProfileNames = { names?: Record<string, Record<string, unknown>>, fallback?: Record<string, unknown> } | null;
 
-/** The bar's height in Little Arc (47 pt), the least the app gives it; it's as tall as the toolbar it covers. */
+/** The bar's height (47 pt), the least the app gives it; it's as tall as the toolbar it covers. */
 export const QUICK_BAR_HEIGHT = 47;
 /** How long "Copied" shows after a press on its field. */
 export const COPIED_MS = 1200;
@@ -83,7 +83,7 @@ export function quickBarModel(bar: QuickBar | null, { profiles = null, menuOpen 
     id: bar.quickId,
     profile,
     host,
-    // (The field: "Profile · host", or "Copied" for a moment after a press: Arc's.)
+    // (The field: "Profile · host", or "Copied" for a moment after a press.)
     field: copied ? 'Copied' : [profile, host].filter(Boolean).join(' · ') || text(bar.title, 120),
     // (The same in two parts: its profile apart, and what the field is of.)
     where: copied ? 'Copied' : host || text(bar.title, 120),
@@ -326,7 +326,7 @@ export function createQuickBar({ doc, theme = null, perform, resize = () => {}, 
     },
     /** Margin's profiles' names (the field's profile). */
     names(next: ProfileNames) { profiles = next; draw(); },
-    /** The toolbar's height it covers (the panel's own), at least Little Arc's. */
+    /** The toolbar's height it covers (the panel's own), at least the bar's own. */
     height(h: number) { if (Number.isFinite(h) && h > 0) { height = Math.max(20, Math.min(200, h)); draw(); } },
     /** Whether its window has the keys (its lights coloured, as a key window's are). */
     focus(on: boolean) { if (!on) hover.at(); focused = on; draw(); },

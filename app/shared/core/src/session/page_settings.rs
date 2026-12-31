@@ -1,5 +1,5 @@
-//! Margin's page-feature settings told to the browsers' copies (the TS copy's retirement, step e, with MacPro,
-//! 2026-12-02): what a copy's own page features read (its content scripts: the trackpad's gestures, a page's
+//! Margin's page-feature settings told to the browsers' copies (the TS copy's retirement, step e, 2026-12-02): what a
+//! copy's own page features read (its content scripts: the trackpad's gestures, a page's
 //! full-screen-only rule, auto-preview from pins; its sleep page's never-sleep list) comes from Margin's own settings,
 //! told as the theme is, never from the copy's own data set (whose sync goes). Told to a copy at its link, and to every
 //! copy linked when they change; the copy keeps them in its own settings (extension background/handlers.ts

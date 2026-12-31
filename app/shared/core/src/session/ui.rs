@@ -254,7 +254,7 @@ impl Core {
                 }
                 let url = self.search_address(&query);
                 let mut p = json!({ "windowId": window, "url": url, "title": query });
-                // (The command bar's ⌘⏎ and ⌥⏎, Arc's: the search behind, or in a split: the library's `newTab`.)
+                // (The command bar's ⌘⏎ and ⌥⏎: the search behind, or in a split: the library's `newTab`.)
                 for flag in ["background", "split"] {
                     if json::flag(payload.get(flag)) == Some(true) {
                         p[flag] = true.into();
@@ -471,7 +471,7 @@ impl Core {
                     self.close_private(&item);
                     return ok();
                 }
-                // (A split shown is one row of the tab list: ⌘W closes the whole of it, Tirth 2026-12-06.)
+                // (A split shown is one row of the tab list: ⌘W closes the whole of it, 2026-12-06.)
                 let split = if self.shown_in(w).as_ref() == Some(&item) {
                     self.layout_of(w).is_some_and(|l| l.split.is_some())
                 } else {

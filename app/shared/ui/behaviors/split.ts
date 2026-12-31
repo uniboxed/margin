@@ -10,13 +10,13 @@
 // places each pane's window at its box (HostedSession.swift).
 //
 // - A pane is never laid out below its least size, Margin's core's (its `PANE_LEAST`, the state's `splitLimits`:
-//   ui/picks.ts; Arc's 220 pt, `minimumPaneWidth` in Arc 1.174.0's split view, also its least height stacked); a node no
+//   ui/picks.ts; 220 pt, also its least height stacked); a node no
 //   smaller than what's in it needs (`treeMin`): its box's `min-width` (in a row) or `min-height` (in a column). A page
 //   area without room for that (a split made in a larger window): each its share of what there is (`floorCss`). Its window
 //   may need more: Margin.app shows it cut, its window at its own minimum, the rest hidden (docs/PEEK-SPLIT.md §4b).
 // - A divider dragged: the two kids of its node beside it change size with the pointer, at most once a frame, each
-//   stopping at its least; within SNAP (14 pt) of an even split of the two, they're even (Arc's), with Margin's
-//   alignment haptic as it snaps when the drag is slow (Arc's: 120 pt/s at most); the runtime measures every frame.
+//   stopping at its least; within SNAP (14 pt) of an even split of the two, they're even, with Margin's alignment
+//   haptic as it snaps when the drag is slow (120 pt/s at most); the runtime measures every frame.
 //   The panes' windows follow it live (docs/WINDOWED-HOSTING.md); let go, `split.resize`
 //   saves that node's ratios (its `path`). Double-click: equal sizes. Focused (Tab), ←/→ (↑/↓ in a column) move it 2%
 //   (⇧: 10%), Home/End to its ends, Enter makes them equal; each saved.
@@ -41,11 +41,11 @@
 //   with Margin's loader in it (`<m-pane-loader>`: its app's icon, `<img m-pane-icon>`, when known; a spinner, "Opening
 //   …"), over that pane's box only; the other panes stay shown and usable (never the page card's loader over the whole
 //   page area). A split picked whose windows aren't all open yet (Margin.app's `panesCover`, margin-core page/cover.rs;
-//   Tirth 2026-12-01: "it shows one loader with no split view and then loads the split view"): the split drawn at once,
+//   2026-12-01: one loader showed first, with no split, and the split only after it): the split drawn at once,
 //   its frames and dividers (no `m-moving`: Margin.app keeps the layout before out of sight), each pane still loading
 //   its own loader, opaque, gone pane by pane as each window is let through. The theme styles it (`m-pane-loader`).
 // - A pane kept in the split whose window didn't open (Margin.app's `paneUnopened`: Safari slow at a launch, its app not
-//   starting; Tirth 2026-11-29: a slow window never ends a split made): `<m-pane m-unopened>` with Margin's card in it
+//   starting; 2026-11-29: a slow window never ends a split made): `<m-pane m-unopened>` with Margin's card in it
 //   (`<m-pane-unopened>`: what happened, `<m-pane-label>`, what to do, `<m-pane-detail>`, and its one button,
 //   `<m-pane-retry>`: ui/page-card.ts, by the pane's `paneWhys`), which takes the pointer (`hitRects`). Try Again pressed (or
 //   Enter, Space), the pane is picked (`split.focus`): the split shown again, its window asked again under its own loader.
@@ -54,7 +54,7 @@
 //   sidebar or under the pane before it, docs/PEEK-SPLIT.md §4b) has Margin's arrow on the edge it's cut at
 //   (`<m-pane-open m-edge>`: across, right for a pane at the page's end and left for any other; down, always the bottom),
 //   pointing out; it takes the pointer (`hitRects`). Pressed, the pane opens to fit its app
-//   (docs/FLEX-SPLIT.md step 1, Tirth 2026-11-28: never by itself, no hover, no folding): in each node on its way from
+//   (docs/FLEX-SPLIT.md step 1, 2026-11-28: never by itself, no hover, no folding): in each node on its way from
 //   the root its kid gets its app's minimum along that node's axis (`expandSizes`), the others just narrower, none
 //   below its own floor (or in a window too small for every floor: a strip of each, so one pane is as good as alone and
 //   the others are an arrow away: `openFloors`), moving there over EXPAND_TIME through the drag's own path
@@ -65,7 +65,7 @@
 //   are the ones before until Margin.app has placed the new ones, and the page lays the new split out first (its panes'
 //   boxes are what Margin.app places them by). Meanwhile its own drawing over them (the dividers, the panes' shadows,
 //   corner masks and rings, the arrows) is held back (`<m-page m-moving>`, render.ts: hidden, taking no pointer), so the
-//   new dividers never cross the windows before (Tirth's recording, 2026-11-29): the ground Margin.app draws around the
+//   new dividers never cross the windows before (a recording, 2026-11-29): the ground Margin.app draws around the
 //   windows shown is the frame until then. Over once a window is in each pane (`placedIn`: the host's `hostedFrames`,
 //   one each, holding the pane or inside it), or MOVING_MAX_MS on.
 // - Adding a pane that can't fit (every pane's least size and the gaps, bands counted, more than the page area, either
@@ -109,9 +109,9 @@ export function placedIn(panes: Box4[], frames: { role: string, box: Box4 }[], e
   return true;
 }
 type Box4 = { left: number, top: number, right: number, bottom: number };
-/** A divider dragged within this of an even split of its two kids: even (Arc's, pt). */
+/** A divider dragged within this of an even split of its two kids: even (pt). */
 export const SNAP = 14;
-/** The fastest a drag snaps with the haptic (Arc's, pt/s). */
+/** The fastest a drag snaps with the haptic (pt/s). */
 export const SNAP_HAPTIC_SPEED = 120;
 /** The gap between panes when the theme doesn't set `--m-split-gap`. */
 export const SPLIT_GAP = 8;
@@ -163,7 +163,7 @@ export function dragRatios(sizes: number[], floors: number[], index: number, del
   const lo = both ? first : Math.min(first, pair / 2);
   const hi = Math.max(lo, both ? pair - second : Math.max(pair - second, pair / 2));
   let a = Math.min(hi, Math.max(lo, sizes[index] + delta));
-  // (Within `snap` of an even split of the two: even, Arc's.)
+  // (Within `snap` of an even split of the two: even.)
   if (snap > 0 && Math.abs(a - pair / 2) <= snap && lo <= pair / 2 && hi >= pair / 2) a = pair / 2;
   const next = [...sizes];
   next[index] = a;
@@ -378,7 +378,7 @@ export function maskClip(e: { top: boolean, right: boolean, bottom: boolean, lef
 
 /**
  * What ⌃⇧= adds as a pane (Add Split View, decided 2026-11-21): the space's item used most recently, not the one in
- * front and not a pane of a split already (Arc pairs the tab you were on before), its row's id; null: none (the
+ * front and not a pane of a split already, its row's id; null: none (the
  * palette opens to pick one: app/shared/host/overlay.ts).
  */
 export function nextSplitPane(state: any, vm: ViewModel | null): number | string | null {
@@ -772,7 +772,7 @@ export function installSplit(rt: Rt) {
   }
   // Each pane's arrow as it is now: on a pane that opening would widen (or lengthen), on its cut edge; on the one opened,
   // on the edge it was on, pointing back. Read again after each layout (the panes' sizes are the page's), each frame of
-  // a divider's drag too, so an arrow comes and goes as its pane is cut, live (Tirth, 2026-12-20). Every pane's read
+  // a divider's drag too, so an arrow comes and goes as its pane is cut, live (2026-12-20). Every pane's read
   // first, then drawn: a change to one never makes the page lay out again before the next is read.
   function arrows() {
     if (arrowsFrame) { rt.win.cancelAnimationFrame(arrowsFrame); arrowsFrame = 0; }
@@ -788,7 +788,7 @@ export function installSplit(rt: Rt) {
       if (split && pane) {
         const other = !!opened && !drag && opened.split === split.id;
         if (other && opened!.item === id) at = { edge: opened!.edge, back: true };
-        // (One cut because another is open has its arrow too, at once: Tirth, 2026-12-24.)
+        // (One cut because another is open has its arrow too, at once: 2026-12-24.)
         else if (!motion) { const o = openedSizes(split, id, other); if (o) at = { edge: edgeOf(id, o.axis), back: false }; }
       }
       return [p, pane, at] as const;
@@ -1062,7 +1062,7 @@ export function installSplit(rt: Rt) {
     const k = rt.scale?.() || 1;
     const pos = drag.axis === 'row' ? e.clientX : e.clientY;
     const delta = (pos - drag.start) * k;
-    // (Its speed (pt/s) from the move before: the snap's haptic only for a slow drag, Arc's.)
+    // (Its speed (pt/s) from the move before: the snap's haptic only for a slow drag.)
     const dt = (e.timeStamp - drag.at) / 1000;
     if (dt > 0) { drag.speed = Math.abs(pos - drag.pos) * k / dt; drag.at = e.timeStamp; drag.pos = pos; }
     const next = dragRatios(drag.sizes, drag.floors, drag.index, delta, SNAP);
@@ -1480,7 +1480,7 @@ export function installSplit(rt: Rt) {
       return fits(tree, room, true) ? null : 'Not enough room for another pane';
     },
     /**
-     * Why a new page at `url` can't come in as a pane (a palette row taken with ⌥⏎, Arc's: the core makes its item and
+     * Why a new page at `url` can't come in as a pane (a palette row taken with ⌥⏎: the core makes its item and
      * adds it as `refusesAdd`'s are added), null: it can, as far as the page can say. A new item is split with the item
      * in front (the core's pair for an item used never: its space's item used last), in that one's split if it has one.
      */

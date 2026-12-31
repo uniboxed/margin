@@ -4,7 +4,7 @@ Follows `decisions/2026-12-18-route27-panes.md` ("Cards and panes asked into ful
 
 ## Seen
 
-Tirth: the preview card failed ("Could not safely place this app in Margin"). It had never shown on this Mac, whose
+The preview card failed ("Could not safely place this app in Margin"). It had never shown on this Mac, whose
 macOS 27.3 always takes the single-Space route: 25 tries in the log, every one failed. Each way out of
 `placeProcess` after `tryDirect` answered "ordinary" was silent. So each now says why ("window mode placement
 declined: …"), and the card was tried on the real screen. Three faults, one behind the other:

@@ -1,6 +1,6 @@
 # A wait only on a browser's open tab is covered by its page's colour, not the loader (`feat/quiet-loader`, 2026-12-05)
 
-Issue #43. Tirth: "let's build this properly"; he'd asked whether holding the screen longer or taking pictures would do.
+Issue #43. The first question was whether holding the screen longer or taking pictures would do.
 
 - **What it was** (real Mac, 2026-12-04, Safari 27.2): a pick that changes the page area's layout (into, out of or
   between splits) holds the screen while Safari brings the item's tab to the front. Safari is often 50–240 ms late
@@ -24,8 +24,8 @@ Issue #43. Tirth: "let's build this properly"; he'd asked whether holding the sc
 - **Why not a picture:** a picture of the page being switched to is out of date for anything that moves (a video, new
   messages, a scroll), and swapping it for the live page is a jump of its own; Safari refuses it on some sites; it
   costs work all along, and it's slowest exactly when Safari is (its background paused: 1–10 s pictures measured
-  2026-12-04). **Why not a longer hold:** the whole screen stops answering meanwhile (Tirth's worry). **A window per
-  item** (the other way out): ruled out by Tirth for its memory, 2026-12-04.
+  2026-12-04). **Why not a longer hold:** the whole screen stops answering meanwhile. **A window per
+  item** (the other way out): ruled out for its memory, 2026-12-04.
 - **Tests:**
   - **Core:** session/quiet_loader_tests.rs. A tab switch told quiet before its loader and over after its show; a colour
     not known; never an app's or a first open's; a loud loader after a quiet one ends it, said once; a slow tab under

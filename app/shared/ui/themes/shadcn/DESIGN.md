@@ -1,6 +1,7 @@
 # shadcn
 
-A web app's shell of today, drawn from [shadcn/ui](https://ui.shadcn.com) (New York, v4) and its docs. Restraint is the point:
+A web app's shell of today, drawn for Margin after [shadcn/ui](https://ui.shadcn.com) (New York, v4) and its docs; not made
+by them. Its icons are Lucide's open set (`icons/SOURCES.txt`). Restraint is the point:
 neutral greys, hairlines, small type, one filled button in sight at a time. What makes it good is spacing, so everything sits on
 the grid below.
 

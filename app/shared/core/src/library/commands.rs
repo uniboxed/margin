@@ -1,5 +1,5 @@
-//! The command bar's commands (docs/ARC-COMMAND-BAR.md Part 2 §B "Commands", Part 3 step 5): Margin's own actions as
-//! rows of the palette, as Arc's Type-Travel rows. The rules, one copy: which commands there are ([`CATALOGUE`]: each
+//! The command bar's commands (docs/COMMAND-BAR.md §5): Margin's own actions as rows of the palette. The rules, one
+//! copy: which commands there are ([`CATALOGUE`]: each
 //! one's title, aliases, icon and key), which of them a window can run now ([`commands`]: what's possible given the
 //! library's state, the window's space and the item in front), what each one runs (the UI's own actions,
 //! app/shared/ui/actions.ts, so every command goes the way a click goes: checked, then the core's request), and the
@@ -45,9 +45,8 @@ const fn spec(
     Spec { id, title, aliases, icon, key }
 }
 
-/// Every command Margin has, in the order the Actions scope lists them. Titles as Arc's where Margin does the same
-/// (its names for Margin's own: Quick Tab, Link Rules, Favorites); aliases from Arc's Type-Travel triggers
-/// (docs/ARC-COMMAND-BAR.md appendix) where Margin has the command, and Margin's own words for it (its menus').
+/// Every command Margin has, in the order the Actions scope lists them. Aliases: other words for
+/// the command (docs/COMMAND-BAR.md §5) and Margin's own for it (its menus').
 pub const CATALOGUE: &[Spec] = &[
     spec("focus-space", "Focus on {}", &["Switch to {}", "Go to {}", "Open {}", "{} Space"], "space", Some("space-{}")),
     spec("move-to-space", "Move to {}", &["Move Tab to {}", "Send to {}"], "move", None),

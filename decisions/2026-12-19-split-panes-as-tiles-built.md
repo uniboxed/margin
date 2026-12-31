@@ -1,9 +1,9 @@
 # A split's panes are full-screen tiles in Margin, any number, side by side, stacked or a grid (`feat/arcadia-library`, 2026-12-19)
 
-Builds `decisions/2026-12-19-split-panes-as-tiles.md` into Margin. Tirth: "it should be fullscreen window like we had in
-27.2 and show no toolbar and show up from top to bottom … and should allow more than 2 splits like that and should be
-smooth and consistant and can be resized". On macOS 27.3 a split's panes other than main were window-mode windows
-(`decisions/2026-12-18-route27-panes.md`), each with Safari's toolbar inside it, covered by Margin's bar.
+Builds `decisions/2026-12-19-split-panes-as-tiles.md` into Margin: each pane a full-screen window from top to bottom
+with no toolbar, as on 27.2, more than two of them, resizable. On macOS 27.3 a split's panes other than main were
+window-mode windows (`decisions/2026-12-18-route27-panes.md`), each with Safari's toolbar inside it, covered by Margin's
+bar.
 
 ## What's built
 

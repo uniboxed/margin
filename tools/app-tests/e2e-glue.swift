@@ -362,7 +362,8 @@ func glueScenario() async {
   check("... ⌃⌘F: the page alone, and back", there && again, "there \(there) back \(again) \(String(describing: c.window.pageRect))")
   check("its menu has no Enter/Exit Full Screen item", !made.menu.items.flatMap { $0.submenu?.items ?? [] }.contains { $0.action == #selector(NSWindow.toggleFullScreen(_:)) })
 
-  // ---- the space swipe as Arc's (2026-11-20): the trackpad's phases reach the page; its detent's tick reaches the app ----
+  // ---- the space swipe follows the fingers (2026-11-20): the trackpad's phases reach the page; its detent's tick
+  // reaches the app ----
   _ = await js(c.webView, "window.__phases = []; document.addEventListener('m-wheel-phase', (e) => window.__phases.push(e.detail.phase)); return true")
   c.wheelPhase("began")
   c.wheelPhase("ended")
@@ -521,8 +522,8 @@ func glueScenario() async {
                     CGPoint(x: local.midX, y: local.maxY - 3), CGPoint(x: local.maxX - radius + r2 - 3, y: local.minY + radius - r2 + 3), CGPoint(x: local.maxX - radius + r2 - 3, y: local.maxY - radius + r2 - 3)]
   let solidPoints = [CGPoint(x: 60, y: local.midY), CGPoint(x: local.minX - 4, y: local.midY), CGPoint(x: local.midX, y: local.minY - 4), CGPoint(x: local.maxX + 4, y: local.midY),
                      CGPoint(x: local.midX, y: local.maxY + 4), CGPoint(x: local.minX + 0.5, y: local.minY + 0.5), CGPoint(x: local.maxX - 0.5, y: local.maxY - 0.5)]
-  // (The corners' points: 0.5 pt in along the diagonal, well outside the curve for any card's corner (Arcadia's is Arc's
-  // 6 pt since M2.10: 1.8 pt outside it; 1 pt in was 1.1 pt outside, its edge's antialiasing showing).)
+  // (The corners' points: 0.5 pt in along the diagonal, well outside the curve for any card's corner (Arcadia's is 6 pt
+  // since M2.10: 1.8 pt outside it; 1 pt in was 1.1 pt outside, its edge's antialiasing showing).)
   _ = await until(3) { windowAlpha(c.panel, at: holePoints)?.allSatisfy { $0 == 0 } == true }
   let holeAlpha = windowAlpha(c.panel, at: holePoints), solidAlpha = windowAlpha(c.panel, at: solidPoints)
   check("shown, as the window server pictures Margin's window: see-through (alpha 0) across the page area, up to its edges and inside its corners' curves",
@@ -592,7 +593,7 @@ func glueScenario() async {
         world.calls.contains("launch com.apple.Safari") && world.bare.contains(h.pid(safari)) && !world.toolbars.contains(safariWin) && asked == ["newWindow", "hostShow"], "\(asked) \(world.calls.suffix(12))")
   check("a first open: the app shown before leaves only once the page area is covered and Margin's window committed (no frame of the hole with nothing in it)",
         asItLeft?.hole == false && (asItLeft?.commits ?? 0) > commitsBefore, "\(String(describing: asItLeft)) (commits before \(commitsBefore))")
-  // (Tirth, 2026-11-15) a Safari Margin started: the windows it restored are closed; Margin's own one never is.
+  // (2026-11-15) a Safari Margin started: the windows it restored are closed; Margin's own one never is.
   // The restored window can be closed during launch, before the first new tab.
   let shown = fake.first("hostShow", since: since)?["payload"] as? JSONObject ?? [:]
   let madeId = int(shown["windowId"])
@@ -786,7 +787,7 @@ func glueScenario() async {
         "over \(overCalc) around \(aroundCalc) front \(String(describing: world.front)) keys \(String(describing: world.keys)) hole \(String(describing: c.hole))")
 
   // ---- a press in Margin's sidebar (an empty spot) with Calculator shown: Margin never made active, the panel not key,
-  // the keys back to Calculator once the press is over (Tirth's recording, 2026-11-17: the hosted app's inactive look
+  // the keys back to Calculator once the press is over (2026-11-17: the hosted app's inactive look
   // at every use of the sidebar) ----
   // AppKit says Margin is active, its panel key (as after its launch and after any press in the panel, with the hosted app
   // still the front app): the panel still can't be key, nor have the keys.
@@ -1193,7 +1194,7 @@ func glueScenario() async {
         told(1) == false && told(madeId ?? -1) == true && fake.all("drawn") { int($0["windowId"]) == 1 }.count == 1,
         "\(fake.all("drawn").map { "\(int($0["windowId"]) ?? -1)=\($0["on"] ?? "?")" })")
 
-  // ---- Keep open off while an app is hosted (Tirth, 2026-11-20; docked whatever it was until then): the sidebar
+  // ---- Keep open off while an app is hosted (2026-11-20; docked whatever it was until then): the sidebar
   // hidden, the app placed at the frame's page area, brought out over the app from the left edge (Margin's window is in
   // front of it), Margin's the pointer on it; Keep open on again: docked, the app placed beside it again ----
   do {
@@ -1264,7 +1265,7 @@ func glueScenario() async {
 
   await h.front(h.pid(textEdit))
   // ---- the hosted app keeping its keys: the sidebar's hover lit by the pointer's moves, Margin's menus staying up
-  // (Tirth, 2026-11-20: nothing highlighted under the pointer, the "+" menu gone as it came) ----
+  // (2026-11-20: nothing highlighted under the pointer, the "+" menu gone as it came) ----
   do {
     // (A point of the page in the window server's coordinates, and in the web view's window's.)
     func centre(_ selector: String) async -> CGPoint? {
@@ -1358,8 +1359,8 @@ func glueScenario() async {
       }
     } else { check("two sidebar rows to hover", false) }
     // WebKit's own :hover left where it was (the row the pointer was over while Margin's panel was key: it follows no move
-    // once the panel isn't), Margin's marks on another row: only the marked one lit (Tirth's recording, 2026-11-20: the
-    // row from before stayed lit beside the one under the pointer).
+    // once the panel isn't), Margin's marks on another row: only the marked one lit (2026-11-20: the row from before
+    // stayed lit beside the one under the pointer).
     if let rows = await js(c.webView, "return [...document.querySelectorAll('\(rowSelector)')].slice(0, 2).map(e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })") as? [[Double]], rows.count == 2 {
       let fillOf = { (i: Int) in "return getComputedStyle(document.querySelectorAll('\(rowSelector)')[\(i)]).backgroundColor" }
       let plain = await js(c.webView, fillOf(1)) as? String

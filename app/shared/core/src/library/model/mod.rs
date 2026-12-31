@@ -15,7 +15,7 @@
 //!   (WHATWG, as the browsers' copies: `RULES_PARSE_URLS`), every cut `js::slice16`, every `trim` `js::trim`, every
 //!   `Math.round`/`Math.max` `js::round`/`js::max`, every sort a stable `sort_by` over `js::num_cmp`.
 //! - `Object.values(s.keptTabs)` walks `s.kept` in its order (`JsObject`: the ids' order as stored; "the first of
-//!   several equal" is that one, Tirth's answer 10).
+//!   several equal" is that one, answer 10).
 //!
 //! The files, each its own piece (three can be written at once; nothing in one calls another's but this file's):
 //! - [`spaces`] and [`order`]: spaces (M:1087-1155, 1422-1455) and pins and folders' order (M:612, 1161-1419, PR

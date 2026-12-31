@@ -1,7 +1,7 @@
 // shared/space-swipe.ts: the sidebar's swipe between spaces.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSpaceSwipe, settle, rubberBand, settleArc, rubberBandArc, rubberBandArcInverse, springArc, springKeyframes, switchEasing, bezierOf, themedEasing, ARC, ARC_SWITCH, FEELS } from '../extension/shared/space-swipe.ts';
+import { createSpaceSwipe, settle, rubberBand, settleSwipe, softBand, softBandInverse, springTo, springKeyframes, switchEasing, bezierOf, themedEasing, PAGING, SWITCH_SPRING, FEELS } from '../extension/shared/space-swipe.ts';
 
 type Swipe = ReturnType<typeof createSpaceSwipe>;
 
@@ -156,15 +156,15 @@ test('space swipe: an oversized step is reported as not counted (the sidebar sta
   assert.equal(next.offset, 20);
 });
 
-// ---- Arc's own feel (from Arc 1.174.0's ARCUI.PageSwipeController, 2026-11-20) ----
+// ---- A page that follows the fingers (2026-11-20) ----
 
-test('arc: its numbers, as read from Arc: half the distance, 100 ms of speed, 5 px/s, rubber band 0.15 over 255, spring 0.4 s critically damped', () => {
-  assert.deepEqual([ARC.SCALE, ARC.VELOCITY_MS, ARC.COMMIT_SPEED, ARC.RUBBER_COEFFICIENT, ARC.RUBBER_DIMENSION, ARC.RESPONSE, ARC.DAMPING], [0.5, 100, 5, 0.15, 255, 0.4, 1]);
+test('following the fingers: its numbers: half the distance, 100 ms of speed, 5 px/s, rubber band 0.15 over 255, spring 0.4 s critically damped', () => {
+  assert.deepEqual([PAGING.SCALE, PAGING.VELOCITY_MS, PAGING.COMMIT_SPEED, PAGING.RUBBER_COEFFICIENT, PAGING.RUBBER_DIMENSION, PAGING.RESPONSE, PAGING.DAMPING], [0.5, 100, 5, 0.15, 255, 0.4, 1]);
 });
 
-test('arc settle: moving at the lift, its direction decides (toward the neighbour it\'s over, or back); slower than 5 px/s, the nearest; one space, only toward one there is', () => {
+test('swipe settle: moving at the lift, its direction decides (toward the neighbour it\'s over, or back); slower than 5 px/s, the nearest; one space, only toward one there is', () => {
   const w = 260;
-  const go = (offset: number, velocity: number, has: (dir: -1 | 1) => boolean = both) => settleArc({ offset, velocity, width: w, has });
+  const go = (offset: number, velocity: number, has: (dir: -1 | 1) => boolean = both) => settleSwipe({ offset, velocity, width: w, has });
   // offset < 0: dragged toward the next space (1); velocity signed like the offset.
   assert.equal(go(-20, -6), 1, 'a short drag still moving toward the next: the next');
   assert.equal(go(-200, 6), 0, 'far toward the next but moving back at the lift: back');
@@ -173,31 +173,31 @@ test('arc settle: moving at the lift, its direction decides (toward the neighbou
   assert.equal(go(-140, -4), 1, 'barely moving: the nearest, past half the width: the next');
   assert.equal(go(-120, 4.9), 0, 'barely moving, short of half: back');
   assert.equal(go(-20, -6, (d: -1 | 1) => d === -1), 0, 'no next space: back');
-  assert.equal(settleArc({ offset: -200, velocity: -100, width: w, has: both, cancelled: true }), 0, 'cancelled by the trackpad: back');
-  assert.equal(settleArc({ offset: -200, velocity: -100, width: w, has: both, events: 2 }), 0, 'a notch or two never switches');
+  assert.equal(settleSwipe({ offset: -200, velocity: -100, width: w, has: both, cancelled: true }), 0, 'cancelled by the trackpad: back');
+  assert.equal(settleSwipe({ offset: -200, velocity: -100, width: w, has: both, events: 2 }), 0, 'a notch or two never switches');
 });
 
-test('arc rubber band: Motion\'s, coefficient 0.15 over 255 pt: small at first, never 255', () => {
-  assert.equal(rubberBandArc(0), 0);
-  assert.ok(Math.abs(rubberBandArc(100) - 255 * (1 - 1 / (100 * 0.15 / 255 + 1))) < 1e-9);
-  assert.ok(Math.abs(rubberBandArc(-100) + rubberBandArc(100)) < 1e-9, 'both ways alike');
-  assert.ok(rubberBandArc(100) < 15 && rubberBandArc(10000) < 255 && rubberBandArc(10000) > rubberBandArc(1000));
+test('swipe rubber band: coefficient 0.15 over 255 pt: small at first, never 255', () => {
+  assert.equal(softBand(0), 0);
+  assert.ok(Math.abs(softBand(100) - 255 * (1 - 1 / (100 * 0.15 / 255 + 1))) < 1e-9);
+  assert.ok(Math.abs(softBand(-100) + softBand(100)) < 1e-9, 'both ways alike');
+  assert.ok(softBand(100) < 15 && softBand(10000) < 255 && softBand(10000) > softBand(1000));
 });
 
-test('arc spring: critically damped from where it\'s drawn: at rest at the target, no overshoot from rest, the lift\'s speed carried', () => {
-  const still = springArc(-120, 0, -260);
+test('swipe spring: critically damped from where it\'s drawn: at rest at the target, no overshoot from rest, the lift\'s speed carried', () => {
+  const still = springTo(-120, 0, -260);
   assert.equal(still.at(0).x, -120);
-  assert.ok(Math.abs(still.at(still.duration).x + 260) < ARC.REST_PX, 'at rest at the target');
+  assert.ok(Math.abs(still.at(still.duration).x + 260) < PAGING.REST_PX, 'at rest at the target');
   const xs = Array.from({ length: 200 }, (_, i) => still.at(i / 240).x);
   assert.ok(xs.every((x, i) => i === 0 || x <= xs[i - 1] + 1e-9) && xs.every((x) => x >= -260 - 1e-9), 'from rest: straight there, never past it');
   assert.ok(still.duration > 0.3 && still.duration < 0.8, `about half a second for 140 px (${still.duration})`);
-  const fast = springArc(-120, -2000, -260);
+  const fast = springTo(-120, -2000, -260);
   assert.ok(Math.abs(fast.at(0).v + 2000) < 1e-6, 'starts at the lift\'s speed');
   assert.ok(fast.at(1 / 60).x < still.at(1 / 60).x, 'a flick carries it on faster at first');
-  assert.ok(springArc(0, 0, 0).duration === 0, 'nothing to do: at rest at once');
+  assert.ok(springTo(0, 0, 0).duration === 0, 'nothing to do: at rest at once');
 });
 
-test('arc tracking: the speed over the last 100 ms, from the lift; none once the fingers rested', () => {
+test('swipe tracking: the speed over the last 100 ms, from the lift; none once the fingers rested', () => {
   const swipe = createSpaceSwipe();
   feed(swipe, [-10, -10, -10, -10, -10, -10, -10, -10]); // 16 ms apart from 1000: 10 px a step, right to left
   const last = 1000 + 7 * 16;
@@ -210,7 +210,7 @@ test('arc tracking: the speed over the last 100 ms, from the lift; none once the
   assert.ok(swipe.isSwipe(), 'the gesture let go is still the swipe (its momentum)');
 });
 
-test('arc tracking, the trackpad\'s phases known: fingers resting mid-swipe keep the gesture; a touch starts a new one; never let go by momentum', () => {
+test('swipe tracking, the trackpad\'s phases known: fingers resting mid-swipe keep the gesture; a touch starts a new one; never let go by momentum', () => {
   const swipe = createSpaceSwipe();
   const step = (dx: number, time: number, fresh?: boolean) => swipe.wheel({ deltaX: dx, time, fresh, decay: false });
   step(-10, 1000, true);
@@ -224,7 +224,7 @@ test('arc tracking, the trackpad\'s phases known: fingers resting mid-swipe keep
   assert.equal(fresh.phase, 'release', 'a touch while one was tracked: that one let go first');
 });
 
-test('arc tracking without phases: momentum told by its decay gives back what it added, and the lift\'s time', () => {
+test('swipe tracking without phases: momentum told by its decay gives back what it added, and the lift\'s time', () => {
   const swipe = createSpaceSwipe();
   const momentum = Array.from({ length: 12 }, (_, i) => -20 * 0.92 ** (i + 1));
   const out = feed(swipe, [-8, -14, -20, -20, ...momentum]);
@@ -234,46 +234,46 @@ test('arc tracking without phases: momentum told by its decay gives back what it
   assert.ok(r.lifted < r.time, 'the lift: the run\'s first event, before its last');
 });
 
-// ---- Dia's (1.58.0, the same controller, 2026-11-20): its haptic on, its settle 0.25 s as 240 Hz keyframes ----
+// ---- The quick feel (2026-11-20): its tick on, its settle 0.25 s as 240 Hz keyframes ----
 
-test('feels: Arc\'s 0.4 s and no haptic (it never turns it on); Dia\'s 0.25 s and the detent tick', () => {
+test('feels: one 0.4 s and no tick, the quick one 0.25 s with it', () => {
   assert.deepEqual(FEELS.arc, { response: 0.4, haptics: false });
   assert.deepEqual(FEELS.dia, { response: 0.25, haptics: true });
-  assert.ok(springArc(-120, 0, -260, FEELS.dia.response).duration < springArc(-120, 0, -260, FEELS.arc.response).duration, 'Dia\'s settles sooner');
+  assert.ok(springTo(-120, 0, -260, FEELS.dia.response).duration < springTo(-120, 0, -260, FEELS.arc.response).duration, 'the quick one settles sooner');
 });
 
 test('keyframes: the spring every 1/240 s as progress from where it\'s drawn (0) to where it goes (1); nothing to move, none', () => {
-  const spring = springArc(-120, 0, -260, 0.25);
+  const spring = springTo(-120, 0, -260, 0.25);
   const k = springKeyframes(spring, -120, -260)!;
   assert.equal(k.length, Math.round(spring.duration * 240) + 1, 'one per 1/240 s, both ends');
   assert.deepEqual([k[0], k.at(-1)], [0, 1]);
   assert.ok(k.every((p, i) => i === 0 || p >= k[i - 1]), 'from rest: always onward');
   assert.ok(Math.abs(k[24] - (spring.at(0.1).x + 120) / -140) < 1e-4, 'the spring\'s own position at 0.1 s');
-  const flick = springKeyframes(springArc(-120, -3000, -260, 0.25), -120, -260)!;
+  const flick = springKeyframes(springTo(-120, -3000, -260, 0.25), -120, -260)!;
   assert.ok(flick[6] > k[6], 'a flick: further at first');
-  assert.equal(springKeyframes(springArc(0, 0, 0), 0, 0), null);
+  assert.equal(springKeyframes(springTo(0, 0, 0), 0, 0), null);
 });
 
-test('arc rubber band\'s inverse: the overflow a drawn place stands for (a settle caught past an end, the band not applied twice)', () => {
-  for (const v of [0, 1, 40, 300, -120, 5000]) assert.ok(Math.abs(rubberBandArcInverse(rubberBandArc(v)) - v) < 1e-6 * Math.max(1, Math.abs(v)), `${v}`);
+test('swipe rubber band\'s inverse: the overflow a drawn place stands for (a settle caught past an end, the band not applied twice)', () => {
+  for (const v of [0, 1, 40, 300, -120, 5000]) assert.ok(Math.abs(softBandInverse(softBand(v)) - v) < 1e-6 * Math.max(1, Math.abs(v)), `${v}`);
 });
 
-// Arc's switch by a click or a key (M2.10, docs/ARC-SIDEBAR.md "Motion"): its spring sampled for one linear() easing;
-// at 60 Hz within 3 pt (RMS) of where Arc drew the incoming space (a 259 pt sidebar, measured; 7 at worst), never past it.
-test('Arc\'s switch spring: about 251 ms, rising only, within 3 pt of Arc\'s frames', () => {
+// The switch by a click or a key (M2.10, docs/SIDEBAR.md "Motion"): its spring sampled for one linear() easing;
+// at 60 Hz within 3 pt (RMS) of the places wanted (a 259 pt sidebar; 7 at worst), never past them.
+test('the switch\'s spring: about 251 ms, rising only, within 3 pt of the places wanted', () => {
   const { duration, points } = switchEasing();
   assert.equal(duration, 251);
-  assert.equal(points.length, ARC_SWITCH.steps + 1);
+  assert.equal(points.length, SWITCH_SPRING.steps + 1);
   assert.deepEqual([points[0], points.at(-1)], [0, 1]);
   assert.ok(points.every((p, i) => i === 0 || p >= points[i - 1]) && points.every((p) => p <= 1), 'rising, never past');
-  // Arc's frames after the switch began (the start at frame 67.8 of the recording): the incoming space's offset, pt.
-  const arc: [number, number][] = [[68, 211], [69, 82.5], [70, 56.5], [71, 38], [72, 25], [73, 16.5], [74, 10.5], [75, 7], [76, 4.5], [77, 3], [78, 2], [79, 1]];
-  const at = (t: number) => { const x = Math.min(1, t / duration) * ARC_SWITCH.steps; const i = Math.floor(x); const a = points[i], b = points[Math.min(i + 1, points.length - 1)]; return a + (b - a) * (x - i); };
-  for (const [frame, offset] of arc) {
+  // The places wanted at 60 Hz (the switch begins at 67.8): the incoming space's offset, pt.
+  const wanted: [number, number][] = [[68, 211], [69, 82.5], [70, 56.5], [71, 38], [72, 25], [73, 16.5], [74, 10.5], [75, 7], [76, 4.5], [77, 3], [78, 2], [79, 1]];
+  const at = (t: number) => { const x = Math.min(1, t / duration) * SWITCH_SPRING.steps; const i = Math.floor(x); const a = points[i], b = points[Math.min(i + 1, points.length - 1)]; return a + (b - a) * (x - i); };
+  for (const [frame, offset] of wanted) {
     const ours = 259 * (1 - at(((frame - 67.8) * 1000) / 60));
-    assert.ok(Math.abs(ours - offset) <= 7, `frame ${frame}: ${ours.toFixed(1)} pt, Arc ${offset}`); // (the fit's worst frame: 5.8 pt)
+    assert.ok(Math.abs(ours - offset) <= 7, `frame ${frame}: ${ours.toFixed(1)} pt, wanted ${offset}`); // (the fit's worst frame: 5.8 pt)
   }
-  const rms = Math.sqrt(arc.reduce((sum, [frame, offset]) => sum + (259 * (1 - at(((frame - 67.8) * 1000) / 60)) - offset) ** 2, 0) / arc.length);
+  const rms = Math.sqrt(wanted.reduce((sum, [frame, offset]) => sum + (259 * (1 - at(((frame - 67.8) * 1000) / 60)) - offset) ** 2, 0) / wanted.length);
   assert.ok(rms <= 3, `RMS ${rms.toFixed(2)} pt`);
 });
 
@@ -288,9 +288,9 @@ function bezierAt(css: string) {
   };
 }
 
-test('a slide\'s curve as one cubic-bezier(): Arc\'s switch, a settle\'s springs and the switch to another theme all but the same', () => {
-  const settles = [[-120, 0], [-120, -3000], [-40, -900], [-250, -200], [-200, 2000]].map(([from, speed]) => springKeyframes(springArc(from, speed, -260, 0.25), from, -260)!);
-  for (const [name, points, most] of [['Arc\'s switch', switchEasing().points, 0.025], ['to another theme', themedEasing(260).points, 0.025],
+test('a slide\'s curve as one cubic-bezier(): the switch, a settle\'s springs and the switch to another theme all but the same', () => {
+  const settles = [[-120, 0], [-120, -3000], [-40, -900], [-250, -200], [-200, 2000]].map(([from, speed]) => springKeyframes(springTo(from, speed, -260, 0.25), from, -260)!);
+  for (const [name, points, most] of [['the switch', switchEasing().points, 0.025], ['to another theme', themedEasing(260).points, 0.025],
     ...settles.map((k, i) => [`settle ${i}`, k, 0.05])] as [string, number[], number][]) {
     const css = bezierOf(points), at = bezierAt(css);
     const off = Math.max(...points.map((y, i) => Math.abs(at(i / (points.length - 1)) - y)));
@@ -306,15 +306,15 @@ test('the switch to a space of another theme starts from rest: no more than a te
   assert.ok(points.every((y, i) => !i || y >= points[i - 1]) && points[0] === 0 && points.at(-1) === 1, 'on its way all along, to its end');
 });
 
-test('arc tracking, a trackpad\'s touch told (precise): a short flick\'s merged events switch, as Arc; untold, the notch rule keeps them back', () => {
+test('following the fingers, a trackpad\'s touch told (precise): a short flick\'s merged events switch; untold, the notch rule keeps them back', () => {
   // The real Mac, 2026-11-26: a flick of 5 trackpad events (3 6 8 6 3 pt) reached Margin's page as 3 (WebKit merges a
-  // busy page's wheel events), the lift told 64 ms after its touch; Arc switches on it.
+  // busy page's wheel events), the lift told 64 ms after its touch; it has to switch.
   const run = (precise: boolean) => {
     const swipe = createSpaceSwipe();
     [[3, 0], [6, 10], [14, 30]].forEach(([dx, t], i) => swipe.wheel({ deltaX: dx, time: 1000 + t, fresh: i === 0, decay: false, precise }));
     const r = swipe.lift(1064);
-    const velocity = swipe.velocity(1064, ARC.VELOCITY_MS) * 1000 * ARC.SCALE;
-    return { r, dir: settleArc({ offset: r.offset * ARC.SCALE, velocity, width: 290, events: (r as { precise?: boolean }).precise ? Infinity : r.events, has: both }) };
+    const velocity = swipe.velocity(1064, PAGING.VELOCITY_MS) * 1000 * PAGING.SCALE;
+    return { r, dir: settleSwipe({ offset: r.offset * PAGING.SCALE, velocity, width: 290, events: (r as { precise?: boolean }).precise ? Infinity : r.events, has: both }) };
   };
   const told = run(true);
   assert.equal(told.r.phase, 'release');
@@ -327,19 +327,19 @@ test('arc tracking, a trackpad\'s touch told (precise): a short flick\'s merged 
   assert.equal(untold.dir, 0, 'and the notch rule keeps it back');
 });
 
-test('arc tracking, precise: the first move decides, sideways when at least as sideways as vertical; told on a later move, the same', () => {
+test('swipe tracking, precise: the first move decides, sideways when at least as sideways as vertical; told on a later move, the same', () => {
   const first = (dx: number, dy: number) => { const s = createSpaceSwipe(); return s.wheel({ deltaX: dx, deltaY: dy, time: 1000, fresh: true, decay: false, precise: true }).phase; };
   assert.equal(first(3, 3), 'tracking', 'as sideways as vertical: a swipe');
   assert.equal(first(2, 3), 'idle', 'more vertical: the list scrolls');
-  assert.equal(first(1, 0), 'tracking', 'a point sideways is enough, as Arc');
+  assert.equal(first(1, 0), 'tracking', 'a point sideways is enough');
   const late = createSpaceSwipe();
   late.wheel({ deltaX: 2, time: 1000, fresh: true, decay: false });
   const second = late.wheel({ deltaX: 2, time: 1010, fresh: false, decay: false, precise: true });
-  assert.equal(second.phase, 'tracking', 'told on its second move: decided then, as Arc');
+  assert.equal(second.phase, 'tracking', 'told on its second move: decided then');
   assert.equal((late.lift(1020) as { precise?: boolean }).precise, true);
 });
 
-test('arc tracking: the switch\'s curve is worked out once, not with each landing', () => {
+test('swipe tracking: the switch\'s curve is worked out once, not with each landing', () => {
   assert.equal(switchEasing(), switchEasing());
   const { points } = switchEasing();
   assert.equal(bezierOf(points), bezierOf(points));

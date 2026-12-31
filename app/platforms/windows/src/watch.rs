@@ -1,4 +1,4 @@
-//! The crash watchdog (docs/HOSTED-WINDOWS-CHROMIUM.md §4.6 and §9 answer 3, Tirth 2026-11-22): a crash must never
+//! The crash watchdog (docs/HOSTED-WINDOWS-CHROMIUM.md §4.6 and §9 answer 3, 2026-11-22): a crash must never
 //! leave the person's apps hidden until Margin's next start. Margin starts `margin.exe --watch <pid> <start>` for
 //! itself at launch, once its own recovery is done: the same executable in a mode that makes no window, no web view,
 //! no session and no library (main.rs returns into `run` before any of them exists), about 2 MB, no CPU. It waits on

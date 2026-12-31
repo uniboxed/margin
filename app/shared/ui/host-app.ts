@@ -222,8 +222,8 @@ export function clipPathBox(value: string | undefined, r: { left: number, top: n
  * hosted page with its own card and the sidebar's shadow for the whole
  * swipe). A `clip-path` clips all inside it, positioned or not (`clipPathBox`): a swipe whose rows reach the
  * sidebar's edges (`--m-swipe-bleed`) is cut by one, and its rows slid under the page
- * counted there shaded the hosted page with Margin.app's catch fill (2026-12-10, Tirth). Boxes inside another are left out. `all`: more than `limit`
- * (the app then takes the whole window, never letting the page miss one).
+ * counted there shaded the hosted page with Margin.app's catch fill (2026-12-10). Boxes inside another are left out.
+ * `all`: more than `limit` (the app then takes the whole window, never letting the page miss one).
  * `keepEqual`: of nested boxes with the same bounds (Arcadia's palette layer and its backdrop, over the whole
  * window) the first is kept, and what's inside it goes (Margin's own window: its palette takes the pointer).
  * Without it each counts as inside the other and all of them go, the palette with them: over a browser's
@@ -742,7 +742,7 @@ export function createAppHost({ hello, post: posted, onMessage = () => {}, onNot
   // followed live (ui/runtime.ts `ahead`), picture in picture, Settings' rows for each.
   for (const feature of ['pageToolbar', 'haptics', 'spaceTransitions', 'liveResize', 'fillsPanes', 'pip', 'appDock', 'browserChoice',
     'saveMemory', 'defaultBrowser', 'quickWindows', 'privateWindows', 'openAtSignIn', 'mediaFolders', 'easelFiles', 'bareCards', 'themeScheme', 'windowLook', 'ask', 'themeChanges', 'importing', 'firstStart', 'addOns'] as const) (platform.features as any)[feature] = can(feature);
-  // A new Split View from a menu (Arc's "+" New Split, M2.10): the overlay makes it as ⌃⇧= does (`split.new`).
+  // A new Split View from a menu (the "+" menu's New Split, M2.10): the overlay makes it as ⌃⇧= does (`split.new`).
   (platform.features as any).newSplit = true;
   // The palette's search in Margin.app's own window (core/session/suggest.rs): the engine macOS names, its suggestions.
   (platform.features as any).appSearch = appWindow;
@@ -1090,7 +1090,7 @@ export function createAppHost({ hello, post: posted, onMessage = () => {}, onNot
      * The sidebar kept docked whatever its setting: only beside another app's window (`pageOutside`: Margin's window is
      * the sidebar alone then). An app's window in the page area (`pageHosted`) leaves it as the person keeps it: hidden,
      * it comes out over that window from the left edge (Margin's window is in front of it), and its page area is the
-     * frame's (Tirth, 2026-11-20).
+     * frame's (2026-11-20).
      */
     get sidebarDocked() { return pageOutside; },
     // The overlay stays on screen through a switch (ui/runtime.ts: the highlight waits for the state).
@@ -1398,7 +1398,7 @@ export function createAppHost({ hello, post: posted, onMessage = () => {}, onNot
           if (typeof arg?.on !== 'boolean') return false;
           void post('perform', { name, arg: { on: arg.on } }).catch(() => {});
           return true;
-        // A space swipe's detent (behaviors/swipe.ts, Arc's feel): the trackpad's alignment tick, as Arc gives it; Edit
+        // A space swipe's detent (behaviors/swipe.ts): the trackpad's alignment tick; Edit
         // Theme Color's detents too, and its texture a level's change (ui/picker/feedback.ts).
         case 'haptic.alignment':
         case 'haptic.level':
@@ -1649,8 +1649,8 @@ export function createAppHost({ hello, post: posted, onMessage = () => {}, onNot
           return pageState === 'elsewhere' ? emit() : undefined;
         }
         case 'profiles': {
-          // The profiles' names (MarginWindowController.tellProfiles, M2.10): a space's tooltip shows its profile's, as
-          // Arc's does (ui/view-model.ts). `{ names: { browser: { id: name } }, fallback: { browser: id } }`.
+          // The profiles' names (MarginWindowController.tellProfiles, M2.10): a space's tooltip shows its profile's
+// (ui/view-model.ts). `{ names: { browser: { id: name } }, fallback: { browser: id } }`.
           const p = msg.profiles;
           if (!p || typeof p !== 'object' || !p.names || typeof p.names !== 'object') return;
           (platform.features as any).profileNames = { names: p.names, fallback: p.fallback && typeof p.fallback === 'object' ? p.fallback : {} };

@@ -68,7 +68,7 @@ fn the_states_and_the_grace() {
 
 #[test]
 fn a_quick_switch_keeps_what_is_drawn_for_the_switch_grace() {
-    // (Tirth, 2026-11-25: a switch from Safari to Mail "blinks", the loader's 120 ms flash; a switch to an item whose
+    // (2026-11-25: a switch from Safari to Mail "blinks", the loader's 120 ms flash; a switch to an item whose
     // host is open already keeps the page drawn for the switch grace, 0.4 s, before any loader.)
     assert_eq!((LOADER_GRACE, SWITCH_GRACE), (0.12, 0.4));
     let shown = || {
@@ -393,7 +393,7 @@ fn the_grace_keeps_the_old_hole() {
 
 #[test]
 fn a_closed_window_s_hole_is_never_kept_by_the_grace() {
-    // (Tirth's screen, 2026-12-01 01:49:35: Calculator, a window-mode app centred in the page area, closed from its row;
+    // (2026-12-01: Calculator, a window-mode app centred in the page area, closed from its row;
     // its hole kept by the grace while the next layout was drawn see-through over it: Calculator seen in the split's
     // boxes for 100 ms.)
     let calc = Rect::new(600.0, 300.0, 230.0, 408.0);
@@ -714,7 +714,7 @@ fn loading(p: &Page) -> Vec<String> {
 
 #[test]
 fn a_splits_panes_covered_open_pane_by_pane_never_the_page_areas_loader() {
-    // (Tirth, 2026-12-01: "When it first loads, it shows one loader with no split view and then loads the split view.")
+    // (2026-12-01: "When it first loads, it shows one loader with no split view and then loads the split view.")
     let (mut p, a, b) = split_hosting();
     // Calculator shown alone at the page area before: its hole open.
     p.set_hosted(Some(9));
@@ -907,7 +907,7 @@ fn a_splits_panes_along_the_top_are_below_the_covered_strip() {
 
 #[test]
 fn an_app_with_only_minimized_windows_has_its_card_with_a_way_back_when_it_can_be_restored() {
-    // (Tirth, 2026-12-03: an app whose window opens minimized: the page area says so, with a click to bring it back
+    // (2026-12-03: an app whose window opens minimized: the page area says so, with a click to bring it back
     // when its window can be restored, else that it can't be shown here.)
     let mut p = Page::new(0.12, "x");
     assert!(p.set_minimized(Some("TextEdit"), Some("com.apple.TextEdit"), true));
@@ -950,7 +950,7 @@ fn an_app_with_only_minimized_windows_has_its_card_with_a_way_back_when_it_can_b
 
 #[test]
 fn an_app_open_outside_margin_has_its_card_with_open_in_margin() {
-    // (Tirth, 2026-12-07: an app the person has open with a window of theirs: the page area says so, with Open in
+    // (2026-12-07: an app the person has open with a window of theirs: the page area says so, with Open in
     // Margin; nothing taken until then.)
     let mut p = Page::new(0.12, "x");
     assert!(p.set_outside(Some("Notes"), Some("com.apple.Notes"), None));
@@ -1124,8 +1124,8 @@ fn the_page_seen_kept_in_its_window_stays_seen_in_its_pane_only_the_new_pane_loa
     assert!(t.holes().is_empty(), "{:?}", t.holes());
 }
 
-// A split grown by a pane (Tirth, 2026-12-20: "it loaded all split tabs for some reason, when the other 2 should've just
-// resized"): each pane it had, said to stay with its window named, keeps that window seen inside its own pane, wherever
+// A split grown by a pane (2026-12-20: every pane loaded again, where the other two should only have resized): each
+// pane it had, said to stay with its window named, keeps that window seen inside its own pane, wherever
 // its frame lies; only the new pane loads. A window named that isn't seen now, or closed, is covered as before.
 #[test]
 fn a_split_grown_keeps_the_panes_it_had_seen_only_the_new_one_loads() {

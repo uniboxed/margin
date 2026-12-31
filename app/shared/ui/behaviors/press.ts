@@ -1,4 +1,4 @@
-// A press (Arc): a tab, a pin whose tab is open, or a space's chip switches
+// A press: a tab, a pin whose tab is open, or a space's chip switches
 // as the mouse button goes down, not once it's back up, so the row (or the
 // space) is highlighted at once; the click that follows does nothing more.
 // Only the main button of a mouse or trackpad, without ⌃ (the Mac's

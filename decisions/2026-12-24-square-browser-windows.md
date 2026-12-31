@@ -1,8 +1,7 @@
 # Browser windows with square corners, and a black strip at the menu bar (`feat/arcadia-library`, 2026-12-24)
 
-Tirth, 2026-12-24: "i remember that you found a way to make the border square for some apps, we didn't choose it cuz we couldn't
-reliably do it for all. but we can atleast do it for browsers configured for margin", and "let's just show black strip on the
-menubar until the menubar comes down instead of showing our colored strip".
+Decided 2026-12-24: the way to square windows' corners that isn't reliable for every app is used for the browsers set up for Margin,
+and the strip at the menu bar is black until the menu bar comes down, not Margin's colour.
 
 ## The browsers
 

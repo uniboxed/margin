@@ -1,5 +1,5 @@
-//! The ledger: every event the Brief has read, kept so the next read can tell what's new. Dia keeps its ledger for 12
-//! hours and asks each sensor to leave out what's already captured; here the code tells it, by id and hash:
+//! The ledger: every event the Brief has read, kept so the next read can tell what's new. The code tells it, by id and
+//! hash, and no source is asked to leave out what's already here:
 //!
 //! - an id not kept is **new**;
 //! - a kept id whose [`Event::hash`] differs is **changed** (the event replaced, its `changed` time now);

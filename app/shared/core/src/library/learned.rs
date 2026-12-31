@@ -1,5 +1,4 @@
-//! What the command bar learned (docs/ARC-COMMAND-BAR.md Part 3 step 6; Arc's `queriesToSelectedArchetypes` and
-//! `typeTravelUsage`, its `StorableCommandBarAdditionalRanking.json`): for each text typed, the row picked, how many
+//! What the command bar learned (docs/COMMAND-BAR.md §6): for each text typed, the row picked, how many
 //! times and when. Typing that text again puts last time's pick first (library/ranking.rs `learned`), less as time
 //! goes by.
 //!

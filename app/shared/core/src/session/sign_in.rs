@@ -1,5 +1,5 @@
-//! Opening Margin at sign-in (overlay retirement's G, 2026-12-02; Tirth chose the setting when the retirement was
-//! planned): the rules; each OS supplies what it reads of its own registration and carries out what's asked (Windows:
+//! Opening Margin at sign-in (overlay retirement's G, 2026-12-02; the setting chosen when the retirement was planned):
+//! the rules; each OS supplies what it reads of its own registration and carries out what's asked (Windows:
 //! the `Margin` value of `HKCU\…\CurrentVersion\Run`, `"<margin.exe>" --login`, and Settings › Apps › Startup's own
 //! switch, `Explorer\StartupApproved\Run`, which Margin reads and never changes).
 //!

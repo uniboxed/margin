@@ -1,6 +1,6 @@
 # DuckDuckGo: not yet (`feat/brave-duckduckgo`, 2026-12-27)
 
-Tirth asked for DuckDuckGo beside Brave. Its Mac browser is built on the system's WebKit, not on Chromium or Safari, so nothing Margin
+DuckDuckGo was asked for beside Brave. Its Mac browser is built on the system's WebKit, not on Chromium or Safari, so nothing Margin
 has for the others fits it as it is.
 
 **Read, not run:** their published source (`duckduckgo/apple-browsers`, commit `21805d6`, 2026-12-24) and the app's version 1.220.0.
@@ -15,6 +15,6 @@ has for the others fits it as it is.
 - **If Margin were on the list, much is there:** popup windows and new tabs made by an extension, and native messaging (it looks for host files in its
   own folder, then in other browsers'). A tab moves only into an ordinary window or an empty popup.
 
-**Recommended to Tirth:** not listed as a browser until Margin's extension can run in it. DuckDuckGo works in Margin as any app does. What
+**Recommended:** not listed as a browser until Margin's extension can run in it. DuckDuckGo works in Margin as any app does. What
 would change it: DuckDuckGo adding Margin to its list, or letting people load extensions themselves. Then it's a row with `Engine::WebKit`
 and `Pages::Windows`, and its own code beside `app/engines/webkit/safari/` (docs/EXTENDING.md).

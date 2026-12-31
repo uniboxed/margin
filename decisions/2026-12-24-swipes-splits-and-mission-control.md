@@ -1,8 +1,7 @@
 # Swiping away from a split, its sizes, and Margin in Mission Control (`feat/arcadia-library`, 2026-12-24)
 
-Tirth, 2026-12-24, with two pictures: "i saw some issues with resizing and split views", "when i slide the window to home … the
-apps appears in the home/main window for a while before it disappears", "when i do 3 finger swipe up, margin word shows up
-highlighted … and also margin's window also looks a bit distorted".
+Seen 2026-12-24: apps in a split overlapping after a resize; an app staying in sight for a moment on the Desktop swiped to; and in
+Mission Control, Margin's name highlighted and its window distorted.
 
 ## A split whose apps lay over each other
 

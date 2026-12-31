@@ -46,8 +46,8 @@ impl QuitSummary {
     }
 }
 
-// ---- the apps listed (2026-12-18, Tirth: "ask whether they want the apps to be handed over … or quit them … give them a
-// list of apps … they can unselect/select", and the same in Settings for when the prompt doesn't show) ----
+// ---- the apps listed (2026-12-18: whether the apps are handed back or quit, a list with a box for each, and the same in
+// Settings for when the prompt doesn't show) ----
 //
 // With an app Margin hosts open, the prompt lists the apps by name, each with a box: checked, it quits with Margin;
 // unchecked, it stays open (out of Margin, on the Desktop, with its Dock icon). An app Margin opened starts as Settings ›

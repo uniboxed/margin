@@ -1,17 +1,17 @@
 # A split is a row in the tab list, in its newest tab's place (`fix/splits-in-tab-list`, 2026-12-06)
 
-Tirth, 2026-12-06: "why are the new tabs opening below the split tabs? shouldn't they be opening below new tab?"
+Seen 2026-12-06: new tabs opened under the splits, not right under New Tab.
 
-**What the logs and his library showed:**
-- His new tabs got the newest places (`order` 89–91 in `items/tabs.json`).
-- His two splits' tabs were older (86–88).
+**What the logs and that library showed:**
+- The new tabs got the newest places (`order` 89–91 in `items/tabs.json`).
+- The two splits' tabs were older (86–88).
 - Every theme drew `space.splits` before `space.today`, so each split sat right under New Tab whatever its age, and
   the new tabs were drawn under them.
 - ⌘⌥↓/↑ (`cycleTab`) went in the same order.
 
 **Decided:**
 - A split is one row among the tabs, in the place of its newest pane in the newest-first list. A tab opened after a
-  split is above it, as in Arc.
+  split is above it.
 - The rule is `withSplits` in shared/view.ts. The sidebar's list (`space.rows` in the view model) and ⌘⌥↓/↑ both
   use it.
 - A split none of whose panes is in the list (each bound to a pin) is first, as all splits were before.

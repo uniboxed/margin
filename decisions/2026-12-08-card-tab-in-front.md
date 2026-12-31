@@ -1,6 +1,6 @@
 # An item's card makes its tab the one in front, and closing that tab moves its window on (`fix/card-tab-in-front`, 2026-12-08)
 
-Tirth, 2026-12-08: Music was opened from the Dock, outside Margin. Picking Music's tab in Margin showed the card ("open
+Seen 2026-12-08: Music was opened from the Dock, outside Margin. Picking Music's tab in Margin showed the card ("open
 outside Margin", with Open in Margin), but the Music tab wasn't highlighted in the sidebar.
 
 **What happened (the real Mac, 00:08:32).** Margin parked the app shown before and asked to open Music. The open

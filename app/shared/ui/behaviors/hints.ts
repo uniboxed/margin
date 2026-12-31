@@ -14,8 +14,7 @@ export function hintWords(help: string) {
 }
 
 // One owner for both the label over a space and the floating control hint. (Which spaces show theirs is the theme's:
-// Arcadia, as Arc, only its dots.)
-// Crossing an icon or keycap inside that control keeps the original dwell.
+// Arcadia only its dots.) Crossing an icon or keycap inside that control keeps the original dwell.
 export function installHints(rt: Rt) {
   const { view, doc } = rt;
   const compact = arcadiaBuilt(rt.themeInfo.id);

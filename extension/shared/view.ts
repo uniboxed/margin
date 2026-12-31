@@ -43,24 +43,24 @@ function activeSpaceId(state: State, windowId: number | null | undefined) {
 // What the sidebar shows for one window. `currentTabId` is the tab the
 // sidebar is drawn in: the page being looked at is by definition the active
 // tab of its window, so it wins over a possibly stale `active` flag.
-// Tabs newest first (Arc), below the pins and the "+ New Tab" row: the
+// Tabs newest first, below the pins and the "+ New Tab" row: the
 // saved Margin places, reversed (a new tab takes the last place). "+ New Tab" is
 // highlighted while a new tab is being chosen (`newTabPending`: the palette
 // opened by ⌘T or the row), the tab being shown then only softly (`behind`:
 // its page is still on screen, under the palette); or when the tab being
 // shown is a new-tab page (then it's that row instead of a row of its own).
 // `switchingTo`: a tab being switched to (shared/switching.ts), highlighted
-// already (the shown one plain, as Arc) until the switch lands; it wins over
+// already (the shown one plain) until the switch lands; it wins over
 // `newTabPending` (the palette chose a tab).
 // The space shown is the window's, except: while switching to a tab of
-// another space (the palette), that tab's, at once (Arc); and, for a page
+// another space (the palette), that tab's, at once; and, for a page
 // just shown (`justShown`, from content/core.ts), its own tab's while the
 // state doesn't say yet that it's in front (the background records an
 // activation a moment after the browser shows the tab: until then the
 // window's space can still be the one the page before showed).
 // `opening`: a new tab the palette is opening (its Enter: ui/runtime.ts), while
 // the tab in front is still the one it was opened from (`from`): its row at the
-// top of the list, highlighted, at once (Arc), titled with what was asked for
+// top of the list, highlighted, at once, titled with what was asked for
 // (`title`, `url`); the tab in front plain, "+ New Tab" not lit (seen
 // 2026-11-08: it only lit partly until the page had loaded).
 // `pinning`: a pin with no tab being opened (ui/intents.ts), highlighted at once and whole, as a switch's tab is.
@@ -101,7 +101,7 @@ function sidebar(state: State, windowId: number | null, currentTabId: number | n
   const lit = shown
     .map((t) => {
       if (openingRow || rowFirst) return t.active ? { ...t, active: false } : t;
-      // Switching: the highlight moves at once and whole (Arc), the tab still
+      // Switching: the highlight moves at once and whole, the tab still
       // on screen plain; the new page's sidebar then looks the same.
       if (target != null) return t.id === target ? { ...t, active: true } : t.active ? { ...t, active: false } : t;
       return newTabPending && t.active ? { ...t, active: false, behind: true } : t;
@@ -368,7 +368,7 @@ function revealZone({ outerWidth, outerHeight, screenWidth, screenHeight }: { ou
   return fullScreen ? FULLSCREEN_EDGE_PX : EDGE_PX;
 }
 
-// The tab list with the space's splits in it (Arc's): each split one row, in the place of its newest pane in the list
+// The tab list with the space's splits in it: each split one row, in the place of its newest pane in the list
 // (tabs newest first: a tab opened after a split is above it), its panes no rows of their own. A split none of whose
 // panes is in the list (each bound to a pin, say) comes first, in its own order, as all of them did before.
 function withSplits<T, S>(tabs: readonly T[], keyOf: (t: T) => string, splits: readonly S[], membersOf: (s: S) => readonly string[]): (T | S)[] {
@@ -457,8 +457,8 @@ function tabLine(state: State, windowId: number, currentTabId: number | string |
 
 // Where a page is in the line, -1: not in it (Settings, New Tab, a page of another space).
 // (A page that's both a pin's or favorite's and a split's pane: the split's row, what's shown. Taken as the pin's, the
-// press went on to the split and landed on that same pane, the split never left (Tirth's pinned tab in a split,
-// 2026-12-20). The keys themselves know which of the two they landed on: ui/behaviors/tab-keys.ts.)
+// press went on to the split and landed on that same pane, the split never left (a pinned tab in a split, 2026-12-20).
+// The keys themselves know which of the two they landed on: ui/behaviors/tab-keys.ts.)
 function stopAt(line: readonly Stop[], tabId: number | string | null | undefined) {
   if (tabId == null) return -1;
   const split = line.findIndex((r) => r.tabs.length > 1 && r.tabs.includes(tabId));

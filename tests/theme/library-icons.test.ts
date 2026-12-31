@@ -1,5 +1,5 @@
 // The Library's icons as one is chosen, in real engines: at every moment of its animation each part keeps its whole line,
-// so the white inside never lies bare on the ground (Tirth, 2026-12-25: Spaces, Boosts and Media let it out, their back
+// so the white inside never lies bare on the ground (2026-12-25: Spaces, Boosts and Media let it out, their back
 // part's line cut away where the front one rests). `npm run test:theme`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

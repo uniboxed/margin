@@ -201,7 +201,7 @@ impl Core {
     /// else the page shown there when it's one of its web panes; else the split's first web pane, which uses its
     /// profile's main window, else its first pane).
     ///
-    /// Main not shown is never the end of a split made (Tirth, 2026-11-29: a slow window never ends a split made), nor a
+    /// Main not shown is never the end of a split made (2026-11-29: a slow window never ends a split made), nor a
     /// pane of it shown alone under the split's boxes (the page draws the split whenever the item in front is one of its
     /// panes: 2026-12-01 00:12:21, one Safari page across both panes' boxes, the session "one item"):
     /// - its window went while the split was laid out (its host gone: its tab's show answered "Window not found"): laid
@@ -403,7 +403,7 @@ impl Core {
     /// The order a split's panes `panes` (in the split's order) are laid out in `w`: `main` first, then the panes this
     /// split already has laid out there, in the order they were (so each keeps its profile's window: `#pane1`… go by this
     /// order), then the rest in the split's order. A pane added before one it had (dropped on its left) is never given
-    /// that pane's window, which would move the page it showed into a new one (Tirth, 2026-12-20: "it loaded all split
+    /// that pane's window, which would move the page it showed into a new one (2026-12-20: "it loaded all split
     /// tabs").
     pub(crate) fn split_laid_order(&self, w: i64, split: &str, panes: &[String], main: &str) -> Vec<String> {
         let had: Vec<String> = self
@@ -742,8 +742,8 @@ impl Core {
             }
             // (A Chrome or Edge pane below another, stacked: its window's band lies in the gap above it, under Margin's
             // window, once the page draws a band that tall there (`hostBand`); short (the page not told yet), the page
-            // asked to lay out again within its wait; never, refused before anything moves, the item alone (MacPro,
-            // 2026-12-01: a pane's band never shown).)
+            // asked to lay out again within its wait; never, refused before anything moves, the item alone (2026-12-01:
+            // a pane's band never shown).)
             let short_of = |parts: &[Part], rects: &BTreeMap<String, Rect>| {
                 let list: Vec<(Rect, bool)> = parts
                     .iter()
@@ -967,7 +967,7 @@ impl Core {
         // `leave_split`.
         // Its window didn't open (Safari slow at a launch, its app not starting): kept in the split, its box saying so
         // with a way to try again (the page's `<m-pane-unopened>`), tried again whenever the split is shown; main keeps
-        // its pane's rect (the engine's `layout_end_alone`), never stretched over the box. Tirth, 2026-11-29: a slow
+        // its pane's rect (the engine's `layout_end_alone`), never stretched over the box. 2026-11-29: a slow
         // window never ends a split made.)
         let mut unopened: Vec<String> = Vec::new();
         if let Some((split_id, _)) = split {

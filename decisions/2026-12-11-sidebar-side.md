@@ -1,7 +1,7 @@
 # The sidebar on the left or the right (`feat/sidebar-side`, 2026-12-11)
 
-Tirth (2026-12-11): an option for the sidebar on the right, the left by default, that "would change everything on
-right", properly, with nothing broken.
+Asked for on 2026-12-11: an option for the sidebar on the right, the left by default, that moves everything that goes
+with it.
 
 **What assumed the left:** below the themes, almost nothing. Margin.app places pages by `<m-page>`'s box on all four
 sides, and the hover-reveal edges, holes, slides and switches all follow that. What did assume it:
@@ -9,7 +9,7 @@ sides, and the hover-reveal edges, holes, slides and switches all follow that. W
   (the sidebar as the area left of the page);
 - the runtime: the resize drag's sign (from the theme's `layout.reveal`), and the other theme's lights in
   background.ts `paintGround` (left of the card);
-- the swipe's ends (Arc's): the Library before the first space, the pull past the last;
+- the swipe's ends: the Library before the first space, the pull past the last;
 - every built-in theme's CSS: the sidebar, the card, the hidden sidebar's slide, the peek zone, the resize handle, the
   grounds' cut-outs, Arcadia's Library.
 

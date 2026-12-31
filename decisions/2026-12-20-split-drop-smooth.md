@@ -1,6 +1,8 @@
 # A tab's row dragged onto the page opens its split with no switch to it and back, the page seen kept seen, the drop's mark held into the freeze and no move after the hold (`feat/arcadia-library`, 2026-12-20)
 
-Asked (Tirth): dragging a sidebar tab row onto the page to open a Split View should be perfectly smooth: no flicker, no flash, no jump. A research pass over the code and a real log found four causes. Each one was checked in the code before it was fixed.
+Asked: dragging a sidebar tab row onto the page to open a Split View should be perfectly smooth: no flicker, no flash,
+no jump. A research pass over the code and a real log found four causes. Each one was checked in the code before it was
+fixed.
 
 ## 1. The page switched to the dragged tab and back before the drop (high)
 

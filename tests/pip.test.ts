@@ -35,7 +35,7 @@ test('pip: its size: a default share of the page area within bounds, a pinch kep
   assert.equal(pinched(AREA, 16 / 9, start, anchor, 50).width, clampWidth(AREA, 16 / 9, 1e9), 'never above its largest');
 });
 
-test('pip: its display: the visible frame its middle is in, else the nearest; its size class by its width (Arc\'s four)', () => {
+test('pip: its display: the visible frame its middle is in, else the nearest; its size class by its width (one of four)', () => {
   const main = { left: 0, top: 25, width: 1512, height: 870 }, second = { left: 1512, top: 0, width: 1920, height: 1050 };
   assert.equal(screenOf([main, second], { left: 1350, top: 500, width: 400, height: 225 }), second, 'its middle past the edge: the second');
   assert.equal(screenOf([main, second], { left: 1000, top: 500, width: 400, height: 225 }), main);
@@ -71,7 +71,7 @@ test('pip: a throw rests at the corner nearest where it would coast to; far enou
 
 test('pip: left anywhere it stays there, kept inside its display; past a side edge, tucked; a throw still goes to a corner', () => {
   const s = { width: 400, height: 225 };
-  // Left in the middle: there (Tirth: "move it to anyplace i want"), as an offset from the display's top left.
+  // Left in the middle: there (anywhere the person wants it), as an offset from the display's top left.
   const mid = { x: AREA.left + 500, y: AREA.top + 300 };
   assert.deepEqual(restAt(AREA, s, mid), { corner: 'tr', tucked: null, at: { x: 500, y: 300 } }, 'its corner: the quarter its middle is in');
   assert.deepEqual(restPoint(AREA, s, restAt(AREA, s, mid)), mid, 'rests exactly where it was left');
@@ -82,7 +82,7 @@ test('pip: left anywhere it stays there, kept inside its display; past a side ed
   // More than a quarter of it past the left or right edge: tucked there.
   assert.deepEqual(restAt(AREA, s, { x: AREA.left - 150, y: AREA.top + 700 }), { corner: 'bl', tucked: 'left' });
   assert.deepEqual(restAt(AREA, s, { x: AREA.left + AREA.width - 250, y: AREA.top + 20 }), { corner: 'tr', tucked: 'right' });
-  // A drag let go slowly stays; let go at a throw's speed goes to the corner it's thrown to (Arc's measured throw).
+  // A drag let go slowly stays; let go at a throw's speed goes to the corner it's thrown to.
   assert.deepEqual(restAfterDrag(AREA, s, mid, { x: -300, y: -200 }).at, { x: 500, y: 300 });
   assert.deepEqual(restAfterDrag(AREA, s, mid, { x: -1500, y: -1000 }), { corner: 'tl', tucked: null });
   assert.ok(Math.hypot(300, 200) < PIP.throwSpeed && Math.hypot(1500, 1000) > PIP.throwSpeed);

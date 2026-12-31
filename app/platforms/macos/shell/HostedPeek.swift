@@ -1,5 +1,5 @@
-// The preview card and Quick Tab in Margin.app (docs/PEEK-SPLIT.md §2, §3; DECISIONS.md "Peek and Little Arc in
-// Margin.app", their first names), on the several-visible-hosts foundation (§1: HostedSession.setLayout, HostEngine.setLayout).
+// The preview card and Quick Tab in Margin.app (docs/PEEK-SPLIT.md §2, §3; DECISIONS.md "The preview card and Quick Tab
+// in Margin.app"), on the several-visible-hosts foundation (§1: HostedSession.setLayout, HostEngine.setLayout).
 //
 // - A card is a profile's card window (`safari:<profile>#card`, the engine's `requestRoleWindow(.card)`: opened by the
 //   copy at the card's address, never Safari's empty new-tab page, whose address field keeps Safari's toolbar down)

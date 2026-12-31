@@ -14,7 +14,7 @@ import type { LibraryPart } from './library-panels.ts';
 import { downloadWords, fileSize, progressBar, PROGRESS_STYLE, type Download } from './downloads.ts';
 
 type Activity = { kind: string, title: string, at: number, url?: string, id?: string, size?: number };
-// A picture or video in the person's Desktop, Documents or Downloads (Margin.app's `media`, Arc's Media): an opaque id,
+// A picture or video in the person's Desktop, Documents or Downloads (Margin.app's `media`): an opaque id,
 // never a path; `local` false when it's in iCloud only (no thumbnail: never fetched for one).
 type Media = { id: string, kind: 'image' | 'video', title: string, at: number, size: number, folder: string, local: boolean };
 const labels: Record<string, string> = {
@@ -129,7 +129,7 @@ export function installActivity(rt: Rt) {
     let version = 0, timer = 0, filter = 'all', off = false, loadingFiles = false;
     // The downloads folder: shown, not yet (the person hasn't said), or not readable (macOS refused it; gone).
     let shows: 'yes' | 'ask' | 'refused' | 'missing' | null = null;
-    // Media where the app reads the folders: Arc's, the pictures and videos in the three folders, as a grid (else the pages that
+    // Media where the app reads the folders: the pictures and videos in the three folders, as a grid (else the pages that
     // played, from history).
     let pictures = kept.pictures, mediaAllowed = !!pictures, mediaMode = false;
     const { thumbs } = kept, asked = new Set<string>();

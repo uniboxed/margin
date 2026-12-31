@@ -1,9 +1,8 @@
 # Margin opens straight into its window, and Safari's windows open quickly and out of sight (`fix/quick-safari-start`, 2026-12-10)
 
-**Seen:** Tirth: some flickers when a Safari window opens, and slow opens: "it should be able to open safari close to how
-fast it would open natively", for a space whose profile has no window yet too. He also wanted no full-screen loader at
-start: open the window at once, as when Settings was shown last, and start Safari behind it. Measured on the real
-screen:
+**Seen:** some flickers when a Safari window opens, and slow opens: it should take little more than Safari alone does,
+for a space whose profile has no window yet too. And no full-screen loader at start: open the window at once, as when
+Settings was shown last, and start Safari behind it. Measured on the real screen:
 - Every launch showed "Getting you started" over the whole window until Safari was ready (~3 s).
 - Safari's restored Start Page window showed over the page area, over Contacts too.
 - A second profile's first window took ~5 s (the slow path), with the Dock sliding in at the end.

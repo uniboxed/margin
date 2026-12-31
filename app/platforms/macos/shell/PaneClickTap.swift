@@ -1,4 +1,4 @@
-// The first click in another pane goes through (decided by Tirth 2026-11-21; DECISIONS.md "The first click in another
+// The first click in another pane goes through (decided 2026-11-21; DECISIONS.md "The first click in another
 // pane goes through", the click-through lab's numbers there).
 //
 // In a split each pane is a hosted window of its own (a Safari pane its own Safari window, an app's pane that app's

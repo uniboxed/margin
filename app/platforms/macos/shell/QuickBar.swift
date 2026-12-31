@@ -1,10 +1,10 @@
-// Margin's own bar over a quick window (docs/LINK-ROUTING.md "Margin's bar over the quick window"; Tirth, 2026-12-05):
+// Margin's own bar over a quick window (docs/LINK-ROUTING.md "Margin's bar over the quick window"; 2026-12-05):
 // only the mechanism. What the bar shows and what its buttons do are margin-core's (session/quick.rs `quick_bar`, its
 // `quickBar` pushes, which Margin's windows pass here: MarginWindowController.push); its look is its page's and the
 // theme's (app/shared/host/quick-bar.ts, app/shared/ui/quick-bar.ts).
 //
 // - **The panel**: borderless, non-activating (a press on it never activates Margin nor takes the keys from the page),
-//   key only while its menu is typed in (`keys`: Arc's "Search Spaces…"; Margin isn't made the active app for it, and the
+//   key only while its menu is typed in (`keys`: its "Search Spaces…"; Margin isn't made the active app for it, and the
 //   keys go back to the window as it closes), at the normal window level (other apps' windows cover it with its window: an ordinary window), out of
 //   Mission Control and the window cycle (`transient`: Mission Control shows the Safari window alone), laid over the
 //   quick window's toolbar (its title bar and toolbar, its window buttons included: as tall as Safari draws them, read

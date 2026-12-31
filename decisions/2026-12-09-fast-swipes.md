@@ -1,6 +1,6 @@
 # A theme switch gives way to a swipe begun meanwhile (`fix/fast-swipes`, 2026-12-09)
 
-2026-12-09. Tirth: swiping fast back and forth between spaces with two fingers, it slowed down and stopped between
+2026-12-09. Swiping fast back and forth between spaces with two fingers, it slowed down and stopped between
 spaces, though nothing crashed.
 
 Measured on screen with a new dev hook (`swipe=<plan>`: swipes over the sidebar fed to the page as the trackpad does,

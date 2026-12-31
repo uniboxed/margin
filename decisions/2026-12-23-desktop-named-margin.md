@@ -1,6 +1,6 @@
 # Margin's Desktop is called "Margin" in Mission Control (`feat/arcadia-library`, 2026-12-23)
 
-Tirth, 2026-12-23: "you create a new desktop but can we like rename that desktop to margin?"
+Asked for on 2026-12-23: the Desktop Margin makes should be called Margin, not Desktop 2.
 
 macOS numbers its Desktops and lets nobody name one, no person and no app: Apple's own guide says nothing of it, and the
 utilities that offer it lay their own label over Mission Control's. So does Margin (`DesktopName.swift`): while Mission
