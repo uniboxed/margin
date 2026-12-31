@@ -552,6 +552,7 @@ extension Shell {
     // What the menus go by, for that window (nil: none open, the spaces alone).
     func menuFacts(_ window: Int?) -> MarginMenuFacts {
         var facts = MarginMenuFacts()
+        facts.toolbar = marginWindows?.controllers.first { $0.id == window }?.toolbarShown
         // (A private one: its own pages, and nothing of the library.)
         if let window, let its = marginWindows?.controllers.first(where: { $0.id == window }), its.isPrivate {
             let pages = hosted?.privateRows(window) ?? [], front = pages.last

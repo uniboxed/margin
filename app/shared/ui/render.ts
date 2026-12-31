@@ -81,7 +81,7 @@ m-site-tools{position:absolute;right:5px;top:50%;transform:translateY(-50%)}
 [m-site-tools] .address-bar .address-tools{right:34px}
 [m-site-tools] .address-bar .address{padding-right:38px}
 [m-site-tools]:not(.arcadia) .address-bar:has(m-site-tools>button:nth-child(2)) .address-tools{display:none!important}
-[m-site-tools] .address-bar:has(m-site-tools>button:nth-child(2)) .address{padding-right:94px}
+[m-site-tools]:not(.arcadia) .address-bar:has(m-site-tools>button:nth-child(2)) .address{padding-right:94px}
 m-page-toolbar,m-site-panel{color-scheme:light dark;--tool-bg:var(--m-toolbar-background,Canvas);--tool-fg:var(--m-toolbar-color,CanvasText);background:var(--tool-bg);color:var(--tool-fg);font:13px/1.3 system-ui,sans-serif}
 m-page-toolbar{position:absolute;inset:0 0 auto;height:var(--m-tools-height,var(--m-bar-height));gap:2px;padding:2px 7px;overflow:hidden;border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent);container-type:inline-size}
 m-page[m-resize-clipped]>m-page-toolbar{inset:var(--m-resize-bar);transition:none}
@@ -401,7 +401,7 @@ template{display:none!important}
 .m-renaming::selection{background:color-mix(in srgb,currentcolor 25%,transparent)}
 `;
 
-// `m-passthrough`, `m-away`, `m-sidebar-fixed`, `m-page-slides`, `m-page-state`, `m-starting`, `m-startup`, `m-command` and `m-option` are the host's and the
+// `m-passthrough`, `m-away`, `m-sidebar-fixed`, `m-page-toolbar`, `m-bar-away`, `m-page-slides`, `m-page-state`, `m-starting`, `m-startup`, `m-command` and `m-option` are the host's and the
 // runtime's, on the theme's root (a theme can't write m- attributes of its own; its CSS can select
 // them). `m-page-state` (Margin.app's own window: ui/runtime.ts followPage): `shown`, a hosted window
 // shows through the page's place, which draws nothing; `loading`, an item is being opened: the page
@@ -417,6 +417,9 @@ template{display:none!important}
 // `m-page-quiet` (Margin.app's own window, ui/runtime.ts followQuiet): Margin's `<m-page-quiet>` over the page's place,
 // the page's own colour over the loader while a browser brings an open tab in front (issue #43); the loader under it
 // never fades out while it's there.
+// `m-page-toolbar` (ui/behaviors/toolbar.ts): Margin's bar is over the page, the address and Back, Forward and Reload not in the
+// sidebar meanwhile. `m-bar-away`: the sidebar is docked, and the theme's own bar for them isn't over the page (Hide Toolbar, or
+// a developer site's bar there): what's in it goes in the sidebar, as while that's out over the page.
 // `m-command` (ui/runtime.ts): ⌘ is held (a drifted pin's "Separate From Pinned Tab" in place of its way back);
 // `m-option`: ⌥ is (a split's part leaves the split in place of closing).
 // `m-arrived`: for a second after another theme was drawn here in this one's place (host/overlay.ts mount): Margin's own page

@@ -107,9 +107,12 @@ pub enum AppCommand {
     /// The controls of the theme shown, and the list of its changes, in that panel (page/features.rs `ThemeChanges`).
     EditTheme,
     ThemeChanges,
-    /// A browser's private window inside Margin (session/private.rs). The last one: its default key given to another
-    /// command is that one's.
+    /// A browser's private window inside Margin (session/private.rs). Its default key given to another command is that
+    /// one's.
     NewPrivateWindow,
+    /// The toolbar shown or hidden in the theme drawn (app/shared/ui/toolbar-shown.ts). The last one, as the newest: its
+    /// default key given to any other command is that one's.
+    ToggleToolbar,
 }
 
 impl AppCommand {
@@ -117,7 +120,7 @@ impl AppCommand {
     /// the apps have `Feature::ThemeChanges` (the Mac's test of it, app/platforms/macos/ffi/src/features.rs).
     pub const LATER: &[AppCommand] = &[];
 
-    pub const ALL: [AppCommand; 43] = [
+    pub const ALL: [AppCommand; 44] = [
         AppCommand::NextTab,
         AppCommand::PrevTab,
         AppCommand::NextSpace,
@@ -161,6 +164,7 @@ impl AppCommand {
         AppCommand::EditTheme,
         AppCommand::ThemeChanges,
         AppCommand::NewPrivateWindow,
+        AppCommand::ToggleToolbar,
     ];
 
     /// Its name in the `keys` message and the overlay's `command` push.
@@ -209,6 +213,7 @@ impl AppCommand {
             AppCommand::EditTheme => "edit-theme",
             AppCommand::ThemeChanges => "theme-changes",
             AppCommand::NewPrivateWindow => "new-private-window",
+            AppCommand::ToggleToolbar => "toggle-toolbar",
         }
     }
 
@@ -222,11 +227,15 @@ impl AppCommand {
     }
 
     /// Margin's or a hosted browser's, never taken from a hosted app that isn't a browser (Terminal, Notes keep
-    /// their own ⌘L, ⌘D, ⌘1–9: [`held`]).
+    /// their own ⌘L, ⌘D, ⌘1–9, Mail its ⇧⌘D: [`held`]).
     pub fn browser_only(self) -> bool {
         matches!(
             self,
-            AppCommand::CopyUrl | AppCommand::FocusAddress | AppCommand::TogglePin | AppCommand::ReopenArchived
+            AppCommand::CopyUrl
+                | AppCommand::FocusAddress
+                | AppCommand::TogglePin
+                | AppCommand::ReopenArchived
+                | AppCommand::ToggleToolbar
         ) || self.item_number().is_some()
     }
 
@@ -524,6 +533,7 @@ fn planned(command: AppCommand, os: Os) -> Option<&'static str> {
         (Os::MacOs, C::EditTheme) => "Ctrl+Meta+KeyE",
         (Os::MacOs, C::ThemeChanges) => "Ctrl+Shift+Meta+KeyE",
         (Os::MacOs, C::NewPrivateWindow) => "Shift+Meta+KeyN",
+        (Os::MacOs, C::ToggleToolbar) => "Shift+Meta+KeyD",
         (Os::Windows, C::NextTab) => "Ctrl+Alt+ArrowDown",
         (Os::Windows, C::PrevTab) => "Ctrl+Alt+ArrowUp",
         (Os::Windows, C::NextSpace) => "Ctrl+Alt+ArrowRight",
@@ -690,13 +700,14 @@ enum AppKeyField {
 
 /// Margin.app's own keys' fields (`settings.appKeys`: extension/shared/app-keys.ts `APP_KEYS`, `COMMANDS`): a field's
 /// id, its command's name (a numbered one's prefix, its digit after; an arrow one's, its arrow's end after), its kind.
-const APP_KEY_FIELDS: [(&str, &str, AppKeyField); 14] = [
+const APP_KEY_FIELDS: [(&str, &str, AppKeyField); 15] = [
     ("focusAddress", "focus-address", AppKeyField::One),
     ("copyUrl", "copy-url", AppKeyField::One),
     ("togglePin", "toggle-pin", AppKeyField::One),
     ("reopenArchived", "reopen-archived", AppKeyField::One),
     ("littleArc", "little-arc", AppKeyField::One),
     ("privateWindow", "new-private-window", AppKeyField::One),
+    ("toggleToolbar", "toggle-toolbar", AppKeyField::One),
     ("addSplit", "add-split", AppKeyField::One),
     ("askIntelligence", "ask-intelligence", AppKeyField::One),
     ("editTheme", "edit-theme", AppKeyField::One),
@@ -1632,7 +1643,7 @@ mod tests {
             assert_eq!(AppCommand::parse(command.name()), Some(command));
         }
         assert!(AppCommand::NextSpace.repeats() && !AppCommand::Palette.repeats() && !AppCommand::NewWindow.repeats());
-        assert_eq!(AppCommand::ALL.len(), 43);
+        assert_eq!(AppCommand::ALL.len(), 44);
         assert_eq!(AppCommand::parse("move-pane-down"), Some(AppCommand::MovePaneDown));
         assert!(
             !AppCommand::FocusPaneLeft.browser_only() && !AppCommand::FocusPaneLeft.repeats(),
@@ -1658,7 +1669,8 @@ mod tests {
                 "item-6",
                 "item-7",
                 "item-8",
-                "item-9"
+                "item-9",
+                "toggle-toolbar"
             ]
         );
         assert_eq!(route(AppCommand::Palette, false, true), KeyRoute::Overlay { name: "palette", repeat: None });
@@ -1718,6 +1730,7 @@ mod tests {
             (AppCommand::EditTheme, "Ctrl+Meta+KeyE"),
             (AppCommand::ThemeChanges, "Ctrl+Shift+Meta+KeyE"),
             (AppCommand::NewPrivateWindow, "Shift+Meta+KeyN"),
+            (AppCommand::ToggleToolbar, "Shift+Meta+KeyD"),
         ] {
             assert_eq!(mac.get(&c(text)), Some(&command), "{text}");
         }
@@ -1988,7 +2001,7 @@ mod tests {
         assert_eq!(moved.get(&c("Meta+Digit1")), None);
         assert_eq!(moved.get(&c("Meta+Digit2")), Some(&AppCommand::Item2));
         let native = held(&all, false, false, Some(3), Some(5));
-        for k in ["Meta+KeyL", "Meta+KeyD", "Meta+Digit1"] {
+        for k in ["Meta+KeyL", "Meta+KeyD", "Shift+Meta+KeyD", "Meta+Digit1"] {
             assert_eq!(native.get(&c(k)), None, "a native app in front keeps its {k}");
         }
         assert_eq!(native.get(&c("Alt+KeyS")), Some(&AppCommand::ToggleSidebar), "the sidebar's key over an app");
@@ -2019,9 +2032,16 @@ mod tests {
     fn a_private_windows_keys_are_its_browsers_and_come_back_in_a_page_of_the_same_browser() {
         let all = held(&default_bindings(Os::MacOs), false, true, Some(3), Some(5));
         let private = held_in_private(&all);
-        for k in
-            ["Meta+KeyT", "Meta+KeyL", "Meta+KeyD", "Shift+Meta+KeyC", "Shift+Meta+KeyT", "Meta+Digit1", "Meta+Digit5"]
-        {
+        for k in [
+            "Meta+KeyT",
+            "Meta+KeyL",
+            "Meta+KeyD",
+            "Shift+Meta+KeyD",
+            "Shift+Meta+KeyC",
+            "Shift+Meta+KeyT",
+            "Meta+Digit1",
+            "Meta+Digit5",
+        ] {
             assert!(all.contains_key(&c(k)), "{k}: Margin's over a page");
             assert_eq!(private.get(&c(k)), None, "{k}: the browser's own in its private window");
         }
@@ -2060,6 +2080,13 @@ mod tests {
         assert_eq!(command_of(&mac, "Alt+Shift+KeyN"), Some(AppCommand::NewPrivateWindow));
         assert_eq!(command_of(&mac, "Shift+Meta+KeyN"), None);
         assert_eq!(default_for(AppCommand::NewPrivateWindow, Os::Windows), None, "Windows: none yet");
+        // (The toolbar's, the newest: any other's before it, the private window's too.)
+        for field in ["privateWindow", "togglePin", "littleArc"] {
+            let s = settings(serde_json::json!({ "appKeys": { field: "Shift+Meta+KeyD" } }));
+            let its = command_of(&settings_bindings(&s, Os::MacOs), "Shift+Meta+KeyD");
+            assert!(its.is_some_and(|c| c != AppCommand::ToggleToolbar), "{field}: {its:?}");
+        }
+        assert_eq!(default_for(AppCommand::ToggleToolbar, Os::Windows), None, "Windows: no toolbar over the page yet");
     }
 
     #[test]

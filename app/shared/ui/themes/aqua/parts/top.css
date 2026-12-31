@@ -18,7 +18,10 @@
 /* The sidebar's own window: its title bar, the list's name in it, the toolbar under it. */
 .aqua .margin-sidebar .top { position: relative; flex: none; display: flex; align-items: center; gap: 5px; height: 58px; margin: 0 -10px 6px; padding: 23px 10px 0; overflow: visible; }
 .aqua .margin-sidebar .top::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: var(--panel-radius, 8px) var(--panel-radius, 8px) 0 0; background: linear-gradient(light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 13%)), transparent 15px) no-repeat; box-shadow: inset 0 1px var(--rim); }
-.arcadia.aqua[m-page-toolbar]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top { height: 24px; }
+.arcadia.aqua[m-page-toolbar]:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top { height: 24px; }
+/* (The toolbar hidden: the title bar is the drawer's, whose one round corner is at the window's edge.) */
+.arcadia.aqua[m-bar-away] .margin-sidebar .top::before { border-radius: 9px 0 0; }
+.arcadia.aqua[m-bar-away][data-side="right"] .margin-sidebar .top::before { border-radius: 0 9px 0 0; }
 /* (A drag moves the window from past the lights on.) */
 .aqua .margin-sidebar .top > .spacer { position: absolute; inset: 0 0 auto 72px; height: var(--title); }
 .aqua .caption { position: absolute; left: 72px; right: 72px; top: 1px; height: 21px; display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; color: var(--k-fg); font: 400 13px/16px var(--k-font); text-shadow: 0 1px light-dark(rgb(255 255 255 / 70%), rgb(0 0 0 / 45%)); pointer-events: none; }
@@ -47,20 +50,18 @@
 .arcadia.aqua.creating .margin-sidebar .top .nav { display: none; }
 
 /* The page's window: the title bar's row, then the toolbar with a word under each tool. */
-.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .caption { left: 80px; right: 80px; }
-.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .caption-space, .arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .caption .docked-only { display: none; }
-.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top > .spacer { order: 0; height: var(--title); }
-.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top :is(.keep-open, .nav) { width: auto; min-width: 50px; height: 41px; margin: 0; padding: 2px 3px 0; }
-.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .tool-word { display: block; margin-top: 1px; font: 400 10.5px/13px var(--k-font); white-space: nowrap; }
-.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .nav:not(.loading) .tool-word.nav-stop, .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .nav.loading .tool-word.nav-reload { display: none; }
-/* (With Margin's toolbar over the page the title bar keeps the one tool: a white lozenge at its end.) */
-.arcadia.aqua[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .keep-open { position: absolute; left: auto; right: 8px; top: -2px; width: 28px; min-width: 0; height: 24px; padding: 7px 0 0; }
-.arcadia.aqua[m-page-toolbar]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .keep-open { position: absolute; right: 8px; top: 0; height: 24px; padding: 6px 0 0; }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top .caption { left: 80px; right: 80px; }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .caption-space, .arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .caption .docked-only { display: none; }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top > .spacer { order: 0; height: var(--title); }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top :is(.keep-open, .nav) { width: auto; min-width: 50px; height: 41px; margin: 0; padding: 2px 3px 0; }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top .tool-word { display: block; margin-top: 1px; font: 400 10.5px/13px var(--k-font); white-space: nowrap; }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top .nav:not(.loading) .tool-word.nav-stop, .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top .nav.loading .tool-word.nav-reload { display: none; }
+.arcadia.aqua[m-page-toolbar]:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top .keep-open { position: absolute; right: 8px; top: 0; height: 24px; padding: 6px 0 0; }
 .arcadia.aqua[m-page-toolbar] .margin-sidebar .top .tool-face { width: 20px; height: 11px; border-radius: 6px; background: var(--gel); box-shadow: var(--gel-shade); }
 .arcadia.aqua[m-page-toolbar] .margin-sidebar .top :is(.tool-word, .tool-face svg.k-i, .tool-face::before) { display: none; }
 @container (max-width: 520px) {
-  .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top :is(.keep-open, .nav) { min-width: 32px; padding: 2px 0 0; }
-  .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .tool-word { display: none; }
+  .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top :is(.keep-open, .nav) { min-width: 32px; padding: 2px 0 0; }
+  .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top .tool-word { display: none; }
 }
 .aqua :is(.margin-sidebar .clear, .margin-sidebar .split-pane-btn, .release-controls button)::after { content: ""; position: absolute; inset: -2px 0; }
 .aqua .margin-sidebar .split-pane-btn::after { z-index: -1; }

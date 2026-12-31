@@ -120,6 +120,15 @@ pub const CATALOGUE: &[Spec] = &[
         "sidebar",
         Some("toggle-sidebar"),
     ),
+    // (Its title and whether there's one to show are the page's: Hide Toolbar while it's shown in the theme drawn,
+    // app/shared/ui/toolbar-shown.ts.)
+    spec(
+        "toggle-toolbar",
+        "Show Toolbar",
+        &["Hide Toolbar", "Toggle Toolbar", "Page Toolbar", "Toolbar", "Address Bar"],
+        "toolbar",
+        Some("toggle-toolbar"),
+    ),
     spec(
         "full-page",
         "Full Page",
@@ -164,7 +173,7 @@ pub const CATALOGUE: &[Spec] = &[
     spec(
         "settings-appearance",
         "Appearance Settings",
-        &["Appearance", "Theme Settings", "Sidebar Position", "Page Toolbar", "Space Transition"],
+        &["Appearance", "Theme Settings", "Sidebar Position", "Space Transition"],
         "appearance",
         None,
     ),
@@ -700,6 +709,7 @@ pub fn commands(s: &LibState, w: Window<'_>) -> Vec<Command> {
 
     // Margin's window, sidebar, spaces, Library and Settings.
     out.push(plain("toggle-sidebar", true, vec![("sidebar.toggle", Value::Null)]));
+    out.push(plain("toggle-toolbar", true, vec![("toolbar.toggle", Value::Null)]));
     out.push(make(Make {
         spec: entry("full-page"),
         of: None,
@@ -827,6 +837,7 @@ pub fn private_text(front: Option<PrivateFront<'_>>, platform: Platform) -> Stri
         of_page("go-forward", "nav.forward"),
         plain("copy-url", page.is_some(), page.iter().map(|n| ("tab.copyUrl", Value::from(*n))).collect()),
         plain("toggle-sidebar", true, vec![("sidebar.toggle", Value::Null)]),
+        plain("toggle-toolbar", true, vec![("toolbar.toggle", Value::Null)]),
         make(Make {
             spec: entry("full-page"),
             of: None,

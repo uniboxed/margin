@@ -1,7 +1,7 @@
 /* It drops from the panel right under the clock and goes back up. */
 .ubuntu .toast-slot { position: fixed; z-index: 60; top: calc(var(--k-strip) + 12px); left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; }
-.arcadia.look.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"]) .toast-slot { top: calc(var(--k-strip) + 12px); }
-.arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"]) .toast-slot { top: 18px; }
+.arcadia.look.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .toast-slot { top: calc(var(--k-strip) + 12px); }
+.arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .toast-slot { top: 18px; }
 .ubuntu .toast-slot:empty { display: none; }
 .ubuntu .toast-pill {
   box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-height: 52px; max-width: min(460px, 100vw - 32px); padding: 8px 20px 8px 10px; border-radius: 16px; background: var(--k-surface); box-shadow: var(--k-shadow); color: var(--u-strong);

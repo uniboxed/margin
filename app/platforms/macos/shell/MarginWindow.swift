@@ -273,7 +273,7 @@ enum AppFeature: String, CaseIterable {
 enum MarginMenuAction: String, CaseIterable {
     case settings = "settings"
     case ask = "ask", editTheme = "edit-theme", themeChanges = "theme-changes" // each only where the app has it (`AppFeature`)
-    case newTab = "new-tab", newWindow = "new-window", newPrivateWindow = "new-private-window", closeTab = "close-tab", closeWindow = "close-window", minimize, toggleSidebar = "toggle-sidebar", fullPage = "full-page"
+    case newTab = "new-tab", newWindow = "new-window", newPrivateWindow = "new-private-window", closeTab = "close-tab", closeWindow = "close-window", minimize, toggleSidebar = "toggle-sidebar", toggleToolbar = "toggle-toolbar", fullPage = "full-page"
     case about = "about", setUp = "set-up", importBrowser = "import-browser"
     case reopenTab = "reopen-tab", pinTab = "pin-tab", nextTab = "next-tab", previousTab = "previous-tab"
     case editAddress = "edit-address", copyAddress = "copy-address", back = "back", forward = "forward", reload = "reload"
@@ -285,7 +285,7 @@ enum MarginMenuAction: String, CaseIterable {
     // What makes sense with no window: one is opened, and it's done there.
     static let opensWindow: Set<MarginMenuAction> = [.settings, .setUp, .importBrowser, .shortcuts, .newTab, .newPrivateWindow, .quickTab, .reopenTab]
     // What a private window does itself, and what's done in a normal one from there: it has none of it.
-    static let inPrivate: Set<MarginMenuAction> = [.newTab, .newWindow, .newPrivateWindow, .closeTab, .closeWindow, .minimize, .toggleSidebar, .fullPage, .about, .nextTab, .previousTab, .editAddress, .copyAddress, .back, .forward, .reload]
+    static let inPrivate: Set<MarginMenuAction> = [.newTab, .newWindow, .newPrivateWindow, .closeTab, .closeWindow, .minimize, .toggleSidebar, .toggleToolbar, .fullPage, .about, .nextTab, .previousTab, .editAddress, .copyAddress, .back, .forward, .reload]
     static let leavesPrivate: Set<MarginMenuAction> = [.settings, .setUp, .importBrowser, .shortcuts, .quickTab]
 }
 
@@ -297,6 +297,7 @@ struct MarginMenuFacts {
     var split = false // the tab shown is a split
     var closed: () -> Bool = { false } // a closed tab is there to open again
     var spaces: [String] = [], space: Int?
+    var toolbar: Bool? // the toolbar is shown in the theme drawn (nil: none to show or hide)
 
     // Whether an item has anything to act on; gray without.
     func can(_ action: MarginMenuAction) -> Bool {
@@ -305,6 +306,7 @@ struct MarginMenuFacts {
         case .back, .forward, .reload, .copyAddress: return web
         case .pinTab, .addSplit: return item
         case .closeTab: return closes
+        case .toggleToolbar: return toolbar != nil
         case .paneLeft, .paneRight, .paneUp, .paneDown, .movePaneLeft, .movePaneRight, .movePaneUp, .movePaneDown: return split
         case .reopenTab: return closed()
         default: return true
@@ -331,6 +333,7 @@ extension MarginMenuAction {
         case .ask, .editTheme, .themeChanges: return Self.command(command?.rawValue ?? "")
         case .newTab: return .page(#"{"type":"command","name":"palette"}"#) // the palette, as ⌘T opens it
         case .toggleSidebar: return .page(#"{"type":"command","name":"toggle-sidebar"}"#)
+        case .toggleToolbar: return Self.command("toggle-toolbar")
         case .fullPage: return Self.command("full-page")
         case .closeTab: return .source("closeTab")
         case .newWindow: return .newWindow
@@ -360,6 +363,7 @@ extension MarginMenuAction {
         case .newWindow: return .newWindow
         case .newPrivateWindow: return .newPrivateWindow
         case .toggleSidebar: return .toggleSidebar
+        case .toggleToolbar: return .toggleToolbar
         case .ask: return .askIntelligence
         case .editTheme: return .editTheme
         case .themeChanges: return .themeChanges
@@ -467,6 +471,7 @@ final class MarginMenuTarget: NSObject, NSMenuItemValidation, NSMenuDelegate {
         if let key = MarginMenu.edits.first(where: { $0.action == item.action }) { return canEdit(key, item) }
         guard let action = (item.representedObject as? String).flatMap(MarginMenuAction.init(rawValue:)) else { return true }
         if action == .pinTab { item.title = facts().pinned ? "Unpin Tab" : "Pin Tab" }
+        if action == .toggleToolbar { item.title = facts().toolbar == true ? "Hide Toolbar" : "Show Toolbar" }
         return enabled(action)
     }
 }
@@ -595,7 +600,7 @@ enum MarginMenu {
             return top
         }
         // (AppKit titles it Enter or Exit Full Screen as the key window is.)
-        _ = menu("View", [own("Toggle Sidebar", .toggleSidebar),
+        _ = menu("View", [own("Toggle Sidebar", .toggleSidebar), own("Show Toolbar", .toggleToolbar),
                           own("Add Split View", .addSplit),
                           ways("Go to Pane", [own("Left", .paneLeft), own("Right", .paneRight), own("Above", .paneUp), own("Below", .paneDown)]),
                           ways("Move Pane", [own("Left", .movePaneLeft), own("Right", .movePaneRight), own("Up", .movePaneUp), own("Down", .movePaneDown)]),

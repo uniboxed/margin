@@ -115,10 +115,10 @@ test('ranked among the rows: a command typed in full by its own name first of al
 
 test('the Actions scope: commands only, all of them in the core\'s order with nothing typed; typed, the best first', () => {
   const s = state();
-  // The full catalogue includes the two commands for first start and importing, when the app has them.
-  const all = rankPalette(s, '', { ...ctx, site: ACTIONS_SCOPE, importing: true, firstStart: true });
+  // The full catalogue includes the commands for first start, importing and the toolbar, when the app has them.
+  const all = rankPalette(s, '', { ...ctx, site: ACTIONS_SCOPE, importing: true, firstStart: true, toolbar: false });
   const common = rankPalette(s, '', { ...ctx, site: ACTIONS_SCOPE });
-  assert.deepEqual(ids(common), ids(all).filter(id => id !== 'cmd:import-browser' && id !== 'cmd:set-up'));
+  assert.deepEqual(ids(common), ids(all).filter(id => !['cmd:import-browser', 'cmd:set-up', 'cmd:toggle-toolbar'].includes(id)));
   assert.ok(all.every((r) => r.kind === 'command'));
   assert.deepEqual(ids(all).slice(0, 3), ['cmd:focus-space:work', 'cmd:focus-space:play', 'cmd:move-to-space:work']);
   assert.equal(all.length, COMMANDS.list.filter((c: { category?: string }) => !c.category).length + 7, 'every Settings category without a list of drawn ones');
@@ -126,6 +126,15 @@ test('the Actions scope: commands only, all of them in the core\'s order with no
   assert.ok(typed.length && typed.every((r) => r.kind === 'command'), 'one letter is enough there');
   assert.equal(rankPalette(s, 'new quick tab', { ...ctx, site: ACTIONS_SCOPE })[0].id, 'cmd:quick-tab');
   assert.deepEqual(rankPalette(s, 'zzz', { ...ctx, site: ACTIONS_SCOPE }), []);
+});
+
+test('Show Toolbar while it is hidden in the theme drawn, Hide Toolbar while it is shown, none where there is no toolbar', () => {
+  const row = (toolbar: boolean | null | undefined, query = 'toolbar') => rankPalette(state(), query, { ...ctx, toolbar }).find((r) => r.id === 'cmd:toggle-toolbar');
+  assert.deepEqual([row(false)?.title, row(true)?.title, row(null), row(undefined)], ['Show Toolbar', 'Hide Toolbar', undefined, undefined]);
+  assert.deepEqual(row(true)?.parts, [{ text: 'Hide Toolbar' }]);
+  assert.deepEqual(row(true)?.action, { run: [{ name: 'toolbar.toggle', arg: undefined }] });
+  // (Found by either word whichever it says now, first in the list.)
+  for (const shown of [true, false]) for (const query of ['hide toolbar', 'show toolbar']) assert.equal(rankPalette(state(), query, { ...ctx, toolbar: shown })[0].id, 'cmd:toggle-toolbar', `${shown} ${query}`);
 });
 
 test('the page draws what the core says: Favorite Tab by the favorites setting; the item\'s commands wait for a switch drawn ahead; Settings categories this platform draws', () => {

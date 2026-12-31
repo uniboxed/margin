@@ -51,6 +51,7 @@ import { pickerView } from './picker/view.ts';
 import type { PickerUi, PickerVm } from './picker/view.ts';
 import type { LookMarks } from './look-marks.ts';
 import { arcadiaBuilt } from './themes/packages.ts';
+import { toolbarPlace, type ToolbarPlace } from './toolbar-shown.ts';
 import { DEFAULT_BROWSER } from './platform.ts';
 import { accessNotice, isPrivateWindow } from './private-window.ts';
 
@@ -63,6 +64,9 @@ export type UiState = {
   foldedPins?: string[],
   windowId?: number | null,
   sidebarSide?: 'left' | 'right',
+  /** Whether the toolbar is shown in this theme, whether the theme has a bar of its own for it, and whether the app has one
+   *  to lay over the page (ui/toolbar-shown.ts). */
+  toolbar?: { shown: boolean, own: boolean, page: boolean },
   tabId?: number | null,
   mode?: WindowMode,
   focused?: boolean,
@@ -517,7 +521,7 @@ export type ViewModel = {
   ready: boolean,
   window: {
     id: number | null, mode: WindowMode, focused: boolean, sidebar: SidebarState,
-    sidebarOpen: boolean, peek: boolean, pinnedOpen: boolean, pageOutside: boolean, frameWhenHidden: boolean, side: 'left' | 'right',
+    sidebarOpen: boolean, peek: boolean, pinnedOpen: boolean, pageOutside: boolean, frameWhenHidden: boolean, side: 'left' | 'right', toolbar: ToolbarPlace,
     /** What `nav.reloadOrStop` does now, said on its button. */
     reloadLabel: 'Reload' | 'Stop',
     /** The window's buttons are the theme's to draw (Margin's own window: none over a browser or in its new tab page). */
@@ -763,7 +767,7 @@ export function settingsContent(state: Pick<State, 'settings' | 'spaces' | 'airT
   const spaceTheme = shownSpace && spaceThemesOn(platform?.features) ? spaceThemeId(shownSpace, state.settings, platform?.features) : null;
   const session = briefPage ? (ui.briefSession?.space === spaceId ? ui.briefSession : { space: spaceId, request: 0 }) : null;
   const preview = ui.briefPreview?.space === spaceId && ui.briefPreview.page === session?.request ? ui.briefPreview : null;
-  const all = settingsFields(state.settings, platform?.features ?? {}, { os: platform?.os, includeInactive: !!ui.settingsSearch?.trim() || !!ui.settingsTarget, reducedMotion: ui.reducedMotionSettings, moveFrom: ui.settingsMoveFrom, profileHelp: ui.settingsProfileHelp, conflict: ui.settingsConflict, briefSession: session, briefPreview: preview, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, browser: ui.settingsBrowser ?? null, undo: ui.settingsUndo ?? null, browsers: platform?.browsers, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
+  const all = settingsFields(state.settings, platform?.features ?? {}, { os: platform?.os, toolbar: ui.toolbar?.shown, includeInactive: !!ui.settingsSearch?.trim() || !!ui.settingsTarget, reducedMotion: ui.reducedMotionSettings, moveFrom: ui.settingsMoveFrom, profileHelp: ui.settingsProfileHelp, conflict: ui.settingsConflict, briefSession: session, briefPreview: preview, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, browser: ui.settingsBrowser ?? null, undo: ui.settingsUndo ?? null, browsers: platform?.browsers, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
   const query = settingsPage && ui.settingsNav && !briefPage ? (ui.settingsSearch ?? '') : '', searching = !!query.trim();
   const window = !!(platform?.features?.appSearch && settingsPage && ui.settingsNav && !briefPage);
   const front = window && !searching && !ui.settingsCategory;
@@ -844,6 +848,9 @@ function fresh(input: ViewModelInput): ViewModel {
     frameWhenHidden: !pageAlone && state?.settings?.frameWhenHidden !== false && roomRoundPage(ui.theme, state?.settings),
     // Which side the sidebar is on (the runtime's: the person's choice where the theme draws it there; ui/sidebar-side.ts).
     side: ui.sidebarSide === 'right' ? 'right' as const : 'left' as const,
+    // Where the address, Back, Forward and Reload are: Margin's bar over the page, the theme's own, or the sidebar (Hide Toolbar).
+    // (The page alone to the display's edges: none in place of a theme's own, which goes with the sidebar there.)
+    toolbar: ui.toolbar ? toolbarPlace({ ...ui.toolbar, page: ui.toolbar.page && !(pageAlone && ui.toolbar.own) }, sidebar === 'open') : 'sidebar' as const,
     reloadLabel: 'Reload' as const,
     buttons: ui.windowButtons === true,
     full,
@@ -1713,7 +1720,7 @@ export function paletteContext(ui: UiState, platform: ViewModelInput['platform']
     windowId: ui.windowId ?? null, tabId: ui.tabId ?? null, inNewTab: !!ui.inNewTab, site: ui.palette?.site ?? null,
     inPlace: ui.palette?.inPlace ?? null, kept: ui.palette?.kept,
     keyFor: key => /^personal-[A-Z]$/.test(key) ? addOnKey(key.slice(-1), platform?.os) : keyFor(key),
-    importing: !!features?.importing, firstStart: !!features?.firstStart,
+    importing: !!features?.importing, firstStart: !!features?.firstStart, toolbar: ui.toolbar?.page ? ui.toolbar.shown : null,
     categories: settingsCategoriesOffered(features).map((c) => c.id),
     switching: ui.switchingTo === NEW_TAB ? null : ui.switchingTo ?? null,
   };

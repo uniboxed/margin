@@ -1,7 +1,7 @@
 .gray .margin-sidebar .address-bar { position: relative; flex: none; display: flex; align-items: center; height: 26px; margin-bottom: 6px; }
 .gray .address-word { display: none; flex: none; padding: 0 9px 0 3px; }
-.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .address-word { display: block; }
-@media (max-width: 720px) { .arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .address-word { display: none; } }
+.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .address-word { display: block; }
+@media (max-width: 720px) { .arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .address-word { display: none; } }
 .gray .margin-sidebar .address { flex: 1; display: flex; align-items: center; min-width: 0; height: 100%; padding: 0 8px; border-radius: 0; background: var(--list); box-shadow: var(--down); color: var(--words); font: 12px/16px var(--k-font); text-align: left; }
 .gray .margin-sidebar .address:focus-visible { outline: 1px dotted var(--words); outline-offset: -4px; }
 .gray .address .host { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

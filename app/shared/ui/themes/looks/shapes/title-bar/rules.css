@@ -1,7 +1,7 @@
 /* A title bar. `order` puts the window's buttons at its right end: 9 there, -1 at its left (where they are with none). */
 .arcadia.shape { --k-strip: 36px; --k-inset: 0px; }
-.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { background: var(--k-surface); box-shadow: 0 1px var(--k-surface-line); }
-.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .window-controls { order: 9; }
-.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .nav { order: 1; }
-.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .spacer { order: 2; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar > .strip { background: var(--k-surface); box-shadow: 0 1px var(--k-surface-line); }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .strip .window-controls { order: 9; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .strip .nav { order: 1; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .strip .spacer { order: 2; }
 .shape .strip-title { position: absolute; left: 50%; max-width: calc(100% - 420px); overflow: hidden; transform: translateX(-50%); font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }

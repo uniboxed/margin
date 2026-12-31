@@ -111,16 +111,16 @@
 .arcadia.adwaita[data-side="right"] .lib-rail { left: auto; right: 0; }
 .arcadia.adwaita[data-side="right"] .lib-main { inset: 0 var(--lib-split) 0 0; box-shadow: 1px 0 var(--k-line), 0 -1px var(--k-line); }
 .arcadia.adwaita[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
-.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar], [m-sidebar-fixed]) .library { top: var(--k-top); }
-.arcadia.adwaita.library-wide:not([m-page-slides], [m-sidebar-fixed], [m-library-wide-slide], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .library { clip-path: inset(0 -20px); }
+.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .library { top: var(--k-top); }
+.arcadia.adwaita.library-wide:not([m-page-slides], [m-sidebar-fixed], [m-library-wide-slide], [data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .library { clip-path: inset(0 -20px); }
 .adwaita .library[m-grounded] .lib-card { color: var(--k-surface-fg); }
 .arcadia.adwaita .library .lib-card[m-grounded] { --k-surface-fg: var(--m-fg); --k-surface-muted: var(--m-fg-2); color: var(--m-fg); }
 /* With Margin's toolbar over the page the Library covers the sidebar's own row, and has the window's buttons in the same place. */
 .adwaita .library > .window-controls { display: none; }
-.arcadia.adwaita[m-page-toolbar] .library > .window-controls:not(:empty) { display: flex; position: absolute; z-index: 1; top: 0; left: calc(var(--width) - 7px - var(--controls-r)); width: var(--controls-r); gap: 0; }
-.arcadia.adwaita[m-page-toolbar]:is(.library-open, [m-library-swipe]):not(.library-wide, [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"]):has(> .library) .top .window-controls { visibility: hidden; }
-.arcadia.adwaita[m-page-toolbar][data-side="right"] .library > .window-controls { left: auto; right: 7px; }
-.arcadia.adwaita[m-page-toolbar] .library:has(> .window-controls:not(:empty)) :is(.lib-rail, .lib-main) { top: 47px; }
+.arcadia.adwaita[m-bar-away] .library > .window-controls:not(:empty) { display: flex; position: absolute; z-index: 1; top: 0; left: calc(var(--width) - 7px - var(--controls-r)); width: var(--controls-r); gap: 0; }
+.arcadia.adwaita[m-bar-away]:is(.library-open, [m-library-swipe]):not(.library-wide, [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"]):has(> .library) .top .window-controls { visibility: hidden; }
+.arcadia.adwaita[m-bar-away][data-side="right"] .library > .window-controls { left: auto; right: 7px; }
+.arcadia.adwaita[m-bar-away] .library:has(> .window-controls:not(:empty)) :is(.lib-rail, .lib-main) { top: 47px; }
 /* A card dragged among the others (Margin's drag): over them, and they make room. */
 .adwaita.m-drag-space, .adwaita.m-drag-space * { cursor: grabbing; }
 .adwaita.m-drag-space .lib-card.m-dragging { z-index: 1; box-shadow: var(--card-shadow), 0 8px 22px rgb(0 0 6 / 20%); }

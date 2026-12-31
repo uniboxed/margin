@@ -25,8 +25,8 @@
 .fluent .margin-sidebar .chip:not([m-hover-hint]) .chip-tip { display: none; } /* (Laid out, it would count as the row's overflow, which m-fit measures.) */
 .fluent .margin-sidebar .chip:nth-last-of-type(-n+3):nth-of-type(n+5) .chip-tip { left: auto; right: 0; }
 .fluent .margin-sidebar .spaces[m-crowded] .chip .chip-tip { left: 6px; right: auto; max-width: min(260px, 100% - 12px); }
-.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .spaces .chip { position: static; }
-.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .spaces .chip .chip-tip { left: 6px; right: auto; max-width: calc(100% - 12px); }
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .strip .spaces .chip { position: static; }
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .strip .spaces .chip .chip-tip { left: 6px; right: auto; max-width: calc(100% - 12px); }
 .fluent .margin-sidebar .tip-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .fluent .margin-sidebar .tip-profile { max-width: 120px; height: auto; padding: 0; overflow: hidden; border-radius: 0; background: none; color: var(--w-dim); font: inherit; text-overflow: ellipsis; }
 .fluent .margin-sidebar .tip-keys { display: flex; gap: 2px; }

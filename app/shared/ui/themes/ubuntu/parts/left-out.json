@@ -10,7 +10,7 @@
   },
   "favorites": {
     "[data-sidebar]": "in the dock wherever the sidebar is",
-    "[m-page-toolbar]": "in the dock, which Margin's toolbar doesn't touch"
+    "[m-bar-away]": "in the dock, which stays with the toolbar hidden"
   },
   "bottom": {
     "[m-list-more]": "the spaces are in the dock, not under the list: there's no edge to mark",

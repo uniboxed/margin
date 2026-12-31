@@ -161,3 +161,11 @@
 .arcadia:where(.crowd)[m-sidebar-fixed] :is(.lib-label, .lib-filter span, .lib-back span) { display: none; }
 .arcadia:where(.crowd)[m-sidebar-fixed] .lib-here { font-size: 19px; }
 @media (prefers-contrast: more) { :where(.crowd) .lib-sub, :where(.crowd) .lib-cols, :where(.crowd) .lib-note, :where(.crowd) .lib-empty-text { color: #ffffff; } }
+
+/* The toolbar hidden, there's no bar over it: the window's buttons are the Library's own then, in the very same place while it
+   comes in, and what's in it starts under them. */
+.arcadia.crowd[m-bar-away] .library > .window-controls:not(:empty) { display: flex; position: absolute; z-index: 1; top: 7px; left: calc(var(--width) - 86px); margin: 0; }
+.arcadia.crowd[m-bar-away][data-side="right"] .library > .window-controls { left: auto; right: 7px; }
+.arcadia.crowd[m-bar-away]:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
+.arcadia.crowd[m-bar-away]:is(.library-open, [m-library-swipe]):has(> .library) .margin-sidebar .window-controls { visibility: hidden; }
+.arcadia.crowd[m-bar-away] .library:has(> .window-controls:not(:empty)) { padding-top: 34px; }

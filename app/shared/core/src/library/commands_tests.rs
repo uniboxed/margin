@@ -137,6 +137,7 @@ fn nothing_in_front() {
         "reopen-closed",
         "clear-today",
         "toggle-sidebar",
+        "toggle-toolbar",
         "quick-tab",
         "private-window",
         "settings",

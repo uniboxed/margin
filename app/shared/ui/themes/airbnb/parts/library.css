@@ -149,3 +149,11 @@
   /* (Its coming in stays named: it would play again when the pointer leaves.) */
   .airbnb .lib-empty .air-large:hover > b { animation: airbnb-pop 560ms linear both, airbnb-hop 620ms cubic-bezier(0.3, 0, 0.3, 1) 1; }
 }
+
+/* The toolbar hidden, there's no bar over it: the window's buttons are the Library's own then, in the very same place while it
+   comes in, and what's in it starts under them. */
+.arcadia.airbnb[m-bar-away] .library > .window-controls:not(:empty) { display: flex; position: absolute; z-index: 1; top: 10px; left: 16px; gap: 6px; height: 32px; }
+.arcadia.airbnb[m-bar-away][data-side="right"] .library > .window-controls { left: calc(100% - var(--width) + 16px); }
+.arcadia.airbnb[m-bar-away]:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
+.arcadia.airbnb[m-bar-away]:is(.library-open, [m-library-swipe]):has(> .library) .margin-sidebar .window-controls { visibility: hidden; }
+.arcadia.airbnb[m-bar-away] .library:has(> .window-controls:not(:empty)) > .lib-side { padding-top: 44px; }

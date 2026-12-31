@@ -31,37 +31,35 @@
 
 /* Over the window. (Where a drag moves it: the band over the address, and the glass left free before the window's buttons;
    no button lies on either.) */
-.arcadia.aero[data-sidebar="open"] .strip .top .drag-top { display: block; grid-area: 1 / 1 / 2 / 4; align-self: start; height: 7px; }
-.arcadia.aero[data-sidebar="open"] .strip .top .spacer { grid-area: 1 / 3; align-self: stretch; justify-self: end; width: 58px; }
-.arcadia.aero[data-sidebar="open"] .strip .top .orbs { grid-area: 1 / 2; }
+.arcadia.aero[data-sidebar="open"]:where(:not([m-bar-away])) .strip .top .drag-top { display: block; grid-area: 1 / 1 / 2 / 4; align-self: start; height: 7px; }
+.arcadia.aero[data-sidebar="open"]:where(:not([m-bar-away])) .strip .top .spacer { grid-area: 1 / 3; align-self: stretch; justify-self: end; width: 58px; }
+.arcadia.aero[data-sidebar="open"]:where(:not([m-bar-away])) .strip .top .orbs { grid-area: 1 / 2; }
 /* (Joined to the address's end, a box of its own, as Explorer's Refresh.) */
-.arcadia.aero[data-sidebar="open"] .strip .top .renew { grid-area: 1 / 3; z-index: 2; justify-self: end; width: 26px; height: 26px; margin-right: 62px; border: var(--w-glass-border); border-left: 0; border-radius: 0 2px 2px 0; }
-.arcadia.aero[data-sidebar="open"] .strip .top .renew:not(:hover, :focus-visible) { background: light-dark(rgb(255 255 255 / 82%), rgb(9 17 27 / 70%)); box-shadow: 0 0 0 1px var(--w-shine); }
-.arcadia.aero[data-sidebar="open"] .strip .top .window-controls { grid-area: 1 / 4; z-index: 1; align-self: start; margin-right: 8px; }
-.arcadia.aero[data-sidebar="open"] .strip .top .keep-open { grid-area: 2 / 1 / 3 / -1; z-index: 1; justify-self: start; margin: 0 0 1px calc(var(--k-inset) + 5px); }
-.arcadia.aero[data-side="right"][data-sidebar="open"] .strip .top .keep-open { justify-self: end; margin: 0 calc(var(--k-inset) + 5px) 1px 0; }
+.arcadia.aero[data-sidebar="open"]:where(:not([m-bar-away])) .strip .top .renew { grid-area: 1 / 3; z-index: 2; justify-self: end; width: 26px; height: 26px; margin-right: 62px; border: var(--w-glass-border); border-left: 0; border-radius: 0 2px 2px 0; }
+.arcadia.aero[data-sidebar="open"]:where(:not([m-bar-away])) .strip .top .renew:not(:hover, :focus-visible) { background: light-dark(rgb(255 255 255 / 82%), rgb(9 17 27 / 70%)); box-shadow: 0 0 0 1px var(--w-shine); }
+.arcadia.aero[data-sidebar="open"]:where(:not([m-bar-away])) .strip .top .window-controls { grid-area: 1 / 4; z-index: 1; align-self: start; margin-right: 8px; }
+.arcadia.aero[data-sidebar="open"]:where(:not([m-bar-away])) .strip .top .keep-open { grid-area: 2 / 1 / 3 / -1; z-index: 1; justify-self: start; margin: 0 0 1px calc(var(--k-inset) + 5px); }
+.arcadia.aero[data-side="right"][data-sidebar="open"]:where(:not([m-bar-away])) .strip .top .keep-open { justify-self: end; margin: 0 calc(var(--k-inset) + 5px) 1px 0; }
 /* With the tools over the page: the page's title in the glass, a white glow behind it. */
 .aero .caption { display: none; }
 .arcadia.aero[m-page-toolbar] .margin-sidebar .caption { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 0 12px; pointer-events: none; color: var(--w-glass-ink); font: 13px/1.4 var(--k-font); text-shadow: var(--w-halo); }
-.arcadia.aero[m-page-toolbar][data-sidebar="open"] .margin-sidebar .caption { grid-area: 1 / 1 / 2 / 4; }
-.arcadia.aero[m-page-toolbar][data-sidebar="open"] .strip .top .spacer { grid-area: 1 / 1 / 2 / 4; justify-self: stretch; width: auto; }
 .aero .strip .top .caption-word { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .aero .caption-icon { flex: none; width: 16px; height: 16px; border-radius: 2px; }
 .arcadia.aero[m-page-toolbar] .orbs { display: none; }
 
 /* The sidebar's own, out over the page: its title bar, and under it the orbs and Reload. */
-.arcadia.aero:not([data-sidebar="open"]) .strip .top { flex: none; display: grid; grid-template: 27px 35px / auto auto minmax(0, 1fr) auto; align-items: center; column-gap: 3px; }
-.arcadia.aero:not([data-sidebar="open"]) .strip .top .window-controls { grid-area: 1 / 1 / 2 / -1; align-self: start; justify-self: end; margin-right: 2px; }
-.arcadia.aero:not([data-sidebar="open"]) .strip .top .drag-top { display: block; grid-area: 1 / 1 / 2 / -1; align-self: stretch; margin-right: 108px; }
-.arcadia.aero:not([data-sidebar="open"]) .strip .top .keep-open { grid-area: 2 / 1; }
-.arcadia.aero:not([data-sidebar="open"]) .strip .top .orbs { grid-area: 2 / 2; }
-.arcadia.aero:not([data-sidebar="open"]) .strip .top .spacer { grid-area: 2 / 3; align-self: stretch; }
-.arcadia.aero:not([data-sidebar="open"]) .strip .top .renew { grid-area: 2 / 4; color: var(--w-glass-ink); }
-.arcadia.aero:not([data-sidebar="open"])[data-side="right"] .strip .top .orbs { grid-area: 2 / 1; }
-.arcadia.aero:not([data-sidebar="open"])[data-side="right"] .strip .top .renew { grid-area: 2 / 2; }
-.arcadia.aero:not([data-sidebar="open"])[data-side="right"] .strip .top .keep-open { grid-area: 2 / 4; }
-.arcadia.aero:not([data-sidebar="open"])[m-page-toolbar] .margin-sidebar .caption { grid-area: 2 / 2 / 3 / -1; padding: 0 6px; }
-.arcadia.aero:not([data-sidebar="open"])[m-page-toolbar] .strip .top .spacer { grid-area: 2 / 2 / 3 / -1; }
+.arcadia.aero:is(:not([data-sidebar="open"]), [m-bar-away]) .strip .top { flex: none; display: grid; grid-template: 27px 35px / auto auto minmax(0, 1fr) auto; align-items: center; column-gap: 3px; }
+.arcadia.aero:is(:not([data-sidebar="open"]), [m-bar-away]) .strip .top .window-controls { grid-area: 1 / 1 / 2 / -1; align-self: start; justify-self: end; margin-right: 2px; }
+.arcadia.aero:is(:not([data-sidebar="open"]), [m-bar-away]) .strip .top .drag-top { display: block; grid-area: 1 / 1 / 2 / -1; align-self: stretch; margin-right: 108px; }
+.arcadia.aero:is(:not([data-sidebar="open"]), [m-bar-away]) .strip .top .keep-open { grid-area: 2 / 1; }
+.arcadia.aero:is(:not([data-sidebar="open"]), [m-bar-away]) .strip .top .orbs { grid-area: 2 / 2; }
+.arcadia.aero:is(:not([data-sidebar="open"]), [m-bar-away]) .strip .top .spacer { grid-area: 2 / 3; align-self: stretch; }
+.arcadia.aero:is(:not([data-sidebar="open"]), [m-bar-away]) .strip .top .renew { grid-area: 2 / 4; color: var(--w-glass-ink); }
+.arcadia.aero:is(:not([data-sidebar="open"]), [m-bar-away])[data-side="right"] .strip .top .orbs { grid-area: 2 / 1; }
+.arcadia.aero:is(:not([data-sidebar="open"]), [m-bar-away])[data-side="right"] .strip .top .renew { grid-area: 2 / 2; }
+.arcadia.aero:is(:not([data-sidebar="open"]), [m-bar-away])[data-side="right"] .strip .top .keep-open { grid-area: 2 / 4; }
+.arcadia.aero:is(:not([data-sidebar="open"]), [m-bar-away])[m-page-toolbar] .margin-sidebar .caption { grid-area: 2 / 2 / 3 / -1; padding: 0 6px; }
+.arcadia.aero:is(:not([data-sidebar="open"]), [m-bar-away])[m-page-toolbar] .strip .top .spacer { grid-area: 2 / 2 / 3 / -1; }
 
 /* The window's buttons: a strip of glass hanging from its top, 21 points high (each takes a press 5 further down). */
 .arcadia.aero .window-controls { position: relative; flex: none; display: flex; width: auto; height: 21px; border: 1px solid var(--w-title-edge); border-top: 0; border-radius: 0 0 5px 5px; box-shadow: 0 0 0 1px var(--w-shine); }

@@ -1,7 +1,7 @@
 /* On the sign: the sidebar's button at the window's corner, then the station's name (title.css), the arrows, the address, the
    clock, and the window's three round signs at the far end. */
 /* All seven signs fit on the first line, even on a map only 160 wide. */
-.arcadia.crowd:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .top { --t-key-width: clamp(20px, (var(--width) - 20px) / 7, 30px); }
+.arcadia.crowd:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .top { --t-key-width: clamp(20px, (var(--width) - 20px) / 7, 30px); }
 .crowd .margin-sidebar .top :is(.keep-open, .nav) { position: relative; flex: none; display: grid; place-items: center; width: var(--t-key-width, 30px); height: 30px; padding: 0; border: 0; border-radius: var(--k-r-field); background: none; color: #ffffff; }
 .crowd .margin-sidebar .top :is(.keep-open, .nav) svg { grid-area: 1 / 1; width: 18px; height: 18px; opacity: 1; pointer-events: none; }
 .arcadia.crowd .margin-sidebar .top :is(.keep-open, .nav)::before { content: none; }
@@ -11,21 +11,21 @@
 .crowd .margin-sidebar .top .nav:not(.loading) .nav-stop, .crowd .margin-sidebar .top .nav.loading .nav-reload { visibility: hidden; }
 .arcadia:where(.crowd)[data-side="right"] .toggle-icon { scale: -1 1; }
 .crowd .margin-sidebar .spacer { flex: 1 1 0; min-width: 12px; align-self: stretch; }
-.arcadia.crowd:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .top .spacer { min-width: 8px; }
+.arcadia.crowd:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .top .spacer { min-width: 8px; }
 
-.arcadia.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .keep-open { order: 0; }
-.arcadia.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .space-title { order: 1; }
-.arcadia.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .nav { order: 2; }
-.arcadia.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .address-bar { order: 3; }
-.arcadia.crowd.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .spacer { order: 4; }
-.arcadia.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .window-controls { order: 9; }
-.arcadia.crowd[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .keep-open { order: 10; }
-.arcadia.crowd[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .space-title { order: 8; }
+.arcadia.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .strip .keep-open { order: 0; }
+.arcadia.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .strip .space-title { order: 1; }
+.arcadia.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .strip .nav { order: 2; }
+.arcadia.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .strip .address-bar { order: 3; }
+.arcadia.crowd.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .strip .spacer { order: 4; }
+.arcadia.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .strip .window-controls { order: 9; }
+.arcadia.crowd[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .strip .keep-open { order: 10; }
+.arcadia.crowd[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .strip .space-title { order: 8; }
 
 /* Out over the page the sign is a block at the map's head: arrows and the window's signs, the name, the address. */
-.arcadia.crowd:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top { display: flex; align-items: center; height: 32px; }
-.arcadia.crowd:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .window-controls { order: 9; }
-.arcadia.crowd:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .spacer { order: 5; }
+.arcadia.crowd:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top { display: flex; align-items: center; height: 32px; }
+.arcadia.crowd:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top .window-controls { order: 9; }
+.arcadia.crowd:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top .spacer { order: 5; }
 
 /* The window's signs: rings with a white mark; filled white under the pointer, close red. */
 .arcadia.crowd .window-controls { flex: none; display: flex; align-items: center; gap: 0; width: auto; height: 30px; }

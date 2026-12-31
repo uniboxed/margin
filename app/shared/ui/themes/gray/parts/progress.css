@@ -1,7 +1,7 @@
 /* A page loading: blocks running along a small sunken bar, in the toolbar's lower edge over the page. */
-.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .loader { top: 0; }
+.arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader { top: 0; }
 .gray .loader { position: absolute; top: 0; left: 50%; width: 132px; height: 8px; margin-left: -66px; overflow: hidden; background: var(--face); box-shadow: var(--thin-down); opacity: 0; visibility: hidden; pointer-events: none; }
-.arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .loader { top: 3px; }
+.arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader { top: 3px; }
 .arcadia.gray.loading .loader { opacity: 1; visibility: visible; }
 .gray .loader-bar { position: absolute; left: 2px; top: 2px; bottom: 2px; width: 34px; background: repeating-linear-gradient(90deg, var(--mark-navy) 0 6px, transparent 6px 7px); }
 @media (prefers-reduced-motion: no-preference) { .arcadia.gray.loading .loader-bar { animation: gray-run 1.4s steps(24) infinite; } }

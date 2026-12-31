@@ -2,19 +2,19 @@
    Forward and Reload at its end), the breadcrumb over the page. Both are placed from the sidebar's own box, so they keep to the grid
    while the edge is dragged. */
 .arcadia.look.vercel .margin-sidebar > .strip.strip { position: static; display: contents; }
-.arcadia.look.vercel:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip.strip { display: block; flex: none; width: auto; height: var(--k-strip); margin: calc(-1 * var(--k-strip)) 0 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.arcadia.look.vercel:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar > .strip.strip { display: block; flex: none; width: auto; height: var(--k-strip); margin: calc(-1 * var(--k-strip)) 0 0; padding: 0; border: 0; background: none; box-shadow: none; }
 .arcadia.vercel .margin-sidebar .top.top { position: relative; flex: none; display: flex; align-items: center; gap: clamp(0px, 100% - 184px, 2px); box-sizing: border-box; height: 48px; margin: 0 -8px; padding: 0 8px 0 12px; overflow: visible; }
-.arcadia.look.vercel:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top.top { position: absolute; z-index: 2; display: flex; top: 0; left: 0; width: var(--cell); height: var(--k-strip); margin: 0; }
+.arcadia.look.vercel:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top.top { position: absolute; z-index: 2; display: flex; top: 0; left: 0; width: var(--cell); height: var(--k-strip); margin: 0; }
 .arcadia.vercel .margin-sidebar .top .spacer { order: 0; flex: 1; align-self: stretch; height: auto; min-width: 0; }
 /* (On the right the row is as long as the window: the window's buttons, Back, Forward and Reload in its first 190 px, the crumbs over
    what's between, and the sidebar's button at the far end, over the sidebar. The rest of that cell moves the window.) */
-.arcadia.look.vercel[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top.top { left: var(--k-x); width: 100vw; padding-right: calc(100vw - 182px); }
-.arcadia.look.vercel[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .keep-open.keep-open { position: absolute; order: 0; left: auto; right: 8px; }
+.arcadia.look.vercel[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top.top { left: var(--k-x); width: 100vw; padding-right: calc(100vw - 182px); }
+.arcadia.look.vercel[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .keep-open.keep-open { position: absolute; order: 0; left: auto; right: 8px; }
 .vercel .v-over { display: none; }
 .arcadia.vercel[data-side="right"] .v-over { position: absolute; z-index: 3; top: 0; left: 0; right: 40px; display: block; height: var(--k-strip); }
 .vercel .v-crumbs { display: contents; }
-.arcadia.vercel:not([data-sidebar="hidden"], [data-sidebar="peek"]) .v-crumbs { position: absolute; z-index: 2; top: 0; left: var(--cell); right: calc(100% - 100vw); height: var(--k-strip); display: flex; align-items: center; box-sizing: border-box; padding: 0 8px; container: crumbs / inline-size; }
-.arcadia.vercel[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .v-crumbs { left: calc(var(--k-x) + 190px); right: 100%; }
+.arcadia.vercel:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .v-crumbs { position: absolute; z-index: 2; top: 0; left: var(--cell); right: calc(100% - 100vw); height: var(--k-strip); display: flex; align-items: center; box-sizing: border-box; padding: 0 8px; container: crumbs / inline-size; }
+.arcadia.vercel[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .v-crumbs { left: calc(var(--k-x) + 190px); right: 100%; }
 .vercel .v-drag { flex: 1; align-self: stretch; min-width: 12px; }
 .vercel .v-slash { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--edge); stroke-width: 1.25; pointer-events: none; }
 .vercel .v-updown { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linejoin: miter; pointer-events: none; }
@@ -51,5 +51,5 @@
 .arcadia.vercel .margin-sidebar .nav:not(.loading) > .nav-stop, .arcadia.vercel .margin-sidebar .nav.loading > .nav-reload { opacity: 0; }
 .arcadia.vercel[m-page-toolbar] .margin-sidebar .top .nav { display: none; }
 /* Out over the page: the same cells, one under the other, a line under the first. */
-.arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top.top { box-shadow: 0 1px 0 var(--rule); }
+.arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top.top { box-shadow: 0 1px 0 var(--rule); }
 @media (max-width: 640px) { .arcadia.vercel .v-add { display: none; } }

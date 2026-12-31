@@ -11,12 +11,12 @@
   },
   "favorites": {
     "[data-sidebar]": "only a look with its name in the window's bar (look-title) moves for it; here nothing does",
-    "[m-page-toolbar]": "only a look with its name in the window's bar (look-title) moves for it; here nothing does"
+    "[m-bar-away]": "The same row of blocks with the toolbar hidden: only what's above it changes."
   },
   "title": {
     "prefers-reduced-motion": "nothing in it moves: its colors change at once",
     ".iconless": "the plane of the space's color is its sign; with no icon it stands alone",
-    "[m-page-toolbar]": "only a look with its name in the window's bar (look-title) moves for it; here nothing does"
+    "[m-bar-away]": "The same sign with the toolbar hidden: only what's above it changes."
   },
   "rows": {
     "prefers-reduced-motion": "nothing in it moves: its colors change at once",

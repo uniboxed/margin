@@ -1,11 +1,11 @@
 /* The side navigation: a layer of gray from the header to the window's bottom, a thin line between it and the page. */
 :where(.carbon) .margin-sidebar {
   position: absolute; z-index: 0; top: 0; left: 0; box-sizing: border-box; width: var(--width); height: 100%;
-  display: flex; flex-direction: column; padding: var(--k-strip) 0 0; border-right: 1px solid var(--c-rule);
+  display: flex; flex-direction: column; padding: 0; border-right: 1px solid var(--c-rule);
   color: var(--c-text); font: 400 14px/18px var(--k-font);
 }
 .arcadia:where(.carbon)[data-side="right"] .margin-sidebar { left: auto; right: 0; border-right: 0; border-left: 1px solid var(--c-rule); }
-.arcadia.carbon.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding-top: var(--k-strip); }
+.arcadia.carbon.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar { padding-top: var(--k-strip); }
 :where(.carbon) .margin-sidebar .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 :where(.carbon) .margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
 :where(.carbon) .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
@@ -15,7 +15,7 @@
 
 /* The header: Carbon's darkest gray in light and dark alike, cells of 48 with a thin line between them. */
 :where(.carbon) .margin-sidebar > .strip { color-scheme: dark; --c-rule: #393939; --c-text: #f4f4f4; --c-text2: #c6c6c6; --c-line: #78a9ff; --c-focus: #ffffff; }
-.arcadia.carbon.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { box-sizing: border-box; align-items: stretch; gap: 0; padding: 0; border-bottom: 1px solid var(--c-rule); background: #161616; color: #f4f4f4; }
+.arcadia.carbon.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar > .strip { box-sizing: border-box; align-items: stretch; gap: 0; padding: 0; border-bottom: 1px solid var(--c-rule); background: #161616; color: #f4f4f4; }
 :where(.carbon) .head-name { order: 2; box-sizing: border-box; flex: none; display: flex; align-items: stretch; width: calc(var(--width) - 48px); min-width: 0; padding-left: 16px; border-right: 1px solid var(--c-rule); container: name / inline-size; }
 .arcadia:where(.carbon)[data-side="right"] .head-name { order: 7; width: max(160px, var(--width) - 192px); border-right: 0; border-left: 1px solid var(--c-rule); }
 :where(.carbon) .head-drag { flex: 1; align-self: stretch; min-width: 0; }
@@ -60,13 +60,13 @@
 }
 .arcadia:where(.carbon)[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: translateX(calc(100% + 12px)); }
 .arcadia.carbon[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 240ms var(--c-in); }
-.arcadia:where(.carbon):is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { flex: none; display: flex; flex-wrap: wrap; background: #161616; color: #f4f4f4; }
-.arcadia:where(.carbon):is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .head-name { order: 4; width: 100%; height: 32px; border: 0; border-top: 1px solid var(--c-rule); }
+.arcadia:where(.carbon):is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar > .strip { flex: none; display: flex; flex-wrap: wrap; background: #161616; color: #f4f4f4; }
+.arcadia:where(.carbon):is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .head-name { order: 4; width: 100%; height: 32px; border: 0; border-top: 1px solid var(--c-rule); }
 .arcadia:where(.carbon).m-resizing .margin-sidebar { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { :where(.carbon) .margin-sidebar { transition: none !important; } }
 
 /* Its edge: 2 wide in the accent under the pointer. */
-:where(.carbon) .resizer { position: absolute; z-index: 2; top: var(--k-strip); bottom: 0; right: -4px; width: 7px; cursor: col-resize; touch-action: none; }
+:where(.carbon) .resizer { position: absolute; z-index: 2; top: var(--k-top); bottom: 0; right: -4px; width: 7px; cursor: col-resize; touch-action: none; }
 :where(.carbon) .resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: 2px; width: 2px; background: var(--c-line); opacity: 0; }
 :where(.carbon) .resizer:is(:hover, .m-resizing)::after { opacity: 1; }
 .arcadia:where(.carbon)[data-side="right"] .resizer { right: auto; left: -4px; }

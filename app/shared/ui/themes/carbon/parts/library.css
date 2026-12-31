@@ -143,3 +143,12 @@
 .m-drag-space:where(.carbon) .lib-card { transition: transform 150ms var(--c-std); }
 .m-drag-space:where(.carbon) .lib-card.m-dragging { z-index: 1; box-shadow: inset 0 0 0 1px var(--c-line), var(--c-lift); transition: none; }
 @media (prefers-reduced-motion: reduce) { .m-drag-space:where(.carbon) .lib-card, .arcadia:where(.carbon) :is(.lib-section, .lib-back) { transition: none; } }
+
+/* The toolbar hidden, there's no bar over it: the window's buttons are the Library's own then, in the very same place while it
+   comes in, and what's in it starts under them. */
+.arcadia.carbon[m-bar-away] .library > .window-controls:not(:empty) { display: flex; position: absolute; z-index: 1; top: 0; left: calc((var(--width) - 1px) * 4 / 7); width: calc((var(--width) - 1px) * 3 / 7); height: 40px; margin: 0; padding: 0; }
+.arcadia.carbon[m-bar-away][data-side="right"] .library > .window-controls { left: auto; right: 0; }
+.arcadia.carbon[m-bar-away]:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
+.arcadia.carbon[m-bar-away]:is(.library-open, [m-library-swipe]):has(> .library) .margin-sidebar .window-controls { visibility: hidden; }
+.arcadia.carbon[m-bar-away] .library:has(> .window-controls:not(:empty)) { padding-top: 40px; box-shadow: inset 0 40px #161616; }
+.arcadia.carbon.library-wide[m-bar-away]:not([m-sidebar-fixed], [m-page-slides]) .library:has(> .window-controls:not(:empty)) { box-shadow: inset 0 40px #161616, var(--c-lift); }

@@ -98,8 +98,8 @@
   --own-bar: light-dark(#ffffff, #2e2e32);
   --own-on-bar: light-dark(#333338, #ffffff);
 }
-/* (With Margin's toolbar over the page, that's its header bar: flush too.) */
-.arcadia.adwaita[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-top: 0px; --card-inset: 0px; --card-far: 0px; }
+/* (With the header bar away the page is flush too: to the window's own edges.) */
+.arcadia.adwaita[m-bar-away] { --card-top: 0px; --card-inset: 0px; --card-far: 0px; }
 .arcadia.adwaita[data-side="right"] { --side-l: 0px; --side-r: var(--width); --tail: 88px; --k-last: var(--width); }
 @supports (color: oklch(from red calc(l * 2) 0 0)) {
   .arcadia.adwaita, .arcadia.adwaita .margin-sidebar :is(.m-swipe-ghost, .m-space-coming) {

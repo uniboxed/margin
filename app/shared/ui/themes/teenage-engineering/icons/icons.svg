@@ -62,7 +62,7 @@
 <g id="developer"><path stroke-width="1.6" d="M8 6.5L2.75 12 8 17.5M16 6.5l5.25 5.5L16 17.5M13.75 4.5l-3.5 15"/></g>
 <g id="inspector"><path stroke-width="1.6" d="M9.5 19.5h-6v-15h17v6"/><path fill="currentColor" stroke="none" d="M11 11l10.5 4-4.5 2-2 4.5z"/></g>
 <g id="console"><path stroke-width="1.6" d="M3.5 4.5h17v15h-17zM7 8.5l3.5 3.5L7 15.5M12.5 15.5H17"/></g>
-<g id="top"><path stroke-width="1.6" d="M4.5 4h15M12 20.5V13"/><path fill="currentColor" stroke="none" d="M12 6.5l5 7.5H7z"/></g>
+<g id="top"><path stroke-width="1.6" d="M3.5 4.5h17v15h-17z"/><path fill="currentColor" stroke="none" d="M3.5 4.5h17v5.75h-17z"/></g>
 <g id="lock"><path stroke-width="1.6" d="M5.5 10.5h13v9h-13zM8.5 10.5v-3a3.5 3.5 0 0 1 7 0v3"/><path fill="currentColor" stroke="none" d="M10.4 15a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0 -3.2 0z"/></g>
 <g id="share"><path stroke-width="1.6" d="M7 10.5H4.5v10h15v-10H17M12 15.5V8"/><path fill="currentColor" stroke="none" d="M12 2.25L16.75 9h-9.5z"/></g>
 <g id="scan"><path stroke-width="1.6" d="M3.5 8.5v-5h5M15.5 3.5h5v5M20.5 15.5v5h-5M8.5 20.5h-5v-5M7 12h10"/></g>

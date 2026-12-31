@@ -3,6 +3,13 @@
        417 pt wide where the page can make room, the sidebar's width while an app is hosted (m-sidebar-fixed). -->
   <m-if test="library.shown">
     <aside class="library" aria-label="Library" m-swipe="spaces">
+      <!-- (The toolbar hidden, no title bar goes across the window: the Library has its own, as the sidebar has.) -->
+      <header class="lib-title-bar" m-attr:data-front="{{window.focused}}"><m-drag-region></m-drag-region><span class="look-caption" aria-hidden="true"><m-if test="tab.icon"><img class="caption-icon" alt="" m-icon="{{tab.icon}}"></m-if><span class="caption-word">{{tab.title}}</span></span></header>
+      <m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+        <button class="window-button" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 21 21" aria-hidden="true"><path d="M5 13.5h7v3H5z"></path></svg></button>
+        <button class="window-button" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 21 21" aria-hidden="true"><path class="grow" fill-rule="evenodd" d="M4.5 4.5h12v12h-12zM6 7.5v7.5h9V7.5z"></path><path class="shrink" fill-rule="evenodd" d="M8 4h9v8h-2.5v-1.5h1V6.5H9.5V8H8zM4 9h9v8H4zM5.5 11.5v4h6v-4z"></path></svg></button>
+        <button class="window-button shut" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 21 21" aria-hidden="true"><path d="M6.6 4.7 10.5 8.6l3.9-3.9 1.9 1.9-3.9 3.9 3.9 3.9-1.9 1.9-3.9-3.9-3.9 3.9-1.9-1.9 3.9-3.9-3.9-3.9z"></path></svg></button>
+      </m-window-controls>
       <div class="lib-caption">
         <span class="lib-name">Library</span>
         <button class="lib-back" data-help="Back" aria-label="Back" m-action="library.close"><!-- icon: close --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"></svg></button>

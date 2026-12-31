@@ -23,7 +23,7 @@ artwork, type or marks is used.
 | Dark in both | the Now Bar and a toast, `#23242b` / `#33343c`, white on them |
 | Corners | windows 26, cards 24, sheets and menus 28 to 34, rows 18, whatever is a pill half its height |
 | Icons | rounded squares, 22 in a row, 30 with a color in Settings and the Library, 60 on the home screen |
-| Sizes | row 40, a row of Settings 46 and more, address 46, taskbar's pills 50, the page's bar 44 |
+| Sizes | row 40, a row of Settings 46 and more, address 32 in the page's bar, 46 in the sidebar, taskbar's pills 50, the page's bar 48 |
 | Lines | between rows of a card only, from where the words begin; no line round anything, but a hairline of light round what floats in dark, where a dark page would swallow it |
 | Shadows | only under what floats: a pill `0 3px 14px` at 11%, a sheet `0 8px 30px` at 20% |
 | States | under the pointer 5% of the ink, chosen 7%, pressed 10%, or the pale wash with the accent's words; focus is a ring of 2 |
@@ -34,10 +34,10 @@ artwork, type or marks is used.
 | Surface | Model |
 | --- | --- |
 | Window | the tablet's screen: a list beside a pop-up window, the taskbar under both |
-| Page's bar | a pop-up window's: a handle in the middle, minimize, full screen, close in a pill at the right |
+| Page's bar | a pop-up window's with a browser in it: a handle in the middle, the address under it, minimize, full screen, close in a pill at the right |
 | Space's name | the expanded app bar: a large name in the middle, how many are open under it; it shrinks as the list goes up. Under 240 across, out over the page and in a window under 820 high it's the small one from the start |
 | Pins and tabs | Settings' groups: white cards with lines between rows |
-| Address | the browser's address bar at the bottom of the phone, a pill over the end of the list |
+| Address | a pill in the middle of the page's bar; with the toolbar hidden, and out over the page, the browser's address bar at the bottom of the phone, over the end of the list |
 | Taskbar | the button of all apps (the Library), the spaces (one without a sign: its letters on a disc of its color), +; favorites as its apps in the middle; the clock at the end |
 | Mini player | the Now Bar: a dark pill, one behind another |
 | Command bar | the Finder: a sheet with the field at its foot and what's found in a card over it |
@@ -59,7 +59,7 @@ artwork, type or marks is used.
 ## Kept apart from Material
 
 The two share a phone. Here there's no tonal ground, no floating action button, no ripple, no pill behind an icon alone; cards
-are plain white on gray, names large and in the middle, and the address, the search and the answers at the bottom.
+are plain white on gray, names large and in the middle, and the search and the answers at the bottom.
 
 ## Different on purpose
 

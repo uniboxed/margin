@@ -51,6 +51,7 @@ for (const os of ['mac', 'windows'] as const) {
       assert.equal(a.kind, 'setting');
       assert.equal(a.form, f.kind);
       assert.equal(a.text, f.help || f.title || f.label);
+      if (f.id === 'pageToolbar') { assert.equal(a.default, false); continue; } // (Each theme's own: ui/toolbar-shown.ts.)
       const stored = (value: string | boolean) => {
         const change = saveField({ ...f, disabled: false, value: 'another' }, value, settings);
         assert.ok(change?.type === 'updateSettings', f.id);

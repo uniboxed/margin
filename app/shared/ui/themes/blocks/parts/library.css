@@ -145,6 +145,10 @@
 .blocks[data-side="right"] .library { left: auto; right: 0; border-width: 0 0 0 var(--l3); border-left: var(--l3) solid var(--line); border-right: 0; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
 .blocks[data-side="right"] :is(.lib-rail, .lib-bottom) { left: auto; right: 0; border-right: 0; border-left: var(--l3) solid var(--line); }
 .blocks[data-side="right"] .lib-main { left: 0; right: var(--lib-split); }
+/* (The toolbar hidden, there's no strip: the planes are where the sidebar has them, the rail under them, the line down between.) */
+.arcadia.blocks[m-bar-away] .library > .window-controls { grid-template-columns: 26px 34px; width: calc(62px + var(--l3)); }
+.arcadia.blocks[m-bar-away] .library:has(> .window-controls:not(:empty)) { --rail-from: 44px; }
+.arcadia.blocks[m-bar-away] .lib-main { box-shadow: calc(-1 * var(--l3)) 0 0 var(--line), var(--l3) 0 0 var(--line); }
 .blocks[data-side="right"] .library > .window-controls { left: auto; right: 0; border-width: 0 0 var(--l1) var(--l3); }
 .blocks[data-side="right"] .lib-card { border-right: 0; border-left: var(--l3) solid var(--line); }
 .blocks[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }

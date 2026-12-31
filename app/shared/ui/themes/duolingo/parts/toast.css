@@ -3,7 +3,7 @@
 .duolingo .toast-slot { position: fixed; z-index: 60; top: auto; right: var(--card-far); bottom: var(--card-inset); left: var(--card-left); display: block; width: auto; max-width: none; padding: 0; overflow: clip; border-radius: 0 0 var(--card-radius) var(--card-radius); pointer-events: none; transform: none; }
 .duolingo[data-side="right"] .toast-slot { right: var(--card-left); left: var(--card-far); }
 .arcadia.duolingo[m-sidebar-fixed] .toast-slot { right: 0; bottom: 0; left: 0; }
-.arcadia.look-lid.duolingo:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .toast-slot { top: auto; }
+.arcadia.look-lid.duolingo:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .toast-slot { top: auto; }
 .duolingo .toast-pill { --say: light-dark(#ddf4ff, #202f36); --say-ink: light-dark(#0d6ea0, #5fcbff); --say-c: var(--macaw); display: flex; align-items: center; gap: 16px; box-sizing: border-box; min-height: 74px; max-width: none; padding: 12px 24px; border-radius: 0; background: var(--say); box-shadow: 0 24px 0 var(--say); color: var(--say-ink); font: 800 19px/25px var(--k-font); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
 .duolingo .toast-pill:has(.toast-action) { --say: var(--right); --say-ink: var(--right-ink); --say-c: var(--owl); }
 .duolingo .d-mark { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: light-dark(#ffffff, #131f24); color: var(--say-c); }

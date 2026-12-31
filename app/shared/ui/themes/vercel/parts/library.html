@@ -3,6 +3,13 @@
        address and how long ago in mono. Its Spaces as cards, a project's each. -->
   <m-if test="library.shown">
     <aside class="library" aria-label="Library" m-swipe="spaces">
+      <!-- (Shown while the toolbar is hidden: else the bar across the window has them, library.css.) -->
+      <m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+        <button class="v-control v-close" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.75 3.75l4.5 4.5M8.25 3.75l-4.5 4.5"></path></svg></button>
+        <button class="v-control v-min" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 6h6"></path></svg></button>
+        <button class="v-control v-full" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="grow" d="M6.75 3.25h2v2M5.25 8.75h-2v-2"></path><path class="shrink" d="M9.25 4.75h-2v-2M2.75 7.25h2v2"></path></svg></button>
+      </m-window-controls>
+
       <nav class="lib-rail" aria-label="Library sections">
         <button class="lib-back" title="Back" aria-label="Back" m-action="library.close"><!-- icon: back --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"></svg></button>
         <m-for each="library.sections" as="sec">

@@ -11,13 +11,13 @@
     ".app": "A picture is 16 pt square with no corners, an app's too",
     ".open": "Every name is as bright; the page in front has the bar",
     "[data-sidebar]": "Off to the side its own rules in look.css and the window place it; the part looks the same",
-    "[m-page-toolbar]": "The page's toolbar has its own row; the sidebar gives up nothing for it"
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "title": {
     "[aria-expanded]": "The space's name is no fold: the Pinned line has the triangle",
     "prefers-reduced-motion": "Nothing in it moves, so there is nothing to keep still",
     "[data-sidebar]": "Off to the side its own rules in look.css and the window place it; the part looks the same",
-    "[m-page-toolbar]": "The page's toolbar has its own row; the sidebar gives up nothing for it"
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "rows": {
     "data-mark=\"{{space.pinnedFlat[].emoji}}\"": "A folder is a directory: its sign is the triangle, its emoji stands before its name",
@@ -68,7 +68,7 @@
   },
   "sidebar": {
     "[m-library-swipe]": "The Library comes over the sidebar, which stays as it is under it",
-    "[m-page-toolbar]": "The page's toolbar has its own row; the sidebar gives up nothing for it"
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "address": {
     "prefers-reduced-motion": "Nothing in it moves, so there is nothing to keep still"

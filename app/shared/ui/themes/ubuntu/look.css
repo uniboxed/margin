@@ -159,7 +159,10 @@
 .ubuntu .win-head { left: var(--card-left); right: calc(var(--card-far) - var(--k-slid)); top: var(--card-top); height: var(--k-lid); background: var(--u-head-shown, var(--u-head)); border-bottom: 1px solid var(--u-line-shown, var(--u-line)); border-radius: 0 var(--frame-radius) 0 0; }
 .arcadia.ubuntu[data-side="right"] .win-list { left: auto; right: calc(var(--u-dock) + var(--u-gap)); border-right: 0; border-left: 1px solid var(--u-line-shown, var(--u-line)); border-radius: 0 var(--frame-radius) var(--frame-radius) 0; }
 .arcadia.ubuntu[data-side="right"] .win-head { left: calc(var(--card-far) - var(--k-slid)); right: var(--card-left); border-radius: var(--frame-radius) 0 0; }
-.arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.win-list, .win-head), .arcadia.ubuntu[m-sidebar-fixed] .win-head { display: none; }
+.arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.win-list, .win-head), .arcadia.ubuntu:is([m-bar-away], [m-sidebar-fixed]) .win-head { display: none; }
+/* (The toolbar hidden, the header and its path are two rows over the list, as out over the page.) */
+.arcadia.ubuntu[m-bar-away] { --u-rows: 91px; }
+.arcadia.ubuntu[m-bar-away] .win-list { background: linear-gradient(var(--u-line-shown, var(--u-line)), var(--u-line-shown, var(--u-line))) 0 var(--u-rows) / 100% 1px no-repeat, linear-gradient(var(--u-head-shown, var(--u-head)), var(--u-head-shown, var(--u-head))) 0 0 / 100% var(--u-rows) no-repeat, var(--u-side-shown, var(--u-side)); }
 .arcadia.ubuntu[m-space-blend-appearance] {
   --u-side-shown: color-mix(in srgb, var(--u-side), var(--u-side-next) calc(var(--m-space-blend, 0) * 100%));
   --u-head-shown: color-mix(in srgb, var(--u-head), var(--u-head-next) calc(var(--m-space-blend, 0) * 100%));
@@ -171,6 +174,8 @@
 /* The page's box: its outer lower corner the window's, the others inside it. The window's line and shadow go round all of it. */
 .arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: 0 0 var(--card-radius) 0; }
 .arcadia.ubuntu[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: 0 0 0 var(--card-radius); }
+.arcadia.look-lid.ubuntu[m-bar-away]:not([data-side="right"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: 0 var(--card-radius) var(--card-radius) 0; }
+.arcadia.look-lid.ubuntu[m-bar-away][data-side="right"] :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: var(--card-radius) 0 0 var(--card-radius); }
 .arcadia.ubuntu .card-edge { box-shadow: 0 0 0 1px rgb(0 0 0 / 24%), 0 1px 10px rgb(0 0 0 / 40%); }
 .arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .card-edge { clip-path: none; visibility: hidden; }
 .arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .card-edge::before {

@@ -76,10 +76,10 @@
 .luna .palette .result svg { pointer-events: none; }
 
 /* With the toolbar there, the address's list is where the address is, as wide. */
-.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .palette-layer:not(.start) .palette { top: calc(var(--k-caption) + (var(--k-bar) - var(--k-address-h)) / 2 - 2px); left: calc(var(--k-address-x) - var(--layer-left)); transform: none; width: min(var(--k-address), 860px); max-height: min(400px, calc(100% - var(--k-top) - 8px)); }
-.arcadia.luna[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .palette-layer:not(.start) .palette { left: var(--k-address-x); }
-.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .palette-layer:not(.start) .search { height: 26px; padding: 0 6px 0 5px; }
-.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .palette-layer:not(.start) .query { font-size: 13px; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .palette-layer:not(.start) .palette { top: calc(var(--k-caption) + (var(--k-bar) - var(--k-address-h)) / 2 - 2px); left: calc(var(--k-address-x) - var(--layer-left)); transform: none; width: min(var(--k-address), 860px); max-height: min(400px, calc(100% - var(--k-top) - 8px)); }
+.arcadia.luna[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .palette-layer:not(.start) .palette { left: var(--k-address-x); }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .palette-layer:not(.start) .search { height: 26px; padding: 0 6px 0 5px; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .palette-layer:not(.start) .query { font-size: 13px; }
 
 /* The menu over the green button. */
 .luna .start .palette, .luna .start-more { --start-w: min(560px, 100vw - 16px); --start-side: 196px; --start-h: min(456px, 100vh - var(--start-up, 0px) - 16px); }

@@ -205,9 +205,9 @@
 .arcadia.look.look-title .margin-sidebar:not(:has(> .favorites)) { --fav-h: calc(-1 * var(--k-fav-gap, 0px)); }
 .look-title .margin-sidebar .favorites { flex: none; height: var(--fav-h); margin-bottom: var(--k-fav-gap, 0px); }
 .look-title .margin-sidebar .favorites:has(.favorite-tile:nth-of-type(5)), .look-title:not(.look-rows) .margin-sidebar .favorites { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-:is(.look-title:not(.look-bar), .look-title:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar])) :is(.margin-sidebar > .favorites, .margin-sidebar:not(:has(> .favorites)) > .space-pane) { margin-top: var(--k-title-room, 0px); }
-:is(.look-title:not(.look-bar), .look-title:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar])) .margin-sidebar .space-pane { position: relative; }
-:is(.look-title:not(.look-bar), .look-title:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar])) .margin-sidebar .space-title {
+:is(.look-title:not(.look-bar), .look-title:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away])) :is(.margin-sidebar > .favorites, .margin-sidebar:not(:has(> .favorites)) > .space-pane) { margin-top: var(--k-title-room, 0px); }
+:is(.look-title:not(.look-bar), .look-title:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away])) .margin-sidebar .space-pane { position: relative; }
+:is(.look-title:not(.look-bar), .look-title:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away])) .margin-sidebar .space-title {
   position: absolute; z-index: 1; left: 0; right: 0; top: calc(-1 * (var(--fav-h) + var(--k-fav-gap, 0px) + var(--k-title-up, var(--k-title-room, 0px)))); height: var(--k-title-h, var(--k-title-room));
 }
 

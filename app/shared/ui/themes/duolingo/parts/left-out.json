@@ -10,12 +10,12 @@
   },
   "favorites": {
     "[data-sidebar]": "the path is the same docked, hidden and out over the page",
-    "[m-page-toolbar]": "the path is the same with Margin's toolbar over the page"
+    "[m-bar-away]": "the path is the same with the toolbar hidden"
   },
   "title": {
     "prefers-reduced-motion": "nothing slides or fades in it: its buttons are there at once and gone at once",
     "[data-sidebar]": "the banner is the same docked, hidden and out over the page",
-    "[m-page-toolbar]": "the banner is the same with Margin's toolbar over the page"
+    "[m-bar-away]": "the banner is the same with the toolbar hidden"
   },
   "update": {
     "prefers-reduced-motion": "nothing slides or fades in it: its button goes down at once and comes up at once"

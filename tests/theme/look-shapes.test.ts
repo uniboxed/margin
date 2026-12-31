@@ -172,13 +172,20 @@ for (const [name, engine] of ENGINES) {
         });
       }
 
-      // Margin's toolbar over the page: it takes the address, and the bars stay.
+      // Hide Toolbar: the bar at the top goes, and what's in it is in the sidebar. What's at the bottom and at the side stays.
       for (const side of ['left', 'right'] as const) {
-        await mount({ mode: 'windowed' }, { sidebarSide: side, pageToolbar: true });
-        const barred = await read(page), at = `${side}, Margin's toolbar on`;
-        held(barred, at);
-        assert.equal(barred.address, null, `${at}: the address is there`);
-        assert.ok(barred.toggle && barred.toggle.top < 48, `${at}: the sidebar's button where it was`);
+        await mount({ mode: 'windowed' }, { sidebarSide: side, themes: { material: { marginToolbar: 'hidden' } } });
+        const now = await read(page), at = `${side}, the toolbar hidden`;
+        held(now, at, { bars: false });
+        assert.equal(await page.locator('m-page-toolbar').count(), 0, `${at}: none of Margin's in its place`);
+        for (const [what, b] of [['the address', now.address], ['the sidebar\'s button', now.toggle], ...['Back', 'Forward'].map((w) => [w, now.press.find((p) => p.what === w)?.b])] as [string, Box | null | undefined][]) {
+          if (b || what === 'the address') assert.ok(b && within(b, now.side), `${at}: ${what} in the sidebar ${JSON.stringify([b, now.side])}`);
+        }
+        assert.ok(now.page.top <= 12, `${at}: the page as tall as the window ${JSON.stringify(now.page)}`);
+        if (foot) assert.ok(now.foot.left === 0 && now.foot.bottom === H && now.foot.right === W && now.page.bottom <= now.foot.top + 1, `${at}: the bar across the bottom stays ${JSON.stringify([now.foot, now.page])}`);
+        else assert.ok(now.page.bottom >= H - 12, `${at}: down to its bottom ${JSON.stringify(now.page)}`);
+        if (look.side) assert.ok(now.dock && now.dock.right - now.dock.left > 40 && now.dock.top <= 1 && (side === 'left' ? now.dock.right === W : now.dock.left === 0), `${at}: the dock stays ${JSON.stringify(now.dock)}`);
+        for (const p of ['left', 'top', 'right', 'bottom'] as const) assert.ok(Math.abs(now.page[p] - now.told[p]) <= 1, `${at}: the host is told where the page is ${JSON.stringify([now.page, now.told])}`);
       }
 
       // A space slides in: the bars, and what's beside the list, stay whole; the space's own parts move in their place.

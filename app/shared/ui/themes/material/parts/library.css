@@ -141,3 +141,11 @@
   .material .lib-section::before, .material :is(.lib-back, .lib-row, .lib-tool, .lib-filter, .lib-range, .lc-row) { transition: border-radius 240ms var(--spring); }
   .material .lib-section.active[m-changed]::before { animation: material-pill 320ms var(--emph); }
 }
+
+/* The toolbar hidden, there's no bar over it: the window's buttons are the Library's own then, in the very same place while it
+   comes in, and what's in it starts under them. */
+.arcadia.material[m-bar-away] .library > .window-controls:not(:empty) { display: flex; position: absolute; z-index: 1; top: 14px; left: calc(var(--width) - 103px); height: 32px; }
+.arcadia.material[m-bar-away][data-side="right"] .library > .window-controls { left: auto; right: 10px; }
+.arcadia.material[m-bar-away]:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
+.arcadia.material[m-bar-away]:is(.library-open, [m-library-swipe]):has(> .library) .margin-sidebar .window-controls { visibility: hidden; }
+.arcadia.material[m-bar-away] .library:has(> .window-controls:not(:empty)) > :is(.lib-rail, .lib-main) { top: 52px; }

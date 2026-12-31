@@ -12,6 +12,6 @@
 .macintosh .window-controls .mac-wb:active > .up { display: none !important; }
 .macintosh .window-controls .mac-wb:active > .pr { display: block; }
 .macintosh .window-controls .mac-wb:focus-visible { outline: 0; background: var(--dotted); }
-.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .spacer { order: 1; flex: 1; align-self: stretch; height: auto; }
+.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .strip .spacer { order: 1; flex: 1; align-self: stretch; height: auto; }
 .macintosh .margin-sidebar header.top .spacer { flex: 1; align-self: stretch; }
-.arcadia.macintosh:is(.library-open, [m-library-swipe]):not(.library-wide, [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"]):has(> .library) .top .window-controls { visibility: var(--row-buttons, hidden); }
+.arcadia.macintosh:is(.library-open, [m-library-swipe]):not(.library-wide, [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]):has(> .library) .top .window-controls { visibility: var(--row-buttons, hidden); }

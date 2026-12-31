@@ -164,8 +164,17 @@ fn play(facts: &Facts, row: &Value, first: &Value) {
     }
     if kind == "change_setting" && step["setting"] != "defaultBrowser" {
         let setting = facts.setting(step["setting"].as_str().unwrap()).unwrap();
-        assert_eq!(s.did(), ["updateSettings"], "{ask}");
-        assert_eq!(s.done[0].1["patch"][&setting.id], setting.read(step["value"].as_str().unwrap()).unwrap());
+        let to = setting.read(step["value"].as_str().unwrap()).unwrap();
+        if setting.id == "pageToolbar" {
+            assert_eq!(s.did(), ["updateThemeSettings"], "{ask}");
+            assert_eq!(
+                s.done[0].1["patch"],
+                json!({ "marginToolbar": if to == json!(true) { "shown" } else { "hidden" } })
+            );
+        } else {
+            assert_eq!(s.did(), ["updateSettings"], "{ask}");
+            assert_eq!(s.done[0].1["patch"][&setting.id], to);
+        }
     }
     if edits {
         let (request, payload) = &s.done[0];

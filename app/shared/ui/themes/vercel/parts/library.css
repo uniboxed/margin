@@ -1,4 +1,5 @@
 /* The Library: a column of the grid beside the page, under the bar. Its sections are tabs, its archive a table. */
+.vercel .library > .window-controls { display: none; }
 .vercel .library { position: absolute; z-index: 0; inset: 0 auto 0 0; display: flex; flex-direction: column; box-sizing: border-box; width: var(--library-panel, var(--library-width)); background: var(--ground); color: var(--fg); box-shadow: inset -1px 0 0 var(--rule); font: 14px/20px var(--k-font); transform: translateX(calc((var(--lib-p) - 1) * 100%)); --m-swipe-feel: dia; -webkit-font-smoothing: antialiased; }
 .arcadia.vercel:not(.library-open, [m-library-swipe]) .library { visibility: hidden; }
 .arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
@@ -136,3 +137,11 @@
 .vercel.m-drag-space .lib-card.m-dragging { z-index: 1; box-shadow: var(--float); }
 @media (prefers-reduced-motion: no-preference) { .vercel.m-drag-space .lib-card:not(.m-dragging) { transition: transform 200ms cubic-bezier(.175, .885, .32, 1); } }
 @media (prefers-reduced-motion: no-preference) { .vercel .lib-section.active[m-changed] .lib-label { animation: vercel-fade 150ms ease-out; } }
+
+/* The toolbar hidden, there's no bar over it: the window's buttons are the Library's own then, in the very same place while it
+   comes in, and what's in it starts under them. */
+.arcadia.vercel[m-bar-away] .library > .window-controls:not(:empty) { display: flex; position: absolute; z-index: 1; top: 10px; left: 8px; align-items: center; width: 60px; height: 28px; margin: 0; }
+.arcadia.vercel[m-bar-away][data-side="right"] .library > .window-controls { left: calc(100% - var(--width) + 8px); }
+.arcadia.vercel[m-bar-away]:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
+.arcadia.vercel[m-bar-away]:is(.library-open, [m-library-swipe]):has(> .library) .margin-sidebar .window-controls { visibility: hidden; }
+.arcadia.vercel[m-bar-away] .library:has(> .window-controls:not(:empty)) { padding-top: 44px; }

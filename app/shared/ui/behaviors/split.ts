@@ -32,7 +32,7 @@
 //   a stacked split out only once the gap the page drew is that tall (margin-core session/layout.rs `band_short`).
 //   Once Margin.app has taken Safari's toolbar off its windows (`hostBare`, the host's `safariBare`: SafariBare.swift),
 //   there's no toolbar to rest there: a Safari pane is spaced as an app's, the gap alone, no band and no title.
-// - The toolbar on (Settings' `pageToolbar`, Margin's own window on the Mac): every stacked pane has its own bar in the
+// - Margin's bar over the page (`window.toolbar`: ui/toolbar-shown.ts; Margin's own window on the Mac): every stacked pane has its own bar in the
 //   band above it (behaviors/toolbar.ts), a Safari pane's or an app's: the band is the bar's height and a gap (the top
 //   panes' bars as tall), or Safari's toolbar's where that's taller (its toolbar still on: SafariBare.swift).
 // - Each pane a card of its own: its corners where it meets another pane masked in the theme's ground, the page card's
@@ -438,7 +438,7 @@ export function installSplit(rt: Rt) {
   // its page hosted there).
   const paneBars = () => {
     const h = host();
-    return rt.state?.settings?.pageToolbar === true && !!h.appWindow && !!h.pageHosted && !rt.vm?.window?.pageOutside && !!h.platform?.features?.pageToolbar;
+    return rt.vm?.window?.toolbar === 'page' && !!h.appWindow && !!h.pageHosted && !rt.vm.window.pageOutside && !!h.platform?.features?.pageToolbar;
   };
   // A pane with a band above it when stacked: any, its bar's, the toolbar on; else a Safari pane, while Safari's windows
   // have their toolbar (Margin.app's `hostBare`: none once it took them off, SafariBare.swift; a bare Safari pane is

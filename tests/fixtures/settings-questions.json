@@ -1,7 +1,7 @@
 {
   "archiveAfterHours": ["where did my tab go", "tabs close by themselves", "never close tabs", "my tabs keep vanishing", "stop deleting my tabs", "keep tabs forever", "auto close tabs", "tabs disappear", "why did my tabs close", "archive"],
   "sidebarSide": ["move tabs to the right", "put the bar on the other side", "right hand side"],
-  "pageToolbar": ["show url at the top", "show the web address", "where is the back arrow", "address bar", "toolbar", "url bar"],
+  "pageToolbar": ["show url at the top", "show the web address", "where is the back arrow", "address bar", "toolbar", "url bar", "hide the toolbar"],
   "frameWhenHidden": ["remove the gap around the website", "full window without border"],
   "trackpadTicks": ["stop the vibrating trackpad", "buzzing when i swipe", "turn off vibration", "haptics", "vibration", "trackpad"],
   "spaceTransition": ["slow animation between spaces", "animation when changing space", "animation off", "animations"],

@@ -3,6 +3,7 @@
 // buttons, menus and command bar may do, and what the page may ask the app for. The app checks each request again.
 
 import { SHARED_SIDEBAR_WIDTH } from './theme-schema.ts';
+import { TOOLBAR_KEY } from './toolbar-shown.ts';
 
 /** What the app says of a private window: whether Margin is allowed in its browser's private windows (null: not known), and
  *  whether the line about it was put off (`notNow`). */
@@ -65,6 +66,7 @@ const COMMANDS: Record<string, (front: Front) => [string, unknown] | null> = {
   'go-forward': ({ steered }) => (steered ? ['nav.forward', null] : null),
   'copy-url': ({ tab, url }) => (url ? ['tab.copyUrl', tab] : null),
   'toggle-sidebar': () => ['sidebar.toggle', null],
+  'toggle-toolbar': () => ['toolbar.toggle', null],
   'full-page': () => ['window.fullscreen', null],
 };
 const FRONT = new Set(['close-tab', 'reload', 'go-back', 'go-forward', 'copy-url']);
@@ -166,6 +168,12 @@ export function privateRequest(type: string, payload: Record<string, any> | null
       }
       return Object.keys(patch).length ? ask(type, { patch }) : null;
     }
+    // (Its toolbar shown or hidden, in the theme it has: nothing else of a theme's.)
+    case 'updateThemeSettings': {
+      const patch = p.patch && typeof p.patch === 'object' ? p.patch : {}, shown = patch[TOOLBAR_KEY];
+      return typeof p.themeId === 'string' && p.themeId && Object.keys(patch).length === 1 && (shown === 'shown' || shown === 'hidden')
+        ? ask(type, { themeId: p.themeId, patch: { [TOOLBAR_KEY]: shown } }) : null;
+    }
     default: return null;
   }
 }
@@ -182,7 +190,7 @@ const ACTIONS: ReadonlySet<string> = new Set([
   'tab.activate', 'tab.close', 'tab.mute', 'tab.new', 'tab.copyUrl',
   'nav.back', 'nav.forward', 'nav.reload', 'nav.stop', 'nav.reloadOrStop',
   'palette.open', 'palette.close', 'palette.run', 'palette.scope',
-  'menu.open', 'menu.run', 'menu.close', 'sidebar.toggle',
+  'menu.open', 'menu.run', 'menu.close', 'sidebar.toggle', 'toolbar.toggle',
   'notice.run', 'notice.close', 'prompt.run', 'prompt.close', 'toast.run',
   'window.close', 'window.minimize', 'window.minimise', 'window.fullscreen', 'window.new',
   'private.new', 'private.show', 'private.close',

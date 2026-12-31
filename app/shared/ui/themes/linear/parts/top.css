@@ -28,5 +28,5 @@
 .linear .ln-light:focus-visible svg { outline: 2px solid var(--ring); outline-offset: 1.5px; }
 .linear .window-controls[data-full] .grow, .linear .window-controls:not([data-full]) .shrink { display: none; }
 @media (prefers-contrast: more) { .linear .window-controls .ln-light { --light: light-dark(#55545c, #c4c8d0); } }
-.arcadia.linear:is(.library-open, [m-library-swipe]):not(.library-wide, [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"]):has(> .library) .top .window-controls { visibility: var(--row-buttons, hidden); }
+.arcadia.linear:is(.library-open, [m-library-swipe]):not(.library-wide, [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]):has(> .library) .top .window-controls { visibility: var(--row-buttons, hidden); }
 .arcadia.linear.creating .margin-sidebar .top .nav { display: none; }

@@ -2,7 +2,7 @@
   "title": {
     "shows {{space.emoji}}": "the panorama is the name alone, in 50 px type; the space's icon is its mark in the application bar",
     ".iconless": "the title has no icon in either case",
-    "[m-page-toolbar]": "the bar over the page hides the address and the arrows itself; nothing here moves for it"
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "bottom": {
     "prefers-color-scheme": "the application bar gets its light and dark colors from the window, its Library sign is the same in both"
@@ -30,10 +30,10 @@
     "shows {{settingsTab.categories[].isKeyboard}}": "a pivot is words alone: the headings have no signs"
   },
   "sidebar": {
-    "[m-page-toolbar]": "the bar over the page hides the address and the arrows itself; nothing here moves for it"
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "favorites": {
-    "[m-page-toolbar]": "the bar over the page hides the address and the arrows itself; nothing here moves for it"
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "library": {
     "[m-changed]": "a section's tile tips under the press; its sign has no motion of its own",

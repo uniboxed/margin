@@ -1,8 +1,8 @@
 /* The two bars are one gray and one line below them; behind another window, the list's gray. */
-.arcadia.plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { gap: 4px; padding: var(--cap-h) 6px 0; background: linear-gradient(var(--cap) var(--cap-h), var(--head) 0); box-shadow: inset 0 -1px var(--head-line); }
+.arcadia.plasma:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar > .strip { gap: 4px; padding: var(--cap-h) 6px 0; background: linear-gradient(var(--cap) var(--cap-h), var(--head) 0); box-shadow: inset 0 -1px var(--head-line); }
 .arcadia.plasma .margin-sidebar > .strip:not([data-front]) { --head: var(--win); --cap: var(--win); --cap-fg: var(--k-fg); }
 .arcadia.plasma .margin-sidebar .cap { display: flex; align-items: center; gap: 4px; height: var(--cap-h); color: var(--cap-fg); }
-.arcadia.plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .cap { position: absolute; inset: 0 0 auto; padding: 0 5px 0 8px; }
+.arcadia.plasma:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .cap { position: absolute; inset: 0 0 auto; padding: 0 5px 0 8px; }
 .plasma .cap-icon { flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
 .plasma .cap-icon .avatar { width: 16px; height: 16px; border-radius: 3px; object-fit: contain; }
 .arcadia.plasma .margin-sidebar .cap-mark.k-i { width: 18px; height: 18px; }
@@ -49,38 +49,33 @@
 .arcadia.plasma[data-side="right"] .margin-sidebar .toggle-icon { scale: -1 1; }
 
 /* The address begins 6 px inside the page (with the list at the right it ends there). */
-.arcadia.plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .address-bar { flex: 1; min-width: 60px; margin: 0 0 0 max(4px, calc(var(--width) - 144px)); }
-.arcadia.plasma[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .address-bar { margin-left: 4px; }
-.arcadia.plasma[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .keep-open { position: relative; right: auto; order: 9; }
+.arcadia.plasma:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .strip .address-bar { flex: 1; min-width: 60px; margin: 0 0 0 max(4px, calc(var(--width) - 144px)); }
+.arcadia.plasma[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .strip .address-bar { margin-left: 4px; }
+.arcadia.plasma[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .strip .keep-open { position: relative; right: auto; order: 9; }
 /* Less room: first the words go, then what else has a place of its own. */
 @media (max-width: 1000px) { .plasma .worded .word { display: none; } }
-@media (max-width: 760px) { .arcadia.plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .address-bar { margin-left: 4px; } }
+@media (max-width: 760px) { .arcadia.plasma:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .strip .address-bar { margin-left: 4px; } }
 @media (max-width: 560px) { .plasma .cap-title { left: 60px; right: 84px; } .plasma .margin-sidebar .strip :is(.split-new, .burger) { display: none; } }
-@media (max-width: 380px) { .arcadia.plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip { gap: 0; padding-inline: 2px; } .plasma .margin-sidebar .strip .find { display: none; } }
+@media (max-width: 380px) { .arcadia.plasma:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .strip { gap: 0; padding-inline: 2px; } .plasma .margin-sidebar .strip .find { display: none; } }
 
 /* Margin's own toolbar over the page has the address and its buttons: what's left goes up into the title bar. */
-.arcadia.plasma[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) { --k-strip: 34px; --cap-h: 34px; }
 .arcadia.plasma[m-page-toolbar] .margin-sidebar .top .nav { display: none; }
-.arcadia.plasma[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { padding: 0 84px 0 58px; }
-.arcadia.plasma[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .tool { min-width: 28px; height: 26px; padding: 0 3px; z-index: 1; }
-.arcadia.plasma[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .tool svg { width: 20px; height: 20px; }
 .arcadia.plasma[m-page-toolbar] .margin-sidebar .strip .tool .word { display: none; }
-.arcadia.plasma[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .add { margin-left: auto; }
-.arcadia.plasma[m-page-toolbar] .cap-title { top: 8px; left: 220px; right: 220px; }
 
 /* Out over the page: the title bar and a short toolbar, its own to the window that floats there. */
-.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { display: block; flex: none; margin: 0 calc(-1 * var(--pad)); border-radius: 5px 5px 0 0; background: var(--head); box-shadow: inset 0 -1px var(--head-line); }
-.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; container-type: inline-size; height: auto; margin: 0; padding: 0 6px 7px; overflow: visible; }
-.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .cap { flex: 1 0 100%; padding: 0 0 0 2px; margin-right: -1px; }
-.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .tool { margin: 3px 0; }
-.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .add { margin-left: auto; padding: 0 5px; }
-.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .add :is(.word, .drop) { display: none; }
-.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .address-bar { order: 9; flex: 1 0 100%; margin: 3px 0 0; }
+.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar > .strip { display: block; flex: none; margin: 0 calc(-1 * var(--pad)); border-radius: 5px 5px 0 0; background: var(--head); box-shadow: inset 0 -1px var(--head-line); }
+.arcadia.plasma[m-bar-away] .margin-sidebar > .strip { border-radius: 0; }
+.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; container-type: inline-size; height: auto; margin: 0; padding: 0 6px 7px; overflow: visible; }
+.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .cap { flex: 1 0 100%; padding: 0 0 0 2px; margin-right: -1px; }
+.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top .tool { margin: 3px 0; }
+.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top .add { margin-left: auto; padding: 0 5px; }
+.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top .add :is(.word, .drop) { display: none; }
+.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top .address-bar { order: 9; flex: 1 0 100%; margin: 3px 0 0; }
 @container (max-width: 230px) {
-  .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .tool { min-width: 28px; padding: 0 2px; }
-  .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .find { display: none; }
+  .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top .tool { min-width: 28px; padding: 0 2px; }
+  .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top .find { display: none; }
 }
-@container (max-width: 180px) { .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .tool { min-width: 25px; padding: 0 1px; } }
+@container (max-width: 180px) { .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top .tool { min-width: 25px; padding: 0 1px; } }
 .arcadia.plasma.creating .margin-sidebar .top .nav { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .arcadia.plasma .margin-sidebar .tool::before, .plasma .plasma-buttons .window-button::before { transition: none; }

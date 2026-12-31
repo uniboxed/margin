@@ -9,6 +9,7 @@
 .arcadia.plasma[data-side="right"][m-library-over][m-library-swipe] .margin-sidebar > .space-pane { clip-path: inset(-20px -20px -20px calc(var(--cut, 0px) - var(--pad))); }
 .arcadia.plasma .library { position: absolute; z-index: 4; left: var(--gap); right: auto; top: auto; bottom: var(--k-foot); display: grid; grid-template: "head head" 46px "rail main" minmax(0, 1fr) "foot foot" 46px / 208px minmax(0, 1fr); width: min(656px, 100vw - 2 * var(--gap)); height: min(526px, 100vh - var(--k-strip) - var(--k-foot) - 8px); overflow: hidden; border-radius: 5px; background: var(--pop); color: var(--k-fg); box-shadow: 0 0 0 1px var(--ring), 0 6px 20px rgb(0 0 0 / 35%); font-size: 13px; line-height: 18px; --m-swipe-feel: dia; opacity: var(--lib-p); transform: translateY(calc((1 - var(--lib-p)) * 72px)); -webkit-font-smoothing: antialiased; }
 .arcadia.plasma[data-side="right"] .library { left: var(--gap); right: auto; }
+.arcadia.plasma.look-strip[data-sidebar] .library { top: auto; } /* (looks/across.css puts a Library at the bar.) */
 /* (Spaces: as wide as its cards need, no narrower than the other pages.) */
 .arcadia.plasma.library-wide .library { width: max(min(656px, 100vw - 2 * var(--gap)), min(100vw - 2 * var(--gap), var(--lib-rest) + var(--m-library-cards, var(--lib-cards, 1)) * var(--lib-step))); height: min(720px, 100vh - var(--k-strip) - var(--k-foot) - 8px); }
 .arcadia.plasma:not(.library-open, [m-library-swipe]) :is(.library, .lib-scrim) { visibility: hidden; }
@@ -16,6 +17,9 @@
 /* (The title bar's own stay in sight.) */
 .plasma .library > .window-controls { display: none; }
 .plasma .lib-scrim { position: absolute; z-index: 3; inset: var(--k-strip) 0 var(--k-foot); padding: 0; background: none; outline: none; }
+/* (The toolbar hidden, the title bar is the sidebar's alone: the page is under it too.) */
+.arcadia.plasma[m-bar-away] .lib-scrim { top: 0; clip-path: polygon(var(--width) 0, 100% 0, 100% 100%, 0 100%, 0 var(--cap-h), var(--width) var(--cap-h)); }
+.arcadia.plasma[m-bar-away][data-side="right"] .lib-scrim { clip-path: polygon(0 0, calc(100% - var(--width)) 0, calc(100% - var(--width)) var(--cap-h), 100% var(--cap-h), 100% 100%, 0 100%); }
 .arcadia.plasma[m-library-swipe] .lib-scrim { pointer-events: none; }
 
 .plasma .lib-head { grid-area: head; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 8px; border-bottom: 1px solid var(--head-line); background: var(--pop-head); }

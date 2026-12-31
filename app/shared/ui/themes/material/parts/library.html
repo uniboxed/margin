@@ -2,7 +2,7 @@
        sections in place of the spaces, the section shown beside it. Margin's --m-library-progress draws it coming in and going. -->
   <m-if test="library.shown">
     <aside class="library" aria-label="Library" m-swipe="spaces">
-      <!-- (Not shown: the bar across the window keeps the buttons, library.css.) -->
+      <!-- (Shown while the toolbar is hidden: else the bar across the window has them, library.css.) -->
       <m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
         <button class="mat-control mat-close" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7 17 17M17 7 7 17"/></svg></button>
         <button class="mat-control mat-least" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 12h11"/></svg></button>

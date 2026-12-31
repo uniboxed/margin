@@ -44,7 +44,8 @@
       "ask-intelligence": "Ctrl+Meta+KeyI",
       "edit-theme": "Ctrl+Meta+KeyE",
       "theme-changes": "Ctrl+Shift+Meta+KeyE",
-      "new-private-window": "Shift+Meta+KeyN"
+      "new-private-window": "Shift+Meta+KeyN",
+      "toggle-toolbar": "Shift+Meta+KeyD"
     },
     "readAsDefault": {},
     "reserved": [

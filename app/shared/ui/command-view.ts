@@ -42,6 +42,7 @@ const ICONS: Record<string, string> = {
   mute: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9.5l5 5M20.5 9.5l-5 5"/>',
   unmute: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>',
   sidebar: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M9.5 5v14"/>',
+  toolbar: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 10.5h17M7 7.8h10"/>',
   window: '<rect x="3.5" y="7.5" width="13" height="12" rx="2"/><path d="M3.5 11h13M7.5 7.5V6a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2"/>',
   pip: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><rect x="11.5" y="11.5" width="6.5" height="5" rx="1"/>',
   // (Margin's own: an eye that's shut out, a line through it.)
@@ -94,7 +95,7 @@ export function commandIcon(name: string, light = false, compact = false, marks:
 const FIELD_OF: Record<string, string> = {
   palette: 'newTab', 'toggle-sidebar': 'sidebarShortcut', 'next-tab': 'nextTab', 'prev-tab': 'prevTab',
   'next-space': 'nextSpace', 'prev-space': 'prevSpace', 'focus-address': 'focusAddress', 'copy-url': 'copyUrl',
-  'toggle-pin': 'togglePin', 'reopen-archived': 'reopenArchived', 'little-arc': 'littleArc', 'new-private-window': 'privateWindow', 'add-split': 'addSplit',
+  'toggle-pin': 'togglePin', 'reopen-archived': 'reopenArchived', 'little-arc': 'littleArc', 'new-private-window': 'privateWindow', 'toggle-toolbar': 'toggleToolbar', 'add-split': 'addSplit',
 };
 const SPACE_KEY = /^space-([1-9])$/;
 

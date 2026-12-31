@@ -303,7 +303,7 @@ for (const [name, engine] of ENGINES) {
       await page.evaluate(() => T.rtSettings({ pageToolbar: false }));
       await page.locator('m-site-tools [data-tool=controls]').click();
       await panel.getByRole('button', { name: 'Manage Extensions', exact: true }).click();
-      await panel.getByText('The first two pinned show in the sidebar, the rest here.').waitFor();
+      await panel.getByText('The first two pinned show in the sidebar where there’s room, the rest here.').waitFor();
     } finally { await browser.close(); }
   });
 

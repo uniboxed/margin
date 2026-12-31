@@ -8,11 +8,11 @@
   },
   "favorites": {
     "[data-sidebar]": "the same pictures docked, hidden or out over the page",
-    "[m-page-toolbar]": "the same pictures with Margin's toolbar over the page"
+    "[m-bar-away]": "the same pictures with the toolbar hidden"
   },
   "title": {
     "[data-sidebar]": "the same list header docked, hidden or out over the page",
-    "[m-page-toolbar]": "the same list header with Margin's toolbar over the page"
+    "[m-bar-away]": "the same list header with the toolbar hidden"
   },
   "rows": {
     ".m-pressed": "a row is blue the moment it's pressed, which is all Mac OS X did",

@@ -69,6 +69,7 @@ enum KeysCore {
 enum AppCommand: String, CaseIterable {
     case nextTab = "next-tab", prevTab = "prev-tab", nextSpace = "next-space", prevSpace = "prev-space", palette
     case toggleSidebar = "toggle-sidebar"
+    case toggleToolbar = "toggle-toolbar"
     case newWindow = "new-window" // a Margin window of its own (docs/BROWSER-WINDOWS.md §5)
     case newPrivateWindow = "new-private-window" // a private window of Margin's own (MarginWindows `openNew`)
     case copyUrl = "copy-url"

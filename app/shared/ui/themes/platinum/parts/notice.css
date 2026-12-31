@@ -1,7 +1,7 @@
 /* A note at the page's corner, away from the sidebar. */
 .platinum .notice { position: fixed; z-index: 3; top: calc(var(--card-top) + var(--k-lid) + var(--m-bar-height, 0px) + 12px); right: calc(var(--card-far) + 12px); box-sizing: border-box; width: min(350px, 100vw - 24px); pointer-events: auto; }
 /* (Said again as strongly as the shape's own rule for a strip on the page, looks/across.css, which doesn't know of Margin's toolbar.) */
-.arcadia.platinum.look-lid:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .notice { top: calc(var(--card-top) + var(--k-lid) + var(--m-bar-height, 0px) + 12px); }
+.arcadia.platinum.look-lid:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .notice { top: calc(var(--card-top) + var(--k-lid) + var(--m-bar-height, 0px) + 12px); }
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .notice { top: calc(var(--card-top) + var(--m-bar-height, 0px) + 12px); }
 .arcadia.platinum[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 12px); }
 .arcadia.platinum[m-sidebar-fixed] .notice { top: 72px; right: 12px; left: auto; width: calc(100vw - 24px); }

@@ -1,7 +1,7 @@
 /* A notice: a card at the page's far top corner, a sign at its left, its answers as buttons. */
 .duolingo m-notice { color: var(--k-fg); font: 700 15px/21px var(--k-font); }
 .duolingo .notice { position: fixed; z-index: 3; top: calc(var(--card-top) + var(--m-bar-height, 0px) + 12px); right: calc(var(--card-far) + 12px); display: grid; grid-template-columns: 36px minmax(0, 1fr) 30px; gap: 0 12px; box-sizing: border-box; width: min(384px, 100vw - 24px); padding: 14px 12px 14px 14px; border: 2px solid var(--swan); border-bottom-width: 4px; border-radius: 16px; background: var(--snow); overflow-wrap: anywhere; pointer-events: auto; -webkit-font-smoothing: antialiased; }
-.arcadia.duolingo.look-lid:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .notice { top: calc(var(--card-top) + var(--k-lid) + var(--m-bar-height, 0px) + 12px); }
+.arcadia.duolingo.look-lid:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .notice { top: calc(var(--card-top) + var(--k-lid) + var(--m-bar-height, 0px) + 12px); }
 .duolingo[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 12px); }
 .duolingo[m-sidebar-fixed] .notice { top: 60px; right: 12px; }
 .duolingo .d-sign { display: grid; place-items: center; width: 36px; height: 36px; }

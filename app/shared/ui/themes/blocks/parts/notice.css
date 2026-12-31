@@ -2,7 +2,7 @@
    corner, its answers cells along its foot. */
 .blocks m-notice { color: var(--k-fg); font: 600 14px/20px var(--k-font); }
 .blocks .notice { position: fixed; z-index: 3; top: calc(var(--card-top) + var(--m-bar-height, 0px)); right: var(--card-far); display: grid; grid-template-columns: 34px minmax(0, 1fr) 40px; box-sizing: border-box; width: min(372px, 100vw - 24px); border: solid var(--line); border-width: 0 0 var(--l3) var(--l3); box-shadow: 0 0 0 1px var(--rim); background: var(--paper); overflow-wrap: anywhere; pointer-events: auto; -webkit-font-smoothing: antialiased; }
-.arcadia.blocks.look-lid:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) :is(.notice, .toast-slot) { top: calc(var(--card-top) + var(--k-lid) + var(--m-bar-height, 0px)); }
+.arcadia.blocks.look-lid:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) :is(.notice, .toast-slot) { top: calc(var(--card-top) + var(--k-lid) + var(--m-bar-height, 0px)); }
 .blocks[data-side="right"] .notice { right: auto; left: var(--card-far); border-width: 0 var(--l3) var(--l3) 0; }
 .blocks[m-sidebar-fixed] .notice { top: 56px; right: 0; border-top-width: var(--l3); }
 .blocks .notice .bk-say { grid-row: 1 / span 2; border-right: var(--l2) solid var(--line); background: linear-gradient(var(--line), var(--line)) 0 100% / 100% var(--l2) no-repeat, linear-gradient(var(--yellow), var(--yellow)) 0 100% / 100% 34px no-repeat, var(--blue); background-position: 0 calc(100% - 34px), 0 100%, 0 0; }

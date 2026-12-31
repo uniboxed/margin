@@ -26,7 +26,7 @@ const NAMES: Set<string | undefined> = new Set(['setting-number', 'setting-toggl
 // A colour well shows #rrggbb only: a theme's other colours show as their nearest it can.
 const wellColor = (v: string) => (/^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : /^#[0-9a-f]{3}$/i.test(v) ? `#${[...v.slice(1)].map((c) => c + c).join('')}`.toLowerCase() : '#000000');
 
-type SettingsHost = Pick<Rt, 'view' | 'container' | 'doc' | 'host' | 'listen' | 'ui' | 'state' | 'setUi' | 'dispatch' | 'themeInfo'> & {
+type SettingsHost = Pick<Rt, 'view' | 'container' | 'doc' | 'host' | 'listen' | 'ui' | 'state' | 'setUi' | 'dispatch' | 'themeInfo' | 'toolbarShown'> & {
   readonly vm: { space: { id: string }, launcher?: { settingsPage?: boolean, brief?: unknown } | null, settingsForm: NonNullable<Rt['vm']>['settingsForm'], settingsTab?: NonNullable<Rt['vm']>['settingsTab'] } | null,
 };
 
@@ -141,6 +141,12 @@ export function installSettings(rt: SettingsHost, focusFirst = true) {
     const spaceId = rt.vm?.space?.id;
     if (f?.id === 'theme' && !f.fromTheme && spaceThemesOn((rt.host.platform as any)?.features) && typeof spaceId === 'string' && spaceId && rt.state?.spaces?.some((sp) => sp.id === spaceId)) {
       const ok = rt.dispatch('space.setTheme', { space: spaceId, theme: String(value) }, 'behavior') !== false;
+      if (!ok) sync();
+      return ok;
+    }
+    // Show toolbar: in the theme in front, at once, as the View menu's (ui/toolbar-shown.ts).
+    if (f?.id === 'pageToolbar' && !f.fromTheme) {
+      const ok = typeof value === 'boolean' && !f.disabled && (value === rt.toolbarShown() || rt.dispatch('toolbar.toggle', undefined, 'behavior') !== false);
       if (!ok) sync();
       return ok;
     }

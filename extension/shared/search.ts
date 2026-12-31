@@ -414,6 +414,8 @@ type CommandCtx = {
   keyFor?: ((command: string) => string) | null,
   /** The Settings categories this platform's Settings draws (null: every one). */
   categories?: readonly string[] | null,
+  /** Whether the toolbar is shown in the theme drawn: its command says the other. Null: there's none to show or hide. */
+  toolbar?: boolean | null,
   /** A switch the page is drawing ahead of the core (ui `switchingTo`): commands on the item in front wait for it. */
   switching?: number | string | null,
 };
@@ -428,16 +430,19 @@ function commandItems(state: State, ctx: CommandCtx): Ranked[] {
   const out: Ranked[] = [];
   for (const c of ctx.personal ? [...ctx.personal, ...said.list] : said.list) {
     if ((c.id === 'import-browser' && !ctx.importing) || (c.id === 'set-up' && !ctx.firstStart)) continue;
+    const bar = c.id === 'toggle-toolbar';
+    if (bar && ctx.toolbar == null) continue;
     if (c.category && ctx.categories && !ctx.categories.includes(c.category)) continue;
     const on = (perProfile && typeof c.onPerProfile === 'boolean' ? c.onPerProfile : c.on) && !(c.front && ahead) && c.run.length > 0;
     const keys = typeof c.key === 'string' && ctx.keyFor ? ctx.keyFor(c.key) : '';
     const words = c.words.filter((w) => typeof w === 'string');
-    const title = commandTitle(c);
+    const parts = bar && ctx.toolbar ? [{ text: 'Hide Toolbar' }] : c.title;
+    const title = commandTitle({ ...c, title: parts });
     const of = typedText(c.title.map((p: any) => p?.space?.name ?? p?.folder?.name ?? '').join(' '));
     const key = `cmd:${c.id}`;
     out.push({
       id: key, kind: 'command', title, subtitle: '', badge: '',
-      parts: c.title, words, icon: typeof c.icon === 'string' ? c.icon : '', keys,
+      parts, words, icon: typeof c.icon === 'string' ? c.icon : '', keys,
       disabled: !on, command: c.command,
       key,
       rank: { key, kind: 'command', title, words, ...(of ? { of } : {}), disabled: !on, ...(c.closes === true ? { closes: true } : {}) },

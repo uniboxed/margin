@@ -1,6 +1,6 @@
 /* A page loading: green blocks filling a small trough on the toolbar's lower edge, again and again. */
 .luna .loader { position: absolute; top: 6px; left: 50%; box-sizing: border-box; width: 122px; height: 10px; transform: translateX(-50%); overflow: hidden; border: 1px solid light-dark(#8e8d84, #7f90c4); border-radius: 3px; background: light-dark(#fff, #10162a); opacity: 0; visibility: hidden; pointer-events: none; }
-.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: -11px; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader { top: -11px; }
 .luna.arcadia.loading .loader { opacity: 1; visibility: visible; }
 .luna .loader::before, .luna .loader::after { content: none; }
 .luna .loader-bar { position: absolute; inset: 1px; background: repeating-linear-gradient(90deg, transparent 0 8px, light-dark(#fff, #10162a) 8px 10px), linear-gradient(#b9f0ab, #3fc02c 45%, #35ab24 60%, #8fe07f); }

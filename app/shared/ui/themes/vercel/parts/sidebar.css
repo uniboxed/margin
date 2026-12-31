@@ -4,7 +4,7 @@
   padding: 0 var(--pad); background: var(--ground); color: var(--fg); -webkit-font-smoothing: antialiased;
 }
 .arcadia.vercel[data-side="right"] .margin-sidebar { left: auto; right: 0; }
-.arcadia.vercel.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding-top: var(--k-strip); }
+.arcadia.vercel.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar { padding-top: var(--k-strip); }
 /* Hidden, or out over the page: a card of the same grid, 8 px in. */
 .arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
   top: var(--panel-top); left: var(--panel-x); height: calc(100% - var(--panel-top) - var(--panel-bottom)); border-radius: var(--panel-radius); box-shadow: var(--float);
@@ -22,9 +22,9 @@
 }
 
 /* The grid's lines while it's docked: one across the window under the bar, one down it at the sidebar's edge (through the bar too,
-   while the bar's first cell is as wide as the sidebar), and a cross where they meet. */
+   while the bar's first cell is as wide as the sidebar), and a cross where they meet. With the bar away, the one down it alone. */
 .vercel .v-lines { position: absolute; z-index: 5; inset: 0; container-type: inline-size; pointer-events: none; }
-.arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .v-lines { display: none; }
+.arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .v-lines, .arcadia.vercel[m-bar-away] :is(.v-across, .v-cross) { display: none; }
 .vercel .v-lines i, .vercel .v-cross::before, .vercel .v-cross::after { content: ""; position: absolute; background: var(--rule); }
 .vercel .v-across { top: calc(var(--k-strip) - 1px); left: var(--k-x); width: 100vw; height: 1px; }
 .arcadia.vercel[data-side="right"] .v-across { left: calc(100% - 100vw); }
@@ -34,10 +34,10 @@
 .vercel .v-cross::after { left: 0; top: -8px; width: 1px; height: 17px; }
 .arcadia.vercel[data-side="right"] :is(.v-down, .v-cross) { right: auto; left: 0; }
 /* (The Library has the column, at its own width: the line down goes with the sidebar's rows, but for its part in the bar.) */
-.arcadia.vercel:is(.library-open, [m-library-swipe]) .v-down { background: linear-gradient(var(--rule) var(--v-bar, var(--k-strip)), color-mix(in srgb, var(--rule) calc(100% * max(0, 1 - var(--lib-p) / .55)), transparent) 0); }
+.arcadia.vercel:is(.library-open, [m-library-swipe]) .v-down { background: linear-gradient(var(--rule) var(--v-bar, var(--k-top)), color-mix(in srgb, var(--rule) calc(100% * max(0, 1 - var(--lib-p) / .55)), transparent) 0); }
 .arcadia.vercel:is(.library-open, [m-library-swipe]) .v-cross::after { height: 9px; }
 @container (max-width: 207px) {
-  .arcadia.vercel:not([data-side="right"]) .v-down { --v-bar: 0px; top: var(--k-strip); }
+  .arcadia.vercel:not([data-side="right"]) .v-down { --v-bar: 0px; top: var(--k-top); }
   .arcadia.vercel:not([data-side="right"]) .v-cross::after { top: 0; height: 9px; }
 }
 
@@ -76,7 +76,7 @@
 
 /* The edge by the page, to drag: the grid's line in ink while it's under the pointer. */
 .vercel .resizer { position: absolute; z-index: 4; top: 0; right: -5px; width: 11px; height: 100%; cursor: col-resize; touch-action: none; }
-.arcadia.vercel.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { top: var(--k-strip); height: calc(100% - var(--k-strip)); }
+.arcadia.vercel.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .resizer { top: var(--k-strip); height: calc(100% - var(--k-strip)); }
 .vercel .resizer::after { content: ""; position: absolute; top: 0; bottom: 0; right: 5px; width: 1px; background: var(--fg); opacity: 0; }
 .vercel .resizer:is(:hover, .m-resizing)::after { opacity: 1; }
 .arcadia.vercel:not([data-side="right"]) .margin-sidebar:has(.tab-scroller[m-scrolling]) .resizer::after { opacity: 0; }

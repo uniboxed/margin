@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { webkit, type Browser } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { themeDir, themesInScope } from './package.ts';
-import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
+import { OWN_TOOLBAR, PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
+import { toolbarPatch } from '../../app/shared/ui/toolbar-shown.ts';
 import { library, mountSpaces } from './spaces-fixture.ts';
 import { holdClock } from './film-spaces.ts';
 
@@ -71,9 +72,13 @@ async function check(browser: Browser, theme: string) {
     const errors = await mountSpaces(page, { spaces, settings: { sidebarPinnedOpen: true } });
     await holdClock(page);
     const still = (n: number, step = 16) => page.evaluate(async ([n, step]) => { for (let i = 0; i < n; i++) await (window as any).tick(step); }, [n, step]);
-    for (const [side, from, gone] of [['left', 'docked'], ['right', 'hidden'], ['left', 'brought out'], ['left', 'brought out', true]] as const) {
-      const out = from === 'brought out';
-      if (!gone && from !== 'docked') {
+    // (Docked with the toolbar hidden too, where a theme has its own: the page then has the window's whole height.)
+    const bare = { sidebarPinnedOpen: true, themes: { [theme]: toolbarPatch(false) } }, ways = [['left', 'docked'], ['left', 'its toolbar hidden, docked'], ['right', 'its toolbar hidden, docked'], ['right', 'hidden'], ['left', 'brought out'], ['left', 'brought out', true]] as const;
+    for (const [side, from, gone] of ways) {
+      const out = from === 'brought out', away = from.startsWith('its toolbar');
+      if (away && !OWN_TOOLBAR.includes(theme as never)) continue;
+      if (away) await page.evaluate((state) => (window as any).send('state', { state }), library(spaces, 'home', { settings: { ...bare, sidebarSide: side } }));
+      if (!gone && !from.endsWith('docked')) {
         const state = library(spaces, 'home', { settings: { sidebarPinnedOpen: false, sidebarSide: side } });
         await page.evaluate((state) => (window as any).send('state', { state }), state);
       }

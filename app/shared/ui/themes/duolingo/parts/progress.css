@@ -1,8 +1,8 @@
 /* A page loading: the lesson's own bar, thick, round and glossy, on the line under the head. It fills, slower and slower,
    until the page is there. */
 .duolingo .loader { position: absolute; z-index: 1; top: -5px; left: 14px; right: 14px; width: auto; height: 10px; overflow: hidden; border-radius: 5px; background: var(--swan); visibility: hidden; pointer-events: none; }
-.arcadia.duolingo:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: -6px; }
-.arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: 6px; }
+.arcadia.duolingo:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader { top: -6px; }
+.arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader { top: 6px; }
 .duolingo.loading .loader { visibility: visible; }
 .duolingo .loader-bar { position: absolute; inset: 0; border-radius: 5px; background: linear-gradient(rgb(255 255 255 / 30%), rgb(255 255 255 / 30%)) calc(100% - 7px) 2px / calc(100% - 14px) 3px no-repeat, var(--btn); transform: translateX(-30%); }
 @media (prefers-reduced-motion: no-preference) {

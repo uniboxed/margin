@@ -1,7 +1,4 @@
 {
-  "sidebar": {
-    "[m-page-toolbar]": "The header stays across the window's top with the page's toolbar under it: nothing in the sidebar moves"
-  },
   "top": {
     "[m-library-swipe]": "The header lies over the Library and stays as it is while it comes in"
   },
@@ -10,11 +7,11 @@
     "prefers-reduced-motion": "Nothing in it moves",
     ".iconless": "No sign in the header, so none to do without",
     "[data-sidebar]": "A row of the header, the same docked and out over the page (sidebar.css gives it its place)",
-    "[m-page-toolbar]": "A row of the header, the same with the page's toolbar"
+    "[m-bar-away]": "A row of the header, the same with the toolbar hidden"
   },
   "favorites": {
     "[data-sidebar]": "Tiles on the sidebar's own ground, the same docked, hidden and out over the page",
-    "[m-page-toolbar]": "Tiles on the sidebar's own ground, the same with the page's toolbar"
+    "[m-bar-away]": "Tiles on the sidebar's own ground, the same with the toolbar hidden"
   },
   "rows": {
     "[m-changed]": "A table's rows change at once"

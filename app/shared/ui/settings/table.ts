@@ -27,8 +27,8 @@ export const ROWS: readonly Row[] = [
   { id: 'themeEdit', at: 'appearance', name: 'Colors, letters and tabs', kind: 'button', button: 'Edit Theme…', feature: 'themeChanges', find: 'customize theme options' },
   { id: 'sidebarSide', at: 'appearance', group: 'Window', name: 'Sidebar', kind: 'choice', often: 5,
     comes: 'left', values: [['left', 'Left'], ['right', 'Right']], find: 'position side bar move other side vertical horizontal panel tabs on top move tabs to the right' },
-  { id: 'pageToolbar', at: 'appearance', group: 'Window', name: 'Toolbar above pages', kind: 'toggle', feature: 'pageToolbar', comes: false,
-    note: 'Back, Forward, Reload and the address.', find: 'address bar url web address back forward reload arrow button navigation location show url at the top hide address' },
+  { id: 'pageToolbar', at: 'appearance', group: 'Window', name: 'Show toolbar', kind: 'toggle', feature: 'pageToolbar', comes: false,
+    note: 'The address, Back, Forward and Reload above the page. Each theme keeps its own.', find: 'toolbar above pages hide toolbar address bar url web address back forward reload arrow button navigation location show url at the top hide address' },
   { id: 'frameWhenHidden', at: 'appearance', group: 'Window', name: 'Frame around the page', kind: 'toggle', comes: true,
     note: 'When the sidebar is hidden. Turn it off to fill the window.', find: 'border edge padding gap full width whole window website' },
   { id: 'spaceTransition', at: 'appearance', group: 'Motion', name: 'When the theme changes', kind: 'choice', feature: 'spaceTransitions', comes: 'fade',
@@ -126,6 +126,7 @@ export const APP_SHORTCUT_FIELDS = Object.freeze({
   reopenArchived: 'Reopen the last closed tab',
   littleArc: 'Open a Quick Tab', // (the stored key keeps its first name: settings.appKeys.littleArc)
   privateWindow: 'Open a private window',
+  toggleToolbar: 'Show or hide the toolbar',
   addSplit: 'Add a split view',
   askIntelligence: 'Ask Smart Intelligence',
   editTheme: 'Edit the theme',

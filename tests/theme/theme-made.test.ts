@@ -65,6 +65,26 @@ test('a made theme changed: its colors and sizes in place, its icons and its win
   } finally { await browser.close(); }
 });
 
+test('a made window with a frame is its own toolbar: shown, its one bar has the buttons and the address; hidden, a row of the sidebar each', { skip: absent(webkit) }, async () => {
+  const browser = await webkit.launch({ headless: true });
+  try {
+    const its = { ...values('Tea House'), marginWindow: 'frame' }, stage = await Stage.open(browser, 'blank', 'light', its);
+    for (const shown of [true, false]) {
+      await stage.mount({ toolbar: shown ? 'shown' : 'hidden' });
+      await stage.still();
+      const at = await stage.page.evaluate(() => {
+        const side = document.querySelector('.margin-sidebar')!, box = (e: Element) => e.getBoundingClientRect(), width = box(document.querySelector('.space-pane')!).right;
+        const seen = [...side.querySelectorAll('.nav, .address')].map(box).filter((r) => r.width);
+        return { bars: document.querySelectorAll('m-page-toolbar').length, over: seen.map((r) => r.left >= width), tall: Math.max(...seen.map((r) => r.height)), top: box(document.querySelector('m-page')!).top, list: box(document.querySelector('.space-pane')!).height };
+      });
+      assert.deepEqual([at.bars, at.over], [0, Array(4).fill(shown)], `shown ${shown}: ${JSON.stringify(at)}`);
+      assert.ok(at.tall <= 40 && at.list > 300 && (at.top >= 40) === shown, `shown ${shown}: ${JSON.stringify(at)}`);
+    }
+    assert.deepEqual(stage.errors, []);
+    await stage.close();
+  } finally { await browser.close(); }
+});
+
 test('a made taskbar shows each space by name, with a legible mark in a pulled-out sidebar', { skip: absent(webkit) }, async () => {
   const browser = await webkit.launch({ headless: true });
   try {

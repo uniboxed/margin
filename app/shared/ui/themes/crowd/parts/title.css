@@ -1,10 +1,10 @@
 /* The station's name: its line's round badge, the name as large as the sign allows. */
 .crowd .space-title { position: relative; flex: none; display: flex; align-items: center; min-width: 0; height: 34px; border-radius: var(--k-r-field); color: #ffffff; }
-.arcadia.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title { width: max(154px, var(--width) - 40px); max-width: 34vw; margin: 0 6px 0 2px; }
-.arcadia.crowd[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title { width: auto; max-width: 24vw; margin: 0 14px 0 0; }
+.arcadia.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .space-title { width: max(154px, var(--width) - 40px); max-width: 34vw; margin: 0 6px 0 2px; }
+.arcadia.crowd[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .space-title { width: auto; max-width: 24vw; margin: 0 14px 0 0; }
 .crowd .space-title:is(:hover, :focus-within) { background: rgb(255 255 255 / 14%); }
 .crowd .space-title .emoji { flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin: 0 9px 0 4px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font: 700 16px/26px var(--k-font); }
-.arcadia.crowd:is([data-sidebar="hidden"], [data-sidebar="peek"]) .space-title .emoji { margin-right: clamp(4px, var(--width) - 160px, 9px); }
+.arcadia.crowd:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .space-title .emoji { margin-right: clamp(4px, var(--width) - 160px, 9px); }
 .crowd .space-title .emoji:not(.iconless) { font: 14px/26px system-ui, sans-serif; }
 .crowd .space-title .title-chevron { position: absolute; left: 4px; top: 4px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: #ffffff; color: #14171b; opacity: 0; }
 .crowd .space-title:hover .title-chevron, .crowd .space-title .title-chevron:focus-visible { opacity: 1; }
@@ -18,6 +18,6 @@
 .crowd .space-title :is(.title-chevron, .title-more):active { background: #c9ccc7; color: #14171b; }
 .crowd .space-title :is(.title-chevron, .title-more):focus-visible { outline: 2px solid var(--t-out); outline-offset: 1px; }
 .crowd .space-title .m-renaming { --mark: #ffffff; --mark-fg: #14171b; text-overflow: clip; caret-color: var(--t-out); }
-@media (max-width: 520px) { .arcadia.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title .title-more { display: none; } }
+@media (max-width: 520px) { .arcadia.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .space-title .title-more { display: none; } }
 /* (Before its name is known: an empty badge.) */
 .arcadia.crowd[m-starting] .space-title .emoji { background: var(--t-sign-2); }

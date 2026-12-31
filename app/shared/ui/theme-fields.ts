@@ -6,7 +6,7 @@
 // has its `own` value, is the theme's own. What draws them: ui/theme-options.ts (the first ten, on every built-in),
 // ui/theme-steps.ts (the color steps), ui/theme-made.ts (the rest, on a made theme's blank window).
 // `fieldTable()` is the same as plain data, for the core (dist/app/facts.json).
-import { BLANK, PACKAGE_THEMES } from './themes/packages.ts';
+import { BLANK, OWN_TOOLBAR, PACKAGE_THEMES } from './themes/packages.ts';
 import { COLOR_NAMES } from './palette.ts';
 import { optionKey, themeOptions } from './theme-options.ts';
 import { ownOptions } from './theme-own-options.ts';
@@ -183,6 +183,8 @@ export function sayChange(f: ThemeField, part: { to?: string | number, by?: numb
 export function fieldTable() {
   const themes = Object.fromEntries([...PACKAGE_THEMES, ...BLANK].map((id) => [id, {
     mark: themeMark(id),
+    // (Whether its window has the toolbar in a bar of its own, or with which of a made one's windows: ui/toolbar-shown.ts.)
+    ...(OWN_TOOLBAR.includes(id) ? { toolbar: true } : BLANK.includes(id) && { toolbar: { window: 'frame' } }),
     fields: Object.fromEntries(fieldsFor(id).map((f) => {
       const base = BY_ID.get(f.id);
       return [f.id, base ? { own: f.own, ...(f.values && f.values.length !== base.values!.length && { values: f.values.map((x) => x.value) }), ...(f.kind === 'px' && { min: f.min, max: f.max }) } : f];

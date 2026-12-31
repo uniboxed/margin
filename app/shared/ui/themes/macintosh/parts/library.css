@@ -123,3 +123,12 @@
 .arcadia.macintosh[m-sidebar-fixed] .lib-section { flex-shrink: 1; min-width: 0; height: 36px; }
 .arcadia.macintosh[m-sidebar-fixed] :is(.lib-filter, .lib-heads, .lib-sub) { display: none; }
 .arcadia.macintosh[m-sidebar-fixed] .lib-list { border-top: 3px double var(--blk); }
+
+/* The toolbar hidden, there's no bar over it: the window's buttons are the Library's own then, in the very same place while it
+   comes in, and what's in it starts under them. */
+.arcadia.macintosh[m-bar-away] .library > .window-controls:not(:empty) { position: absolute; z-index: 1; top: 8px; left: 7px; display: flex; }
+.arcadia.macintosh[m-bar-away][data-side="right"] .library > .window-controls { left: auto; right: calc(var(--width) - 79px); }
+.arcadia.macintosh[m-bar-away]:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
+.arcadia.macintosh[m-bar-away]:is(.library-open, [m-library-swipe]):has(> .library) .margin-sidebar .window-controls { visibility: hidden; }
+.arcadia.macintosh[m-bar-away] .library { padding-top: 7px; }
+.arcadia.macintosh[m-bar-away] .library:has(> .window-controls:not(:empty)) .lib-head { padding-top: 20px; background: linear-gradient(var(--blk) 0 0) 0 19px / 100% 1px no-repeat, var(--wht); }

@@ -1,6 +1,7 @@
 /* The Library: its rail on the window's Mica, the section shown on a layer of its own beside it. */
 .arcadia.fluent { --library-width: max(426px, var(--width)); }
 .arcadia.fluent[m-sidebar-fixed] { --library-width: var(--width); }
+.arcadia.fluent .library > .window-controls { display: none; }
 .fluent .library { --lib-split: 94px; position: absolute; z-index: 0; top: 0; left: 0; bottom: 0; width: var(--library-panel, var(--library-width)); background: var(--frame); color: var(--fg); --m-swipe-feel: dia; transform: translateX(calc((var(--lib-p) - 1) * 100%)); font: 400 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
 .arcadia.fluent:not(.library-open, [m-library-swipe]) .library { visibility: hidden; }
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
@@ -135,3 +136,13 @@
 .arcadia.fluent[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
 .arcadia.fluent[data-side="right"].library-wide:not([m-sidebar-fixed]) .library { box-shadow: -1px 0 0 var(--k-line); }
 @media (prefers-reduced-motion: reduce) { .fluent .library .lib-section::after, .fluent.m-drag-space .lib-card { transition: none; } }
+
+/* The toolbar hidden, there's no bar over it: the window's buttons are the Library's own then, in the very same place while it
+   comes in, and what's in it starts under them. */
+.arcadia.fluent[m-bar-away] .library > .window-controls:not(:empty) { display: flex; position: absolute; top: 0; left: calc(var(--width) - 114px); }
+.arcadia.fluent[m-bar-away][data-side="right"] .library > .window-controls { left: auto; right: 0; }
+.arcadia.fluent[m-bar-away]:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
+.arcadia.fluent[m-bar-away]:is(.library-open, [m-library-swipe]):has(> .library) .margin-sidebar .window-controls { visibility: hidden; }
+.arcadia.fluent[m-bar-away] .library .window-button { width: 38px; }
+.arcadia.fluent[m-bar-away] .library:has(> .window-controls:not(:empty)) > .lib-rail { top: 38px; }
+.arcadia.fluent[m-bar-away] .library:has(> .window-controls:not(:empty)) > .lib-main { top: 32px; }

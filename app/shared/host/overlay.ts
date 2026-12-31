@@ -471,7 +471,9 @@ let countsTold = '';
 function reportCounts() {
   const vm = runtime?.vm;
   if (!vm?.space) return;
-  const counts = { spaces: vm.spaces?.length ?? 0, items: numberedRows(vm).length };
+  // (And whether the toolbar is shown in the theme drawn, for the View menu's words.)
+  const toolbar = runtime && host?.platform?.features?.pageToolbar ? { toolbar: runtime.toolbarShown() } : {};
+  const counts = { spaces: vm.spaces?.length ?? 0, items: numberedRows(vm).length, ...toolbar };
   const told = JSON.stringify(counts);
   if (told === countsTold) return;
   countsTold = told;
@@ -2039,6 +2041,7 @@ function onMessage(msg: any) {
         if (runtime?.paletteOpen) runtime.closePalette();
         else if (runtime) openPaletteTimed(runtime.paletteKeyOptions(), 'the app\'s key');
       } else if (msg.name === 'toggle-sidebar') runtime?.sidebar.toggle();
+      else if (msg.name === 'toggle-toolbar') runtime?.dispatch('toolbar.toggle', undefined, 'behavior');
       // ⌃⌘F, in an app Margin holds too, and the View menu's Full Page: as the window's third button.
       else if (msg.name === 'full-page') runtime?.dispatch('window.fullscreen', undefined, 'behavior');
       // Margin's own window: the next or previous space (the copy picks it over a browser: background/navigation.ts).

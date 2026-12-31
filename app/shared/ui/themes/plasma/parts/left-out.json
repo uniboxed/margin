@@ -4,8 +4,7 @@
     "[m-background]": "the window is as solid as ever over a space's background: that is the wallpaper, and shows round the panel",
     "[m-space-blend-background]": "the window is as solid as ever over a space's background: that is the wallpaper, and shows round the panel",
     "[m-scrolling]": "the edge's line comes with the pointer on it alone, never beside the list's scroller",
-    "[m-sidebar-fixed]": "the Library is a popup over the window: nothing behind it moves or shrinks",
-    "[m-page-toolbar]": "the title bar is a row across the window, above the page's toolbar and with or without it"
+    "[m-sidebar-fixed]": "the Library is a popup over the window: nothing behind it moves or shrinks"
   },
   "top": {
     "[m-library-swipe]": "the window's buttons are in the title bar, away from the Library"
@@ -14,12 +13,12 @@
     "prefers-reduced-motion": "its tools change color alone, nothing moves"
   },
   "favorites": {
-    "[m-page-toolbar]": "the favorites are in the panel, under the window"
+    "[m-bar-away]": "the favorites are in the panel, under the window, which stays with the toolbar hidden"
   },
   "title": {
     "prefers-reduced-motion": "its chevron comes and turns at once, nothing moves",
     "[data-sidebar]": "the title bar is a row across the window, above the page's toolbar and with or without it",
-    "[m-page-toolbar]": "the title bar is a row across the window, above the page's toolbar and with or without it"
+    "[m-bar-away]": "the same title with the toolbar hidden; its row is parts/top.css's to move"
   },
   "player": {
     "prefers-reduced-motion": "its cards come at once, nothing moves",

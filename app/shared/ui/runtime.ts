@@ -41,6 +41,7 @@ import type { PageBox } from './background.ts';
 import { livePanes, openingsIn } from './live-panes.ts';
 import { checkCssValue, checkIconUrl, iconFailed } from './sanitize.ts';
 import { chosenSide, sidebarSide } from './sidebar-side.ts';
+import { ownToolbar, TOOLBAR_KEY, toolbarShown } from './toolbar-shown.ts';
 import { buildViewModel, updatePalette, selectPaletteRow, letGoWords, paletteItems, LIBRARY_SECTIONS } from './view-model.ts';
 import { BEHAVIOR_ONLY, checkAction, contextFromState, requestFor } from './actions.ts';
 import { paletteWay, type PaletteWay } from '../../../extension/shared/palette-ways.ts';
@@ -159,6 +160,8 @@ export type Rt = {
   /** The space shown is still to be drawn in its own theme, by another runtime. */
   themeWaits: () => boolean,
   switchSpace: (spaceId: string, payload: Record<string, any>) => Promise<any> | null,
+  /** Whether the toolbar is shown in this theme (ui/toolbar-shown.ts), a press ahead of the state counted. */
+  toolbarShown: () => boolean,
   /** The space asked of the app for this window, else the one shown (a slide keeps the one it leaves shown meanwhile). */
   readonly spaceAsked: string | null,
   /** A row highlighted with nothing asked for (null: none): the tab keys going past it (behaviors/tab-keys.ts). True: a change. */
@@ -295,6 +298,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
      spaces: new Map() as Map<string, { patch: Record<string, any>, until: number }>,
      space: null as { spaceId: string, since: number, windowId: number | null } | null,
      themeSettings: null as { values: Record<string, any>, live: boolean, until: number } | null,
+     toolbar: null as { shown: boolean, until: number } | null,
     // A space kept shown a moment though the state has moved on: a swipe's slide still coming in, its switch asked
     // of the copy as it settled (behaviors/swipe.js holdSpace). The space asked for (`space`) comes after it.
      hold: null as { spaceId: string, until: number } | null,
@@ -310,7 +314,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   let expiryTimer: Timer | null = null;
   function expireLater() {
     const ends = [intents.nextDeadline() ?? undefined, pending.settings?.until, ...[...pending.folders.values()].map((p) => p.until), ...[...pending.spaces.values()].map((p) => p.until),
-      pending.space ? pending.space.since + PENDING_MS + 50 : undefined, pending.hold ? pending.hold.until + 1 : undefined, pending.themeSettings && !pending.themeSettings.live ? pending.themeSettings.until : undefined,
+      pending.space ? pending.space.since + PENDING_MS + 50 : undefined, pending.hold ? pending.hold.until + 1 : undefined, pending.themeSettings && !pending.themeSettings.live ? pending.themeSettings.until : undefined, pending.toolbar?.until,
       backgroundAhead?.until != null ? backgroundAhead.until + 5 : undefined, wornUntil != null && wornUntil > Date.now() ? wornUntil + 1 : undefined].filter((t) => t != null);
     clearTimeout(expiryTimer);
     if (!ends.length) return;
@@ -466,6 +470,15 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const own = state?.spaces?.find((s: { id: string }) => s.id === id)?.theme;
     return typeof own === 'string' && themeChoices(features).some((c) => c.id === own) && themeComing(own);
   }
+  // The toolbar in this theme (ui/toolbar-shown.ts): shown or hidden at the press, until the state agrees. Without a bar of
+  // Margin's to put over the page (`pageToolbar`) there's nothing to choose: a theme's own is always there.
+  function toolbarNow() {
+    const settings = host.getState()?.settings, own = ownToolbar(themeInfo, settings);
+    if (!host.platform?.features?.pageToolbar) return { shown: own, own, page: false };
+    const said = toolbarShown(settings, themeInfo), p = pending.toolbar;
+    if (p && (p.shown === said || Date.now() > p.until)) pending.toolbar = null;
+    return { shown: pending.toolbar?.shown ?? said, own, page: true };
+  }
   const mediaOrder = () => (drawn?.mediaDeck.length && view.rootElement()?.querySelector(`.mini-player:is(${hoverSelector(host.windowHover)},:focus-within)`)
     ? drawn.mediaDeck.map((m) => m.id) : null);
   // The UI state with what the host knows (its window, tab and mode).
@@ -474,6 +487,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     mediaOrder: mediaOrder(),
     // Which side the sidebar is on: the person's choice where this theme draws it there (ui/sidebar-side.ts).
     sidebarSide: sidebarSide(theme.manifest?.layout, chosenSide(host.getState()?.settings, themeInfo.worn)),
+    toolbar: toolbarNow(),
     windowId: windowId(),
     tabId: ownTab(),
     mode: host.mode ?? 'inpage',
@@ -2311,7 +2325,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // (The bar opened for a split's new pane: ⏎ and a click take it there.)
     if (way === 'plain' && name === 'palette.run' && ui.palette.split) way = 'split';
     if (way === 'split' && !splitsWithFront()) way = 'plain';
-    const request = requestFor(name, arg, { state: viewState(state), ui: { windowId: now.windowId, sidebar: vm?.window.sidebar ?? null, tabId: frontTab() }, platform: host.platform, row, way });
+    const request = requestFor(name, arg, { state: viewState(state), ui: { windowId: now.windowId, sidebar: vm?.window.sidebar ?? null, tabId: frontTab(), toolbar: host.platform?.features?.pageToolbar ? { theme: themeInfo.worn, shown: toolbarNow().shown } : null }, platform: host.platform, row, way });
     // (A new space: the theme chosen for new ones in the theme store, if there is one.)
     const fresh = request.kind === 'send' && request.type === 'createSpace' ? newSpaceTheme(state?.settings, host.platform?.features) : null;
     if (fresh && request.kind === 'send') request.payload.theme = fresh;
@@ -2437,6 +2451,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         ui = { ...ui, sidebar: null };
         // (Hidden: the Library in its place goes too, or it would keep it docked.)
         if (!payload.patch.sidebarPinnedOpen) behaviors.ends?.closeLibrary();
+        break;
+      case 'toolbar.toggle': // (At once too, and pressed again before the state agrees, the other way.)
+        pending.toolbar = { shown: payload.patch[TOOLBAR_KEY] === 'shown', until: Date.now() + PENDING_MS };
         break;
       case 'media.toggle': case 'media.prev': case 'media.next': case 'media.mute': case 'media.focus': {
         const m = mediaTarget(info);
@@ -2912,6 +2929,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     viewState: () => viewState(host.getState()),
     setUi, selectPalette, render, dispatch, send, refuse, warn, runQuery, showToast, hideToast, openPaletteAsKey, openAddress, runCard, loaderScheme, followScheme,
     windowId, ownTab, frontTab, switchSpace,
+    toolbarShown: () => toolbarNow().shown,
     /** The space shown has a theme of its own still to come: it's drawn by a runtime of its own (host/overlay.ts). */
     themeWaits: () => waiting || !!next?.otherTheme(vm?.space?.id),
     get spaceAsked() { return spaceAsked ?? vm?.space?.id ?? null; },
@@ -3207,6 +3225,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       const root = destroyed ? null : view.rootElement();
       return root && readOwnLook(root, themeInfo.id, { plain: !theme.own, mode: shownScheme() });
     },
+    /** Whether the toolbar is shown in this theme (the app's View menu says the other). */
+    toolbarShown: () => toolbarNow().shown,
     /** What that look hangs on: read again as this changes. */
     ownLookKey: () => JSON.stringify([themeInfo.worn, shownScheme(), vm?.space?.color ?? null, host.getState()?.settings?.themes?.[themeInfo.worn] ?? null]),
     /**

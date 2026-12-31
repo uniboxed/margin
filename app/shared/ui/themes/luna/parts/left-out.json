@@ -1,12 +1,12 @@
 {
   "favorites": {
     "[data-sidebar]": "its panel is the same docked, hidden, out over the page and with the page's toolbar",
-    "[m-page-toolbar]": "its panel is the same docked, hidden, out over the page and with the page's toolbar"
+    "[m-bar-away]": "its panel is the same docked, hidden, out over the page and with the toolbar hidden"
   },
   "title": {
     "prefers-reduced-motion": "nothing in it moves, there's nothing to stop",
     "[data-sidebar]": "its panel is the same docked, hidden, out over the page and with the page's toolbar",
-    "[m-page-toolbar]": "its panel is the same docked, hidden, out over the page and with the page's toolbar"
+    "[m-bar-away]": "its panel is the same docked, hidden, out over the page and with the toolbar hidden"
   },
   "player": {
     ".paused": "its button says it, a play or a pause sign; the buttons keep their full strength"
@@ -17,15 +17,6 @@
   },
   "library": {
     "[m-background]": "a window of its own, tan or navy, whatever picture is behind the sidebar",
-    "<m-window-controls>": "the title bar stays over the Library, so its buttons are there once, in the title bar",
-    "shows {{window.full}}": "the title bar stays over the Library, so its buttons are there once, in the title bar",
-    "data-full=\"{{window.full}}\"": "the title bar stays over the Library, so its buttons are there once, in the title bar",
-    "shows {{window.closeLabel}}": "the title bar stays over the Library, so its buttons are there once, in the title bar",
-    "m-action=\"window.close\"": "the title bar stays over the Library, so its buttons are there once, in the title bar",
-    "shows {{window.minimizeLabel}}": "the title bar stays over the Library, so its buttons are there once, in the title bar",
-    "m-action=\"window.minimize\"": "the title bar stays over the Library, so its buttons are there once, in the title bar",
-    "shows {{window.fullLabel}}": "the title bar stays over the Library, so its buttons are there once, in the title bar",
-    "m-action=\"window.fullscreen\"": "the title bar stays over the Library, so its buttons are there once, in the title bar",
     "[aria-checked]": "the space editor's color squares, on its card too: space-editor.css has them"
   },
   "palette": {

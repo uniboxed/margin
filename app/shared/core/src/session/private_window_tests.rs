@@ -220,6 +220,7 @@ fn its_state_is_its_own() {
             "go-forward",
             "copy-url",
             "toggle-sidebar",
+            "toggle-toolbar",
             "full-page"
         ]
     );
@@ -365,6 +366,7 @@ fn only_what_the_list_allows_is_answered_and_the_rest_is_refused() {
             "newWindow",
             "toggleFullscreen",
             "updateSettings",
+            "updateThemeSettings",
         ]
     );
     // Closed: nothing at all, whatever comes late.
@@ -399,6 +401,24 @@ fn a_setting_but_its_sidebars_is_refused_and_so_is_another_windows_page() {
         json!({ "sidebarPinnedOpen": 1 }),
     ] {
         assert!(refused(&asked(&s, 2, "updateSettings", json!({ "patch": patch }))), "{patch}");
+    }
+    // Its toolbar, shown or hidden in the theme it has: nothing else of a theme's.
+    for shown in ["shown", "hidden"] {
+        let ask = json!({ "themeId": "luna", "patch": { "marginToolbar": shown } });
+        let r = asked(&s, 2, "updateThemeSettings", ask.clone()).reply.unwrap();
+        assert_eq!(r, json!({ "route": "settings", "kind": "updateThemeSettings", "payload": ask }));
+    }
+    for (theme, patch) in [
+        (json!("luna"), json!({})),
+        (json!("luna"), json!({ "marginToolbar": null })),
+        (json!("luna"), json!({ "marginToolbar": "away" })),
+        (json!("luna"), json!({ "marginAccent": "ice" })),
+        (json!("luna"), json!({ "marginToolbar": "shown", "marginAccent": "ice" })),
+        (json!(""), json!({ "marginToolbar": "shown" })),
+        (json!(null), json!({ "marginToolbar": "shown" })),
+    ] {
+        let ask = json!({ "themeId": theme, "patch": patch });
+        assert!(refused(&asked(&s, 2, "updateThemeSettings", ask.clone())), "{ask}");
     }
     // A page of another private window's: not by its id, nor from a normal window.
     let its = open(&s, &world, 2, URL, 41);

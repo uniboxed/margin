@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { webkit, type Browser } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { themeDir, themesInScope } from './package.ts';
-import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
+import { OWN_TOOLBAR, PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 import { Stage } from '../../scripts/theme-surfaces.ts';
 import { eventually } from '../support/wait.ts';
 import type { Harness } from './harness.ts';
@@ -29,6 +29,12 @@ const box = (s: Stage, what: string) => s.page.evaluate((q) => {
   return r ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null;
 }, what);
 const hide = async (s: Stage) => { await s.host({ sidebarDocked: false }); await s.dress(); };
+/** A split with a bar in each pane: a theme with a toolbar of its own has them with the sidebar hidden. */
+const inPanes = async (s: Stage, id: string, o: Parameters<Stage['mount']>[0] & object) => {
+  const own = OWN_TOOLBAR.includes(id);
+  await s.mount({ ...o, toolbar: 'shown', settings: { ...o.settings, ...(own && { sidebarPinnedOpen: false }) } });
+  if (own) await hide(s);
+};
 /** What was pressed is saved, and comes back as the app's own state (as the app answers). */
 const saved = (s: Stage) => s.page.evaluate(() => {
   const patch = T.rtSent().filter(([k]) => k === 'updateSettings').at(-1)![1].patch;
@@ -61,10 +67,10 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
   });
 
   // Pressed twice in the same place, Developer Mode is as it was: nothing comes between the row and the pointer.
-  each('a second press on the same spot takes back the first in the site\'s panel', ['arcadia', 'linear', 'aero', 'luna', 'metro', 'one-ui', 'dos'], async (s) => {
+  each('a second press on the same spot takes back the first in the site\'s panel', ['arcadia', 'linear', 'aero', 'luna', 'metro', 'one-ui', 'dos'], async (s, id) => {
     const { page } = s;
     const under = (at: [number, number]) => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.getAttribute('aria-label') ?? null, at);
-    for (const [where, settings, split] of [['the sidebar out', { sidebarPinnedOpen: false, pageToolbar: false }, 0], ['the page\'s toolbar', { pageToolbar: true }, 0], ['in a split', { pageToolbar: false }, 2]] as const) {
+    for (const [where, settings, split] of [['the sidebar out', { sidebarPinnedOpen: false, pageToolbar: false }, 0], ['the toolbar shown', { themes: { [id]: { marginToolbar: 'shown' } } }, 0], ['the toolbar hidden', { themes: { [id]: { marginToolbar: 'hidden' } } }, 0], ['in a split', { pageToolbar: false }, 2]] as const) {
       await s.mount({ size: FULL, library: { full: true, ...(split ? { split } : {}) }, settings });
       if (where === 'the sidebar out') { await s.host({ sidebarDocked: false }); await s.ui({ sidebar: 'peek' }); await s.still(); }
       await page.locator(':is(m-site-tools, m-page-toolbar:not([m-face])) [data-tool=controls]').first().click();
@@ -153,7 +159,7 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
 
   each('an extension that\'s pinned has a pin unlike the others\', in every theme', PACKAGE_THEMES, async (s, id) => {
     await s.mount({ library: { full: true }, settings: { pageToolbar: true, toolbarPins: pinned('Notes') }, answers: { pageTool: EXTENSIONS } });
-    await s.page.locator('m-page-toolbar:not([m-face]) [data-tool=controls]').first().click();
+    await s.page.locator(':is(m-site-tools, m-page-toolbar:not([m-face])) [data-tool=controls]').first().click();
     const panel = s.page.locator('m-site-panel');
     const manage = panel.getByRole('button', { name: /^(Manage Extensions|Extensions…)$/ });
     if (await manage.count()) await manage.click(); else await s.page.locator('m-page-toolbar [data-tool=extensions]').first().click();
@@ -216,9 +222,9 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
     await eventually(async () => assert.deepEqual(await measured(), wide, 'and as it was again with room for it'));
   });
 
-  each('a pane as narrow as a small window makes it keeps its options and its close, and an address only with room for a word', ['arcadia', 'aero', 'metro', 'one-ui', 'dos'], async (s, id) => {
+  each('a pane as narrow as a small window makes it keeps its options and its close, and an address only with room for a word', ['arcadia', 'liquid-glass', 'raycast', 'metro', 'one-ui', 'dos'], async (s, id) => {
     for (const [size, split, sidebarWidth] of [[SMALL, 3, 260], [LEAST, 3, 260], [SMALL, 2, 495], [LEAST, 2, 495], [[900, 600], 3, 260], [[980, 600], 3, 260]] as const) {
-      await s.mount({ size: [...size], library: { full: true, split, axis: 'horizontal' }, settings: { pageToolbar: true, sidebarWidth } });
+      await inPanes(s, id, { size: [...size], library: { full: true, split, axis: 'horizontal' }, settings: { sidebarWidth } });
       const bars = await s.page.locator('m-page-toolbar').evaluateAll((all) => all.map((bar) => {
         const { left, right, width } = bar.getBoundingClientRect();
         const seen = [...bar.querySelectorAll<HTMLElement>('button')].filter((b) => b.offsetWidth).map((b) => {
@@ -253,8 +259,9 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
     }
   });
 
-  each('a pane\'s narrow toolbar: the address after Forward, the site controls in the pane\'s menu', ['dos', 'one-ui', 'arcadia'], async (s) => {
-    await s.mount({ size: [1000, 700], library: { full: true, split: 3, axis: 'horizontal' }, settings: { pageToolbar: true } });
+  each('a pane\'s narrow toolbar: the address after Forward, the site controls in the pane\'s menu', ['dos', 'one-ui', 'arcadia'], async (s, id) => {
+    const wide = id === 'one-ui' ? 880 : 1000;
+    await inPanes(s, id, { size: [wide, 700], library: { full: true, split: 3, axis: 'horizontal' } });
     const bars = await s.page.locator('m-page-toolbar').evaluateAll((all) => all.map((bar) => {
       const b = (q: string) => { const r = bar.querySelector(q)?.getBoundingClientRect(); return r?.width ? r : null; };
       return { width: bar.getBoundingClientRect().width, forward: b('[data-tool=forward]')?.right ?? 0, address: b('.m-tool-url')?.left ?? null, controls: !!b('[data-tool=controls]') };
@@ -276,7 +283,7 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
       }
       await s.page.locator('m-site-panel').waitFor();
       const at = (await box(s, 'm-site-panel'))!;
-      assert.ok(at.left >= 0 && at.right <= 1000 && at.bottom <= 700, JSON.stringify(at));
+      assert.ok(at.left >= 0 && at.right <= wide && at.bottom <= 700, JSON.stringify(at));
       await s.page.keyboard.press('Escape');
       await eventually(async () => assert.equal(await s.page.locator('m-site-panel').count(), 0));
     }

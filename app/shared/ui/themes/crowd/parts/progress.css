@@ -1,6 +1,6 @@
 /* A page loading: a white train on the band at the sign's foot, its wheels black toward the page. */
 .arcadia.crowd .loader { position: absolute; top: -8px; left: 0; right: 0; width: auto; height: 8px; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; transform: none; background: linear-gradient(var(--accent) 0 0) 0 100% / 100% 4px no-repeat; }
-.arcadia.look.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: -8px; }
+.arcadia.look.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader { top: -8px; }
 .arcadia:where(.crowd):not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: 0; }
 .arcadia.crowd.loading .loader { opacity: 1; visibility: visible; }
 :where(.crowd) .loader-bar { position: absolute; inset: 0 auto 0 0; width: 16%; background: linear-gradient(90deg, #ffffff 0 31%, #14171b 31% 34.5%, #ffffff 34.5% 65.5%, #14171b 65.5% 69%, #ffffff 69%) 0 0 / 100% 6px no-repeat, #14171b; box-shadow: 0 0 0 2px #14171b; transform: translateX(-100%); }

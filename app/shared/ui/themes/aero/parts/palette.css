@@ -64,11 +64,9 @@
 .arcadia.aero[m-appearance="light"] .palette.dark-ink .cmd-icon img { filter: none; }
 
 /* In the strip: the field over the address, the list under it, as wide as it. */
-.arcadia.aero[data-sidebar="open"]:not([m-page-toolbar]) .palette:not(.start) { top: 2px; left: calc(69px - var(--layer-x)); transform: none; width: calc(100vw - 239px); min-width: 320px; }
-.arcadia.aero[data-sidebar="open"]:not([m-page-toolbar]) .palette:not(.start) .search { height: 25px; padding: 0 7px 0 6px; }
-.arcadia.aero[data-sidebar="open"]:not([m-page-toolbar]) .palette:not(.start) .query { font-size: 13px; }
-.arcadia.aero[m-page-toolbar][data-sidebar="open"] .palette:not(.start) { top: calc(var(--k-strip) - 5px); left: calc((100vw + var(--width)) / 2 - var(--layer-x)); width: min(640px, 100vw - var(--width) - 24px); }
-.arcadia.aero[m-page-toolbar][data-side="right"][data-sidebar="open"] .palette:not(.start) { left: calc((100vw - var(--width)) / 2); }
+.arcadia.aero[data-sidebar="open"]:not([m-bar-away]) .palette:not(.start) { top: 2px; left: calc(69px - var(--layer-x)); transform: none; width: calc(100vw - 239px); min-width: 320px; }
+.arcadia.aero[data-sidebar="open"]:not([m-bar-away]) .palette:not(.start) .search { height: 25px; padding: 0 7px 0 6px; }
+.arcadia.aero[data-sidebar="open"]:not([m-bar-away]) .palette:not(.start) .query { font-size: 13px; }
 
 /* The Start menu. */
 .aero .palette.start, .aero .start-more { --start-w: min(664px, 100vw - 12px); --start-side: 178px; --start-h: min(474px, 100vh - var(--start-up, 8px) - 44px); }

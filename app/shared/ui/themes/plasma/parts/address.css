@@ -29,8 +29,8 @@
 @container (max-width: 260px) { .plasma .crumb:not(:first-child) { display: none; } .plasma .crumb .crumb-name { font-weight: 700; } }
 @container (max-width: 130px) { .arcadia.plasma .margin-sidebar .crumb svg.k-i { display: none; } }
 /* Out over the page: the site alone, with all the room until the pointer's there. */
-.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .address-bar:not(:hover, :focus-within) { --tools: 0px; }
-.arcadia.plasma[m-site-tools]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .address-bar:not(:hover, :focus-within) { --tools: var(--tools-width); }
-.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .crumb:not(:first-child) { display: none; }
-.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .crumb .crumb-name { font-weight: 700; }
+.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .address-bar:not(:hover, :focus-within) { --tools: 0px; }
+.arcadia.plasma[m-site-tools]:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .address-bar:not(:hover, :focus-within) { --tools: var(--tools-width); }
+.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .crumb:not(:first-child) { display: none; }
+.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .crumb .crumb-name { font-weight: 700; }
 .arcadia.plasma.creating .margin-sidebar .address-bar { visibility: hidden; }

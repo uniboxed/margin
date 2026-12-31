@@ -1,7 +1,7 @@
 /* A page loading, after Material's wavy progress indicator: a thin track along the bar's foot, a wave running over it. */
 .material .loader { position: absolute; left: 0; right: 0; height: 8px; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms linear, visibility 0s linear 200ms; }
-.arcadia.material:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: -8px; }
-.arcadia.material:is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: 2px; left: 20px; right: 20px; }
+.arcadia.material:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader { top: -8px; }
+.arcadia.material:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader { top: 2px; left: 20px; right: 20px; }
 .arcadia.material.loading .loader { opacity: 1; visibility: visible; transition: opacity 120ms linear; }
 .material .loader::before { content: ""; position: absolute; left: 0; right: 0; top: 3px; height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--primary) 24%, transparent); }
 .material .loader-bar { position: absolute; inset: 0; }

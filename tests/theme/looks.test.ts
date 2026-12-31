@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeDir, themeForPage, themesInScope } from './package.ts';
-import { ARCADIA_LOOKS } from '../../app/shared/ui/themes/packages.ts';
+import { ARCADIA_LOOKS, OWN_TOOLBAR } from '../../app/shared/ui/themes/packages.ts';
 import { eventually } from '../support/wait.ts';
 import type { Harness } from './harness.ts';
 
@@ -102,7 +102,7 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => { T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', settings: { sidebarPinnedOpen: false } } as any); T.rtSetUi({ sidebarDocked: false, sidebar: 'hidden' } as any); });
         await read();
         const hidden = await page.evaluate(() => { const r = document.querySelector('m-page')!.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
-        // (MS-DOS's page keeps its frame, a column wide and a row high, with its title in it; Omarchy's its tile's gap and line.)
+        // (MS-DOS's page keeps its frame, a column wide and a row high, with its title in it; Omarchy's its tile's gap and line; One UI's its window's, over the taskbar.)
         const [beside, over, under] = id === 'dos' ? [9, 20, 15] : id === 'omarchy' ? [12, 12, 12] : [8, 8, 8];
         assert.ok(hidden[0] <= beside && hidden[1] <= over && hidden[2] >= W - 2 * beside && hidden[3] >= H - over - under, `hidden: no bar, the page all of the window (${hidden})`);
         await page.evaluate(() => T.rtSetUi({ sidebar: 'peek' } as any));
@@ -111,16 +111,28 @@ for (const [name, engine] of ENGINES) {
           const peek = await read();
           assert.ok(peek.address && peek.address.left >= peek.side!.left - 1 && peek.address.right <= peek.side!.right + 1, `out over the page: the address in the sidebar ${JSON.stringify([peek.address, peek.side])}`);
         });
-        await page.evaluate(() => { T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', hosted: true, platform: { browser: 'safari', os: 'mac', app: true }, settings: { sidebarPinnedOpen: true, pageToolbar: true } } as any); });
-        const barred = await read(), strip = await page.evaluate(() => ['.look-strip .strip', '.look-lid .lid'].reduce((all, q) => all + (document.querySelector(q)?.getBoundingClientRect().height ?? 0), 0));
-        const bar = await page.evaluate(() => document.querySelector('m-page-toolbar')!.getBoundingClientRect().bottom);
-        // (Omarchy's bar is a tile: 58 and the gap under it.)
-        assert.ok(Math.abs(barred.page.top - bar) <= 1 && bar <= 60 + strip + (id === 'omarchy' ? 12 : 0), `the toolbar on: the page right under it (${barred.page.top}, ${bar})`);
+        const toolbar = (shown: boolean) => page.evaluate(([id, shown]) => { T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', hosted: true, platform: { browser: 'safari', os: 'mac', app: true }, settings: { sidebarPinnedOpen: true, themes: { [id as string]: { marginToolbar: shown ? 'shown' : 'hidden' } } } } as any); }, [id, shown] as const);
+        const margins = () => page.evaluate(() => document.querySelector('m-page-toolbar')?.getBoundingClientRect().bottom ?? null);
+        await toolbar(true);
+        const barred = await read(), bar = await margins();
+        if (OWN_TOOLBAR.includes(id)) {
+          // Its own bar is the toolbar: Margin adds none. Hidden, the bar goes: its address is in the sidebar, the page all of the room.
+          assert.ok(bar === null && barred.page.top >= 28 && barred.address!.bottom <= barred.page.top + 1, `shown: the theme's own bar over the page, no other (${JSON.stringify([bar, barred.page, barred.address])})`);
+          await toolbar(false);
+          const now = await read();
+          assert.ok(await margins() === null && now.address && now.address.left >= now.side!.left - 1 && now.address.right <= now.side!.right + 1, `hidden: the address in the sidebar ${JSON.stringify([now.address, now.side])}`);
+          assert.ok(now.page.top <= (id === 'one-ui' ? 12 : over), `hidden: the page up to the window's top (${now.page.top})`);
+        } else {
+          const strip = await page.evaluate(() => ['.look-strip .strip', '.look-lid .lid'].reduce((all, q) => all + (document.querySelector(q)?.getBoundingClientRect().height ?? 0), 0));
+          // (Omarchy's bar is a tile: 58 and the gap under it.)
+          assert.ok(Math.abs(barred.page.top - bar!) <= 1 && bar! <= 60 + strip + (id === 'omarchy' ? 12 : 0), `the toolbar on: the page right under it (${barred.page.top}, ${bar})`);
+        }
       }
       // Copy, in the address and in Margin's toolbar: the link alone (or its word, in MS-DOS), its checkmark not drawn over it before it's copied.
       // (The address's found by its name: a drawn button keeps no m-action.)
+      // (Margin's bar is there in every theme with the sidebar hidden.)
       for (const [where, pageToolbar] of [['.address-tool[aria-label="Copy URL"]', false], ['m-page-toolbar [data-tool=copy]', true]] as const) {
-        await page.evaluate((pageToolbar) => { T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', hosted: true, platform: { browser: 'safari', os: 'mac', app: true }, settings: { sidebarPinnedOpen: true, pageToolbar } } as any); }, pageToolbar);
+        await page.evaluate((pageToolbar) => { T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', hosted: true, platform: { browser: 'safari', os: 'mac', app: true }, settings: { sidebarPinnedOpen: !pageToolbar, pageToolbar } } as any); if (pageToolbar) { Object.assign((window as any).__rt.host, { sidebarDocked: false }); T.rtSettings({ sidebarPinnedOpen: false }); } }, pageToolbar);
         await read();
         const drawn = await page.locator(where).first().evaluate((el) => [...el.querySelectorAll('svg, svg > g[class^=mark], :scope > b')].filter((mark) => !mark.querySelector('g[class^=mark]') && getComputedStyle(mark).display !== 'none' && Number(getComputedStyle(mark).opacity) > 0).length);
         assert.equal(drawn, 1, `${where}: one sign (${drawn})`);

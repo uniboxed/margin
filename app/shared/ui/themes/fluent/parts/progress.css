@@ -1,7 +1,7 @@
 /* A page loading: a progress bar along the page's upper edge, two strokes of the accent running through it. */
 .fluent .loader { position: absolute; top: -2px; left: 0; right: 0; width: auto; height: 3px; transform: none; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--w-fast) linear, visibility 0s linear var(--w-fast); }
-.arcadia.fluent.look.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: -3px; }
-.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: 0; left: 8px; right: 8px; }
+.arcadia.fluent.look.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader { top: -3px; }
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader { top: 0; left: 8px; right: 8px; }
 .arcadia.fluent.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: -4px; }
 .arcadia.fluent.loading .loader { opacity: 1; visibility: visible; transition: opacity 83ms linear; }
 .fluent .loader::before, .fluent .loader::after { content: ""; position: absolute; inset: 0; border-radius: 2px; background: var(--accent); transform-origin: 0 50%; transform: translateX(-60%) scaleX(.4); }

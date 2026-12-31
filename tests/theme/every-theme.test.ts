@@ -246,7 +246,7 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
             const over = { sidebarPinnedOpen: false };
             for (const [where, settings, size, act] of [
               ['beside the sidebar', {}, [1280, 800], null], ['the sidebar on the right', { sidebarSide: 'right' }, [1280, 800], null], ['in a small window', {}, [640, 480], null],
-              ['with the page\'s toolbar', { pageToolbar: true }, [1280, 800], null],
+              ['with the toolbar shown', { themes: { [id]: { marginToolbar: 'shown' } } }, [1280, 800], null], ['with the toolbar hidden', { themes: { [id]: { marginToolbar: 'hidden' } } }, [1280, 800], null],
               ['with the Library', {}, [1280, 800], () => stage.run('library.open')],
               ['the sidebar out over the page', over, [1280, 800], async () => { await stage.host({ sidebarDocked: false }); await stage.ui({ sidebar: 'peek' }); }],
               ['a window as wide as the sidebar', {}, [268, 700], async () => {

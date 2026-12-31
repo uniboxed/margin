@@ -4,7 +4,7 @@
 use serde_json::Value;
 
 use crate::json::{self, Object};
-use crate::library::Library;
+use crate::library::{Library, toolbar};
 use crate::session::LiveRow;
 use crate::session::app_settings::SETTINGS;
 
@@ -124,8 +124,12 @@ impl World<'_> {
             .filter_map(|v| Some((v.get("id")?.as_str()?.to_owned(), v.get("name")?.as_str()?.to_owned())))
     }
 
-    /// The person's settings (only what isn't as it comes).
+    /// The person's settings (only what isn't as it comes), the toolbar's as it is in the theme in front (library/toolbar.rs).
     pub fn settings(&self) -> Object {
-        self.library.live(SETTINGS)
+        let mut settings = self.library.live(SETTINGS);
+        if !self.theme.id.is_empty() {
+            settings.insert(toolbar::SETTING.into(), self.library.toolbar_shown(&self.theme.id).into());
+        }
+        settings
     }
 }

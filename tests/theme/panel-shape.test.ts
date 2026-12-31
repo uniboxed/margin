@@ -10,6 +10,7 @@ import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 import { themeOptions } from '../../app/shared/ui/theme-options.ts';
 import { backgroundOf } from '../../extension/shared/space-background.ts';
 import type { Harness } from './harness.ts';
+import { decodePng } from './page-card.ts';
 import { scaled } from '../support/wait.ts';
 
 declare const T: Harness;
@@ -27,6 +28,14 @@ const script = harnessScript();
 
 /** The space with a background of its own, and as many beside it. */
 const BACK = backgroundOf({ colors: ['#9fe3b4', '#f3a6c8'], intensity: 0.8, texture: 'none', amount: 0, appearance: 'light' });
+
+/** The same picture to the eye: a gradient or a dot drawn in another layer is a few levels off (up to 7 of 255 measured, 2026-12-30). */
+const alike = (a: Buffer, b: Buffer, far = 8) => {
+  if (a.equals(b)) return true;
+  const [w, h] = [16, 20].map((at) => a.readUInt32BE(at)), [p, q] = [decodePng(a), decodePng(b)];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const m = p(x, y), n = q(x, y); for (let i = 0; i < 3; i++) if (Math.abs(m[i] - n[i]) > far) return false; }
+  return true;
+};
 
 type Seen = { left: number, top: number, right: number, bottom: number, width: number, corners: number[] };
 /** A box of the page's, from the sidebar's side: how far in it is there, at the top and at the bottom, how wide, its corners there and by the page. */
@@ -92,7 +101,7 @@ for (const [name, engine] of ENGINES) test(`the sidebar out over the page fits t
           const hide = (on: boolean) => page.evaluate((on) => { document.querySelector<HTMLElement>('.margin-sidebar')!.style.display = on ? 'none' : ''; }, on);
           const hidden = await drawn(strip);
           await hide(true);
-          assert.ok(hidden.equals(await drawn(strip)), `${what}: something of the hidden sidebar shows at the window's edge`);
+          assert.ok(alike(hidden, await drawn(strip)), `${what}: something of the hidden sidebar shows at the window's edge`);
           await hide(false);
           const on = card.left > 0 && !FLUSH.has(id), rim = RIM[id] ?? 0, before = on ? await around(side, card, rim) : null;
           const move = await out(side);
@@ -101,7 +110,7 @@ for (const [name, engine] of ENGINES) test(`the sidebar out over the page fits t
           assert.equal(TILE.has(id) ? panel.right : panel.width, docked, `${said}: as wide as docked`);
           if (!FLUSH.has(id)) assert.equal(await page.evaluate(() => !!document.querySelector('.framed')), card.left > 0, `${said}: the theme is told of a frame where there is one, and nowhere else`);
           if (on) {
-            assert.ok(before!.equals(await around(side, card, rim)), `${what}: something of it falls on the frame round the card`);
+            assert.ok(alike(before!, await around(side, card, rim)), `${what}: something of it falls on the frame round the card`);
             assert.deepEqual([panel.left, panel.top, panel.bottom], [card.left - rim, card.top - rim, card.bottom - rim], `${said}: on the card`);
             // (A point less: at the very same curve the white card is seen in the panel's softened edge.)
             assert.deepEqual(panel.corners, card.corners.map((r) => Math.max(0, r - 1)), `${said}: the card's corners`);
@@ -127,7 +136,7 @@ for (const [name, engine] of ENGINES) test(`the sidebar out over the page fits t
         const card = await seen(page, '.page', 'left'), rim = RIM[id] ?? 0, frame = await around('left', card, rim); await out();
         const panel = await seen(page, '.margin-sidebar', 'left');
         assert.deepEqual([panel.left, panel.top, panel.bottom], [card.left - rim, card.top - rim, card.bottom - rim], '20 px round the page: on the card');
-        assert.ok(frame.equals(await around('left', card, rim)), '20 px round the page: something of it falls on the frame');
+        assert.ok(alike(frame, await around('left', card, rim)), '20 px round the page: something of it falls on the frame');
       }
 
       // The command bar's layer beside it begins where it ends: no strip of the page between, and it's not under it.
@@ -167,10 +176,10 @@ for (const [name, engine] of ENGINES) test(`the sidebar out over the page fits t
         assert.ok(plain.every((p, i) => p.equals(over[i])), `on the ${side}: over a space's background, no line round the panel`);
       }
       // (Its tools fill their row: what's left beside them is a cell of its own, never a strip like a button cut off.)
-      if (id === 'blocks') for (const wide of [250, WIDE, 280, 288, 292, 330]) {
-        await mount('left', true, false, { wide }); await out();
-        const [last, left] = await page.evaluate(() => { const at = (q: string) => [...document.querySelectorAll(q)].pop()!.getBoundingClientRect(), row = at('.margin-sidebar .top'); return [row.right - at('.margin-sidebar .top .nav').right, at('.margin-sidebar .top .spacer').width]; });
-        assert.ok(Math.abs(last) < 0.5 || left >= 24, `${wide}px wide: ${last}px beside its last tool`);
+      if (id === 'blocks') for (const marginToolbar of ['shown', 'hidden']) for (const wide of [250, WIDE, 280, 288, 292, 330]) {
+        await mount('left', true, false, { wide, own: { marginToolbar } }); await out();
+        const [last, left] = await page.evaluate(() => { const at = (q: string) => [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect()).filter((r) => r.width).pop() ?? new DOMRect(), row = at('.margin-sidebar .top'); return [row.right - at('.margin-sidebar .top :is(.keep-open, .nav)').right, at('.margin-sidebar .top .spacer').width]; });
+        assert.ok(Math.abs(last) < 0.5 || left >= 24, `${wide}px wide, the toolbar ${marginToolbar}: ${last}px beside its last tool`);
       }
     });
   }));

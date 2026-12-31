@@ -69,7 +69,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       await page.setContent('<!doctype html><style>body{margin:0}' + RULES + '</style><body></body>');
       await page.addScriptTag({ content: harnessScript() });
       await page.addScriptTag({ content: SCRIPT });
-      const themes = ['arcadia', 'my-theme', 'liquid-glass', 'pixel', 'material', 'arcadia'].map(id => ({
+      // (Themes with Margin's bar over the page while the sidebar is docked: one with a toolbar of its own has none then.)
+      const themes = ['arcadia', 'my-theme', 'liquid-glass', 'pixel', 'metro', 'arcadia'].map(id => ({
         id, pkg: themeForPage(themeDir(id)), bar: arcadiaBuilt(id) ? 32 : 40,
       }));
       const result = await page.evaluate(async themes => {

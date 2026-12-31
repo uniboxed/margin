@@ -6,7 +6,7 @@
 .arcadia.raycast m-page-toolbar button:not(.m-tool-url):is(:enabled:active, [aria-expanded=true], [aria-busy=true]) { background: var(--k-press); }
 .arcadia.raycast m-page-toolbar button:focus-visible { outline: 0; box-shadow: inset var(--focus); }
 .arcadia.raycast m-page-toolbar button:disabled:not(.m-tool-url) svg { opacity: .36; }
-.arcadia.raycast m-page-toolbar .m-tool-url { box-sizing: border-box; height: 26px; min-width: min(220px, 26vw); padding-inline: 14px; justify-content: center; text-align: center; border-radius: 8px; background: none; color: var(--k-surface-fg); font: 500 13px/18px var(--k-font); }
+.arcadia.raycast m-page-toolbar .m-tool-url { box-sizing: border-box; height: 26px; min-width: min(220px, 26vw, 40cqw); padding-inline: 14px; justify-content: center; text-align: center; border-radius: 8px; background: none; color: var(--k-surface-fg); font: 500 13px/18px var(--k-font); }
 .arcadia.raycast m-page-toolbar .m-tool-url:enabled:hover { background: var(--k-select); }
 .arcadia.raycast m-page-toolbar .m-tool-url:enabled:active { background: var(--k-press); }
 .arcadia.raycast m-page-toolbar .m-tool-stop { position: absolute; }

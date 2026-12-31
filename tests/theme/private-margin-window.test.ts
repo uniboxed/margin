@@ -12,7 +12,7 @@ import { decodePng, type Pixels } from './page-card.ts';
 import { ACTIONS } from '../../app/shared/ui/actions.ts';
 import { KEEPS_NOTHING, privateMay } from '../../app/shared/ui/private-window.ts';
 import { look, type Seen } from '../../app/shared/ui/theme-code/measure.ts';
-import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
+import { OWN_TOOLBAR, PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 import { audit } from '../../scripts/theme-audit.ts';
 import { elapse } from '../support/wait.ts';
 import { SURFACES, Stage } from '../../scripts/theme-surfaces.ts';
@@ -112,10 +112,20 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
                   assert.deepEqual(at.rows.map((r) => [r.id, r.title, r.active, r.shown]), [[3, 'lantern.example', true, true], [2, PAGES[1], false, true], [1, PAGES[2], false, true]], `${here}: a tab in its place at once`);
                   assert.equal(at.whole, 0, `${here}: and not the browser's own whole window`);
                   // The page's own toolbar over it: the same.
-                  await stage.settings({ pageToolbar: true });
+                  await stage.settings({ themes: { [id]: { marginToolbar: 'shown' } } });
                   await stage.still();
+                  // (A theme with a bar of its own has no other: its buttons are the ones looked at above.)
                   const bar = await page.locator('m-page-toolbar [data-tool]').evaluateAll((all) => all.map((e) => [(e as HTMLElement).dataset.tool, !(e as HTMLButtonElement).disabled]));
-                  assert.deepEqual(Object.fromEntries(bar.filter(([tool]) => ['back', 'forward', 'reload', 'copy'].includes(tool as string))), { back: false, forward: false, reload: false, copy: true }, `${here}, its toolbar`);
+                  assert.deepEqual(Object.fromEntries(bar.filter(([tool]) => ['back', 'forward', 'reload', 'copy'].includes(tool as string))), OWN_TOOLBAR.includes(id) ? {} : { back: false, forward: false, reload: false, copy: true }, `${here}, its toolbar`);
+                  // Hidden, and shown again, from this window too: the address in the sidebar, the same nothing to go back to.
+                  await stage.settings({ themes: { [id]: { marginToolbar: 'hidden' } } });
+                  await stage.still();
+                  // (MS-DOS has its address on the command line under both panels, bar or no bar.)
+                  const hid = await page.evaluate((line) => {
+                    const side = document.querySelector('.margin-sidebar')!.getBoundingClientRect(), a = document.querySelector('.margin-sidebar .address')!.getBoundingClientRect();
+                    return { bars: document.querySelectorAll('m-page-toolbar').length, inside: a.width > 0 && a.left >= side.left - 1 && (a.right <= side.right + 1 || line) };
+                  }, id === 'dos');
+                  assert.deepEqual(hid, { bars: 0, inside: true }, `${here}, its toolbar hidden`);
                 } else if (which === 'private-window-whole') {
                   assert.deepEqual([at.rows.length, at.whole, at.note.length], [0, 1, 0], `${here}: one row for all of it`);
                   const button = page.getByRole('button', { name: 'Open Safari’s Settings' });

@@ -9,12 +9,10 @@
 .duolingo .margin-sidebar.m-settling :is(.space-pane, .swipes) { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
 
 /* The page's head: one card with the page, a thick line round both and one between them. */
-.arcadia.duolingo:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { gap: 6px; padding: 0 12px; background: var(--snow); box-shadow: inset 0 -2px 0 var(--swan); color: var(--k-fg); --fg: var(--k-fg); --muted: var(--k-muted); container-type: inline-size; }
+.arcadia.duolingo:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar > .lid { gap: 6px; padding: 0 12px; background: var(--snow); box-shadow: inset 0 -2px 0 var(--swan); color: var(--k-fg); --fg: var(--k-fg); --muted: var(--k-muted); container-type: inline-size; }
 /* (Its line stands round its top and its sides alone: under it is the page, where its app's window lies.) */
-.arcadia.duolingo:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid::before { content: ""; position: absolute; inset: -2px -2px 0; border: var(--line); border-bottom: 0; border-radius: 18px 18px 0 0; pointer-events: none; }
-.duolingo .d-page { display: none; }
+.arcadia.duolingo:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar > .lid::before { content: ""; position: absolute; inset: -2px -2px 0; border: var(--line); border-bottom: 0; border-radius: 18px 18px 0 0; pointer-events: none; }
 .duolingo .d-drag { flex: 1 1 8px; min-width: 0; align-self: stretch; }
-.arcadia.duolingo[m-page-toolbar] .d-page { display: block; flex: 0 1 auto; min-width: 0; padding: 0 10px; overflow: hidden; font-size: 17px; font-weight: 800; line-height: 24px; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 /* (It stays while the Library is open; the window's buttons are in the sidebar, so the Library has its own.) */
 
 /* Back, Forward, Reload: gray signs, as a lesson's own way out. */
@@ -29,15 +27,15 @@
 .duolingo .d-nav .nav:not(.loading) .nav-stop, .duolingo .d-nav .nav.loading .nav-reload { display: none; }
 .duolingo.creating .d-nav .nav { visibility: inherit; }
 .arcadia.duolingo[m-page-toolbar] .d-nav { display: none; }
-.arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .d-nav { height: 40px; justify-content: flex-start; gap: 6px; padding: 0; }
+.arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .d-nav { height: 40px; justify-content: flex-start; gap: 6px; padding: 0; }
 /* (Out over the page they stand in the window's own row, between its buttons and the sidebar's, 240 px across and up; in a narrower
    one that row hasn't the room, and they're the next.) */
-.arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"]):not([m-sidebar-fixed]) .margin-sidebar .d-nav { --up: clamp(0px, (var(--width) - 239px) * 999, 1px); position: relative; justify-content: flex-end; gap: 2px; margin: calc(-44 * var(--up)) calc(38 * var(--up)) calc(4 * var(--up)) calc(86 * var(--up)); }
-.arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"]):not([m-sidebar-fixed]) .margin-sidebar .d-nav .nav { flex: 0 1 36px; min-width: 24px; }
+.arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]):not([m-sidebar-fixed]) .margin-sidebar .d-nav { --up: clamp(0px, (var(--width) - 239px) * 999, 1px); position: relative; justify-content: flex-end; gap: 2px; margin: calc(-44 * var(--up)) calc(38 * var(--up)) calc(4 * var(--up)) calc(86 * var(--up)); }
+.arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]):not([m-sidebar-fixed]) .margin-sidebar .d-nav .nav { flex: 0 1 36px; min-width: 24px; }
 
 /* The counters: a sign and its number in the sign's own color; gray at none. */
 .duolingo .d-counts { flex: none; display: flex; align-items: center; gap: 2px; margin-left: 6px; }
-.arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .d-counts { display: none; }
+.arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .d-counts { display: none; }
 .duolingo .d-count { position: relative; display: flex; align-items: center; gap: 7px; height: 38px; padding: 0 9px; border-radius: 12px; background: none; color: var(--k-muted); font: 800 16px/20px var(--k-font); font-variant-numeric: tabular-nums; outline: none; }
 .duolingo .d-count:hover { background: var(--k-hover); }
 .duolingo .d-count:active { background: var(--k-press); transform: translateY(2px); }
@@ -80,12 +78,12 @@
 @media (prefers-reduced-motion: reduce) { .duolingo .margin-sidebar { transition: none !important; } }
 /* In a low panel, bring the navigation up beside the window buttons from 200 px on. */
 @media (max-height: 520px) {
-  .arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"]):not([m-sidebar-fixed]) .margin-sidebar .d-nav {
+  .arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]):not([m-sidebar-fixed]) .margin-sidebar .d-nav {
     --up: clamp(0px, (var(--width) - 199px) * 999, 1px);
     gap: 0; margin-inline: calc(80 * var(--up)) calc(32 * var(--up));
   }
-  .arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .keep-open { width: 30px; }
-  .arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"]):not([m-sidebar-fixed]) .margin-sidebar .d-nav .nav { min-width: 20px; }
-  .arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .d-nav svg.k-i { width: 18px; height: 18px; }
-  .arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .address-bar { height: 38px; margin-bottom: 6px; }
+  .arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .top .keep-open { width: 30px; }
+  .arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]):not([m-sidebar-fixed]) .margin-sidebar .d-nav .nav { min-width: 20px; }
+  .arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .d-nav svg.k-i { width: 18px; height: 18px; }
+  .arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .address-bar { height: 38px; margin-bottom: 6px; }
 }

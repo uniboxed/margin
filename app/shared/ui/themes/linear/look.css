@@ -99,8 +99,6 @@
 .arcadia.linear[m-background][m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar :is(.m-swipe-ghost, .m-space-coming) {
   --ln-list: light-dark(#3c4149, #d0d6e0); --ln-open: light-dark(#8c8b93, #7d828b); --ln-faint: light-dark(#8c8b93, #62666d); --ln-band: light-dark(rgb(0 0 0 / 3%), rgb(255 255 255 / 4%)); --ln-front: light-dark(#c88a00, #f0bf00); --k-line: light-dark(rgb(0 0 0 / 9%), rgb(255 255 255 / 9%));
 }
-/* (Margin's toolbar over the page has the address and the ways back: the page's header goes, and the page has its corners.) */
-.arcadia.linear[m-page-toolbar] { --k-lid: 0px; }
 @media (prefers-contrast: more) {
   .arcadia.linear {
     --k-muted: light-dark(#45444c, #c4c8d0);
@@ -119,10 +117,9 @@
 .arcadia.linear:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge, .arcadia.linear .page[m-resize-clipped] ~ .card-edge { box-shadow: none; }
 .arcadia.linear .page[m-resize-clipped]::after { box-shadow: 0 0 0 1px var(--k-line); }
 .arcadia.linear[m-page-slides].library-wide:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { box-shadow: 0 0 0 1px var(--k-line); opacity: calc(1 - var(--lib-p)); }
-.arcadia.linear[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: var(--card-radius); }
 
 /* (A split's panes round their own corners, the page's top ones too under the header: only the header's line stays over them.) */
-.arcadia.linear:has(> .page[m-split]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: var(--card-radius); }
+.arcadia.linear:has(> .page[m-split]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: var(--card-radius); }
 .arcadia.linear:has(> .page[m-split]) .card-edge { box-shadow: none; }
 
 /* The browser's own controls, on the page and in every panel. */

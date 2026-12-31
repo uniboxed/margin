@@ -240,6 +240,7 @@ fn every_steps_example_is_a_step() {
                 "window.minimize",
                 "window.fullscreen",
                 "updateSettings",
+                "updateThemeSettings",
                 "openMarginPage",
             ];
             let known = ACTION_NAMES.contains(&r.kind.as_str())

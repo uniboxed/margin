@@ -4,12 +4,12 @@
   },
   "favorites": {
     "[data-sidebar]": "the strip has the page's title, the list needs no room for it",
-    "[m-page-toolbar]": "the strip has the page's title, the list needs no room for it"
+    "[m-bar-away]": "the title strip goes with the toolbar, and the list closes up by itself"
   },
   "title": {
     "prefers-reduced-motion": "Explorer's triangles change at once, nothing turns",
     "[data-sidebar]": "the strip has the page's title, the space's name needs no room for it",
-    "[m-page-toolbar]": "the strip has the page's title, the space's name needs no room for it"
+    "[m-bar-away]": "the title strip goes with the toolbar, and the name closes up by itself"
   },
   "player": {
     "prefers-reduced-motion": "the details pane is there at once, nothing moves in it",

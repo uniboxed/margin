@@ -349,7 +349,8 @@ again): `private.open { url? | query? }` (neither: another private window), `pri
 `private.act { id?, do, url? }` (as `privateAct`), `newTab`, `search`, `navigateTab { id?, url? | query? }`, `goBack`, `goForward`,
 `reload`, `stop`, `copyUrl`, `closeTab`, `search.suggest` (the homepage of what's typed at most: no search engine is asked),
 `where.opens`, `newWindow`, `toggleFullscreen`, `updateSettings` with `sidebarPinnedOpen` or the sidebar's width alone
-(`sharedSidebarWidth`, or `sidebarWidth`: kept as the first, the one every theme reads), a card's buttons (`private.dismiss`,
+(`sharedSidebarWidth`, or `sidebarWidth`: kept as the first, the one every theme reads), `updateThemeSettings` with the toolbar
+shown or hidden alone (`patch: { marginToolbar: "shown" | "hidden" }`), a card's buttons (`private.dismiss`,
 `private.outside`, `failed.retry`, `failed.fix`, `browser.fix`, `outside.take`, `minimized.restore`,
 `openLauncher { settings: true }`, shown in a normal window, one opened for it if there's none), and its line's: `private.allow`
 (that browser's switch, on its own page for the extension) and `private.notNow`. All else is answered

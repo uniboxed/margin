@@ -59,7 +59,7 @@ export function installHints(rt: Rt) {
     if (button.dataset.helpKind && /^[a-z][a-z0-9-]{0,31}$/.test(button.dataset.helpKind)) tip.setAttribute('m-kind', button.dataset.helpKind);
     const action = view.actionOf(button)?.name;
     const command = button.dataset.tool === 'sidebar' || action === 'sidebar.toggle' ? 'toggle-sidebar'
-      : button.dataset.tool === 'copy' || action === 'tab.copyUrl' ? 'copy-url' : null;
+      : action === 'toolbar.toggle' ? 'toggle-toolbar' : button.dataset.tool === 'copy' || action === 'tab.copyUrl' ? 'copy-url' : null;
     if (command) {
       const keys = commandKeys(command, rt.state?.settings, rt.host.platform.features?.shortcuts);
       if (keys) {

@@ -1,7 +1,7 @@
 /* A page loading: a thin line, red going to pink-red, that runs along the header's foot. */
 .airbnb .loader { position: absolute; left: 0; right: 0; height: 3px; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms linear, visibility 0s linear 200ms; }
-.arcadia.airbnb:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: -3px; }
-.arcadia.airbnb:is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: 0; left: 24px; right: 24px; border-radius: 2px; }
+.arcadia.airbnb:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader { top: -3px; }
+.arcadia.airbnb:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader { top: 0; left: 24px; right: 24px; border-radius: 2px; }
 .arcadia.airbnb.loading .loader { opacity: 1; visibility: visible; transition: opacity 120ms linear; }
 .airbnb .loader-bar { position: absolute; inset: 0; border-radius: 2px; background: var(--a-main); transform-origin: 0 50%; }
 .arcadia.airbnb.loading .loader-bar { animation: airbnb-load 1.5s cubic-bezier(.45, .05, .35, 1) infinite; }

@@ -5,7 +5,7 @@
   },
   "favorites": {
     "[data-sidebar]": "Their box has the same place under the New Tab button wherever the sidebar is.",
-    "[m-page-toolbar]": "Their box has the same place under the New Tab button with the page's toolbar too."
+    "[m-bar-away]": "Their box has the same place under the New Tab button with the toolbar hidden."
   },
   "bottom": {
     "prefers-color-scheme": "Arcadia's is for its Library icon's two colors; this one is a line in the text's color."

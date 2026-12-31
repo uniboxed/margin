@@ -4,12 +4,12 @@
   },
   "favorites": {
     "[data-sidebar]": "The same cards docked, hidden or out over the page.",
-    "[m-page-toolbar]": "The same cards with Margin's toolbar over the page."
+    "[m-bar-away]": "The same cards with the toolbar hidden."
   },
   "title": {
     ".iconless": "The name stands alone: the space's icon is its category tab's.",
     "[data-sidebar]": "The same heading docked, hidden or out over the page.",
-    "[m-page-toolbar]": "The same heading with Margin's toolbar over the page."
+    "[m-bar-away]": "The same heading with the toolbar hidden."
   },
   "player": {
     ".paused": "Its button says it, a triangle for the two bars: the rest of the card stays as easy to read."

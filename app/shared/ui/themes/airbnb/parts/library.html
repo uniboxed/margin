@@ -3,7 +3,7 @@
        coming in and going. -->
   <m-if test="library.shown">
     <aside class="library" aria-label="Library" m-swipe="spaces">
-      <!-- (Not shown: the header keeps the buttons, library.css.) -->
+      <!-- (Shown while the toolbar is hidden: else the header has them, library.css.) -->
       <m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
         <button class="air-step air-shut" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3 9 9M9 3 3 9"/></svg></button>
         <button class="air-step" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.4 6H9.6"/></svg></button>

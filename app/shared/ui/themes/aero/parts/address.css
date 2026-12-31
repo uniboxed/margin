@@ -1,8 +1,8 @@
 /* The address: a field let into the glass, clear until the pointer comes, its site after the space's name. */
 .aero .strip .address-bar { position: relative; flex: none; height: 26px; margin: 0 0 8px; }
-.arcadia.aero[data-sidebar="open"] .margin-sidebar > .strip > .address-bar { grid-area: 1 / 3; z-index: 3; min-width: 0; margin: 0 88px 0 8px; }
+.arcadia.aero[data-sidebar="open"]:where(:not([m-bar-away])) .margin-sidebar > .strip > .address-bar { grid-area: 1 / 3; z-index: 3; min-width: 0; margin: 0 88px 0 8px; }
 .aero .strip .address { position: relative; display: flex; align-items: center; gap: 6px; width: 100%; height: 100%; padding: 0 7px; overflow: hidden; border: var(--w-glass-border); border-radius: 2px; background: light-dark(rgb(255 255 255 / 82%), rgb(9 17 27 / 70%)); box-shadow: 0 0 0 1px var(--w-shine), inset 0 1px 2px light-dark(rgb(40 60 84 / 16%), #0006); color: light-dark(#0f1c29, #eef5fc); font: 13px/1.3 var(--k-font); text-align: left; }
-.arcadia.aero[data-sidebar="open"] .strip .address { border-radius: 2px 0 0 2px; }
+.arcadia.aero[data-sidebar="open"]:where(:not([m-bar-away])) .strip .address { border-radius: 2px 0 0 2px; }
 .aero .strip .address:is(:hover, :focus-visible) { background: light-dark(#fff, rgb(6 12 20 / 88%)); }
 .aero .strip .address > :not(.address-fill) { position: relative; }
 .aero .address-icon { flex: none; width: 16px; height: 16px; border-radius: 2px; }
@@ -25,7 +25,7 @@
 .arcadia.aero[m-site-tools] .address-bar .address-tools { right: calc(var(--tools-width) + 2px); }
 .arcadia.aero .address-bar m-site-tools { right: 1px; }
 .arcadia.aero[m-site-tools] .address-bar .address-tool.site { display: none; }
-.arcadia.aero.creating:not([data-sidebar="open"]) .strip .address-bar { display: none; }
+.arcadia.aero.creating:is(:not([data-sidebar="open"]), [m-bar-away]) .strip .address-bar { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .arcadia.aero.loading .address-fill { transition: transform 9s cubic-bezier(0.06, 0.8, 0.2, 1), opacity 120ms linear; }
   .aero .address-fill { transition: transform 0s linear 320ms, opacity 300ms linear; }

@@ -10,14 +10,14 @@
     "prefers-reduced-motion": "Nothing in it moves or fades"
   },
   "favorites": {
-    "[m-page-toolbar]": "The Dock is beside the page, not over the list: the toolbar changes nothing in it"
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "title": {
     "shows {{space.emoji}}": "The shelf right under it shows the space's picture on its white plate; the bar has the name alone, as this system's bars had",
     "prefers-reduced-motion": "Nothing in it moves or fades",
     ".iconless": "It has no picture to leave out",
     "[data-sidebar]": "The viewer's bar is the same docked and out over the page",
-    "[m-page-toolbar]": "The viewer's bar is above the list, never in a bar across the window"
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "rows": {
     "[m-scrolling]": "The scroller is the viewer's (parts/sidebar.css): always there, on the left",
@@ -75,5 +75,8 @@
   },
   "site-panel": {
     "prefers-reduced-motion": "It's there at once and gone at once: nothing in it moves"
+  },
+  "sidebar": {
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   }
 }

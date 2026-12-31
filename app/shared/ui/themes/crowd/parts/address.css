@@ -1,6 +1,6 @@
 /* The address: an arrow and where it goes, on a plate a little lighter than the sign. */
 .crowd .margin-sidebar .address-bar { position: relative; flex: 0 1 460px; min-width: 0; height: 32px; margin: 0 0 0 8px; }
-.arcadia.crowd:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .address-bar { margin: 4px 0 0; }
+.arcadia.crowd:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .address-bar { margin: 4px 0 0; }
 .crowd .margin-sidebar .address { display: flex; align-items: center; gap: 9px; width: 100%; height: 100%; padding: 0 10px; border: 0; border-radius: var(--k-r-field); background: var(--t-sign-2); color: #ffffff; font: 600 15px/20px var(--k-font); text-align: left; }
 .crowd .margin-sidebar .address-bar:hover .address { background: #363c45; }
 .crowd .margin-sidebar .address:active { background: #454c57; }

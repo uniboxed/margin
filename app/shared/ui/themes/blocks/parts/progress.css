@@ -1,7 +1,7 @@
 /* A page loading: planes of the three colors pass along the line over the page. */
 .blocks .loader { position: absolute; z-index: 1; top: calc(-1 * var(--l3)); left: 0; right: 0; width: auto; height: var(--l3); overflow: hidden; visibility: hidden; pointer-events: none; }
 .arcadia.blocks:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: 0; background: var(--line); }
-.arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: calc(-1 * var(--l3)); }
+.arcadia.blocks:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader { top: calc(-1 * var(--l3)); }
 .blocks.loading .loader { visibility: visible; }
 .blocks .loader-bar { position: absolute; top: 0; bottom: 0; left: 0; width: 340px; background: linear-gradient(90deg, var(--yellow) 0 60px, var(--line) 60px 66px, var(--blue) 66px 150px, var(--line) 150px 156px, var(--red) 156px); }
 @media (prefers-reduced-motion: no-preference) {

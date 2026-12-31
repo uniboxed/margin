@@ -1,9 +1,8 @@
 /* A page on its way: the turning stripes, in the title bar beside the page's name. */
 .aqua .loader { position: absolute; left: 50%; top: 3px; width: 110px; height: 10px; margin-left: -55px; overflow: hidden; border-radius: 5px; background: var(--list); box-shadow: 0 0 0 1px var(--edge); opacity: 0; visibility: hidden; pointer-events: none; }
 .aqua .loader-bar { position: absolute; inset: 0 -32px 0 0; background: linear-gradient(rgb(255 255 255 / 62%), rgb(255 255 255 / 8%) 48%, transparent 52%, rgb(255 255 255 / 30%)), repeating-linear-gradient(135deg, #5b9ae8 0 8px, #d6e8fc 8px 16px); background-size: auto, 32px 100%; }
-.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { left: auto; right: 12px; top: calc(12px - var(--k-strip)); width: 84px; margin: 0; visibility: hidden; }
-.arcadia.aqua[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { right: 42px; }
-.arcadia.aqua.loading .loader, .arcadia.aqua.loading:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { opacity: 1; visibility: visible; }
+.arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader { left: auto; right: 12px; top: calc(12px - var(--k-strip)); width: 84px; margin: 0; visibility: hidden; }
+.arcadia.aqua.loading .loader, .arcadia.aqua.loading:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader { opacity: 1; visibility: visible; }
 /* The page pulled or swept with two fingers: a drop of gel in from the edge, blue once letting go would do it. */
 .aqua .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 95%), rgb(255 255 255 / 20%) 88%, transparent), var(--gel); box-shadow: inset 0 0 0 1px var(--gel-edge), 0 4px 12px rgb(0 0 0 / 38%); color: var(--gel-words); pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; }
 .arcadia.aqua .gesture svg.k-i { width: 19px; height: 19px; }

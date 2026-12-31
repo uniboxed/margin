@@ -9,6 +9,7 @@ import { chosenSide, sidebarSide } from './sidebar-side.ts';
 import { wornId } from './theme-names.ts';
 import { installSettings } from './behaviors/settings.ts';
 import { isPackaged } from './themes/packages.ts';
+import { toolbarPatch, toolbarShown } from './toolbar-shown.ts';
 
 export type SettingsView = { view: View, restore(): void };
 
@@ -41,6 +42,8 @@ export function startSettingsPage(rt: Rt, slot: HTMLElement, theme: LoadedTheme,
   const page = target?.querySelector(':scope > m-launcher');
   if (!target || !page || !isPackaged(theme.id)) return null;
   const worn = wornId(theme), info = { ...theme.manifest, worn };
+  // (Show toolbar: this theme's, not the one still on screen.)
+  const shown = () => toolbarShown(rt.state?.settings, info);
   const modelFor = () => {
     const { state, vm, ui } = rt;
     const space = vm?.spaces.find(s => s.id === spaceId);
@@ -50,7 +53,7 @@ export function startSettingsPage(rt: Rt, slot: HTMLElement, theme: LoadedTheme,
     return {
       window: { ...vm.window, side }, space, launcher: { settingsPage: true, settingsOpen: true },
       settings: resolveSettings(theme.manifest, themeOwnSettings(settings, theme.manifest, worn)),
-      ...settingsContent({ settings, spaces, airTraffic }, spaceId, { ...ui, theme: info, settingsNav: true }, host.platform, true),
+      ...settingsContent({ settings, spaces, airTraffic }, spaceId, { ...ui, theme: info, settingsNav: true, toolbar: { shown: shown(), own: false, page: true } }, host.platform, true),
     };
   };
   let state = rt.state, ui = rt.ui;
@@ -77,7 +80,12 @@ export function startSettingsPage(rt: Rt, slot: HTMLElement, theme: LoadedTheme,
     get vm() { return model; },
     get ui() { return rt.ui; },
     get state() { return rt.state; },
-    setUi: rt.setUi, dispatch: rt.dispatch,
+    setUi: rt.setUi, toolbarShown: shown,
+    dispatch(name, arg, source, info) {
+      if (name !== 'toolbar.toggle') return rt.dispatch(name, arg, source, info);
+      void host.send('updateThemeSettings', { themeId: worn, patch: toolbarPatch(!shown()) });
+      return true;
+    },
     listen(target, type, fn, options) {
       target.addEventListener(type, fn, options);
       view.listeners.push(() => target.removeEventListener(type, fn, options));

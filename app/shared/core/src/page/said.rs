@@ -33,8 +33,8 @@ pub enum Said {
     /// A field of Margin's wants the keys, or let go (`on`), kept (`Page::set_field_keys`); `was`: whether one
     /// wanted them before.
     Focus { on: bool, was: bool },
-    /// Its sidebar's spaces and numbered rows.
-    Counts { spaces: i64, items: i64 },
+    /// Its sidebar's spaces and numbered rows, and whether the toolbar is shown (None: it has none to show or hide).
+    Counts { spaces: i64, items: i64, toolbar: Option<bool> },
     /// The positions the page wants, kept (the pointer's); `over`: something of Margin's is open over the page (the
     /// sidebar brought out, the command bar, a menu).
     Want { over: bool },
@@ -165,7 +165,9 @@ impl Page {
                 Said::Focus { on, was: self.set_field_keys(on) }
             }
             "counts" => match (swift_int(body.get("spaces")), swift_int(body.get("items"))) {
-                (Some(spaces), Some(items)) if spaces >= 0 && items >= 0 => Said::Counts { spaces, items },
+                (Some(spaces), Some(items)) if spaces >= 0 && items >= 0 => {
+                    Said::Counts { spaces, items, toolbar: json::boolean(body.get("toolbar")) }
+                }
                 _ => Said::None,
             },
             "pointerWant" => {
@@ -257,7 +259,9 @@ mod tests {
         assert_eq!(p.said_rects().len(), 2);
         assert_eq!(said(&mut p, "focus", json!({ "on": 1 })), Said::Focus { on: true, was: false });
         assert_eq!(said(&mut p, "focus", json!({})), Said::Focus { on: false, was: true });
-        assert_eq!(said(&mut p, "counts", json!({ "spaces": 2, "items": 3.0 })), Said::Counts { spaces: 2, items: 3 });
+        let counts = |toolbar| Said::Counts { spaces: 2, items: 3, toolbar };
+        assert_eq!(said(&mut p, "counts", json!({ "spaces": 2, "items": 3.0 })), counts(None));
+        assert_eq!(said(&mut p, "counts", json!({ "spaces": 2, "items": 3, "toolbar": false })), counts(Some(false)));
         assert_eq!(said(&mut p, "counts", json!({ "spaces": 2, "items": 3.5 })), Said::None);
         assert_eq!(said(&mut p, "counts", json!({ "spaces": -1, "items": 3 })), Said::None);
         assert_eq!(

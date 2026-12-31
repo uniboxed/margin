@@ -1,6 +1,6 @@
 {
   "sidebar": {
-    "[m-page-toolbar]": "the bar over the page hides the display itself; the tiles close up by themselves",
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide.",
     "[m-scrolling]": "the list has no knob at the edge: a dark key over it says there's more below"
   },
   "top": {
@@ -8,11 +8,11 @@
   },
   "favorites": {
     "[data-sidebar]": "the pads are the same with the sidebar out over the page",
-    "[m-page-toolbar]": "the bar over the page hides the display itself; nothing here moves for it"
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "title": {
     "[data-sidebar]": "the label is the same with the sidebar out over the page",
-    "[m-page-toolbar]": "the bar over the page hides the display itself; nothing here moves for it"
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "rows": {
     "[m-changed]": "a row's sign has no motion of its own when it changes: its lamp says it"

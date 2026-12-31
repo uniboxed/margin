@@ -5,7 +5,7 @@
 .arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding: 0; }
 
 .arcadia.ubuntu .dock {
-  position: absolute; z-index: 2; left: 0; top: var(--k-strip); bottom: 0; box-sizing: border-box; width: var(--u-dock); padding: 4px 0;
+  position: absolute; z-index: 2; left: 0; top: var(--k-top); bottom: 0; box-sizing: border-box; width: var(--u-dock); padding: 4px 0;
   display: flex; flex-direction: column; background: var(--u-black); color: var(--u-white); border-right: 1px solid #202020;
 }
 .arcadia.ubuntu[data-side="right"] .dock { left: auto; right: 0; border-right: 0; border-left: 1px solid #202020; }
@@ -26,7 +26,7 @@
 
 /* The panel. */
 .ubuntu .strip { color: var(--u-white); }
-.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { z-index: 3; gap: 0; padding: 0 4px; background: var(--u-black); }
+.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar > .strip { z-index: 3; gap: 0; padding: 0 4px; background: var(--u-black); }
 .ubuntu .panel-drag { flex: 1; align-self: stretch; min-width: 0; }
 .ubuntu .strip > :is(.pager, .panel-button) { position: relative; flex: none; height: 26px; border-radius: 13px; }
 .ubuntu .strip > :is(.pager, .panel-button):hover { background: rgb(242 242 242 / 14%); }
@@ -45,7 +45,7 @@
 .ubuntu .panel-button { width: 32px; display: grid; place-items: center; padding: 0; }
 
 /* The header on the page's box. */
-.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { gap: 2px; padding: 0 9px 0 6px; color: var(--k-fg); border-radius: 0; }
+.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar > .lid { gap: 2px; padding: 0 9px 0 6px; color: var(--k-fg); border-radius: 0; }
 
 /* What slides with a swipe between spaces: the list, cut at its pane. */
 .ubuntu .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -69,9 +69,10 @@
 .arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .list { position: relative; grid-area: 3 / 2; inset: auto; border-radius: 0; margin-top: 1px; }
 .arcadia.ubuntu[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .dock { grid-area: 1 / 2 / -1 / 3; right: 0; }
 .arcadia.ubuntu[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .list { grid-area: 3 / 1; }
-.arcadia.ubuntu[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { max-width: 100vw; padding-left: calc(var(--u-dock) + var(--u-gap)); padding-top: var(--card-top); }
-.arcadia.ubuntu[data-side="right"][m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding-left: 0; padding-right: calc(var(--u-dock) + var(--u-gap)); }
+.arcadia.ubuntu:is([m-bar-away], [m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"])) .margin-sidebar { max-width: 100vw; padding-left: calc(var(--u-dock) + var(--u-gap)); padding-top: var(--card-top); }
+.arcadia.ubuntu[data-side="right"]:is([m-bar-away], [m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"])) .margin-sidebar { padding-left: 0; padding-right: calc(var(--u-dock) + var(--u-gap)); }
 .arcadia.ubuntu[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .list { top: calc(var(--card-top) + 2 * var(--k-lid)); }
+.arcadia.ubuntu[m-bar-away] .list { top: calc(var(--card-top) + var(--u-rows) + 1px); }
 
 /* The Library beside the dock: the panel and the dock stay. */
 .arcadia.look.ubuntu:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .dock { opacity: var(--bars, 1); visibility: visible; --m-moves: running; }
@@ -88,7 +89,7 @@
 .arcadia.ubuntu:not([data-side="right"]) .margin-sidebar:has(.tab-scroller[m-scrolling]) .resizer::after { opacity: 0; }
 .arcadia.ubuntu[data-side="right"] .resizer { right: auto; left: -5px; }
 .arcadia.ubuntu[data-side="right"] .resizer::after { right: auto; left: 4px; }
-.arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar:not(:hover) .resizer::after { opacity: 0; }
+.arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar:not(:hover) .resizer::after { opacity: 0; }
 .arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
 /* (A private window has no favorites and one space: no dock, no dots.) */
 .ubuntu[m-private-window] { --u-dock: 0px; }

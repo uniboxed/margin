@@ -223,6 +223,8 @@ type Mount = {
   /** Margin as a window (its own buttons), or filling the screen. */
   look?: 'windowed' | 'fullscreen',
   library?: Library, settings?: Record<string, unknown>, features?: Record<string, unknown>,
+  /** Show Toolbar or Hide Toolbar chosen in this theme (ui/toolbar-shown.ts); as it starts, left out. */
+  toolbar?: 'shown' | 'hidden',
   /** What's in the page area: a page (default), or one of Margin's own, in Margin.app's window or in the browser's own tab. */
   over?: 'page' | 'own' | 'browser',
   /** What Margin asks its core for, answered. */
@@ -301,9 +303,9 @@ export class Stage {
     await page.mouse.move(-10, -10);
     await page.setViewportSize({ width, height });
     const own = o.over === 'own';
-    const theme = { [id]: { ...this.saved, sidebarWidth: 260, ...(o.settings?.sidebarWidth ? { sidebarWidth: o.settings.sidebarWidth } : {}) } };
+    const theme = { [id]: { ...this.saved, sidebarWidth: 260, ...(o.settings?.sidebarWidth ? { sidebarWidth: o.settings.sidebarWidth } : {}), ...(o.toolbar && { marginToolbar: o.toolbar }) } };
     const { sidebarWidth: _, ...settings } = o.settings ?? {};
-    const state = library(id, { ...settings, ...(o.settings?.sidebarWidth || Object.keys(this.saved).length ? { themes: theme } : {}) }, o.library);
+    const state = library(id, { ...settings, ...(o.settings?.sidebarWidth || o.toolbar || Object.keys(this.saved).length ? { themes: theme } : {}) }, o.library);
     await page.evaluate(([state, width, height, look, own, tab, features, answers, ui]) => {
       const w = window as any;
       w.__roots.clear();
@@ -633,7 +635,7 @@ on('menus', 'folder-card', 'A closed folder’s card', { library: full }, { arou
 // A private window of Margin's own (⇧⌘N): its pages as rows, dark in every theme (ui/private-window.ts).
 const PRIVATE: Library = { privateWindow: 3 };
 const outOver = async (s: Stage) => { await s.host({ sidebarDocked: false }); await s.ui({ sidebar: 'peek' }); await s.dress(); };
-on('private-window', 'private-window', 'A private window, three pages open', { library: PRIVATE, settings: { pageToolbar: true } }, 'window');
+on('private-window', 'private-window', 'A private window, three pages open', { library: PRIVATE, toolbar: 'shown' }, 'window');
 on('private-window', 'private-window-over', 'Its sidebar out over the page', { library: PRIVATE, settings: { sidebarPinnedOpen: false } }, 'window', outOver);
 on('private-window', 'private-window-newtab', 'Its New Tab page', { library: { privateWindow: 3, front: false }, over: 'own' }, 'window');
 on('private-window', 'private-window-opens', 'A private window as it opens', { library: { privateWindow: 0 }, over: 'own', size: [860, 620] }, 'window', async (s) => { await palette()(s); });
@@ -644,9 +646,9 @@ on('private-window', 'private-window-menu', 'A row’s menu there', { library: P
 on('private-window', 'private-window-opening', 'A page on its way, a row at once', { library: { privateWindow: 'opening' } }, 'window');
 on('private-window', 'private-window-whole', 'The browser’s own whole private window as its one row', { library: { privateWindow: 'whole' } }, 'window');
 
-// ---- the page's toolbar, its panels, a split ----
+// ---- the toolbar, shown and hidden, its panels, a split ----
 
-const TOOLBAR = { pageToolbar: true, toolbarPins: [['Notes', 'ext.notes'], ['Tide', 'ext.tide']].map(([name, id]) => JSON.stringify({ profile: 's-default', name, id })) };
+const PINNED = { toolbarPins: [['Notes', 'ext.notes'], ['Tide', 'ext.tide']].map(([name, id]) => JSON.stringify({ profile: 's-default', name, id })) };
 const EXTENSIONS = [['Notes', 'ext.notes'], ['Tide', 'ext.tide'], ['Reading ruler', 'ext.ruler'], ['Colour picker', 'ext.color']].map(([name, id]) => ({ name, id }));
 const mark = (c: [number, number, number], on: (x: number, y: number) => boolean) => iconPng(64, (x, y) => (on(x, y) ? [...c, 255] : [0, 0, 0, 0]));
 const EXTENSION_ICONS = {
@@ -656,17 +658,21 @@ const EXTENSION_ICONS = {
 };
 const tools = { extensionIcons: EXTENSION_ICONS, pageTool: EXTENSIONS };
 const pressed = (tool: string) => async (s: Stage) => {
-  const b = s.page.locator(`m-page-toolbar:not([m-face]) [data-tool=${tool}]`).first();
+  const b = s.page.locator(`:is(m-page-toolbar:not([m-face]), m-site-tools) [data-tool=${tool}]`).first();
   await b.click();
   await s.page.locator('m-site-panel').waitFor();
 };
-const TOP: Crop = { around: ['m-page-toolbar'], margin: 60 };
+// (Margin's bar over the page, or the theme's own.)
+const TOP: Crop = { around: ['m-page-toolbar', '.look-strip .strip', '.look-lid .lid', '.look-bar .top'], margin: 60 };
+const BAR_SHOWN: Mount = { library: full, settings: PINNED, answers: tools, toolbar: 'shown' };
 const PANEL: Crop = { around: ['m-site-panel'], margin: 40 };
-on('toolbar', 'toolbar', 'The page’s toolbar', { library: full, settings: TOOLBAR, answers: tools }, TOP);
-on('toolbar', 'toolbar-window', 'The toolbar over its page', { library: full, settings: TOOLBAR, answers: tools }, 'window');
-on('toolbar', 'toolbar-narrow', 'In a narrow window', { library: full, settings: TOOLBAR, answers: tools, size: [640, 500] }, TOP);
-on('toolbar', 'site-panel', 'The site’s panel', { library: full, settings: TOOLBAR, answers: tools }, PANEL, pressed('controls'));
-on('toolbar', 'site-extensions', 'The site’s extensions', { library: full, settings: TOOLBAR, answers: tools }, PANEL, async (s) => {
+on('toolbar', 'toolbar', 'The toolbar', BAR_SHOWN, TOP);
+on('toolbar', 'toolbar-window', 'The toolbar over its page', BAR_SHOWN, 'window');
+on('toolbar', 'toolbar-hidden', 'The toolbar hidden', { ...BAR_SHOWN, toolbar: 'hidden' }, 'window');
+on('toolbar', 'toolbar-alone', 'The toolbar with the sidebar hidden', { ...BAR_SHOWN, settings: { ...PINNED, sidebarPinnedOpen: false } }, 'window', async (s) => { await s.host({ sidebarDocked: false }); await s.dress(); });
+on('toolbar', 'toolbar-narrow', 'In a narrow window', { ...BAR_SHOWN, size: [640, 500] }, TOP);
+on('toolbar', 'site-panel', 'The site’s panel', BAR_SHOWN, PANEL, pressed('controls'));
+on('toolbar', 'site-extensions', 'The site’s extensions', BAR_SHOWN, PANEL, async (s) => {
   await pressed('controls')(s);
   await s.page.locator('m-site-panel').getByRole('button', { name: 'Manage Extensions' }).click();
   await s.page.locator('m-site-panel', { hasText: 'Reading ruler' }).waitFor();
@@ -674,7 +680,7 @@ on('toolbar', 'site-extensions', 'The site’s extensions', { library: full, set
 on('split', 'split-two', 'A split of two', { library: { full: true, split: 2 } }, 'window');
 on('split', 'split-three', 'A split of three, two stacked', { library: { full: true, split: 3, tree: { axis: 'horizontal', kids: ['100', { axis: 'vertical', kids: ['101', '102'], ratios: [0.5, 0.5] }], ratios: [0.55, 0.45] } } }, 'window');
 on('split', 'split-four', 'A split of four', { library: { full: true, split: 4, tree: { axis: 'horizontal', kids: [{ axis: 'vertical', kids: ['100', '101'], ratios: [0.5, 0.5] }, { axis: 'vertical', kids: ['102', '104'], ratios: [0.5, 0.5] }], ratios: [0.5, 0.5] } } }, 'window');
-on('split', 'split-toolbars', 'A split of two, a toolbar on each', { library: { full: true, split: 2 }, settings: TOOLBAR, answers: tools }, 'window');
+on('split', 'split-toolbars', 'A split of two, the toolbar shown', { ...BAR_SHOWN, library: { full: true, split: 2 } }, 'window');
 on('split', 'split-row', 'A split in the sidebar, under the pointer', { library: { full: true, split: 2 }, size: [900, 1160] }, SIDE, (s) => s.hover('split', 'front'));
 
 // ---- a space's colour ----
@@ -731,8 +737,8 @@ over('notice', 'A notice', { notice: { id: 'n', text: 'Safari has a new window o
 over('prompt', 'A question', { prompt: { id: 'p', title: 'Delete “Weekend in Lisbon”?', text: 'Its three pins go to Archived Tabs.', actions: [{ id: 'delete', label: 'Delete', primary: true, danger: true }, { id: 'cancel', label: 'Cancel' }] } }, 'm-prompt');
 over('toast', 'A toast', { toast: { id: 't', text: 'Link copied' } }, 'm-toast');
 on('notices', 'update', 'A new version', { library: full, ui: { updateAvailable: true } }, SIDE);
-on('notices', 'tooltip', 'What a button does', { library: full, settings: TOOLBAR, answers: tools }, { around: ['m-tool-hint'], margin: 60 }, async (s) => {
-  await s.page.locator('m-page-toolbar [data-tool=copy]').first().hover();
+on('notices', 'tooltip', 'What a button does', BAR_SHOWN, { around: ['m-tool-hint'], margin: 60 }, async (s) => {
+  await s.page.locator(':is(m-page-toolbar, m-site-tools) [data-tool=controls]').first().hover();
   await s.page.locator('m-tool-hint').waitFor();
 });
 // A space's name may be cut by a scrolling row, or covered by the player or a window's size box.

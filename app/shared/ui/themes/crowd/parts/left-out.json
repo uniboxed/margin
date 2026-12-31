@@ -3,8 +3,7 @@
     "[m-space-blend-appearance]": "The map's paper follows the space coming in from looks/base.css; the signs are the same in light and dark",
     "[m-space-blend-background]": "The picture lies under the map as in every look (looks/base.css); nothing of the map changes for it",
     "[m-scrolling]": "The list's own knob is drawn with the rows (rows.css)",
-    "[m-library-swipe]": "The board slides over the map (library.css); the map under it stays where it is",
-    "[m-page-toolbar]": "The sign is black and opaque: the same docked, hidden, out over the page, on a picture and with the page's toolbar"
+    "[m-library-swipe]": "The board slides over the map (library.css); the map under it stays where it is"
   },
   "top": {
     "prefers-reduced-motion": "Nothing in it moves",
@@ -15,11 +14,10 @@
   },
   "favorites": {
     "[data-sidebar]": "Stations on the line, the same docked, hidden and out over the page",
-    "[m-page-toolbar]": "Stations on the line, the same with the page's toolbar on and off"
+    "[m-bar-away]": "Stations on the line, the same with the toolbar shown or hidden"
   },
   "title": {
-    "prefers-reduced-motion": "Nothing in it moves",
-    "[m-page-toolbar]": "The sign is black and opaque: the same docked, hidden, out over the page, on a picture and with the page's toolbar"
+    "prefers-reduced-motion": "Nothing in it moves"
   },
   "bottom": {
     "[m-starting]": "No bars that breathe: the key is empty until the lines are known",

@@ -52,7 +52,7 @@
   --k-title-room: 104px;
   --k-title-fg: var(--fg);
   --k-foot: 66px;
-  --k-lid: 44px;
+  --k-lid: 48px;
   --pad: 12px;
   /* How much of the window the sidebar takes at each side: what floats over the page stands in the page’s middle. */
   --side-l: var(--width);
@@ -95,7 +95,7 @@
   --own-on-bar: light-dark(#0a0a0c, #fafafc);
 }
 /* (Under its bar the page’s upper corners are square.) */
-.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) { --k-corners: 0 0 var(--card-radius) var(--card-radius); }
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) { --k-corners: 0 0 var(--card-radius) var(--card-radius); }
 .arcadia.one-ui[data-side="right"] { --side-l: 0px; --side-r: var(--width); }
 /* The accent's uses, each strong enough for what's read on it or in it, whatever the space's color: a fill under white
    words (`--fill`), words and signs of its own (`--key`), a pale wash with words on it (`--wash`). Said wherever the accent is. */

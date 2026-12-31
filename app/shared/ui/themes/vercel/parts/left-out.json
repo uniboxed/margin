@@ -1,7 +1,6 @@
 {
   "sidebar": {
-    "[m-sidebar-fixed]": "The sidebar never moves or shrinks as the Library comes in under the bar: it only fades (looks/across.css).",
-    "[m-page-toolbar]": "The bar across the window holds the address with the page's toolbar on too, so the sidebar's rows stay where they are."
+    "[m-sidebar-fixed]": "The sidebar never moves or shrinks as the Library comes in under the bar: it only fades (looks/across.css)."
   },
   "top": {
     "prefers-reduced-motion": "Nothing in the bar moves: a button's ground changes at once.",
@@ -9,12 +8,11 @@
   },
   "title": {
     "prefers-reduced-motion": "Nothing in the space's crumb moves.",
-    ".iconless": "A space without a sign keeps its disc of color, as an account without a picture does.",
-    "[m-page-toolbar]": "The space's crumb is in the bar across the window with the page's toolbar on too."
+    ".iconless": "A space without a sign keeps its disc of color, as an account without a picture does."
   },
   "favorites": {
     "[data-sidebar]": "Their cells are under the spaces' tabs wherever the sidebar is.",
-    "[m-page-toolbar]": "Their cells are under the spaces' tabs with the page's toolbar on too."
+    "[m-bar-away]": "Their cells are under the spaces' tabs with the toolbar hidden."
   },
   "rows": {
     "[m-changed]": "A pin back at its own page changes its address and its dot, not its place: nothing slides back."
@@ -57,17 +55,6 @@
     "prefers-reduced-motion": "The grip only changes its color, at once: nothing in a split moves."
   },
   "library": {
-    "<m-window-controls>": "The bar across the window stays over the Library, so the window's buttons are there once, in the bar (parts/top.html).",
-    "shows {{window.focused}}": "The bar across the window stays over the Library, so the window's buttons are there once, in the bar (parts/top.html).",
-    "data-front=\"{{window.focused}}\"": "The bar across the window stays over the Library, so the window's buttons are there once, in the bar (parts/top.html).",
-    "shows {{window.full}}": "The bar across the window stays over the Library, so the window's buttons are there once, in the bar (parts/top.html).",
-    "data-full=\"{{window.full}}\"": "The bar across the window stays over the Library, so the window's buttons are there once, in the bar (parts/top.html).",
-    "shows {{window.closeLabel}}": "The bar across the window stays over the Library, so the window's buttons are there once, in the bar (parts/top.html).",
-    "m-action=\"window.close\"": "The bar across the window stays over the Library, so the window's buttons are there once, in the bar (parts/top.html).",
-    "shows {{window.minimizeLabel}}": "The bar across the window stays over the Library, so the window's buttons are there once, in the bar (parts/top.html).",
-    "m-action=\"window.minimize\"": "The bar across the window stays over the Library, so the window's buttons are there once, in the bar (parts/top.html).",
-    "shows {{window.fullLabel}}": "The bar across the window stays over the Library, so the window's buttons are there once, in the bar (parts/top.html).",
-    "m-action=\"window.fullscreen\"": "The bar across the window stays over the Library, so the window's buttons are there once, in the bar (parts/top.html).",
     "[aria-checked]": "The space editor's color squares, on its card too: parts/space-editor.css has them.",
     ".iconless": "A space without a sign keeps its disc of color, as an account without a picture does."
   },

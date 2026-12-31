@@ -1303,6 +1303,7 @@ pub const PLACES: &[(Place, &[&str])] = &[
             "toggleAirTrafficRule",
         ],
     ),
+    (Place::By("change_setting"), &["toolbar.toggle"]),
     (
         Place::By("window"),
         &[

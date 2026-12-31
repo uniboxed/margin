@@ -154,6 +154,7 @@ pub fn goes_on(wish: &str) -> bool {
     let words: Vec<&str> = lower.split(|c: char| !c.is_alphanumeric()).collect();
     let has = |all: &[&str]| all.iter().any(|s| words.contains(s));
     if is_question(wish)
+        || only_toolbar(&words)
         || lower.trim_start().starts_with("what ")
         || has(&["open", "close", "search", "find", "summarize", "translate", "undo", "email", "timer", "remind"])
     {
@@ -247,6 +248,18 @@ pub fn goes_on(wish: &str) -> bool {
         ])
 }
 
+/// The toolbar shown or hidden, and nothing else: a setting (library/toolbar.rs), no drawing of it.
+fn only_toolbar(words: &[&str]) -> bool {
+    const REST: [&str; 27] = [
+        "", "the", "my", "a", "this", "that", "in", "for", "here", "now", "again", "back", "please", "can", "could",
+        "you", "want", "i", "to", "just", "theme", "page", "pages", "above", "at", "top", "s",
+    ];
+    const VERBS: [&str; 9] = ["show", "hide", "toggle", "remove", "bring", "turn", "on", "off", "get"];
+    words.contains(&"toolbar")
+        && words.iter().any(|w| VERBS.contains(w))
+        && words.iter().all(|w| matches!(*w, "toolbar" | "rid" | "of") || REST.contains(w) || VERBS.contains(w))
+}
+
 enum Job {
     Usual,
     Drawing,
@@ -262,6 +275,9 @@ fn job(wish: &str) -> Job {
         return Job::Usual;
     }
     let words: Vec<&str> = lower.split(|c: char| !c.is_alphanumeric()).collect();
+    if only_toolbar(&words) {
+        return Job::Usual;
+    }
     let has = |all: &[&str]| all.iter().any(|s| words.contains(s));
     let building = has(&[
         "make", "create", "build", "design", "write", "redesign", "rebuild", "remake", "generate", "craft", "develop",
@@ -516,6 +532,8 @@ mod tests {
             "add a sidebar button",
             "dock the controls beneath the address bar",
             "hide the back arrow",
+            "hide the toolbar buttons",
+            "put the toolbar at the bottom",
         ] {
             assert!(drawing_requested(wish), "{wish}");
             assert_eq!(tier(wish), Tier::Large);
@@ -532,8 +550,12 @@ mod tests {
             "Move the tab back to Work",
             "Go forward a page",
             "Move forward a page",
+            "Hide the toolbar",
+            "Can you show the toolbar in this theme",
+            "get rid of the toolbar",
         ] {
             assert!(!drawing_requested(wish), "{wish}");
+            assert!(!wish.contains("toolbar") || !goes_on(wish), "{wish}");
             assert_eq!(tier(wish), Tier::Small);
             assert!(pick(p, &list, Some("sonnet"), None, wish, false).limits.full_theme);
         }

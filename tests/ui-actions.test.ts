@@ -215,7 +215,7 @@ test('every command the core has maps to the UI\'s actions, each one a request t
     const step = said.flatMap((c) => c.run).find(([n]) => n === name);
     const arg = step ? step[1] ?? undefined : ACTIONS[name as keyof typeof ACTIONS] === 'none' ? undefined : 7;
     if (step) assert.equal(checkAction(name, arg, anything).ok, true, `${name} ${JSON.stringify(arg)}: its argument as the action takes it`);
-    const r = requestFor(name, arg, { state, ui: { windowId: W } }) as Req;
+    const r = requestFor(name, arg, { state, ui: { windowId: W, toolbar: { theme: 'luna', shown: true } } }) as Req;
     if (r.kind === 'send') assert.ok(LIBRARY_ACTIONS.has(r.type) || SESSION_REQUESTS.has(r.type), `${name} → ${r.type}: the core takes it`);
     else if (r.kind === 'host') assert.ok(HOST_RUN.has(name), `${name}: the app's window does it`);
     else assert.ok(r.kind === 'local' && LOCAL_RUN.has(name), `${name}: ${JSON.stringify(r)}`);

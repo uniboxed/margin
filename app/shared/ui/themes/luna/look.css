@@ -138,7 +138,6 @@
   --own-on-bar: #fff;
 }
 /* (With the tools over the page: the title bar alone.) */
-.arcadia.luna[m-page-toolbar] { --k-strip: var(--k-caption); }
 .arcadia.luna[data-side="right"] { --k-start: calc(var(--k-pad) + 3 * var(--k-btn) + 8px); --k-address: calc(100vw - var(--k-start) - var(--k-btn) - var(--k-pad) - var(--k-end) - 66px); }
 .luna .card-edge { box-shadow: none; }
 .arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: 0; }

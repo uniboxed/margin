@@ -127,6 +127,13 @@ impl Stage {
                 }
                 ok(true.into())
             }
+            "updateThemeSettings" => ok(crate::session::app_settings::perform(
+                &self.home.library,
+                kind,
+                payload,
+                NOW + self.done.len() as f64,
+            )
+            .into()),
             "goBack" | "reload" | "peek.go" | "newWindow" => ok(true.into()),
             _ => {
                 let mut p = payload.clone();
@@ -2411,4 +2418,41 @@ fn a_person_can_recheck_a_citation_locally_without_another_prompt() {
     assert!(s.card("source")["note"].as_str().unwrap().contains("No match"));
     assert!(!s.written.join("").contains("replacement excerpt"));
     assert_eq!(s.questions(), n);
+}
+
+#[test]
+fn the_toolbar_is_shown_or_hidden_in_the_theme_in_front_and_put_back() {
+    assert!(crate::library::fields::set(crate::library::fields::tests::FIXTURE));
+    let mut s = Stage::ready();
+    let row = json!({ "kind": "setting", "id": "pageToolbar", "name": "Show toolbar", "place": "Appearance", "form": "toggle",
+        "path": ["pageToolbar"], "default": false });
+    s.home.facts = crate::chat::facts::Facts::from_json(&object(json!({ "lines": [row] })));
+    let ask = |s: &mut Stage, value: &str| {
+        s.send(if value == "on" { "Show the toolbar" } else { "Can you hide the toolbar please" });
+        s.answer(&format!(
+            "{{open}}\n{{\"do\":\"change_setting\",\"setting\":\"pageToolbar\",\"value\":\"{value}\"}}\n```"
+        ));
+    };
+    let now = |s: &Stage| {
+        let w = s.home.world();
+        w.facts.setting("pageToolbar").unwrap().line(&w.settings())
+    };
+    // Luna has a bar of its own: shown as it starts.
+    s.home.theme.id = "luna".into();
+    assert!(now(&s).contains("now: On"), "{}", now(&s));
+    ask(&mut s, "off");
+    let (kind, payload) = s.done.last().unwrap().clone();
+    assert_eq!((kind.as_str(), &payload["themeId"]), ("updateThemeSettings", &json!("luna")));
+    assert_eq!((&payload["patch"], &payload["by"]), (&json!({ "marginToolbar": "hidden" }), &json!("asked")));
+    assert!(now(&s).contains("now: Off") && !s.home.library.toolbar_shown("luna"));
+    // Its card's Undo: as the theme starts again.
+    s.press("done", "main".into());
+    assert_eq!(s.done.last().unwrap().1["patch"], json!({ "marginToolbar": null }));
+    assert!(s.home.library.toolbar_shown("luna") && s.home.library.toolbar_choice("luna").is_null());
+    ask(&mut s, "off");
+    // Another theme: as that one is.
+    s.home.theme.id = "arcadia".into();
+    assert!(!s.home.library.toolbar_shown("arcadia"));
+    ask(&mut s, "on");
+    assert!(s.home.library.toolbar_shown("arcadia") && !s.home.library.toolbar_shown("luna"));
 }

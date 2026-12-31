@@ -36,6 +36,7 @@ pub mod picks;
 pub mod ranking;
 pub mod snapshot;
 pub mod state;
+pub mod toolbar;
 pub mod values;
 
 pub use object::{Library, LibraryHost, Performed, PicturesPruned, RequestSink};

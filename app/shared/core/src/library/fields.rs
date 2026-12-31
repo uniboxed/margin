@@ -183,6 +183,8 @@ pub struct Table {
     all: Fields,
     /// Each theme's own: those it has, with the values, sizes and own value that are different in it.
     themes: IndexMap<String, Fields>,
+    /// The themes whose window has a toolbar of its own: always, or where a field has a value (a made one's window).
+    toolbars: IndexMap<String, Option<(String, String)>>,
     settings: IndexMap<String, Setting>,
 }
 
@@ -200,7 +202,7 @@ struct File {
 struct RawTable {
     colors: Vec<String>,
     fields: Vec<Field>,
-    /// `{ <theme>: { fields: { <what>: { own, … } } } }`
+    /// `{ <theme>: { fields: { <what>: { own, … } }, toolbar: true or { <what>: <value> } } }`
     themes: Map<String, Value>,
 }
 
@@ -213,7 +215,7 @@ pub fn read(file: &[u8]) -> Option<Table> {
         return None;
     }
     let all: Fields = raw.fields.into_iter().map(|f| (f.id.clone(), Arc::new(f))).collect();
-    let mut themes = IndexMap::new();
+    let (mut themes, mut toolbars) = (IndexMap::new(), IndexMap::new());
     for (id, theme) in &raw.themes {
         let mut fields = Fields::new();
         for (what, own) in theme.get("fields")?.as_object()? {
@@ -227,10 +229,18 @@ pub fn read(file: &[u8]) -> Option<Table> {
             }
             fields.insert(what.clone(), Arc::new(field));
         }
+        match theme.get("toolbar") {
+            Some(Value::Bool(true)) => drop(toolbars.insert(id.clone(), None)),
+            Some(Value::Object(o)) => {
+                let (what, value) = o.iter().next()?;
+                toolbars.insert(id.clone(), Some((fields.get(what)?.key.clone(), value.as_str()?.to_owned())));
+            }
+            _ => {}
+        }
         themes.insert(id.clone(), fields);
     }
     let settings = file.lines.iter().filter_map(setting).map(|s| (s.key.clone(), s)).collect();
-    Some(Table { colors: raw.colors, all, themes, settings })
+    Some(Table { colors: raw.colors, all, themes, toolbars, settings })
 }
 
 /// A field as one theme has it: its own value there, the values it offers, how far its size goes.
@@ -286,6 +296,13 @@ impl Table {
                 std::iter::once("margin".to_owned()).chain(parts).collect()
             }
         }
+    }
+
+    /// Whether the window of a theme drawn with `base`, its settings `own`, has a toolbar of its own.
+    pub fn own_toolbar(&self, base: &str, own: Option<&Value>) -> bool {
+        self.toolbars.get(base).is_some_and(|when| {
+            when.as_ref().is_none_or(|(key, v)| own.and_then(|o| o.get(key)).and_then(Value::as_str) == Some(v))
+        })
     }
 
     pub fn has_theme(&self, id: &str) -> bool {

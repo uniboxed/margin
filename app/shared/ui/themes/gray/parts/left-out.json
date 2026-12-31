@@ -10,12 +10,12 @@
  "favorites": {
   ".open": "the tree shows an open favorite as any other, as it does an open pin",
   "[data-sidebar]": "the same tree docked, hidden or out over the page",
-  "[m-page-toolbar]": "the same tree with Margin's toolbar over the page"
+  "[m-bar-away]": "the same tree with the toolbar hidden"
  },
  "title": {
   "prefers-reduced-motion": "it is there at once and gone at once, as in Windows 95, so nothing moves to be made still",
   "[data-sidebar]": "the same branch docked, hidden or out over the page",
-  "[m-page-toolbar]": "the same branch with Margin's toolbar over the page"
+  "[m-bar-away]": "the same branch with the toolbar hidden"
  },
  "rows": {
   ".m-pressed": "a name is marked as it's pressed, which is all Windows 95 did"

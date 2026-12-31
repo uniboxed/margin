@@ -228,7 +228,8 @@ open tab's, pin's or favorite's). Others open what they name: `library.open`, `s
 
 What holds in all of them, and what your rules must leave so:
 
-- The bars, the dock and the page's strip are there while the sidebar is docked: write their rules under `:not([data-sidebar="hidden"], [data-sidebar="peek"])`.
+- The bars, the dock and the page's strip are there while the sidebar is docked: write their rules under `:not([data-sidebar="hidden"], [data-sidebar="peek"])`
+  (with `[m-bar-away]` there too for what's at the top: Hide Toolbar, below).
   Hidden, the page has the whole window (none of them stay, a panel or a menu bar neither); out over it, the same parts are rows of the sidebar, so each must look right as one too.
   What only a bar shows (a title, a menu's word) has the class `docked-only`.
 - **Out over the page** the sidebar lies exactly on the page card: its top, its bottom, its edge at the window's side and its corners there, as
@@ -246,8 +247,12 @@ What holds in all of them, and what your rules must leave so:
   whole then: 0 on all three sides, square, nothing of the page over or under it (today Adwaita, BeOS, DOS, Ubuntu). It sets `--panel-x`, `--panel-top` and
   `--panel-bottom` to `0px` for itself: the command bar's layer begins at `--panel-x` plus the width, so a wrong one leaves a strip of the page undimmed.
   Give a hidden window's rules `.framed` or not by what they need (a card, or none), never by the setting. `tests/theme/panel-shape.test.ts` measures every theme.
-- Margin's toolbar over the page (`[m-page-toolbar]`) takes the address and Back, Forward and Reload out of the window. The strip and
-  the taskbar stay; Arcadia's `bar` goes, as there's nothing left in it.
+- **Hide Toolbar takes the whole bar at the top** ("The toolbar" below): the strip, the lid, the title bar with them and what's in
+  them go, their parts are drawn in the sidebar as while it's out over the page, and the page has the room. The foot (a taskbar, a
+  status bar) and the side (a dock) stay. Your root has `m-bar-away` meanwhile: write the bar's own rules under
+  `:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away])`, and the parts' own look in the sidebar under
+  `:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away])`. A look with a bar is in `OWN_TOOLBAR` (`packages.ts`).
+- Margin's own toolbar over the page (`[m-page-toolbar]`) is there with the sidebar hidden, and for a developer site. Never both bars.
 - The page, the Library, the resize edge, a space sliding in and the place a browser's window is put all follow `--k-strip`,
   `--k-foot`, `--k-side` and `--k-lid`. Never move `.page` yourself.
 - With the Library open the page moves aside, in Margin's own window past the window's edge: the dock goes with it, and the strip
@@ -818,10 +823,18 @@ Margin's own slide moves the page (the Library's swipe and the box button:
 window, a space's background cut out of the page's place and your card's
 layers all move together.
 
-### The page toolbar (Margin.app on Mac)
+### The toolbar (Margin.app on Mac)
 
-Settings › Appearance › Show toolbar above the page applies to all themes. Developer Mode turns it on
-for a selected site. Margin gives your root the attribute `m-page-toolbar` and puts a `<m-page-toolbar>`
+Show Toolbar and Hide Toolbar (the View menu, the command bar, the site's controls, Settings, ⇧⌘D) mean the same in every theme.
+Shown, the address, Back, Forward and Reload are above the page. Hidden, they're in the sidebar and the page has the
+full height. Each theme starts as it was drawn and keeps the user's choice (`toolbar.toggle`, `ui/toolbar-shown.ts`).
+`{{window.toolbar}}` says where they are: `theme` (your own bar over the page), `page` (Margin's) or `sidebar`.
+
+A theme with a bar of its own over the page (a built-in look in `OWN_TOOLBAR`, or one made from nothing with a framed window) is
+the toolbar while its sidebar is docked: Margin adds none, a split has the one bar, which follows the pane with the
+keys, and your root has `m-bar-away` while it's hidden. Every other theme has Margin's bar over the page, below.
+
+Developer Mode turns Margin's bar on for a selected site. Margin gives your root the attribute `m-page-toolbar` and puts a `<m-page-toolbar>`
 inside `<m-page>`. Keep the page positioned and leave its top padding to Margin. The bar takes 40 px (32 px for the compact built-in layout)
 within the card, above the hosted page and any split panes. Use the root attribute to hide your own
 navigation group while keeping window controls and drag regions available.

@@ -1,6 +1,6 @@
 /* A page loading: a hairline of violet running along the header's line. */
 .linear .loader { position: absolute; top: -1px !important; left: 0; right: 0; height: 2px; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 150ms var(--quad), visibility 0s linear 150ms; }
-.arcadia.linear:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar], [m-sidebar-fixed]) .loader { top: 0 !important; left: 10px; right: 10px; border-radius: 1px; }
+.arcadia.linear:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .loader { top: 0 !important; left: 10px; right: 10px; border-radius: 1px; }
 .arcadia.linear.loading .loader { opacity: 1; visibility: visible; transition: none; }
 .linear .loader-bar { position: absolute; inset: 0; width: 34%; border-radius: 1px; background: var(--ring); }
 .arcadia.linear.loading .loader-bar { animation: linear-load 1.3s cubic-bezier(.4, 0, .2, 1) infinite; }

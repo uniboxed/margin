@@ -1,4 +1,5 @@
-// The app's own controls. The page content box (including split panes) starts below the bar.
+// The app's own controls: Margin's bar over the page, where the toolbar is shown and the theme has none of its own there
+// (`vm.window.toolbar`: ui/toolbar-shown.ts). The page content box (including split panes) starts below the bar.
 // A theme can style the bar, but cannot dispatch a screenshot or a Safari command by name.
 // A split shown in Margin's own window with the toolbar on (Tirth, 2026-12-19): each pane has its own toolbar along its
 // top rather than one bar over all of them. The live one is the focused pane's and every other pane gets the same bar
@@ -25,6 +26,7 @@ import { DEFAULT_BROWSER } from '../platform.ts';
 import { localAddressOf, localTitleOf } from '../view-model.ts';
 import { appOfItem } from '../../../../extension/shared/apps.ts';
 import { isPrivateWindow } from '../private-window.ts';
+import { ownToolbar, toolbarTitle } from '../toolbar-shown.ts';
 
 type Destination = {
   theme: LoadedTheme, space: SpaceChip, appearance: 'light' | 'dark' | null, palette: Record<string, string> | null,
@@ -127,6 +129,9 @@ const FAILED: Record<string, string> = {
 };
 /** How many pinned extensions a toolbar shows, and the sidebar beside its address. */
 const PINS_SHOWN = 4, SIDE_PINS_SHOWN = 2;
+/** The least width of the sidebar's address (px) with them beside it, in a theme whose own bar over the page is hidden or put
+ *  away with the sidebar. Narrower, the site's name has the room: they're in the site's panel. */
+const SIDE_PINS_ROOM = 196;
 function validPin(p: any): p is Pin {
   return typeof p?.id === 'string' && p.id.length > 0 && p.id.length <= 200 && typeof p.name === 'string' && !!p.name && p.name.length <= 96;
 }
@@ -322,6 +327,7 @@ export function installToolbar(rt: Rt) {
   let liveKeys: Keys = new Map(); // the live bar's own, for a press on another pane's
   let lastVm: ViewModel | null = null;
   let watcher: ResizeObserver | null = null, watched: Element[] = [];
+  let sideWatcher: ResizeObserver | null = null, sideRoom = true;
   // State pushes often repeat the same values in new arrays. Skip rebuilding controls, parsing
   // addresses or serializing the user's site list during gestures and unrelated tab updates.
   const same = (a: unknown, b: unknown) => a === b || (Array.isArray(a) && Array.isArray(b)
@@ -376,7 +382,7 @@ export function installToolbar(rt: Rt) {
   function wantsBar(vm: ViewModel) {
     if (vm.window.pageOutside) return false;
     const settings = rt.state?.settings;
-    if (settings?.pageToolbar) return true;
+    if (vm.window.toolbar === 'page') return true;
     if (privately) return false;
     if ((vm.split?.panes.length ?? 0) > 1) return false; // (as `dev` there)
     if (!Array.isArray(settings?.developerSites) || !settings.developerSites.length || !vm.tab || !webPage(vm)) return false;
@@ -390,7 +396,16 @@ export function installToolbar(rt: Rt) {
     slot.inert = true;
   }
 
+  // `m-bar-away` on the theme's root: the sidebar is docked and the theme's own bar isn't over the page, hidden or with a
+  // developer site's in its place. The theme draws what was in it in the sidebar, as while that's out over the page.
   function beforeLayout(vm: ViewModel, next?: Destination) {
+    layBar(vm, next);
+    const root = view.rootElement();
+    root?.toggleAttribute('m-bar-away', vm.window.sidebar === 'open' && !vm.window.pageOutside && ownToolbar(rt.themeInfo, rt.state?.settings)
+      && (vm.window.toolbar !== 'theme' || root.hasAttribute('m-page-toolbar')));
+  }
+
+  function layBar(vm: ViewModel, next?: Destination) {
     const page = view.pageEl, root = view.rootElement();
     if (!page || !root) return;
     if (vm.menu || vm.prompt || vm.palette.open || vm.picker || vm.preview || vm.editor) close();
@@ -416,13 +431,13 @@ export function installToolbar(rt: Rt) {
     // (A pin belongs to its profile. Chrome's and Edge's by their browser too: with none chosen, each has one of its own.)
     const profile = profileOf(browser, space);
     // (A split with the toolbar on: the focused pane's own bar, where its pane has room for one. Off: the sidebar's.)
-    const bars = settings?.pageToolbar === true ? splitBars(vm) : null;
+    const over = vm.window.toolbar === 'page', bars = over ? splitBars(vm) : null;
     paneMode = !!bars?.focused && roomy(bars, String(bars.focused.id));
     // (Nothing of Margin's over a private window: its address is its browser's own.)
-    const persistent = settings?.pageToolbar === true && !vm.window.pageOutside && !vm.space.privates.some((p) => p.active);
+    const persistent = over && !vm.window.pageOutside && !vm.space.privates.some((p) => p.active);
     const localTitle = vm.localAddress || tab?.host || host.pageOpening || 'New Tab';
     const key = web ? [compact, tab.id, tab.url, browser, profile, shown.color, vm.window.side, vm.window.pinnedOpen, host.pageState, host.systemDark, strongInk(),
-      settings?.pageToolbar, paneMode, paneId, addsSplit, settings?.developerSites, settings?.toolbarPins, settings?.autoPip] : persistent
+      vm.window.toolbar, paneMode, paneId, addsSplit, settings?.developerSites, settings?.toolbarPins, settings?.autoPip] : persistent
       ? ['local', compact, vm.window.side, vm.window.pinnedOpen, host.systemDark, vm.localAddress, localTitle, paneMode, paneId, addsSplit] : [];
     if (next) key.push(next.theme, shown.id, shown.color, next.appearance, next.palette?.['--m-bg'], next.palette?.['--m-fg'], settings?.instantHighlights);
     if (privately) paintPrivate(vm);
@@ -518,7 +533,7 @@ export function installToolbar(rt: Rt) {
     // (Its own bar is taller, and its page shorter for it: not in a split, where each pane the pointer came into would have
     // moved every window. The tools are in site controls there.)
     const developer = sites.includes(site), dev = developer && paneId == null;
-    const above = settings?.pageToolbar === true || dev;
+    const above = over || dev;
     const { pins, others } = pinsOf(profile);
     // (Pressed in the panel, which stays and shows it changed.)
     const save = (patch: Record<string, unknown>, el: HTMLElement) => {
@@ -593,8 +608,6 @@ export function installToolbar(rt: Rt) {
     const navigation = () => (['back', 'forward', 'reload'] as const).map(name =>
       button(name[0].toUpperCase() + name.slice(1), name, () =>
         navigate(name)));
-    // (The bar's to turn on or off: the panel closes, the bar it hangs from going or coming.)
-    const toggleBar = () => { close(); void rt.send('updateSettings', { patch: { pageToolbar: !above } }); };
     // (`was`: the panel that stays, drawn again.)
     const tools = (where: HTMLElement, extensions = false, was: Open | null = null) => {
       const again = !was && anchor === where;
@@ -735,7 +748,8 @@ export function installToolbar(rt: Rt) {
         if (cameraHere) row('Copy URL', 'copy', copy);
         row('Copy Markdown link', 'markdown', () => dispatch('tab.markdown', tabId));
         row('New Easel from Tab', 'easel', () => dispatch('tab.easel', tabId));
-        if (!dev) row('Show toolbar above page', 'top', toggleBar).setAttribute('aria-pressed', String(above));
+        // (The panel closes: the bar it hangs from goes or comes.)
+        if (!dev) row(toolbarTitle(rt.toolbarShown()), 'top', () => dispatch('toolbar.toggle'));
         unfold(here.more);
       } else if (!extensions) {
         heading(url.host);
@@ -757,7 +771,7 @@ export function installToolbar(rt: Rt) {
         if (!visible('[data-tool=extensions]')) row('Extensions…', 'extensions', () => { close(); tools(where, true); });
         if (!dev) {
           more();
-          row('Show toolbar above page', 'top', toggleBar).setAttribute('aria-pressed', String(above));
+          row(toolbarTitle(rt.toolbarShown()), 'top', () => dispatch('toolbar.toggle'));
         }
       } else {
         into = parts.extensions;
@@ -786,7 +800,7 @@ export function installToolbar(rt: Rt) {
           const note = doc.createElement('small');
           const room = above ? PINS_SHOWN : SIDE_PINS_SHOWN;
           const pinNote = pins.length <= room ? 'Pin a button to this profile’s toolbar.'
-            : `The first ${above ? 'four' : 'two'} pinned show in the ${above ? 'toolbar' : 'sidebar'}, the rest here.`;
+            : above ? 'The first four pinned show in the toolbar, the rest here.' : 'The first two pinned show in the sidebar where there’s room, the rest here.';
           note.textContent = !tabbed ? items == null ? `Checking ${its}’s extensions…` : bare
             ? `Margin couldn’t read which extensions are on. Choose Manage in ${its}… to see them.` : items.length
             ? pinNote : 'No extensions with a button are on in this profile.'
@@ -868,10 +882,22 @@ export function installToolbar(rt: Rt) {
       }
       root.setAttribute('m-site-tools', '');
       bar = doc.createElement('m-site-tools');
-      for (const pin of pins.slice(0, SIDE_PINS_SHOWN)) bar.append(pinButton(pin));
-      bar.append(siteButton);
-      slot = bar;
-      wrapper.append(slot);
+      const tools = bar, row = wrapper as HTMLElement, side = pins.slice(0, SIDE_PINS_SHOWN).map((pin) => pinButton(pin));
+      const RO = side.length && ownToolbar(rt.themeInfo, rt.state?.settings) ? (rt.win as typeof rt.win & { ResizeObserver?: typeof ResizeObserver }).ResizeObserver : null;
+      if (!RO) sideRoom = true;
+      tools.append(...(sideRoom ? side : []), siteButton);
+      slot = tools;
+      row.append(slot);
+      sideWatcher?.disconnect();
+      if (RO) {
+        // (Before the frame is painted. As it was meanwhile, the row's width being its place's, never what's in it.)
+        sideWatcher = new RO(() => {
+          if (rt.destroyed || !row.offsetWidth || sideRoom === row.offsetWidth >= SIDE_PINS_ROOM) return;
+          sideRoom = !sideRoom;
+          if (sideRoom) tools.prepend(...side); else for (const pin of side) pin.remove();
+        });
+        sideWatcher.observe(row, { box: 'border-box' });
+      }
       return stay();
     }
     if (!dev) tintTab = { id: tabId, url: currentUrl, loading };
@@ -1307,7 +1333,7 @@ export function installToolbar(rt: Rt) {
   }
 
   return { beforeLayout, afterRender, wantsBar, hold, close, controls, busy: () => !!panel, hangsFrom: () => anchor, destroy() {
-    offTint?.(); offHistory?.(); warnings.stop(); close(); unplace(); watcher = null;
+    offTint?.(); offHistory?.(); warnings.stop(); close(); unplace(); watcher = null; sideWatcher?.disconnect();
     lookWatch = null;
     darkQuery?.removeEventListener?.('change', lookChanged);
     darkQuery = null;

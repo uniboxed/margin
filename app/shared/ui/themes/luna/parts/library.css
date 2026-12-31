@@ -126,3 +126,13 @@
 .arcadia.luna.m-drag-space .lib-card { transition: transform 160ms cubic-bezier(0, 0, .2, 1); }
 .arcadia.luna.m-drag-space .lib-card.m-dragging { z-index: 1; transition: none; box-shadow: 5px 8px 20px rgb(0 0 0 / 45%); }
 @media (prefers-reduced-motion: reduce) { .arcadia.luna.m-drag-space .lib-card { transition: none; } }
+
+/* The toolbar hidden, no title bar goes across the window: the Library has its own, the window's buttons at its end. */
+.luna .library > :is(.lib-title-bar, .window-controls) { display: none; }
+.arcadia.luna[m-bar-away] .library { padding-top: var(--k-caption); }
+.arcadia.luna[m-bar-away] .library > .lib-title-bar { position: absolute; inset: 0 0 auto; display: flex; align-items: center; height: var(--k-caption); background: var(--x-caption); }
+.arcadia.luna[m-bar-away] .library > .lib-title-bar:not([data-front]) { background: var(--x-caption-off); }
+.luna .lib-title-bar > m-drag-region { position: absolute; inset: 0 84px 0 0; }
+.luna .lib-title-bar > .look-caption { display: flex; align-items: center; gap: 7px; box-sizing: border-box; max-width: calc(100% - 84px); padding: 0 0 1px 9px; color: #fff; font: 700 14px/20px var(--caption-font); text-shadow: var(--x-etch); pointer-events: none; }
+.luna .lib-title-bar:not([data-front]) > .look-caption { color: light-dark(#eef3ff, #b9c6ec); text-shadow: none; }
+.arcadia.luna[m-bar-away] .library > .window-controls { position: absolute; top: 1px; right: 8px; display: flex; }

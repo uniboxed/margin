@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 use crate::json::{self, Object};
 use crate::library::state::{LibState, LibTarget};
+use crate::library::toolbar;
 
 use super::facts::{Facts, Kind, squeezed};
 use super::state_text::{Ids, Is, site};
@@ -959,9 +960,24 @@ pub fn plan(step: &Checked, names: &Names, world: &World, wish: &str, chat: &str
             let settings = world.settings();
             let value = step.text("value").and_then(|v| setting.read(v)).unwrap_or(Value::Null);
             let was = setting.value(&settings).clone();
-            let shown = if value.is_null() { &setting.default } else { &value };
+            // (The toolbar is each theme's own, and so is how it comes.)
+            let theme = Some(&world.theme.id).filter(|t| setting.id == toolbar::SETTING && !t.is_empty());
+            let comes = theme.map_or_else(|| setting.default.clone(), |t| world.library.toolbar_starts(t).into());
+            let shown = if value.is_null() { &comes } else { &value };
             if was == *shown {
                 return Err(format!("[{}] is {} already.", setting.id, setting.named(&was)));
+            }
+            if let Some(theme) = theme {
+                let (now, had) = (toolbar::choice(value.as_bool()), world.library.toolbar_choice(theme));
+                let to =
+                    |v: &Value| json!({ "windowId": w, "themeId": theme, "patch": { toolbar::KEY: v }, "chat": chat });
+                let (mut change, mut back) = (to(&now), to(&had));
+                (change["by"], change["wish"]) = ("asked".into(), wish.into());
+                back["after"] = json!({ toolbar::KEY: now });
+                send("updateThemeSettings", change);
+                p.back = vec![Request { kind: "updateThemeSettings".into(), payload: back }];
+                p.say = if *shown == json!(true) { "Toolbar shown" } else { "Toolbar hidden" }.into();
+                return Ok(p);
             }
             let patch = setting.patch(&value, &settings);
             let before: Object =

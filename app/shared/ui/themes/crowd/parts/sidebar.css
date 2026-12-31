@@ -1,7 +1,7 @@
 /* The sidebar: the map's paper, edge to edge, under the sign that runs across the window. */
 :where(.crowd) .margin-sidebar { position: absolute; z-index: 0; top: 0; left: 0; width: var(--width); height: 100%; display: flex; flex-direction: column; color: var(--fg); font: 500 14px/20px var(--k-font); }
 .arcadia:where(.crowd)[data-side="right"] .margin-sidebar { left: auto; right: 0; }
-.arcadia.crowd.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding-top: var(--k-strip); }
+.arcadia.crowd.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar { padding-top: var(--k-strip); }
 :where(.crowd) .margin-sidebar .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 :where(.crowd) .margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
 :where(.crowd) .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
@@ -9,7 +9,7 @@
 
 /* The sign: black, its words white, a band of the space's line along its foot. */
 .arcadia.crowd .margin-sidebar > .strip { --fg: #ffffff; --ink: #ffffff; --icon: #ffffff; --muted: #b4bac3; --hover: rgb(255 255 255 / 16%); --press: rgb(255 255 255 / 28%); color-scheme: dark; color: #ffffff; background: linear-gradient(var(--accent), var(--accent)) 0 100% / 100% 4px no-repeat, var(--t-sign); }
-.arcadia.crowd.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { gap: 0; padding: 0 8px 4px 6px; }
+.arcadia.crowd.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar > .strip { gap: 0; padding: 0 8px 4px 6px; }
 :where(.crowd) .strip .clock { flex: none; order: 7; margin: 0 14px 0 10px; font: 600 17px/24px var(--k-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 760px) { :where(.crowd) .strip .clock { display: none; } }
 /* (A window as wide as the sidebar, beside another app's: the sign in three rows, as the one out over the page.) */
@@ -34,7 +34,7 @@
 .arcadia:where(.crowd)[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--panel-x); transform: translateX(calc(100% + var(--panel-x) + 30px)); }
 .arcadia:where(.crowd)[m-background]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: none; }
 .arcadia.crowd[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 236ms var(--peek-spring); }
-.arcadia.crowd:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { flex: none; display: block; padding: 6px 6px 10px; }
+.arcadia.crowd:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar > .strip { flex: none; display: block; padding: 6px 6px 10px; }
 .arcadia:where(.crowd).m-resizing .margin-sidebar { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { :where(.crowd) .margin-sidebar { transition: none !important; } }
 

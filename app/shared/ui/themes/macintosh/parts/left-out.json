@@ -13,13 +13,13 @@
  "favorites": {
   ".open": "the window shows what's chosen, not what's open, as a folder of pictures did",
   "[data-sidebar]": "the same docked, hidden or out over the page",
-  "[m-page-toolbar]": "the same with Margin's toolbar over the page",
+  "[m-bar-away]": "the same with the toolbar hidden",
   ".app": "look.css has a site's picture and an app's for every list"
  },
  "title": {
   "prefers-reduced-motion": "its buttons are there at once and gone at once",
   "[data-sidebar]": "the same docked, hidden or out over the page",
-  "[m-page-toolbar]": "the same with Margin's toolbar over the page",
+  "[m-bar-away]": "the same with the toolbar hidden",
   "[m-starting]": "the bar is there from the first moment, with no name in it yet"
  },
  "rows": {

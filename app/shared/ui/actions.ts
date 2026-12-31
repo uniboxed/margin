@@ -8,6 +8,7 @@
 // action or a bad argument is ignored and logged.
 import { keepThisSite, placePatch } from './browsers/places.ts';
 import { rowById, SHORTCUT_NAMES } from './settings/table.ts';
+import { toolbarPatch } from './toolbar-shown.ts';
 import { MAX_SPLIT_PANES, pathOf } from '../../../extension/shared/split-tree.ts';
 import type { State } from '../../../types/margin';
 import { backgroundOf } from '../../../extension/shared/space-background.ts';
@@ -154,6 +155,7 @@ export const ACTIONS = Object.freeze({
   'editor.theme': 'theme',
   'editor.profile': Object.freeze({ profile: 'place' }),
   'sidebar.toggle': 'none',
+  'toolbar.toggle': 'none',
   'archive.open': 'none',
   'archive.restore': 'archive',
   'archive.restoreLast': 'none',
@@ -558,6 +560,7 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // | picker.run         | picker item id    | local: Edit Theme Color's     | (ui/picker/view.ts runItem)             |
 // | editor.save, .cancel, .delete, .color, .theme, .profile | | local: the space editor | (save: space.update; delete: space.delete) |
 // | sidebar.toggle     | none              | updateSettings                | { patch: { sidebarPinnedOpen: !now } }  |
+// | toolbar.toggle     | none              | updateThemeSettings           | { themeId, patch: { marginToolbar } }: shown or hidden in the theme drawn (toolbar-shown.ts) |
 // | archive.open       | none              | openLauncher                  | { windowId }                            |
 // | archive.restore    | archive id        | restoreArchive                | { archiveId, windowId }                 |
 // | archive.remove     | archive id        | removeArchive                 | { archiveId }                           |
@@ -687,7 +690,7 @@ function droppedAt(arg: any, state: Record<string, any> | null): Record<string, 
  * `row`: for palette.run, the palette item its row id names
  * (ui/view-model.ts paletteItems), with its `action`.
  * */
-export function requestFor(name: string, arg: any, { state, ui, row, way = 'plain' }: { state: (Omit<Partial<State>, 'settings'> & { settings?: Partial<State['settings']> } & Record<string, any>) | null, ui: { windowId?: number | null, sidebar?: string | null, tabId?: number | string | null }, platform?: unknown, row?: any, way?: PaletteWay }): ActionRequest {
+export function requestFor(name: string, arg: any, { state, ui, row, way = 'plain' }: { state: (Omit<Partial<State>, 'settings'> & { settings?: Partial<State['settings']> } & Record<string, any>) | null, ui: { windowId?: number | null, sidebar?: string | null, tabId?: number | string | null, toolbar?: { theme: string, shown: boolean } | null }, platform?: unknown, row?: any, way?: PaletteWay }): ActionRequest {
   const windowId = ui.windowId ?? undefined;
   const show = ui.sidebar === 'peek' ? { show: true } : {};
   const send = (type: string, payload: Record<string, any>): ActionRequest => ({ kind: 'send', type, payload });
@@ -809,6 +812,7 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
       // (Only a row that can be deleted: a page of Margin's history.)
       return typeof row?.forget === 'string' && row.forget ? { kind: 'local', name: 'palette.forget', arg: row.forget } : { kind: 'none', reason: 'palette.forget: not a history row' };
     case 'sidebar.toggle': return send('updateSettings', { patch: { sidebarPinnedOpen: !state?.settings?.sidebarPinnedOpen } });
+    case 'toolbar.toggle': return ui.toolbar ? send('updateThemeSettings', { themeId: ui.toolbar.theme, patch: toolbarPatch(!ui.toolbar.shown) }) : { kind: 'none', reason: 'toolbar.toggle: no toolbar here' };
     case 'archive.open': return send('openLauncher', { windowId });
     // On a web page: Margin's start page, its Settings open (Margin's own
     // pages toggle the form: ui/runtime.ts).

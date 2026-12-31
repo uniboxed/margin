@@ -16,14 +16,15 @@
 .material .margin-sidebar .address-tool:focus-visible, .material m-site-tools button:focus-visible { outline: 3px solid var(--ring); outline-offset: -3px; }
 .material .margin-sidebar .address-tool svg.k-i { width: 20px; height: 20px; pointer-events: none; }
 /* (Over the page, in the panel's narrower row, they come under the pointer.) */
-.arcadia.material:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .address-bar:not(:hover, :focus-within) .address-tools { opacity: 0; visibility: hidden; }
-.arcadia.material:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .address-bar:not(:hover, :focus-within) .address { padding-right: 18px; }
+.arcadia.material:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .address-bar:not(:hover, :focus-within) .address-tools { opacity: 0; visibility: hidden; }
+.arcadia.material:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .address-bar:not(:hover, :focus-within) .address { padding-right: 18px; }
 /* The site's own button and the extensions', where Margin puts them (site-tools). */
 .arcadia.material m-site-tools button { border-radius: 16px; }
 .arcadia.material m-site-tools button:is([aria-expanded=true], [aria-busy=true]) { background: var(--secondary-container); }
 .arcadia.material[m-site-tools] .margin-sidebar .address-bar .address { padding-right: calc(var(--tools-width) + 50px); }
+.arcadia.material[m-site-tools]:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .address-bar:not(:hover, :focus-within) .address { padding-right: calc(var(--tools-width) + 12px); }
 .arcadia.material[m-site-tools] .address-bar .address-tools { right: calc(var(--tools-width) + 8px); }
 .arcadia.material[m-site-tools] .address-bar .address-tool.site { display: none; }
 .arcadia.material.creating .margin-sidebar .address-bar, .arcadia.material[m-page-toolbar] .margin-sidebar .address-bar { display: none; }
-.arcadia.material:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .address-bar { order: 4; flex: 0 1 720px; min-width: 0; }
+.arcadia.material:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .strip .address-bar { order: 4; flex: 0 1 720px; min-width: 0; }
 @media (prefers-reduced-motion: no-preference) { .material .margin-sidebar .address-tool { transition: border-radius 220ms var(--spring); } }

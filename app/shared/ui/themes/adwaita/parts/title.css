@@ -16,21 +16,21 @@
 .adwaita .margin-sidebar .adw-menu { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 @media (prefers-reduced-motion: no-preference) { .adwaita .margin-sidebar .title-chevron svg { transition: transform 200ms var(--out); } .adwaita .margin-sidebar .space-title .title-chevron { transition: opacity 150ms var(--out); } }
 
-.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar], [m-sidebar-fixed]) .margin-sidebar .space-title { position: absolute; z-index: 3; left: 35px; right: 1px; top: calc(-1 * (var(--fav-h) + 41px)); padding: 0; }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .space-title { position: absolute; z-index: 3; left: 35px; right: 1px; top: calc(-1 * (var(--fav-h) + 41px)); padding: 0; }
 /* (The room before it makes up for the sidebar's button and what's after the name: it stands in the middle of the pane.) */
-.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar], [m-sidebar-fixed]) .margin-sidebar .space-title::before { content: ""; flex: 1 999 26px; }
-.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar], [m-sidebar-fixed]) .margin-sidebar .space-title::after { content: ""; order: 1; flex: 1 0 0px; }
-.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar], [m-sidebar-fixed]) .margin-sidebar .space-title .title-chevron { margin-right: 0; }
-.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar], [m-sidebar-fixed]) .margin-sidebar .space-title .title-more { margin-left: 0; }
-.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar], [m-sidebar-fixed]) .margin-sidebar .space-title { left: 1px; right: calc(var(--controls-r) + 35px); }
-.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar], [m-sidebar-fixed]) .margin-sidebar .space-title .title-more { order: -1; }
-.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar], [m-sidebar-fixed]) .margin-sidebar .space-title::before { content: none; }
-.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar], [m-sidebar-fixed]) .margin-sidebar .space-title .title { margin-left: 4px; }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .space-title::before { content: ""; flex: 1 999 26px; }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .space-title::after { content: ""; order: 1; flex: 1 0 0px; }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .space-title .title-chevron { margin-right: 0; }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .space-title .title-more { margin-left: 0; }
+.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .space-title { left: 1px; right: calc(var(--controls-r) + 35px); }
+.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .space-title .title-more { order: -1; }
+.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .space-title::before { content: none; }
+.arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .space-title .title { margin-left: 4px; }
 /* (Where there's little room, its arrow takes some only while it's wanted.) */
-.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar], [m-sidebar-fixed]) .margin-sidebar .space-title { container-type: inline-size; }
+.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .space-title { container-type: inline-size; }
 @container (max-width: 140px) {
   .adwaita .margin-sidebar .space-title:not(:hover) .title-chevron:not(:focus-visible, [aria-expanded="false"]) { width: 0; margin: 0; overflow: hidden; }
-  .arcadia.adwaita:not([data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar], [m-sidebar-fixed]) .margin-sidebar .space-title::before { flex-basis: 0px; }
+  .arcadia.adwaita:not([data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .space-title::before { flex-basis: 0px; }
 }
 /* (At the narrowest on the right the window's buttons leave no room for a name: it's in the switcher at the bottom. Renamed, it has its menu's room.) */
 @container (max-width: 64px) {

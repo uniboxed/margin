@@ -3,8 +3,9 @@
 .plasma[data-side="right"] .margin-sidebar { left: auto; right: 0; }
 .plasma .margin-sidebar::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--win); box-shadow: inset -1px 0 var(--k-line); pointer-events: none; }
 .plasma[data-side="right"] .margin-sidebar::before { box-shadow: inset 1px 0 var(--k-line); }
-.arcadia.plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding-top: calc(var(--k-strip) + 6px); }
-.plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { top: var(--k-strip); bottom: var(--k-foot); border-radius: 0 0 0 5px; }
+.arcadia.plasma:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar { padding-top: calc(var(--k-strip) + 6px); }
+.arcadia.plasma[m-bar-away] .margin-sidebar { padding-top: 0; }
+.plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { top: var(--k-top); bottom: var(--k-foot); border-radius: 0 0 0 5px; }
 .plasma[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { border-radius: 0 0 5px; }
 
 /* Out over the page: a window of its own, 8 px in, sliding from its edge. */
@@ -41,5 +42,6 @@
 .plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
 
 /* With the Library open the list stays where it is: Kickoff is a popup over it (library.css). */
+.arcadia.plasma.look-strip[m-bar-away]:is(.library-open, [m-library-swipe]) .margin-sidebar > .strip > *,
 .arcadia.plasma.look-strip:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > * { opacity: var(--bars, 1); visibility: visible; --m-moves: running; }
 @media (prefers-reduced-motion: reduce) { .arcadia.plasma .margin-sidebar { transition: none !important; } }

@@ -16,4 +16,4 @@
 .arcadia.fluent[m-starting] .space-title .emoji { height: 16px; border-radius: 4px; background: var(--hover); }
 @media (prefers-reduced-motion: reduce) { .arcadia.fluent .margin-sidebar .space-title .title-chevron svg.k-i { transition: none; } }
 /* (Out over the page the spaces' row is right above, their names on it.) */
-.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title { margin-top: 2px; }
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .space-title { margin-top: 2px; }

@@ -1,15 +1,15 @@
 {
   "sidebar": {
-    "[m-page-toolbar]": "the bar over the page hides the address and the arrows itself; nothing here moves for it",
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide.",
     "[m-scrolling]": "the grip at the sidebar's edge is four pixels of dots, never as wide as the list's knob"
   },
   "favorites": {
     "[data-sidebar]": "the round widgets are the same with the sidebar out over the page",
-    "[m-page-toolbar]": "the bar over the page hides the address and the arrows itself; nothing here moves for it"
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "title": {
     ".iconless": "the display has the name alone, in dots; the space's icon is its mark in the row of spaces",
-    "[m-page-toolbar]": "the bar over the page hides the address and the arrows itself; nothing here moves for it"
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "rows": {
     "[m-changed]": "a row's sign has no motion of its own when it changes"

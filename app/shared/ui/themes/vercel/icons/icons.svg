@@ -62,7 +62,7 @@
 <g id="developer"><path fill="none" stroke-width="1.5" d="M6 1.75H5A1.75 1.75 0 0 0 3.25 3.5v2.75L1.6 8l1.65 1.75v2.75A1.75 1.75 0 0 0 5 14.25h1M10 1.75h1a1.75 1.75 0 0 1 1.75 1.75v2.75L14.4 8l-1.65 1.75v2.75A1.75 1.75 0 0 1 11 14.25h-1"/></g>
 <g id="inspector"><path fill="none" stroke-width="1.5" d="M6 13.25H1.75V2.75h12.5V6"/><path fill="currentColor" d="M7.25 7l8 3-3.4 1.6L10.25 15z"/></g>
 <g id="console"><path fill="none" stroke-width="1.5" d="M1.75 2.75h12.5v10.5H1.75zM4.25 5.5L6.75 8l-2.5 2.5M8.25 10.5h3.5"/></g>
-<g id="top"><path fill="none" stroke-width="1.5" d="M2.25 2.25h11.5M8 14.25V5.5M3.5 9.75L8 5.25l4.5 4.5"/></g>
+<g id="top"><path fill="none" stroke-width="1.5" d="M1.75 2.75h12.5v10.5H1.75zM4.5 5.75h7"/></g>
 <g id="lock"><path fill="none" stroke-width="1.5" d="M2.75 7.25h10.5v7H2.75zM5 7.25V4.75a3 3 0 0 1 6 0v2.5"/></g>
 <g id="share"><path fill="none" stroke-width="1.5" d="M8 10.5V2M4.25 5.5L8 1.75l3.75 3.75M4.75 7.75h-2v6.5h10.5v-6.5h-2"/></g>
 <g id="scan"><path fill="none" stroke-width="1.5" d="M1.75 5.5V1.75H5.5M10.5 1.75h3.75V5.5M14.25 10.5v3.75H10.5M5.5 14.25H1.75V10.5M4.5 8h7"/></g>

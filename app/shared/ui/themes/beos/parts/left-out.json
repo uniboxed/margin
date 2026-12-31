@@ -7,7 +7,7 @@
     "[m-scrolling]": "the arrows at the list's ends are there as long as there's more, scrolled or not",
     ":hover": "the bar's edge has its grip always, as the Deskbar had",
     "[m-sidebar-fixed]": "the Library is a window over the Deskbar: nothing behind it moves or shrinks",
-    "[m-page-toolbar]": "the strip is inside the page's own window: nothing beside it gives way"
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "top": {
     "[m-library-swipe]": "the window's buttons are a stub on the desktop's corner, the same with the Library over it",
@@ -15,13 +15,13 @@
   },
   "favorites": {
     "[data-sidebar]": "the same tray docked and out over the page",
-    "[m-page-toolbar]": "the strip is inside the page's own window: nothing beside it gives way"
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "title": {
     "prefers-reduced-motion": "nothing in it moves",
     ".m-renaming": "a name being typed is marked in rows.css, the space's and a row's alike",
     "[data-sidebar]": "the Deskbar's head is the same docked and out over the page",
-    "[m-page-toolbar]": "the strip is inside the page's own window: nothing beside it gives way"
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "rows": {
     "[m-scrolling]": "the arrows at the list's ends are there as long as there's more, scrolled or not"

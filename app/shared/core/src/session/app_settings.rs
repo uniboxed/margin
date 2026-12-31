@@ -145,11 +145,17 @@ pub fn perform(lib: &Library, kind: &str, payload: &Value, at: f64) -> bool {
             let Some(theme) = payload.get("themeId").and_then(Value::as_str).filter(|t| !t.is_empty()) else {
                 return false;
             };
+            // (Undo on a card, as above: what's been changed since is kept.)
+            let now = lib.live(THEME_SETTINGS);
+            let its = now.get(theme);
+            let after = payload.get("after").and_then(Value::as_object);
+            let kept = |k: &str| its.and_then(|t| t.get(k)).unwrap_or(&Value::Null);
+            let patch: Object =
+                patch.into_iter().filter(|(k, _)| after.is_none_or(|a| a.get(k) == Some(kept(k)))).collect();
             // (Its options are its list's: the change is a row there, and these are what the rows make.)
             if let Some(t) = table {
                 return changes::by_hand(lib, t, theme, &patch, payload, at);
             }
-            let now = lib.live(THEME_SETTINGS);
             diff(THEME_SETTINGS, &now, &update_theme_settings(&now, theme, &patch))
         }
         _ => return false,

@@ -69,7 +69,7 @@
 
 /* Spaces: the desktop, each space a window on it. Across the window, over the page, which stays where it was; the whole of it
    laid out from the slide's first frame and cut back to where it has come. */
-.arcadia.aero[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% + var(--k-inset) - var(--library-width)) * (1 - var(--lib-wide))) -2px -2px); }
+.arcadia.aero[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(var(--lib-over, 0px) calc((100% + var(--k-inset) - var(--library-width)) * (1 - var(--lib-wide))) -2px -2px); }
 .arcadia.aero.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; }
 .arcadia.aero { --lib-step: 262px; --lib-rest: 224px; }
 .aero .lib-spaces { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 22px; padding: 26px 24px 28px; overflow-x: auto; overscroll-behavior: contain;
@@ -127,4 +127,13 @@
 /* The sidebar on the right. */
 .arcadia.aero[data-side="right"] .library { left: auto; right: var(--k-inset); flex-direction: row-reverse; box-shadow: var(--w-edge-left); transform: translateX(calc((1 - var(--lib-p)) * (100% + var(--k-inset)))); }
 .arcadia.aero[data-side="right"] .lib-rail { box-shadow: inset 1px 0 0 light-dark(#d6e2ee, #0c141c); }
-.arcadia.aero[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 -2px -2px calc((100% + var(--k-inset) - var(--library-width)) * (1 - var(--lib-wide)))); }
+.arcadia.aero[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(var(--lib-over, 0px) -2px -2px calc((100% + var(--k-inset) - var(--library-width)) * (1 - var(--lib-wide)))); }
+
+/* The toolbar hidden, there's no bar over it: the window's buttons are the Library's own then, in the very same place while it
+   comes in, and what's in it starts under them. */
+.arcadia.aero[m-bar-away] .library > .window-controls:not(:empty) { position: absolute; z-index: 1; top: -30px; left: calc(var(--width) - 119.5px); display: flex; }
+.arcadia.aero[m-bar-away][data-side="right"] .library > .window-controls { left: auto; right: 1px; }
+.arcadia.aero[m-bar-away]:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
+.arcadia.aero[m-bar-away]:is(.library-open, [m-library-swipe]):has(> .library) .margin-sidebar .window-controls { visibility: hidden; }
+.arcadia.aero[m-bar-away] .library { --lib-over: -31px; margin-top: var(--k-inset); box-shadow: var(--w-glass-edge); }
+.arcadia.aero[m-bar-away] .library:has(> .window-controls:not(:empty)) { margin-top: 30px; }

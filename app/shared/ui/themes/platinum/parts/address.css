@@ -1,7 +1,7 @@
 /* The address: a field on the page's strip, what the site needs on bevels at its end. */
 .platinum .address-bar { position: absolute; top: 5px; left: 149px; right: 9px; height: 23px; display: flex; align-items: center; gap: 7px; margin: 0; }
-.arcadia.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid > .address-bar { top: 27px; }
-.arcadia.platinum[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid > .address-bar { left: 111px; right: 47px; }
+.arcadia.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar > .lid > .address-bar { top: 27px; }
+.arcadia.platinum[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar > .lid > .address-bar { left: 111px; right: 47px; }
 .platinum .address { flex: 1; display: flex; align-items: center; gap: 6px; padding-top: 0; text-align: left; }
 .platinum .address:hover { background: var(--o-well-aim); }
 .platinum .address:focus-visible { box-shadow: 0 0 0 2px var(--o-ring); }
@@ -37,7 +37,7 @@
 .platinum .address-bar m-site-tools button:is(:active, [aria-expanded="true"], [aria-busy="true"]) { border-color: var(--o-edge) var(--o-shade) var(--o-shade) var(--o-edge); background: var(--o-on); box-shadow: var(--o-in); --i-n: #ffffff; --i-w: #ffffff; transform: none; }
 .platinum .address-bar m-site-tools button:focus-visible { outline: 2px solid var(--o-ring); z-index: 1; }
 .platinum .address-bar m-site-tools button svg { width: 16px; height: 16px; opacity: 1; }
-.arcadia.platinum.creating:is([data-sidebar="hidden"], [data-sidebar="peek"]) .address-bar, .arcadia.platinum[m-page-toolbar] .address-bar { display: none; }
-/* In the list's own window: no word before it, closer to the buttons. */
-.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .address-bar { left: 118px; right: 6px; }
+.arcadia.platinum.creating:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .address-bar, .arcadia.platinum[m-page-toolbar] .address-bar { display: none; }
+/* In the list's own window: under the buttons, as wide as the list, no word before it. */
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .address-bar { top: 32px; left: 14px; right: 14px; }
 @media (prefers-reduced-motion: no-preference) { .platinum [m-copied] .addr-link { animation: copy-out 1ms forwards, copy-in 1ms 1250ms forwards; } }

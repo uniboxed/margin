@@ -119,8 +119,10 @@ export function currentShortcuts(settings: any, keyDefaults: unknown): Record<st
     const shown = saved == null || kd.readAsDefault[command!]?.includes(saved) ? fallback : saved;
     out[id] = isAppKey(id) ? appKeyValue(id, shown) ?? '' : shown;
   }
-  // Older settings can already give ⇧⌘N to another command. It keeps the key, as in the core's bindings_from.
-  if (out.privateWindow && Object.entries(out).some(([id, key]) => id !== 'privateWindow' && combosOf(id, key).includes(out.privateWindow))) out.privateWindow = '';
+  // Older settings can already give ⇧⌘N or ⇧⌘D to another command. It keeps the key, as in the core's bindings_from.
+  for (const late of ['toggleToolbar', 'privateWindow']) {
+    if (out[late] && Object.entries(out).some(([id, key]) => id !== late && combosOf(id, key).includes(out[late]))) out[late] = '';
+  }
   return out;
 }
 
@@ -172,7 +174,7 @@ function unloadsPages(s: any, browsers: readonly PageBrowser[] = []) {
  * shortcut being recorded, the statuses, the active theme: its id, name and theme.json settings).
  * */
 export type KeyConflict = { id: string, other: string, combo: string };
-export type SettingsContext = { moveFrom?: string, profileHelp?: boolean, conflict?: KeyConflict | null, includeInactive?: boolean, includeRetired?: boolean, reducedMotion?: boolean, os?: string, browsers?: readonly PageBrowser[], undo?: SettingsUndo | null, briefPreview?: BriefPreview | null, briefSession?: BriefPage | null, recording?: string | null, status?: SettingsStatus, browser?: string | null, theme?: { id: string, name: string, settings: Record<string, any>, layout?: Record<string, any> } | null, spaceTheme?: string | null, airTraffic?: { rules?: unknown, spaces?: unknown } | null };
+export type SettingsContext = { toolbar?: boolean, moveFrom?: string, profileHelp?: boolean, conflict?: KeyConflict | null, includeInactive?: boolean, includeRetired?: boolean, reducedMotion?: boolean, os?: string, browsers?: readonly PageBrowser[], undo?: SettingsUndo | null, briefPreview?: BriefPreview | null, briefSession?: BriefPage | null, recording?: string | null, status?: SettingsStatus, browser?: string | null, theme?: { id: string, name: string, settings: Record<string, any>, layout?: Record<string, any> } | null, spaceTheme?: string | null, airTraffic?: { rules?: unknown, spaces?: unknown } | null };
 
 export function settingsFields(settings: any, features: any = {}, ui: SettingsContext = {}): SettingsField[] {
   const s = settings ?? {};
@@ -234,13 +236,6 @@ export function settingsFields(settings: any, features: any = {}, ui: SettingsCo
   // The Brief's AI (Margin.app on the Mac: ui/brief-settings.ts), in its own category, with its on/off switches.
   if (f.ask) list.push(field({ id: 'smartAsk', kind: 'toggle', label: 'Ask in Margin', checked: smartState(s).on && smartState(s).ask }));
   else list.push(...briefFields(f.briefAi, smartState(s), status, field, ui.briefPreview));
-  if (f.pageToolbar) {
-    list.push(field({
-      id: 'pageToolbar', kind: 'toggle', label: 'Show toolbar above the page',
-      help: 'Above websites, apps, Settings and new tabs, in every theme. Developer Mode always shows it for its site.',
-      checked: s.pageToolbar === true,
-    }));
-  }
   // Edit Theme Color's ticks (M2.9 step 6, ui/picker/feedback.ts): haptics only where Margin.app plays them (`haptics`:
   // its own window, on the Mac), a click anywhere, where Automatic is that click.
   const feedbackChoices = FEEDBACK_SETTINGS.filter((v) => f.haptics || v === 'auto' || v === 'off');
@@ -426,7 +421,7 @@ function shortcutFields(s: any, f: any, ui: SettingsContext): SettingsField[] {
   }
   // (Ask's only where its switch is on: ui/brief-settings.ts.)
   const smart = smartState(s), asks = (!!f.ask || !!f.briefAi) && smart.on && smart.ask;
-  const there = (id: string) => (id === 'askIntelligence' ? asks : id === 'editTheme' || id === 'themeChanges' ? !!f.themeChanges : true);
+  const there = (id: string) => (id === 'askIntelligence' ? asks : id === 'editTheme' || id === 'themeChanges' ? !!f.themeChanges : id === 'toggleToolbar' ? !!f.pageToolbar : true);
   const appIds = Object.keys(APP_SHORTCUT_FIELDS).filter((id) => Object.hasOwn(keys, id) && there(id));
   for (const id of appIds) {
     const recording = ui.recording === id;
@@ -485,6 +480,7 @@ function windowFields(s: any, f: any, ui: SettingsContext, keys: SettingsField[]
       if (!ui.includeRetired && value === r.comes) continue;
       help = `Turn it ${r.comes ? 'on' : 'off'} to use Margin’s default. This row will disappear.`;
     }
+    if (id === 'pageToolbar') value = ui.toolbar === true;
     if (id === 'themeStore') help = `${themeText(title, 40)}, in this space. Each space has its own.`;
     if (id === 'sidebarSide' && ui.theme) {
       const sides = themeSides(ui.theme.layout);
@@ -734,7 +730,7 @@ const AIR_TRAFFIC_UNDO = 'undoLinkRule';
 type Placed = { id: string, label: string, fields: readonly (string | RegExp)[] };
 const SETTINGS_GROUPS: Readonly<Record<SettingsCategory, readonly Placed[]>> = Object.freeze({
   appearance: [
-    { id: 'look', label: '', fields: ['theme', 'themeStore', 'themeEdit', 'sidebarSide', 'frameWhenHidden', 'pageToolbar'] },
+    { id: 'look', label: '', fields: ['theme', 'themeStore', 'themeEdit', 'sidebarSide', 'frameWhenHidden'] },
     { id: 'motionGroup', label: 'Motion and feel', fields: ['spaceTransition', 'previewTransition', 'swipeFeedback', 'pickerFeedback', 'instantHighlights'] },
     { id: 'ownSettings', label: '', fields: [/^(themeSettings$|sidebarSideOf:|themeSetting:)/] },
     { id: 'themesGroup', label: 'Your themes', fields: ['themeImport', 'themeImportAbout', 'themeLink', 'themeLinkAbout', /^(userTheme|unlinkTheme|themeShare|removeTheme):/] },
@@ -820,7 +816,7 @@ export function groupsOf(fields: SettingsField[]): SettingsGroup[] {
 const THEME_WORDS = 'look design skin style dark light mode color colour font text size bigger smaller zoom corners rounded round accent highlight width row height spacing density compact background gradient picture wallpaper photo image';
 const OTHER_WORDS: Record<string, string> = {
   theme: THEME_WORDS, themeStore: THEME_WORDS,
-  sidebarSide: 'left right side panel', frameWhenHidden: 'border margin edge', pageToolbar: 'address bar url back forward reload navigation',
+  sidebarSide: 'left right side panel', frameWhenHidden: 'border margin edge',
   spaceTransition: 'animation effect motion', swipeFeedback: 'haptic vibration trackpad buzz', pickerFeedback: 'haptic sound click vibration noise', instantHighlights: 'animation hover motion speed',
   archiveAfterHours: 'close old auto automatically hours days disappear vanished missing gone', favoritesScope: 'favorite profile pins different work', nestWebTabs: 'tree children indent', nestAppTabs: 'tree children indent',
   neverSleepSites: 'memory sleep suspend discard ram', saveMemory: 'ram performance speed', wakeAll: 'sleep',
@@ -1137,6 +1133,7 @@ export function removePrompt(fieldId: string, list: any[], spaces: { names: stri
 export function saveField(f: SettingsField | null | undefined, value: any, settings: any): { type: 'updateSettings', payload: { patch: Record<string, any> } } | { type: 'toggleAirTrafficRule', payload: { ruleId: string, enabled: boolean } } | null {
   if (!f || f.disabled) return null;
   const patch = (p: Record<string, any>) => ({ type: ('updateSettings' as 'updateSettings'), payload: { patch: p } });
+  if (f.id === 'pageToolbar') return null; // (The theme's in front: `toolbar.toggle`, behaviors/settings.ts.)
   const sets = rowById.get(f.id)?.sets;
   if (sets && (f.kind === 'toggle' || f.id === 'whenQuit')) {
     const key = f.isToggle ? typeof value === 'boolean' ? value ? 'on' : 'off' : '' : String(value);

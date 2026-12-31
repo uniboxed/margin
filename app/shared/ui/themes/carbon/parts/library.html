@@ -2,14 +2,12 @@
      large and light, a toolbar with the search and the filter, a table with a heading for each day. Spaces: a tile each. -->
   <m-if test="library.shown">
     <aside class="library" aria-label="Library" m-swipe="spaces">
-      <!-- look: controls -->
       <!-- (Where the sidebar has them, not moving as the Library comes over it.) -->
       <m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
         <button class="window-button" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"></path></svg></button>
         <button class="window-button" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="grow" d="M9.5 2.75h3.75V6.5M13 3L9.25 6.75M6.5 13.25H2.75V9.5M3 13l3.75-3.75"></path><path class="shrink" d="M13.25 6.5H9.5V2.75M9.75 6.25L13.5 2.5M2.75 9.5H6.5v3.75M6.25 9.75L2.5 13.5"></path></svg></button>
         <button class="window-button shut" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.75 3.75l8.5 8.5M12.25 3.75l-8.5 8.5"></path></svg></button>
       </m-window-controls>
-      <!-- /look: controls -->
       <nav class="lib-rail" aria-label="Library sections">
         <button class="lib-back" aria-label="Back" m-action="library.close"><!-- icon: back --><svg viewBox="0 0 16 16"></svg><span class="lib-label">Back to tabs</span></button>
         <m-for each="library.sections" as="sec">

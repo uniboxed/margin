@@ -829,6 +829,32 @@
       ]
     },
     {
+      "id": "toggle-toolbar",
+      "command": "toggle-toolbar",
+      "title": [
+        {
+          "text": "Show Toolbar"
+        }
+      ],
+      "words": [
+        "show toolbar",
+        "hide toolbar",
+        "toggle toolbar",
+        "page toolbar",
+        "toolbar",
+        "address bar"
+      ],
+      "icon": "toolbar",
+      "key": "toggle-toolbar",
+      "on": true,
+      "run": [
+        [
+          "toolbar.toggle",
+          null
+        ]
+      ]
+    },
+    {
       "id": "full-page",
       "command": "full-page",
       "title": [
@@ -1328,7 +1354,6 @@
         "appearance",
         "theme settings",
         "sidebar position",
-        "page toolbar",
         "space transition"
       ],
       "icon": "appearance",

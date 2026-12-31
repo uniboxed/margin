@@ -10,18 +10,18 @@
 
 /* In the header on the page: its parts are the header's own. (What moves the window is the 6 px over them, and the panel:
    the whole place of a drag region does, a button on it too.) */
-.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .spacer { position: absolute; inset: 0 0 auto; height: 6px; }
-.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .keep-open { order: 0; }
-.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .window-controls { order: 9; }
+.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .lid .spacer { position: absolute; inset: 0 0 auto; height: 6px; }
+.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .lid .keep-open { order: 0; }
+.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .lid .window-controls { order: 9; }
 /* (The sidebar on the right: they stay at the window's right end, so over the list, in its header.) */
-.arcadia.ubuntu[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .window-controls { position: absolute; right: calc(var(--u-dock) + var(--u-gap) - var(--card-left) + 9px); }
-.arcadia.ubuntu[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .keep-open { order: 8; }
+.arcadia.ubuntu[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .lid .window-controls { position: absolute; right: calc(var(--u-dock) + var(--u-gap) - var(--card-left) + 9px); }
+.arcadia.ubuntu[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .lid .keep-open { order: 8; }
 
 /* Rows over the list: out over the page, in a window as narrow as the sidebar. */
-.arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top { box-sizing: border-box; height: 46px; padding: 0 9px 0 6px; grid-area: 1 / 2; }
-.arcadia.ubuntu[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .top { grid-area: 1 / 1; }
+.arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .top { box-sizing: border-box; height: 46px; padding: 0 9px 0 6px; grid-area: 1 / 2; }
+.arcadia.ubuntu[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .top { grid-area: 1 / 1; }
 /* (The narrowest: these give a little, so Close is whole.) */
-.arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top :is(.nav, .keep-open) { flex: 0 1 34px; min-width: 28px; }
+.arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .top :is(.nav, .keep-open) { flex: 0 1 34px; min-width: 28px; }
 
 /* The window's buttons: rounds of 24 px, 30 apart, their thin signs always there. */
 .arcadia.ubuntu .margin-sidebar .window-controls { flex: none; display: flex; align-items: center; gap: 0; }
@@ -35,6 +35,6 @@
 .ubuntu .window-controls:not([data-front]) .win-button:not(:hover, :active) > svg { background: none; opacity: .55; }
 .ubuntu .window-controls:not([data-full]) .shrink, .ubuntu .window-controls[data-full] .grow { display: none; }
 
-.arcadia.ubuntu.creating:is([data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .top .nav { visibility: hidden; }
+.arcadia.ubuntu.creating:is([data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .top .nav { visibility: hidden; }
 .arcadia.ubuntu:is(.library-open, [m-library-swipe]).library-wide .top .nav { opacity: .45; }
 .arcadia.ubuntu .nav:disabled { opacity: .45; }

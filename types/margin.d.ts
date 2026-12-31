@@ -193,6 +193,8 @@ export interface Settings {
   pickerFeedback?: 'auto' | 'haptics' | 'sound' | 'off';
   /** Which side Margin's sidebar is on, where the theme draws it there (app/shared/ui/sidebar-side.ts; default left). */
   sidebarSide?: 'left' | 'right';
+  /** The toolbar shown in every theme with no choice of its own (one switch until 2026-12-30; now `themes[id].marginToolbar`:
+   *  app/shared/ui/toolbar-shown.ts). */
   pageToolbar?: boolean;
   developerSites?: string[];
   toolbarPins?: string[];

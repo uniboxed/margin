@@ -28,5 +28,5 @@
 .platinum .settings-search svg { flex: none; width: 16px; height: 16px; }
 .platinum .settings-search input { flex: 1; }
 /* (With the sidebar away there's no bar over it: a little lower on the desktop.) */
-.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .settings-page { padding-top: 16px; }
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .settings-page { padding-top: 16px; }
 @media (max-width: 760px) { .platinum .pane-head { flex-wrap: wrap; } }

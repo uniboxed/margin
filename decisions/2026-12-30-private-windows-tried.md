@@ -23,5 +23,6 @@ whole window with its line where Margin isn't let in.
 
 **Left as it is:** Safari's rows show the theme's letter in place of a site's icon, and Safari asks before an `http:` page in private.
 
-**Not tried:** in Safari, the new link and Back/Forward parts, which are in the extension and need Margin installed with them (their tests
-play what Safari was seen to do); Edge, Brave and Firefox; "Leave page?" as a window closes.
+Installed since, and tried in Safari: Back and Forward, and a link that opens a new tab, are right there too.
+
+**Not tried:** Edge, Brave and Firefox; "Leave page?" as a window closes.

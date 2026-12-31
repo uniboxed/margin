@@ -174,8 +174,8 @@
 .gray .margin-sidebar:not(:has(> .favorites)) .space-pane { padding-top: 1px; }
 .arcadia.gray.creating .margin-sidebar .g-tree { display: none; }
 /* (Under the Library it goes as the rest of the sidebar's own rows do: looks/bar.css.) */
-.arcadia.look-bar.gray:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .g-tree { opacity: max(0, calc(1 - var(--lib-p) / 0.55)); }
-.arcadia.look-bar.gray.library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .g-tree { visibility: hidden; }
+.arcadia.look-bar.gray:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .g-tree { opacity: max(0, calc(1 - var(--lib-p) / 0.55)); }
+.arcadia.look-bar.gray.library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .g-tree { visibility: hidden; }
 
 /* ---- What Margin draws itself (themes/README.md): each a window of the same make ------------------------------------ */
 .arcadia.gray {

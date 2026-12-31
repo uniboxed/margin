@@ -2,17 +2,18 @@
   "sidebar": {
     "[m-background]": "The picture takes the wallpaper's place between the tiles (look.css), the tiles keep their own ground",
     "[m-space-blend-background]": "The picture takes the wallpaper's place between the tiles (look.css), the tiles keep their own ground",
-    "[m-sidebar-fixed]": "The Library stands in the sidebar's own box there, as anywhere (library.css)"
+    "[m-sidebar-fixed]": "The Library stands in the sidebar's own box there, as anywhere (library.css)",
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "favorites": {
     ".open": "Omarchy marks what's in front and nothing else: an open favorite is told from a sleeping one by its icon's strength",
     "[data-sidebar]": "A tile with its own ground, the same docked, hidden, out over the page, on a picture and with the page's toolbar",
-    "[m-page-toolbar]": "A tile with its own ground, the same docked, hidden, out over the page, on a picture and with the page's toolbar"
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "title": {
     "prefers-reduced-motion": "Nothing in it moves",
     "[data-sidebar]": "A tile with its own ground, the same docked, hidden, out over the page, on a picture and with the page's toolbar",
-    "[m-page-toolbar]": "A tile with its own ground, the same docked, hidden, out over the page, on a picture and with the page's toolbar"
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "rows": {
     "[m-changed]": "Rows and folders change at once, as in a terminal"

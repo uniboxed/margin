@@ -145,7 +145,6 @@
 }
 /* (Alone, the page's window reaches almost to the edges.) */
 .arcadia.platinum.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-inset: max(var(--o-rim), var(--o-gap)); --card-left: var(--card-inset); --card-top: var(--card-inset); }
-.arcadia.platinum[m-page-toolbar] { --k-lid: 22px; }
 @media (prefers-contrast: more) {
   .arcadia.platinum { --o-sub: var(--o-ink); --o-dim: var(--o-sub); --o-rule: light-dark(#999999, #77777f); --o-lo: light-dark(#555555, #000000); --o-hi: light-dark(#ffffff, #b0b0b8); --o-behind-ink: var(--o-ink); }
 }

@@ -1,16 +1,16 @@
 {
   "sidebar": {
     "[m-space-blend-background]": "The window's glass lies over a space's own background as over its color: Margin draws both under it, and nothing of the glass changes.",
-    "[m-page-toolbar]": "With the page's toolbar the search and its two buttons are up there (parts/top.css, parts/address.css); the spaces move up by themselves."
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "favorites": {
     "[data-sidebar]": "The first section of the one list, the same docked or out over the page.",
-    "[m-page-toolbar]": "The first section of the one list, with the page's toolbar too."
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "title": {
     ".iconless": "A section's heading is words alone: the space's emoji is on its icon under the search (parts/sidebar.css).",
     "[data-sidebar]": "A section's heading, the same docked or out over the page.",
-    "[m-page-toolbar]": "A section's heading, with the page's toolbar too."
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "bottom": {
     "class=\"chip-tip\"": "The spaces are under the search (parts/sidebar.html), and so are their names and keys.",

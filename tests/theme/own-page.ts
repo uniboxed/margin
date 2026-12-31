@@ -134,7 +134,7 @@ export async function openOwn(page: Page, view: OwnView) {
       return bar;
     }
     case 'tooltip': {
-      await page.locator('m-page-toolbar button:enabled').first().hover();
+      await page.locator(':is(m-page-toolbar, m-site-tools) button:enabled').first().hover();
       const tip = page.locator('m-tool-hint');
       await tip.waitFor();
       return tip;

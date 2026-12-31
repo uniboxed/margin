@@ -50,8 +50,7 @@
 .arcadia.linear[data-side="right"] .resizer::after { right: auto; left: 5px; }
 
 /* The page's header: the panel's own ground, a hairline under it (the page's edge draws it) and round the three other sides. */
-.arcadia.linear:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { gap: 2px; padding: 0 6px 0 8px; background: var(--ln-panel); box-shadow: 0 0 0 1px var(--k-line); clip-path: inset(-1px -1px 0); color: var(--k-fg); --fg: var(--k-fg); --muted: var(--k-muted); --hover: var(--k-hover); --press: var(--k-press); }
-.arcadia.linear[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { display: none; }
+.arcadia.linear:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar > .lid { gap: 2px; padding: 0 6px 0 8px; background: var(--ln-panel); box-shadow: 0 0 0 1px var(--k-line); clip-path: inset(-1px -1px 0); color: var(--k-fg); --fg: var(--k-fg); --muted: var(--k-muted); --hover: var(--k-hover); --press: var(--k-press); }
 
 /* The Library coming in over the list: the list goes back a little under it, and the window's row with it. */
 .arcadia.linear { --buttons-top: 10px; }

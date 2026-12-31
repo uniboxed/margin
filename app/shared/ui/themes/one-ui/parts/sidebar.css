@@ -29,9 +29,14 @@
 .arcadia.one-ui:not([data-side="right"]) .margin-sidebar:has(.tab-scroller[m-scrolling]) .resizer::after { opacity: 0; }
 
 /* The page's pop-up window: its bar is the page's own card, a hair of a line under it. */
-.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { gap: 2px; padding: 0 8px; background: light-dark(#ffffff, #1b1c20); box-shadow: inset 0 -1px light-dark(#eceef2, #2b2c32); color: var(--k-fg); --fg: var(--k-fg); --muted: var(--k-muted); --hover: var(--k-hover); --press: var(--k-press); }
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar > .lid { gap: 2px; padding: 6px 8px 0; background: light-dark(#ffffff, #1b1c20); box-shadow: inset 0 -1px light-dark(#eceef2, #2b2c32); color: var(--k-fg); --fg: var(--k-fg); --muted: var(--k-muted); --hover: var(--k-hover); --press: var(--k-press); }
 .arcadia.one-ui { --row-buttons: visible; --library-buttons: none; }
-.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) { --buttons-top: -36px; }
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) { --buttons-top: -36px; }
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .u-end { order: 3; flex: 1 1 24px; align-self: stretch; min-width: 0; }
+/* Its things in the sidebar: the buttons over the list, the address under it. */
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar > .lid { display: contents; }
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar :is(.top, .u-list) { order: -1; }
+.arcadia.one-ui[m-bar-away]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding-top: 6px; }
 
 /* The Library comes in over the list: the list draws back a little under it. */
 .arcadia.one-ui:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .u-list { transform: scale(calc(1 - .06 * var(--lib-p))); }

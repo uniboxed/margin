@@ -2,7 +2,7 @@
        the right. It comes in with a swipe past the first space, or its button on the taskbar. -->
   <m-if test="library.shown">
     <aside class="library" aria-label="Library" m-swipe="spaces">
-      <!-- (Beside Margin's toolbar no title bar goes across the window, so the Library has its own.) -->
+      <!-- (The toolbar hidden, no title bar goes across the window, so the Library has its own.) -->
       <header class="lib-caption" m-attr:data-front="{{window.focused}}"><m-drag-region></m-drag-region><span aria-hidden="true">Library</span></header>
       <m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
         <button class="g-x" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 11 9" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 7h6v2H1z"></path></svg></button>

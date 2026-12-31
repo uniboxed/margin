@@ -44,19 +44,6 @@
 .ubuntu m-chrome-title { color: var(--u-strong); font-weight: 700; }
 .ubuntu m-chrome-host { padding: 0 9px; border-radius: 6px; background: var(--k-hover); color: var(--k-muted); font-size: 13px; line-height: 26px; opacity: 1; }
 
-/* The window with it: no header of its own. */
-.arcadia.ubuntu[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) { --k-lid: 0px; }
-.arcadia.ubuntu[m-page-toolbar] .win-head { display: none; }
-.arcadia.look-lid.ubuntu[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed], [data-side="right"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: 0 var(--card-radius) var(--card-radius) 0; }
-.arcadia.look-lid.ubuntu[m-page-toolbar][data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: var(--card-radius) 0 0 var(--card-radius); }
-.arcadia.look.look-lid.ubuntu[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { top: 0; left: auto; right: calc(100% - 100vw); z-index: 4; height: var(--k-strip); padding: 0 7px 0 0; gap: 4px; translate: none; opacity: 1; visibility: visible; --k-fg: #f2f2f2; --k-hover: rgb(242 242 242 / 14%); --k-press: rgb(242 242 242 / 24%); }
-.arcadia.look.look-lid.ubuntu[m-page-toolbar][data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { left: auto; right: 0; }
-.arcadia.ubuntu[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid :is(.spacer, .nav) { display: none; }
-.arcadia.ubuntu[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .keep-open { width: 32px; height: 26px; border-radius: 13px; order: 0; }
-.arcadia.ubuntu[m-page-toolbar][data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .window-controls { position: static; }
-.arcadia.ubuntu[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .win-button { height: 32px; }
-.arcadia.ubuntu[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .strip { padding-right: 137px; }
-@media (max-width: 680px) { .arcadia.ubuntu[m-page-toolbar] .clock > time:first-child { display: none; } }
 /* (Out over the page: one row less over the list.) */
 .arcadia.ubuntu[m-page-toolbar]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: linear-gradient(var(--u-line), var(--u-line)) 0 45px / 100% 1px no-repeat, linear-gradient(var(--u-head), var(--u-head)) 0 0 / 100% 45px no-repeat, var(--u-side); }
-.arcadia.ubuntu[m-page-toolbar][m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .list { top: calc(var(--card-top) + var(--k-lid)); }
+.arcadia.ubuntu[m-page-toolbar][m-bar-away] { --u-rows: 45px; }

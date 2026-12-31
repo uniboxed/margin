@@ -49,6 +49,12 @@ export const ARCADIA_LOOKS: Readonly<Record<string, Look>> = Object.freeze({
   raycast: { cards: true },
 });
 export const PACKAGE_THEMES: readonly string[] = Object.freeze(['arcadia', ...Object.keys(ARCADIA_LOOKS)]);
+/** The built-ins whose window has the address, Back, Forward and Reload in a bar of its own over the page while the sidebar is
+ *  docked, and so start with the toolbar shown (ui/toolbar-shown.ts). Hidden there (`m-bar-away` on the root), the whole bar
+ *  goes, its title bar too: what's in it is in the sidebar, as while that's out over the page. The core has it from the
+ *  build's table (ui/theme-fields.ts `fieldTable`). */
+export const OWN_TOOLBAR: readonly string[] = Object.freeze(['material', 'blocks', 'crowd', 'fluent', 'adwaita', 'carbon', 'shadcn', 'one-ui',
+  'aqua', 'aero', 'luna', 'gray', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'linear', 'vercel', 'airbnb', 'duolingo']);
 /** The window a made theme is drawn on (ui/theme-made.ts): put together as the looks are, with nothing of its own, and in no list
  *  of themes. What was asked for is laid over it. */
 export const BLANK: readonly string[] = Object.freeze(['blank']);

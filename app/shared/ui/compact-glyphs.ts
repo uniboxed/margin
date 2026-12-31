@@ -122,6 +122,6 @@ export const commandGlyphs: Readonly<Record<string, Glyph>> = {
   brief: line('M11.4 2.6c.9 6 3.4 8.6 9.3 9.4-5.9.8-8.4 3.4-9.3 9.4-.9-6-3.4-8.6-9.3-9.4 5.9-.8 8.4-3.4 9.3-9.4ZM19.8 2.2v4.2m-2.1-2.1h4.2', 1.8),
   split: menuGlyphs.layout, separate: menuGlyphs.detach, unmute: sound,
   mute: line(speaker + 'M15.8 9.1l5.8 5.8M21.6 9.1l-5.8 5.8', 1.85),
-  sidebar, window: line(stacked), boost, easel, archive, settings, themes: menuGlyphs.palette, link,
+  sidebar, toolbar: toolGlyphs.top, window: line(stacked), boost, easel, archive, settings, themes: menuGlyphs.palette, link,
   library: solid('M4 10h16q1 0 1 1v6q0 4-4 4H7q-4 0-4-4v-6q0-1 1-1Zm5 3v2h6v-2ZM6 1.4l1 2.9h3L7.5 6l.9 2H3.6l.9-2L2 4.3h3Zm6 5.2a1.4 1.4 0 1 0 2.8 0 1.4 1.4 0 1 0-2.8 0M18 2l3.7 5.7h-7.4Z'),
 };

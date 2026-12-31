@@ -14,10 +14,10 @@
   .one-ui .margin-sidebar .top :is(.keep-open, .nav) svg { transition: transform 220ms var(--spring); }
   .one-ui .margin-sidebar .top :is(.keep-open, .nav):active svg { transform: scale(.86); }
 }
-/* The handle: a short bar in the middle of the page's bar, longer under the pointer. It moves the window. (None where the
+/* The handle: a short bar in the middle of the page's bar, over the address, longer under the pointer. It moves the window. (None where the
    buttons reach the middle.) */
 .one-ui .u-handle { display: none; }
-.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .u-handle { display: block; position: absolute; top: 7px; left: calc(50% - 22px); width: clamp(0px, (100% - 330px) * 99, 44px); height: 4px; border-radius: 2px; background: light-dark(#c4c6ce, #55565f); pointer-events: none; }
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .u-handle { display: block; position: absolute; top: 4px; left: calc(50% - 22px); width: clamp(0px, (100% - 330px) * 99, 44px); height: 4px; border-radius: 2px; background: light-dark(#c4c6ce, #55565f); pointer-events: none; }
 .one-ui .margin-sidebar .top .spacer:hover .u-handle { background: var(--key); }
 @media (prefers-reduced-motion: no-preference) { .one-ui .u-handle { transition: transform 260ms var(--spring), background-color 160ms ease; } .one-ui .margin-sidebar .top .spacer:hover .u-handle { transform: scaleX(1.35); } }
 
@@ -34,6 +34,6 @@
 .one-ui .window-controls:not([data-front], :hover) { color: light-dark(#8a8c96, #7b7d87); }
 @media (prefers-contrast: more) { .one-ui .window-controls { box-shadow: inset 0 0 0 1px currentColor; } }
 
-.arcadia.one-ui:is(.library-open, [m-library-swipe]):not(.library-wide, [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"]):has(> .library) .top .window-controls { visibility: var(--row-buttons, visible); }
-.arcadia.one-ui.creating:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .top .nav { display: none; }
+.arcadia.one-ui:is(.library-open, [m-library-swipe]):not(.library-wide, [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]):has(> .library) .top .window-controls { visibility: var(--row-buttons, visible); }
+.arcadia.one-ui.creating:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .margin-sidebar .top .nav { display: none; }
 .arcadia.one-ui[data-side="right"] .toggle-icon { scale: -1 1; }

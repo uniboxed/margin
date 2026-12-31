@@ -125,7 +125,7 @@
    header's top, its own hidden.) */
 .shadcn .card-edge { visibility: var(--edge-own, visible); }
 .shadcn .card-edge::before { content: ""; display: var(--edge-all, none); visibility: visible; position: absolute; inset: calc(-1 * var(--k-bar)) 0 0; border-radius: var(--frame-radius); box-shadow: inherit; }
-.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar], .library-open, [m-library-swipe], [m-library-clipped]):not(:has(> .page:is([m-split], [m-resize-clipped]))) {
+.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], .library-open, [m-library-swipe], [m-library-clipped]):not(:has(> .page:is([m-split], [m-resize-clipped]))) {
   --head-ring: inset 0 -1px 0 var(--k-line);
   --edge-own: hidden;
   --edge-all: block;

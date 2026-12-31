@@ -1,15 +1,15 @@
 {
   "sidebar": {
-    "[m-page-toolbar]": "the same panel with Margin's toolbar over the page"
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "favorites": {
     "[data-sidebar]": "the same tray docked, hidden or out over the page",
-    "[m-page-toolbar]": "the same tray with Margin's toolbar over the page"
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "title": {
     ".iconless": "the space's icon is at the foot; its title is its name alone",
     "[data-sidebar]": "the same title docked, hidden or out over the page",
-    "[m-page-toolbar]": "the same title with Margin's toolbar over the page"
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "bottom": {
     "[m-list-more]": "the list fades out under the foot whether it goes on or not",

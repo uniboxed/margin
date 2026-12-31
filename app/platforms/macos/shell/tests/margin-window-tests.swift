@@ -234,7 +234,7 @@ func marginWindowTests() {
     check("hosted: Close Tab is ⌘W", key(.closeTab).map { $0 == ("w", .command) } == true)
     let arrow = { (n: Int) in String(Character(Unicode.Scalar(UInt32(n))!)) }
     let keys: [(MarginMenuAction, String, NSEvent.ModifierFlags)] = [
-        (.toggleSidebar, "s", .option), (.ask, "i", [.command, .control]), (.editTheme, "e", [.command, .control]),
+        (.toggleSidebar, "s", .option), (.toggleToolbar, "d", [.command, .shift]), (.ask, "i", [.command, .control]), (.editTheme, "e", [.command, .control]),
         (.themeChanges, "e", [.command, .control, .shift]), (.reopenTab, "t", [.command, .shift]), (.pinTab, "d", .command), (.editAddress, "l", .command),
         (.copyAddress, "c", [.command, .shift]), (.addSplit, "=", [.control, .shift]), (.nextTab, arrow(NSDownArrowFunctionKey), [.command, .option]), (.previousSpace, arrow(NSLeftArrowFunctionKey), [.command, .option]), (.setUp, "", .command),
         (.quickTab, "n", [.command, .option]), (.newPrivateWindow, "n", [.command, .shift]), (.paneLeft, arrow(NSLeftArrowFunctionKey), [.control, .option]), (.movePaneDown, arrow(NSDownArrowFunctionKey), [.control, .option, .shift]),
@@ -251,9 +251,9 @@ func marginWindowTests() {
     MarginMenu.setKeys(ShortcutSet.bindings(from: ["toggle-pin": ["Meta+KeyR"]]), in: bar, target: target)
     check("hosted: a page's own key on a command of Margin's: beside that one alone", key(.pinTab).map { $0 == ("r", .command) } == true && key(.reload)?.0 == "" && key(.back)?.0 == "[",
           "\(String(describing: key(.pinTab))) \(String(describing: key(.reload)))")
-    // Over an app only what's held there shows its key: ⌘L, ⌘D and ⇧⌘T are the app's, and ⌘, its own settings.
+    // Over an app only what's held there shows its key: ⌘L, ⌘D, ⇧⌘D and ⇧⌘T are the app's, and ⌘, its own settings.
     MarginMenu.setKeys(ShortcutSet.held(ShortcutSet.bindings, marginInFront: false, browser: false, spaces: 3, items: 4), settings: false, in: bar, target: target)
-    check("hosted: over an app the menu shows the keys Margin holds there alone", [.editAddress, .pinTab, .reopenTab, .settings].allSatisfy { key($0)?.0 == "" }
+    check("hosted: over an app the menu shows the keys Margin holds there alone", [.editAddress, .pinTab, .toggleToolbar, .reopenTab, .settings].allSatisfy { key($0)?.0 == "" }
           && [.newTab, .toggleSidebar, .nextTab, .paneLeft].allSatisfy { key($0)?.0.isEmpty == false }, "\(MarginMenuAction.allCases.filter { key($0)?.0 == "" })")
     MarginMenu.setKeys(ShortcutSet.bindings, in: bar, target: target)
     check("hosted: …all of them again with Margin in front", key(.settings).map { $0 == (",", .command) } == true && key(.pinTab).map { $0 == ("d", .command) } == true && key(.reload)?.0 == "r")
@@ -288,6 +288,13 @@ func marginWindowTests() {
         target.facts = { MarginMenuFacts() }
         _ = pin.map(target.validateMenuItem)
         target.menuNeedsUpdate(spaces)
+        // The View menu's toolbar: the one word that applies, as the window's page says it.
+        let bars = [true, false, nil].map { shown -> String? in
+            target.facts = { MarginMenuFacts(toolbar: shown) }
+            _ = MarginMenu.item(.toggleToolbar, in: bar).map(target.validateMenuItem)
+            return MarginMenu.item(.toggleToolbar, in: bar)?.title
+        }
+        check("hosted: Hide Toolbar while it's shown, Show Toolbar while it isn't", bars == ["Hide Toolbar", "Show Toolbar", "Show Toolbar"], "\(bars)")
         check("hosted: Pin Tab is Unpin Tab for a pin; no spaces, none named", on == "Unpin Tab" && pin?.title == "Pin Tab" && spaces.items.count == 2)
     }
     check("hosted: Minimize is ⌘M, Margin's own (AppKit's is never enabled over the display)", key(.minimize).map { $0 == ("m", .command) } == true && MarginMenuAction.minimize.effect == .minimize)
@@ -374,11 +381,11 @@ func marginWindowTests() {
         let panes: Set<MarginMenuAction> = [.paneLeft, .paneRight, .paneUp, .paneDown, .movePaneLeft, .movePaneRight, .movePaneUp, .movePaneDown]
         let page: Set<MarginMenuAction> = [.back, .forward, .reload, .copyAddress], tab: Set<MarginMenuAction> = [.pinTab, .addSplit]
         func gray(_ facts: MarginMenuFacts) -> Set<MarginMenuAction> { Set(MarginMenuAction.allCases.filter { !facts.can($0) }) }
-        let none = gray(MarginMenuFacts()), app = gray(MarginMenuFacts(item: true, closes: true)), split = gray(MarginMenuFacts(item: true, web: true, closes: true, split: true, closed: { true }))
-        check("hosted: nothing shown: what acts on a tab, a page or a split is gray", none == panes.union(page).union(tab).union([.closeTab, .reopenTab]), "\(none)")
+        let none = gray(MarginMenuFacts()), app = gray(MarginMenuFacts(item: true, closes: true, toolbar: false)), split = gray(MarginMenuFacts(item: true, web: true, closes: true, split: true, closed: { true }, toolbar: true))
+        check("hosted: nothing shown: what acts on a tab, a page or a split is gray", none == panes.union(page).union(tab).union([.closeTab, .reopenTab, .toggleToolbar]), "\(none)")
         check("hosted: an app shown: a page's items and a split's are gray; in a split of pages none is", app == panes.union(page).union([.reopenTab]) && split.isEmpty, "\(app) \(split)")
         // A private window (⇧⌘N): what its pages take, what opens a window, and what a normal one is brought in front for.
-        let page2 = gray(MarginMenuFacts(isPrivate: true, item: true, web: true, closes: true, split: true, closed: { true })), bare = gray(MarginMenuFacts(isPrivate: true))
+        let page2 = gray(MarginMenuFacts(isPrivate: true, item: true, web: true, closes: true, split: true, closed: { true }, toolbar: false)), bare = gray(MarginMenuFacts(isPrivate: true, toolbar: true))
         check("hosted: a private window: no pins, splits, closed tabs, themes nor Ask; its own tabs, windows and pages",
               page2 == panes.union([.pinTab, .addSplit, .reopenTab, .ask, .editTheme, .themeChanges, .nextSpace, .previousSpace]), "\(page2)")
         check("hosted: ...nothing open in it: its page's items gray too", bare == page2.union(page).union([.closeTab]), "\(bare.subtracting(page2))")
@@ -386,7 +393,8 @@ func marginWindowTests() {
               && MarginMenuAction.inPrivate.isDisjoint(with: MarginMenuAction.leavesPrivate) && Set(MarginMenuAction.allCases) == page2.union(MarginMenuAction.inPrivate).union(MarginMenuAction.leavesPrivate))
     }
     check("hosted: New Tab opens the palette (the same word as ⌘T)", MarginMenuAction.newTab.effect == .page(#"{"type":"command","name":"palette"}"#))
-    check("hosted: Toggle Sidebar is the UI's", MarginMenuAction.toggleSidebar.effect == .page(#"{"type":"command","name":"toggle-sidebar"}"#))
+    check("hosted: Toggle Sidebar and the toolbar's are the UI's", MarginMenuAction.toggleSidebar.effect == .page(#"{"type":"command","name":"toggle-sidebar"}"#)
+          && MarginMenuAction.toggleToolbar.effect == .page(#"{"type":"command","name":"toggle-toolbar"}"#))
     check("hosted: Next Tab and Previous Tab are the UI's, the keys' own words; held, a repeat",
           MarginMenuAction.nextTab.effect == .page(#"{"type":"command","name":"next-tab"}"#) && MarginMenuAction.previousTab.effect == .page(#"{"type":"command","name":"prev-tab"}"#)
           && MarginMenuAction.held(#"{"type":"command","name":"next-tab"}"#) == #"{"type":"command","name":"next-tab","repeat":true}"#)

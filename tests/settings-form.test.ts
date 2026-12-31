@@ -480,14 +480,11 @@ test('Settings › Apps (Margin.app\'s window on the Mac): hide apps from the Do
   assert.equal(categoryOf('hideAppsFromDock'), 'apps');
 });
 
-test('page toolbar is an app-wide appearance preference, off by default', () => {
-  const field = (settings = {}, features = { pageToolbar: true }) => settingsFields(settings, features).find((f) => f.id === 'pageToolbar');
-  assert.equal(field({}, { pageToolbar: false }), undefined);
-  assert.equal(categoryOf('pageToolbar'), 'appearance');
-  assert.equal(field()?.checked, false);
-  assert.equal(field({ pageToolbar: true })?.checked, true);
-  assert.deepEqual(saveField(field(), true, {}), { type: 'updateSettings', payload: { patch: { pageToolbar: true } } });
-  assert.equal(saveField(field(), 'true', {}), null);
+test('Show toolbar: one switch, as the theme in front has it now', () => {
+  const rows = (toolbar?: boolean, features: object = { pageToolbar: true, appSearch: true }) => settingsFields({}, features, { toolbar, os: 'mac' }).filter((f) => f.id === 'pageToolbar');
+  assert.deepEqual([rows(false, { appSearch: true }).length, rows(false).length], [0, 1]);
+  assert.deepEqual([rows()[0], rows(false)[0], rows(true)[0]].map((f) => [f.label, f.checked, f.page]), [['Show toolbar', false, 'appearance'], ['Show toolbar', false, 'appearance'], ['Show toolbar', true, 'appearance']]);
+  assert.equal(saveField(rows(true)[0], false, {}), null, 'no setting for every theme: the theme\'s own (behaviors/settings.ts)');
 });
 
 // Settings › Browser (Margin.app on the Mac: decisions/2026-12-18-browser-settings.md).

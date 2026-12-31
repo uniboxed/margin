@@ -200,6 +200,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // What its sidebar has behind the numbered keys (overlay.ts reportCounts): its spaces, and its rows ⌘1–9 reach
     // (favorites, pins, today's). Nil until its page says: then every numbered key is held (Shell.updateHostedKeys).
     private(set) var rowCounts: (spaces: Int, items: Int)?
+    private(set) var toolbarShown: Bool? // in the theme it draws (nil: none to show or hide): the View menu's words
     // A field of Margin's wants the keys (its page's `focus`: the palette, a rename, an editor, a menu or prompt open),
     // as the core keeps it (core/page/press.rs).
     var pageWantsKeyboard: Bool { core.fieldKeys }
@@ -4747,7 +4748,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             // It let go (the palette closed, Escape): the panel lets go of them, the keys back to the hosted app shown.
             letGoKeys()
             if !handingOff { keysBack("a field of Margin's let go") }
-        case .counts(let spaces, let items):
+        case .counts(let spaces, let items, let toolbar):
+            toolbarShown = toolbar
             guard rowCounts?.spaces != spaces || rowCounts?.items != items else { return }
             rowCounts = (spaces, items)
             owner?.onCounts?(self)

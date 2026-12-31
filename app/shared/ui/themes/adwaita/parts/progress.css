@@ -1,6 +1,6 @@
 /* A page loading: a thin bar of the accent along the header bar's foot. */
 .adwaita .loader { position: absolute; top: -2px; left: 0; right: 0; height: 2px; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--out), visibility 0s linear 200ms; }
-.arcadia.adwaita.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader, .arcadia.adwaita:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar], [m-sidebar-fixed]) .loader { top: 0; }
+.arcadia.adwaita.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader, .arcadia.adwaita:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .loader { top: 0; }
 .arcadia.adwaita.loading .loader { opacity: 1; visibility: visible; transition: opacity 200ms var(--out); }
 .adwaita .loader-bar { position: absolute; inset: 0; width: 30%; border-radius: 1px; background: var(--fill); }
 .arcadia.adwaita.loading .loader-bar { animation: adwaita-load 1.6s ease-in-out infinite; }

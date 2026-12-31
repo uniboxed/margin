@@ -33,7 +33,7 @@
 /* New Tab: an outline button, its key at the end. Room over it for the space's switcher, which slides with its space. */
 /* (On the right the switcher over it goes up into the window's row, whose buttons are at the window's other end.) */
 .shadcn .shadcn-head { position: relative; flex: none; height: 32px; margin: calc(var(--switch) + 6px) 0 8px; }
-.arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .shadcn-head { margin-top: 6px; }
+.arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .shadcn-head { margin-top: 6px; }
 .shadcn .shadcn-new {
   display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 0 8px; overflow: hidden; box-sizing: border-box; width: 100%; height: 100%; padding: 0 5px 0 7px; border: 1px solid var(--border); border-radius: 8px;
   background: var(--field); color: var(--fg); box-shadow: var(--xs); font-size: 14px; font-weight: 500; text-align: left;
@@ -62,8 +62,8 @@
 .arcadia.shadcn[data-side="right"]:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: translateX(calc(var(--lib-p) * -27px)); }
 .arcadia.shadcn[m-sidebar-fixed]:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: none; }
 .arcadia.shadcn.library-open:not([m-library-swipe]) .margin-sidebar { visibility: hidden; }
-.arcadia.shadcn:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .shadcn-head { opacity: max(0, calc(1 - var(--lib-p) / .55)); }
-.arcadia.shadcn.library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .shadcn-head { visibility: hidden; }
+.arcadia.shadcn:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .shadcn-head { opacity: max(0, calc(1 - var(--lib-p) / .55)); }
+.arcadia.shadcn.library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .shadcn-head { visibility: hidden; }
 
 /* An empty space's page: a dashed box in its middle. Only where Margin says there's nothing in the page's place, and there at once:
    a space of this theme coming in over another's is drawn as it is at rest. */

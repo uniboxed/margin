@@ -88,7 +88,7 @@ final class PageCore {
         case hits([CGRect], all: Bool)
         case chrome(controls: CGRect?, drags: [CGRect])
         case focus(Bool, was: Bool) // a field of Margin's wants the keys (kept by the core), and whether one did before
-        case counts(spaces: Int, items: Int)
+        case counts(spaces: Int, items: Int, toolbar: Bool?) // toolbar: whether it's shown (nil: none to show or hide)
         case resizing(on: Bool, divider: Bool, keep: CGSize?) // keep: the size its follow keeps (a theme switch's card motion)
         case ask(String, JSONObject)
         case log(warn: Bool, String)
@@ -120,7 +120,7 @@ final class PageCore {
         case 4: return .hits(listed(), all: out.flag)
         case 5: return .chrome(controls: rect, drags: listed())
         case 6: return .focus(out.flag, was: out.flag2)
-        case 7: return .counts(spaces: Int(out.a), items: Int(out.b))
+        case 7: return .counts(spaces: Int(out.a), items: Int(out.b), toolbar: out.flag ? out.flag2 : nil)
         case 8: return .want(over: out.flag)
         case 9: return .fullScreen
         case 10: return .resizing(on: out.flag, divider: out.flag2, keep: rect?.size)

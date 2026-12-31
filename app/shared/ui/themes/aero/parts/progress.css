@@ -1,7 +1,7 @@
 /* A page loading. Beside the address its own green light says it (address.css); with the address away, a green progress bar
    over the page's top edge, light running along it. */
 .aero .loader { position: absolute; top: 0; left: 0; right: 0; height: 5px; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; border-bottom: 1px solid light-dark(#8a9a8a, #05090c); background: linear-gradient(light-dark(#f4f4f4, #2c3a30), light-dark(#d8d8d8, #1b2620)); }
-.arcadia.aero.loading:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .loader { opacity: 1; visibility: visible; }
+.arcadia.aero.loading:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader { opacity: 1; visibility: visible; }
 .arcadia.aero:not(.framed):not([data-sidebar="open"]) .loader { border-radius: 0; }
 .aero .loader-bar { position: absolute; inset: 0; background: linear-gradient(#b7f3b1, #4ccf52 48%, #12b01c 50%, #35d23f); transform: scaleX(0); transform-origin: 0 50%; }
 .aero .loader::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 130px; background: linear-gradient(90deg, rgb(255 255 255 / 0), rgb(255 255 255 / 75%), rgb(255 255 255 / 0)); transform: translateX(-130px); }
@@ -10,7 +10,7 @@
   .aero .loader { transition: opacity 260ms linear, visibility 0s linear 260ms; }
   .arcadia.aero.loading .loader { transition: opacity 120ms linear; }
   .arcadia.aero.loading .loader-bar { transition: transform 9s cubic-bezier(0.06, 0.8, 0.2, 1); }
-  .arcadia.aero.loading:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .loader::after { animation: aero-run 1.9s linear infinite; }
+  .arcadia.aero.loading:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .loader::after { animation: aero-run 1.9s linear infinite; }
 }
 @keyframes aero-run { from { transform: translateX(-130px); } to { transform: translateX(100vw); } }
 

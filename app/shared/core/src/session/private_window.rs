@@ -29,6 +29,7 @@ use crate::geometry::Rect;
 use crate::json::{self, Object};
 use crate::library::commands::{self, PrivateFront};
 use crate::library::picks::split_limits_text;
+use crate::library::toolbar;
 
 /// Its one space, as its page knows it.
 pub const PRIVATE_SPACE: &str = "private";
@@ -81,6 +82,7 @@ pub const MAY: &[&str] = &[
     "newWindow",
     "toggleFullscreen",
     "updateSettings",
+    "updateThemeSettings",
 ];
 
 /// The settings its page may change: how its own sidebar is. The width by either name, kept as the one every theme reads
@@ -490,6 +492,17 @@ impl Core {
                 match patch.filter(|p| !p.is_empty()) {
                     Some(p) => json!({ "route": "settings", "kind": kind, "payload": { "patch": p } }),
                     None => refused(),
+                }
+            }
+            // (Its toolbar shown or hidden, as in any window with its theme.)
+            "updateThemeSettings" => {
+                let patch = json::object(payload.get("patch"));
+                let shown = patch.filter(|p| p.len() == 1).and_then(|p| p.get(toolbar::KEY)).and_then(Value::as_str);
+                match (text("themeId"), shown.filter(|v| matches!(*v, "shown" | "hidden"))) {
+                    (Some(theme), Some(v)) => json!({
+                        "route": "settings", "kind": kind, "payload": { "themeId": theme, "patch": { toolbar::KEY: v } },
+                    }),
+                    _ => refused(),
                 }
             }
             "private.notNow" => {

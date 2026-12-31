@@ -12,8 +12,8 @@
   .vercel .bar .v-name { display: none; }
 }
 /* (With the bar over the page, + is the button at its end.) */
-.arcadia.vercel:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .add { display: none; }
-@media (max-width: 640px) { .arcadia.vercel:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .add { display: grid; } }
+.arcadia.vercel:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .bar .add { display: none; }
+@media (max-width: 640px) { .arcadia.vercel:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away]) .margin-sidebar .bar .add { display: grid; } }
 .vercel .receiving { position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; overflow: hidden; border-radius: 1px; background: var(--rule); }
 .vercel .receiving::before { content: ""; position: absolute; inset: 0; background: var(--ring); transform-origin: 0 0; transform: scaleX(var(--received, 0)); }
 .vercel .receiving.unsure::before { transform: scaleX(.3); animation: vercel-unsure 1.4s linear infinite; }

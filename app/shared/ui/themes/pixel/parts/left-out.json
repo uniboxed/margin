@@ -1,7 +1,7 @@
 {
   "sidebar": {
     "[m-scrolling]": "The list's knob is inside the menu window, never on the resize edge, so the two don't meet",
-    "[m-page-toolbar]": "The space's name stands in the flow, on its window's frame: nothing to lift over the favorites, so no bar to make way for"
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "top": {
     "prefers-reduced-motion": "Nothing here moves by itself or in a transition: a pressed key is down one dot, still either way"
@@ -11,12 +11,12 @@
   },
   "favorites": {
     "[data-sidebar]": "The space's name stands in the flow, on its window's frame: nothing to lift over the favorites, so no bar to make way for",
-    "[m-page-toolbar]": "The space's name stands in the flow, on its window's frame: nothing to lift over the favorites, so no bar to make way for"
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "title": {
     "prefers-reduced-motion": "Nothing here moves by itself or in a transition: a pressed key is down one dot, still either way",
     "[data-sidebar]": "The space's name stands in the flow, on its window's frame: nothing to lift over the favorites, so no bar to make way for",
-    "[m-page-toolbar]": "The space's name stands in the flow, on its window's frame: nothing to lift over the favorites, so no bar to make way for"
+    "[m-bar-away]": "Never set here: this theme has no bar of its own to hide."
   },
   "bottom": {
     "[m-list-more]": "The list ends inside its own window's frame, so the map under it needs no edge",

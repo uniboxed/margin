@@ -17,7 +17,7 @@
 .ubuntu .space-title .m-renaming ~ .title-chevron { visibility: hidden; }
 .ubuntu .space-title .new-tab-row.active, .ubuntu .space-title .add[aria-expanded="true"] { background: var(--k-press); }
 /* (The window's buttons stand over its end with the sidebar on the right, docked: the name keeps clear of them.) */
-.arcadia.ubuntu[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed], [m-page-toolbar]) .space-title { padding-right: 103px; }
+.arcadia.ubuntu[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed], [m-bar-away]) .space-title { padding-right: 103px; }
 /* (No room for the arrow in a list as narrow as it gets, the window's buttons in it: the name has it.) */
 @container (max-width: 110px) { .ubuntu .space-title .head-name { padding-right: 0; } .ubuntu .space-title .head-name::before { content: none; } .ubuntu .space-title .title-chevron { display: none; } }
 .arcadia.ubuntu[m-starting] .space-title .title { flex: none; width: 76px; height: 8px; border-radius: 4px; background: var(--k-press); }

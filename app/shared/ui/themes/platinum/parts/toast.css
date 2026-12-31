@@ -1,6 +1,6 @@
 /* A word for a moment: the notice's palette, without a box to close it, for it goes by itself. */
 .platinum .toast-slot { position: fixed; z-index: 60; top: calc(var(--card-top) + var(--k-lid) + var(--m-bar-height, 0px) + 12px); right: calc(var(--card-far) + 12px); pointer-events: none; }
-.arcadia.platinum.look-lid:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .toast-slot { top: calc(var(--card-top) + var(--k-lid) + var(--m-bar-height, 0px) + 12px); }
+.arcadia.platinum.look-lid:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-bar-away], [m-sidebar-fixed]) .toast-slot { top: calc(var(--card-top) + var(--k-lid) + var(--m-bar-height, 0px) + 12px); }
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .toast-slot { top: calc(var(--card-top) + var(--m-bar-height, 0px) + 12px); }
 .arcadia.platinum[data-side="right"] .toast-slot { right: auto; left: calc(var(--card-far) + 12px); }
 .arcadia.platinum m-notice:not(:empty) ~ .toast-slot { right: calc(var(--card-far) + 374px); }
