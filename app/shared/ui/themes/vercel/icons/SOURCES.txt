@@ -1,4 +1,4 @@
 Icons (icons.svg), drawn for Margin on 2026-12-29, each on a grid of 16 by 16: one line of 1.5, its ends cut square and
 its corners sharp, one color. None is one of Vercel's.
 
-Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt
+Licence (Margin's own, the GNU General Public License 3.0 or later): LICENSE-Margin.txt

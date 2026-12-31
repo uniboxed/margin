@@ -24,7 +24,7 @@ Margin is a new interface for the browser you already use. It's not a new browse
 • Themes: 31 built in, from Arcadia to Liquid Glass and 8-Bit, with pictures and options in a theme store, and themes of your own (HTML and CSS, sandboxed: no scripts, no network).
 • Private: no account, no analytics, no ads. Your tabs, spaces, history and settings stay on your Mac. Search suggestions come from the search engine set in Safari or in Margin's Settings, and you can turn them off.
 
-Margin needs its free companion app, Margin.app: it draws the interface around your pages. Download it from https://github.com/uniboxed/margin/releases. Pages show inside Margin's window on macOS 27 or later. On macOS 14 to 26 they open in your browser's own window.
+Margin needs its free companion app, Margin.app: it draws the interface around your pages. Download it from https://github.com/uniboxed/margin/releases. It needs macOS 27 or later, on a Mac with Apple silicon.
 
 Margin is free software under the GNU GPL, version 3 or later: https://github.com/uniboxed/margin
 
@@ -51,14 +51,14 @@ Margin replaces the browser's tab interface with its own: a sidebar of spaces, p
 
 **Data usage** (Chrome counts data handled on the device too):
 
-- Tick **Web history** (the addresses of open, pinned and archived tabs) and **Website content** (their titles and icons). Both are kept on the user's Mac: in the extension's storage and in Margin.app, over native messaging. None of it comes to us. If the user chooses an AI for Margin's Ask, what they ask it can include site names and shortened tab titles, once they've agreed (PRIVACY.md).
+- Tick **Web history** (the addresses of open, pinned and archived tabs) and **Website content** (their titles and icons). Both are kept on the user's Mac: in the extension's storage and in Margin.app, over native messaging. None of it comes to us. If the user chooses an AI for Margin's Ask (beta), what they ask it can include site names and shortened tab titles, once they've agreed (PRIVACY.md).
 - Tick all three certifications: not sold or transferred to third parties (outside the approved use cases), not used for purposes unrelated to the single purpose, not used for creditworthiness or lending.
 
 **Privacy policy:** https://github.com/uniboxed/margin/blob/main/PRIVACY.md
 
 ## Notes for the reviewer
 
-Margin's interface is drawn by its companion app, Margin.app (macOS 14 or later, signed and notarized): https://github.com/uniboxed/margin/releases/latest. To try it: install Margin.app, open it, install this extension, and pick Google Chrome in Margin's Settings › Browsers. Margin opens on a Desktop of its own: press ⌘T, type an address, and the page opens beside the sidebar. Without Margin.app, the browser works as it does without the extension, and a new tab is the browser's own.
+Margin's interface is drawn by its companion app, Margin.app (macOS 27 or later on a Mac with Apple silicon, signed and notarized): https://github.com/uniboxed/margin/releases/latest. To try it: install Margin.app, open it, install this extension, and pick Google Chrome in Margin's Settings › Browsers. Margin opens on a Desktop of its own: press ⌘T, type an address, and the page opens beside the sidebar. Without Margin.app, the browser works as it does without the extension, and a new tab is the browser's own.
 
 ## Distribution
 

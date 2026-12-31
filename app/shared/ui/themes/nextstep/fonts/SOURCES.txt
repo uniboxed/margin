@@ -19,5 +19,5 @@ workspace-sans-regular.woff2, workspace-sans-bold.woff2
 
 workspace-led.woff2
   drawn for Margin on 2026-12-28: a clock's figures of seven strokes, with A, P and M
-  licence: the GNU General Public License 3.0, LICENSE-Margin.txt
+  licence: the GNU General Public License 3.0 or later, LICENSE-Margin.txt
   used in: the Dock's clock

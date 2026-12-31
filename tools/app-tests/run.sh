@@ -85,8 +85,11 @@ build() { # name sources...
 
 # The app's own code with the settings its Xcode target has (scripts/make-xcode.sh;
 # Approachable Concurrency, main actor by default, member import visibility):
-# any warning fails here, before it shows up in npm run safari's build.
-XCODE_FLAGS=(-swift-version 5 -default-isolation MainActor
+# any warning fails here, before it shows up in npm run safari's build. For the oldest macOS Margin opens on, not this
+# Mac's: a call only a newer one has fails too, unless it's asked for first (`#available`).
+. ../../scripts/mac-target.sh
+TARGET=(-target "$MAC_ARCH-apple-macos$MIN_MACOS")
+XCODE_FLAGS=("${TARGET[@]}" -swift-version 5 -default-isolation MainActor
   -enable-upcoming-feature InferIsolatedConformances -enable-upcoming-feature NonisolatedNonsendingByDefault
   -enable-upcoming-feature DisableOutwardActorInference -enable-upcoming-feature GlobalActorIsolatedTypesUsability
   -enable-upcoming-feature InferSendableFromCaptures -enable-upcoming-feature MemberImportVisibility "${CORE[@]}")
@@ -104,10 +107,10 @@ warnings() { # label flags... -- sources...
 status=0
 if [ "$WHAT" = unit ] || [ "$WHAT" = all ]; then
   warnings "the app" "${XCODE_FLAGS[@]}" ../../app/platforms/macos/startup/AppDelegate.swift ../../app/platforms/macos/startup/ViewController.swift "${SHELL_SOURCES[@]}"
-  warnings "the extension handler" -swift-version 5 ../../app/engines/webkit/safari/handler/SafariWebExtensionHandler.swift
+  warnings "the extension handler" "${TARGET[@]}" -swift-version 5 ../../app/engines/webkit/safari/handler/SafariWebExtensionHandler.swift
   # margin-helper (app/platforms/macos/helper/): no warnings (a main.swift: not a library), then started off screen
   # by stand-ins for a browser and Margin.app (helper-test.sh).
-  helper_warns=$(swiftc -typecheck -swift-version 5 ../../app/platforms/macos/helper/main.swift 2>&1 | grep -E "(warning|error):" || true)
+  helper_warns=$(swiftc -typecheck "${TARGET[@]}" -swift-version 5 ../../app/platforms/macos/helper/main.swift 2>&1 | grep -E "(warning|error):" || true)
   if [ -n "$helper_warns" ]; then echo "FAIL margin-helper: the build would warn:"; echo "$helper_warns" | head -20; status=1
   else echo "ok   margin-helper: no compiler warnings"; fi
   ./helper-test.sh || status=1

@@ -34,6 +34,13 @@ ditto "$FOLDER/Sparkle.framework" "$IN"
 # Its XPC services are for apps in the sandbox, which Margin isn't; the headers are for building only.
 for part in XPCServices Headers PrivateHeaders Modules; do rm -rf "${IN:?}/$part" "$IN/Versions/B/$part"; done
 cp "$FOLDER/LICENSE" "$IN/Versions/B/Resources/LICENSE"
+# For the Macs Margin.app is for alone: Sparkle builds its three programs for Intel too.
+. scripts/mac-target.sh
+for bin in Sparkle Autoupdate Updater.app/Contents/MacOS/Updater; do
+  lipo "$IN/Versions/B/$bin" -thin "$MAC_ARCH" -output "$IN/Versions/B/$bin.thin"
+  chmod 755 "$IN/Versions/B/$bin.thin"
+  mv "$IN/Versions/B/$bin.thin" "$IN/Versions/B/$bin"
+done
 # From the inside out, each with the app's identity. (Autoupdate's one entitlement names its maker's own app id: left out.)
 sign() { codesign --force --sign "$IDENTITY" --options runtime "$TIMESTAMP" "$1"; }
 sign "$IN/Versions/B/Autoupdate"

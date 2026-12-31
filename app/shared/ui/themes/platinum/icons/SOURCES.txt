@@ -4,4 +4,4 @@ theme's accent with the light from the upper left, and a few other colors where
 a thing has one of its own. Shown at 16 or 32 points, so every square of them is
 on whole points. None is one of the system's own, and none was traced.
 
-Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt
+Licence (Margin's own, the GNU General Public License 3.0 or later): LICENSE-Margin.txt

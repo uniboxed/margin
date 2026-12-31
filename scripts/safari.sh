@@ -117,11 +117,12 @@ VERSION=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' dist/webkit/manifest.json
 [ -n "$VERSION" ] || { echo "safari.sh: no version in dist/webkit/manifest.json" >&2; exit 1; }
 [ "$VERSION" = "${MARGIN_VERSION:-$VERSION}" ] || { echo "safari.sh: dist/webkit is $VERSION, not $MARGIN_VERSION" >&2; exit 1; }
 VERSIONS="MARKETING_VERSION=$VERSION CURRENT_PROJECT_VERSION=$VERSION"
-# For every Mac Margin says it supports (README: macOS 14 or later, Apple silicon and Intel): the
-# converter's project leaves both to the building Mac (its SDK's macOS as the minimum, its own
-# architecture), so a build on macOS 26.5 wouldn't open on 14, 15 or an Intel Mac.
-VERSIONS="$VERSIONS MACOSX_DEPLOYMENT_TARGET=14.0 ARCHS=\$(ARCHS_STANDARD) ONLY_ACTIVE_ARCH=NO"
-# The hosting core (app/platforms/macos/ffi: margin-core's host module, Rust) for both kinds of Mac, linked through
+# For every Mac Margin says it supports (README; scripts/mac-target.sh holds it): the converter's project
+# leaves both to the building Mac (its SDK's macOS as the minimum, its own architecture), so a build on
+# macOS 27.3 wouldn't open on 27.0.
+. scripts/mac-target.sh
+VERSIONS="$VERSIONS MACOSX_DEPLOYMENT_TARGET=$MIN_MACOS ARCHS=$MAC_ARCH ONLY_ACTIVE_ARCH=NO"
+# The hosting core (app/platforms/macos/ffi: margin-core's host module, Rust), linked through
 # `import MarginCore` (its module map's `link` line): only where Swift finds the module and the linker the library.
 CORE_LIB=$(sh scripts/build-core.sh) || { echo "safari.sh: the hosting core didn't build" >&2; exit 1; }
 # (Dead code stripped: the converter's project leaves it off, which would ship every part of the core the app never calls.)
@@ -146,7 +147,7 @@ else
 fi
 BUILT="$DERIVED/Build/Products/Release/Margin.app"
 # Chrome's and Edge's connector (app/shared/connector/, Rust; docs/PROTOCOL.md "Transport (Chrome and Edge, on the
-# Mac)"): built for both kinds of Mac into Contents/Helpers with the app's version in it, signed as Margin's
+# Mac)"): built into Contents/Helpers with the app's version in it, signed as Margin's
 # connector (com.unibox.margin.connector) with the identity the app was signed with, and the app signed again around
 # it, its own settings kept. Margin.app lets only that connector in (app/platforms/macos/shell/RelayLink.swift). Before
 # anything is installed: a failure here leaves the installed copy as it was.
@@ -155,18 +156,13 @@ HELPERS="$BUILT/Contents/Helpers"
 CARGO="${CARGO:-$(command -v cargo || echo "$HOME/.cargo/bin/cargo")}"
 APP_VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$BUILT/Contents/Info.plist")
 mkdir -p "$HELPERS"
-for target in aarch64-apple-darwin x86_64-apple-darwin; do
-  MARGIN_APP_VERSION="$APP_VERSION" MACOSX_DEPLOYMENT_TARGET=14.0 "$CARGO" build -q --release --locked -p margin-connector --target "$target"
-done
+MARGIN_APP_VERSION="$APP_VERSION" MACOSX_DEPLOYMENT_TARGET="$MIN_MACOS" "$CARGO" build -q --release --locked -p margin-connector --target "$MAC_RUST_TARGET"
 rm -f "$HELPERS/margin-relay"
-lipo -create target/aarch64-apple-darwin/release/margin-connector target/x86_64-apple-darwin/release/margin-connector -output "$HELPERS/margin-connector"
+cp "target/$MAC_RUST_TARGET/release/margin-connector" "$HELPERS/margin-connector"
 # margin-helper (app/platforms/macos/helper/): the login agent that starts Margin.app as a browser opens, about
-# 2.5 MB, for both kinds of Mac, and its launch agent's file where SMAppService.agent looks (AppDelegate.swift).
-mkdir -p "$DERIVED/helper" "$BUILT/Contents/Library/LaunchAgents"
-for arch in arm64 x86_64; do
-  swiftc -O -swift-version 5 -target "$arch-apple-macos14.0" app/platforms/macos/helper/main.swift -o "$DERIVED/helper/margin-helper-$arch"
-done
-lipo -create "$DERIVED/helper/margin-helper-arm64" "$DERIVED/helper/margin-helper-x86_64" -output "$HELPERS/margin-helper"
+# 2.5 MB of memory, and its launch agent's file where SMAppService.agent looks (AppDelegate.swift).
+mkdir -p "$BUILT/Contents/Library/LaunchAgents"
+swiftc -O -swift-version 5 -target "$MAC_ARCH-apple-macos$MIN_MACOS" app/platforms/macos/helper/main.swift -o "$HELPERS/margin-helper"
 cp app/platforms/macos/helper/com.unibox.margin.helper.plist "$BUILT/Contents/Library/LaunchAgents/"
 if [ "$UNSIGNED" = true ]; then
   IDENTITY=-

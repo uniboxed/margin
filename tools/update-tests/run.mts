@@ -24,7 +24,9 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // ---- the stand-in and its signers ----
 
 const program = execFileSync('sh', ['tools/update-tests/build.sh'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim();
-const sparkle = execFileSync('sh', ['scripts/sparkle.sh'], { cwd: root, encoding: 'utf8' }).trim();
+// (The framework as Margin.app gets it, the parts left out and all. Each app here signs its own copy of it again.)
+execFileSync('sh', ['scripts/sparkle.sh', 'embed', join(work, 'Embedded.app'), '-', '--timestamp=none'], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
+const framework = join(work, 'Embedded.app/Contents/Frameworks/Sparkle.framework');
 const [ours, theirs] = [generateKeyPairSync('ed25519').privateKey, generateKeyPairSync('ed25519').privateKey];
 const keychain = join(work, 'signers.keychain-db');
 /** Two signers, each a certificate of its own, in a keychain of this run's (never among the person's: named to codesign). */
@@ -98,8 +100,7 @@ class Scenario {
       .replace('<key>MarginTestQuit</key><string></string>', `<key>MarginTestQuit</key><real>${quit}</real>`));
     const at = join(c, 'Frameworks/Sparkle.framework');
     mkdirSync(join(c, 'Frameworks'), { recursive: true });
-    await run('/usr/bin/ditto', [join(sparkle, 'Sparkle.framework'), at]);
-    for (const part of ['XPCServices', 'Headers', 'PrivateHeaders', 'Modules']) for (const p of [join(at, part), join(at, 'Versions/B', part)]) rmSync(p, { recursive: true, force: true });
+    await run('/usr/bin/ditto', [framework, at]);
     const its: string[] = [];
     if (helper) {
       // margin-helper itself, with a label of its own and no browser to start anything for.

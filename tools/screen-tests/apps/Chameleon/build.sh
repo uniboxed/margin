@@ -8,6 +8,7 @@
 # Copy i: "Margin Chameleon i.app", bundle id test.margin.chameleon.i, executable Chameleon.
 set -eu
 cd "$(dirname "$0")"
+. ../../../../scripts/mac-target.sh
 N="${1:-3}"
 OUT="${2:-$PWD/../../build/apps.noindex}"
 mkdir -p "$OUT"
@@ -31,7 +32,7 @@ for i in $(seq 1 "$N"); do
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
 <key>CFBundleVersion</key><string>1</string>
-<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSMinimumSystemVersion</key><string>$MIN_MACOS</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>

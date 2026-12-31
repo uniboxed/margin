@@ -6,7 +6,7 @@
   "author": "Margin",
   "tagline": "Quiet, quick, a mark for every tab’s state",
   "description": "Your tabs as a list of work: dense rows with a round mark that says open, asleep or loading, groups with their count, a header that says where you are, and one violet accent.",
-  "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-Inter.txt. Icons: drawn for Margin, GNU GPL 3.0, see icons/LICENSE-Margin.txt",
+  "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-Inter.txt. Icons: drawn for Margin, GNU GPL 3.0 or later, see icons/LICENSE-Margin.txt",
   "modes": [
     "fullscreen",
     "windowed",

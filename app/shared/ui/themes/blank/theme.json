@@ -6,7 +6,7 @@
   "author": "Margin",
   "tagline": "The window a made theme is drawn on",
   "description": "In no list of themes: what somebody asked for is laid over it (ui/theme-made.ts).",
-  "licence": "Icons: drawn for Margin, GNU GPL 3.0, each set from the theme packages.ts ICON_SETS names. Pixel letters: SIL Open Font License 1.1, see ../pixel/fonts/",
+  "licence": "Icons: drawn for Margin, GNU GPL 3.0 or later, each set from the theme packages.ts ICON_SETS names. Pixel letters: SIL Open Font License 1.1, see ../pixel/fonts/",
   "modes": ["fullscreen", "windowed", "inpage"],
   "fonts": [
     { "family": "Press Start 2P", "file": "fonts/press-start-2p-latin.woff2", "weight": "400" },

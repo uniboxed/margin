@@ -6,4 +6,4 @@ those are round and full, and take the ink of what they're on. None is Airbnb's.
 The 3D things in ../images are Margin's own too: modelled as solids in
 scripts/airbnb-things-models.ts and drawn by scripts/airbnb-things.ts.
 
-Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt
+Licence (Margin's own, the GNU General Public License 3.0 or later): LICENSE-Margin.txt

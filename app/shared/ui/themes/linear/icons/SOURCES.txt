@@ -1,4 +1,4 @@
 Icons (icons.svg), drawn for Margin on 2026-12-29, each on a grid of 16 by 16: one line of 1.5 with round ends and small
 corners, a small solid part where it says something, one color. Nothing of another set is in them.
 
-Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt
+Licence (Margin's own, the GNU General Public License 3.0 or later): LICENSE-Margin.txt

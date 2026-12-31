@@ -6,7 +6,7 @@
   "author": "Margin",
   "tagline": "Little 3D icons that move and a round search",
   "description": "White, warm and friendly: a big round search, cards with round corners, and small 3D icons for your spaces that move when you choose them.",
-  "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-Figtree.txt. Icons and pictures: Margin's own, GNU General Public License 3.0, see icons/LICENSE-Margin.txt",
+  "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-Figtree.txt. Icons and pictures: Margin's own, GNU General Public License 3.0 or later, see icons/LICENSE-Margin.txt",
   "modes": [
     "fullscreen",
     "windowed",

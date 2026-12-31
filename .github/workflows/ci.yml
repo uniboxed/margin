@@ -139,8 +139,8 @@ jobs:
     if: ${{ !cancelled() && (needs.changes.result != 'success' || (needs.changes.outputs.browsers_any == 'true' && needs.changes.outputs.macos == 'true')) }}
     # This repository's own pull requests, pushes and nightly runs: the Mac runner (margin-mac: a standard user
     # of its own, DECISIONS.md "The Mac jobs on our own Mac"). A fork's pull request never runs there: GitHub's.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","margin-mac"]') || 'macos-latest' }}
-    # (About 35 minutes of tests each when they all run; the merge queue waits 60 for all of it.)
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","margin-mac"]') || 'xcode-27' }}
+    # (About 35 minutes of tests each when they all run; the merge queue waits 120 for all of it.)
     timeout-minutes: 55
     strategy:
       fail-fast: false
@@ -356,7 +356,7 @@ jobs:
     if: ${{ !cancelled() && (needs.changes.result != 'success' || ((needs.changes.outputs.app == 'true' || needs.changes.outputs.rust_mac == 'true') && needs.changes.outputs.macos == 'true')) }}
     # This repository's own pull requests, pushes and nightly runs: the Mac runner (margin-mac: a standard user
     # of its own, DECISIONS.md "The Mac jobs on our own Mac"). A fork's pull request never runs there: GitHub's.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","margin-mac"]') || 'macos-latest' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","margin-mac"]') || 'xcode-27' }}
     timeout-minutes: 50
     env:
       APP: ${{ needs.changes.result != 'success' || needs.changes.outputs.app == 'true' }}
@@ -420,7 +420,7 @@ jobs:
     if: ${{ !cancelled() && (needs.changes.result != 'success' || (needs.changes.outputs.app == 'true' && needs.changes.outputs.macos == 'true')) }}
     # This repository's own pull requests, pushes and nightly runs: the Mac runner (margin-mac: a standard user
     # of its own, DECISIONS.md "The Mac jobs on our own Mac"). A fork's pull request never runs there: GitHub's.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","margin-mac"]') || 'macos-latest' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","margin-mac"]') || 'xcode-27' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
