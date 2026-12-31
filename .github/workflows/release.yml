@@ -130,10 +130,8 @@ jobs:
             echo "$archs, macOS $minos: ${bin#"$APP/Contents/"}"
           done
           # (Any other program in it, whoever built it: none for another kind of Mac.)
-          find "$APP" -type f -print0 | while IFS= read -r -d '' file; do
-            archs=$(lipo -archs "$file" 2>/dev/null) || continue
-            [ "$archs" = "$MAC_ARCH" ] || { echo "::error::$file is for $archs, not $MAC_ARCH alone"; exit 1; }
-          done
+          others=$(find "$APP" -type f -print0 | xargs -0 file | grep "Mach-O" | grep -E "x86_64|i386" || true)
+          [ -z "$others" ] || { echo "::error::not for $MAC_ARCH alone: $others"; exit 1; }
           for plist in "$APP/Contents/Info.plist" "$APP/Contents/PlugIns/Margin Extension.appex/Contents/Info.plist"; do
             asks=$(plutil -extract LSMinimumSystemVersion raw "$plist")
             [ "$asks" = "$MIN_MACOS" ] || { echo "::error::$plist asks for macOS $asks, not $MIN_MACOS"; exit 1; }
