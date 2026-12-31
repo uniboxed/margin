@@ -1,0 +1,4 @@
+/* A film and its first picture, one over the other (components/Clip.astro). What's around them is up to the page. */
+.clip{display:grid;position:relative;cursor:pointer}.clip>:is(img,video){grid-area:1/1;display:block;width:100%;height:auto;aspect-ratio:1240/800;object-fit:cover}.clip video{opacity:0}.clip.has video{opacity:1}
+.clip button{all:unset;position:absolute;right:0;bottom:0;width:52px;height:52px;margin:14px;border-radius:50%;background:#030407c7;display:grid;place-items:center;transition:opacity .25s}.clip button:before{content:"";width:0;height:0;margin-left:4px;border:solid transparent;border-width:10px 0 10px 16px;border-left-color:#fff}
+.clip.on button:before{width:5px;height:18px;margin:0;border:solid #fff;border-width:0 5px}.clip.on button{opacity:0}.clip.on:hover button,.clip.on button:focus-visible{opacity:1}.clip button:focus-visible{outline:3px solid #8fc4ff;outline-offset:3px}

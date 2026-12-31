@@ -22,7 +22,7 @@ const get = (u, more) => fetch(u, { redirect: 'manual', headers: { 'user-agent':
 
 if (live) {
   const home = live.replace(/\/$/, ''), name = new URL(home).host;
-  for (const [p, code] of [['/', 200], ['/themes/', 200], ['/privacy/', 200], ['/changelog/', 200], ['/window/', 200], ['/sitemap.xml', 200], ['/robots.txt', 200], ['/og-image.png', 200], ['/favicon.ico', 200], ['/no-such-page', 404]]) {
+  for (const [p, code] of [['/', 200], ['/features/', 200], ['/themes/', 200], ['/privacy/', 200], ['/changelog/', 200], ['/window/', 200], ['/sitemap.xml', 200], ['/robots.txt', 200], ['/og-image.png', 200], ['/favicon.ico', 200], ['/no-such-page', 404]]) {
     const r = await get(home + p), text = await r.text(); if (r.status !== code) bad(p, 'answers', r.status); if (/cloudflareinsights|googletagmanager|google-analytics/.test(text)) bad(p, 'has an analytics script in it'); if (!r.headers.get('content-security-policy')) bad(p, 'comes without its headers');
     if (p === '/changelog/') places(text, 'the changelog that is live'); if (p === '/no-such-page' && text.length < 500) bad('the 404 page is empty');
   }

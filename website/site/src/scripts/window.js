@@ -55,7 +55,7 @@ const DID = {
 };
 let heard = null; const around = (name, detail) => { if (parent !== window) parent.dispatchEvent(new CustomEvent(name, { detail })); };
 const start = location.hash === '#first' ? await import('./live/start.js') : null, normal = await first(), began = start?.begun(normal) ?? normal;
-const app = await play({ first: normal, lay, card, features: start?.FEATURES, did: (name, a) => { DID[name]?.(a); heard?.(name, a); }, touched: () => { turning ||= requestAnimationFrame(follow); } });
+const app = await play({ first: normal, lay, card, features: location.hash === '#ask' ? ['ask'] : start?.FEATURES, did: (name, a) => { DID[name]?.(a); heard?.(name, a); }, touched: () => { turning ||= requestAnimationFrame(follow); } });
 if (start) { const { past, ...did } = start.answers(app); Object.assign(DID, did); app.past = past; app.lib.back(began); }
 
 // ---- From space to space: the page around this one has a dial with the same themes (scripts/dial.js), and the two agree.
@@ -94,7 +94,7 @@ addEventListener('pointerdown', e => { theirs = true; if (free(e)) app.send('pre
 app.shutCard = () => { if (peek) PEEK['peek.close'](); };
 document.body.insertAdjacentHTML('afterend', '<svg id="hand" width="26" height="32" viewBox="0 0 26 32" aria-hidden="true"><path d="M3 2v22.500l5.600-5.200 3.900 9 4.300-1.900-3.900-8.800 7.600-.7z" fill="#111" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>');
 const mine = { get theirs() { return theirs; }, set theirs(on) { theirs = on; } }, show = tour({ app, first: began, hand: $('#hand'), preview, pages, less, mine });
-addEventListener('pointerdown', e => { if (e.isTrusted) show.stop(); }, true); addEventListener('keydown', e => { if (e.isTrusted) show.stop(); }, true);
+for (const n of ['pointerdown', 'keydown']) addEventListener(n, e => { if (e.isTrusted && !window.film) show.stop(); }, true); // (a film's own mouse is a real one)
 window.margin = {
   app, lib: app.lib, tour: show, SPACES, address, at, preview, warm, ahead, go, mine, set heard(f) { heard = f; },
   /** Where one types, in the theme that's worn. */ field: () => [...document.querySelectorAll('.margin-sidebar [aria-label="Search or enter address"]')].find(e => e.getBoundingClientRect().width),
@@ -106,4 +106,5 @@ if (parent !== window) addEventListener('wheel', e => {
   e.preventDefault(); parent.scrollBy({ top: e.deltaY * [1, 18, innerHeight][e.deltaMode], behavior: 'instant' });
 }, { passive: false });
 if (parent !== window) addEventListener('pointermove', e => parent.dispatchEvent(new CustomEvent('over', { detail: [e.clientX, e.clientY] })), { passive: true });
+if (window.film) (await import('./live/scenes.js')).scenes(window.margin, DID);
 document.documentElement.dataset.ready = ''; parent !== window && parent.dispatchEvent(new CustomEvent('window-ready'));

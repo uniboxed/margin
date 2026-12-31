@@ -71,7 +71,7 @@ export async function play({ first, lay, card = () => {}, did = () => {}, touche
       const { type, payload: p = {} } = m; if (type in extra) return { ok: true, result: await extra[type](p, lib) ?? {} };
       if (type === 'search.suggest') { const q = String(p.query ?? '').trim().toLowerCase(); return { ok: true, result: { query: p.query, items: q ? SUGGESTED.filter(s => s.startsWith(q) && s !== q).slice(0, 4) : [], engine: { id: 'search', name: 'the web' } } }; }
       if (type === 'history.search') return { ok: true, result: { rows: [] } };
-      if (!known(type) && type !== 'undo') return { ok: true, result: {} };
+      if (!known(type) && type !== 'undo') { did('ask:' + type, p); return { ok: true, result: {} }; }
       if (type === 'setSpace' && p.spaceId !== shownSpace(lib.state)) await wait(16); // (the app's own way there and back)
       did('ask:' + type, p); return { ok: true, result: lib.ask(type, p) };
     },

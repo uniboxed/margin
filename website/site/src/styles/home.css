@@ -55,7 +55,7 @@ footer :focus-visible{outline-color:#8fc4ff}
 @media (max-width:760px){
   .tags{font-size:15px}.tags b{font-size:18px}.tags.phone span{width:min-content;min-width:7em;white-space:normal;text-wrap:balance}
   footer{padding:120px 20px 32px;grid-template-columns:1fr 1fr}
-  body{font-size:19px}header{padding:16px 20px}header nav a:not(.gh){display:none}h1{font-size:36px}
+  body{font-size:19px}header{padding:16px 20px}header nav a:not(.gh,.keep){display:none}h1{font-size:36px}
   .get{gap:8px;margin-top:14px}.words{max-width:calc(100% - 40px)}.sub{font-size:17px;margin-top:10px}
   header:before{bottom:-6px}.logo img{height:26px}
   #big{width:620px;height:900px;margin-left:-310px}

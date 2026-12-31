@@ -91,6 +91,8 @@ export function tour({ app, first, hand, preview, pages, less, mine }) {
     const wants = PAIR.includes(what) ? pair : first; if (wants !== base) { base = wants; clean = null; } if (what === 'hero') { back(); to('weekend'); same(); } else (less ? STILL : PLAYS)[what]?.(); // (hero: it stands still, whoever is there is asked to try it)
   }
   return {
+    /** For the scenes that are only filmed (live/scenes.js): what it plays, and what they're made with. */
+    plays: PLAYS, wait, frame, put, hand, shut, stale() { clean = null; }, round() { rounds++; },
     go, stop, back, here, swipe, reach, nudge, drag, type, enter, row, one, all, rest, hit, point, same, get running() { return run.on; }, /** How often what plays has begun again. */ get rounds() { return rounds; },
     /** In a space at once, nothing moving, as it was at the start. theme: the first space in another one, for the layers' pictures (tools/layers.ts). */
     stand(space, theme = SPACES[0].theme) { base = pair; const s = standing(space); shut(); atOnce({ ...s, spaces: s.spaces.map(x => x.id === 'weekend' ? { ...x, theme } : x) }); mine.theirs = false; },

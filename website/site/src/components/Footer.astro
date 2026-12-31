@@ -4,7 +4,7 @@ import { shown } from '../others/index.js';
 const { home = '' } = Astro.props;
 const file = p => `${repo}/blob/main/${p}`;
 const groups = [
-  ['Margin', [...(out ? [['Download', download]] : []), ['All themes', '/themes/'], ['Make your own', home + '#make'], ['Questions', home + '#questions'], ['What’s new', '/changelog/']]],
+  ['Margin', [...(out ? [['Download', download]] : []), ['Features', '/features/'], ['All themes', '/themes/'], ['Make your own', home + '#make'], ['Questions', home + '#questions'], ['What’s new', '/changelog/']]],
   ['Get involved', [['Source code', repo], ['Write a theme', file('app/shared/ui/themes/README.md')], ['Contribute', file('CONTRIBUTING.md')], ['Report a problem', repo + '/issues']]],
   ['Fine print', [['Privacy', '/privacy/'], ['Security', file('SECURITY.md')], ['License', file('LICENSE')]]],
 ];

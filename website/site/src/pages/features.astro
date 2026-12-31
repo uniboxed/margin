@@ -1,0 +1,51 @@
+---
+// What Margin does. The page is built the way Margin is: a window whose sidebar has the features as its tabs, in folders, and beside it the page, with what
+// each one does told in its margin. The words are in data/features.js, the films in src/films/ (tools/film.ts), what moves in scripts/features.js.
+import Page from '../layouts/Page.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import Clip from '../components/Clip.astro';
+import Sign from '../components/Sign.astro';
+import { GROUPS, SMALL } from '../data/features.js';
+import '../styles/features.css';
+const folders = [...GROUPS.map(g => ({ id: g.id, name: g.name, tabs: g.features.map(f => ({ id: f.id, name: f.tab })) }))];
+---
+<Page path="/features/" title="What Margin does" description="Your apps beside your pages, split view, spaces, a command bar, thirty-one looks: each thing Margin does, in a short film of the real thing.">
+  <canvas id="sky" data-sky="Sunrise from orbit" aria-hidden="true"></canvas>
+  <Header home="/" here="/features/" />
+  <main class="does">
+    <div class="opening"><h1>It’s all in the margin.</h1><p>Your page stays the way it is, and everything else happens around it. Here’s what Margin does, in short films of the real thing.</p></div>
+    <div class="window" data-space="window">
+      <nav class="tabs" id="list" aria-label="Features">
+        <a class="home" href="/" aria-label="Margin’s homepage"><img src="/logo/margin-icon.svg" width="26" height="26" alt=""><span>Margin</span></a>
+        <i class="lit" aria-hidden="true"></i>
+        <ul class="folders">{folders.map(g => <li><p>{g.name}</p><ul>{g.tabs.map(t => <li><a href={'#' + t.id}><Sign name={t.id} />{t.name}</a></li>)}</ul></li>)}<li class="last"><ul><li><a href="#small"><Sign name="small" />The small things</a></li><li><a href="/#themes" class="try"><Sign name="try" />Try it yourself</a></li></ul></li></ul>
+      </nav>
+      <div class="pages">
+        {GROUPS.map(g => <section class="sheet" data-space={g.id} aria-labelledby={g.id + '-name'}>
+          <h2 id={g.id + '-name'}>{g.name}</h2>
+          {g.features.map(f => <article id={f.id} data-does>
+            <div class="shown" style={`--focus:${f.focus}`}><Clip name={f.film} what={f.what} /></div>
+            <div class="margin">
+              <h3>{f.title}{f.beta && <span class="beta">Beta</span>}</h3>
+              <p>{f.text}</p>
+              {f.small && <p class="fine">{f.small}</p>}
+              {f.keys && <ul class="keys">{f.keys.map(([k, does]) => <li><kbd>{k}</kbd> {does}</li>)}</ul>}
+              {f.more && <p class="more"><a href={f.more[1]}>{f.more[0]}</a></p>}
+              {f.note && <p class="note"><svg width="58" height="34" viewBox="0 0 58 34" aria-hidden="true"><path d="M55 27.500C43 31.500 21 29 6.500 9.500"/><path d="M4.500 21.500C4.900 17 5.300 12.800 6 8.600c4 .8 8 1.900 11.800 3.500"/></svg><span>{f.note}</span></p>}
+            </div>
+          </article>)}
+        </section>)}
+        <section class="sheet" data-space="small" aria-labelledby="small-name">
+          <article id="small" data-does><h2 id="small-name">And the small things</h2>
+            <ul class="small">{SMALL.map(([name, does, key]) => <li><b>{name}</b> {does}{key && <> <kbd>{key}</kbd></>}</li>)}</ul>
+            <p class="end"><a class="go" href="/#themes">Try it yourself</a><span>It’s on the homepage, running in your browser.</span></p>
+          </article>
+        </section>
+      </div>
+      <a class="now" href="#list" hidden><span></span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 7.500 6 3.500l4 4"/></svg></a>
+    </div>
+  </main>
+  <Footer home="/" />
+  <script>import '../scripts/features.js';</script>
+</Page>

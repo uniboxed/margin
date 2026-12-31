@@ -19,4 +19,4 @@ const asks = [
   ['Can someone else’s theme do any harm?', 'A theme is only HTML and CSS. It can’t run scripts and it can’t reach the network, so it can’t see what you do or send it anywhere.'],
 ];
 ---
-<section class="part asks" id="questions"><h2>Questions.</h2><div>{asks.map(([q, a]) => <details name="ask"><summary>{q}</summary><div class="answer" set:html={a.startsWith('<') ? a : `<p>${a}</p>`} /></details>)}</div></section>
+<section class="part asks" id="questions"><h2>Questions.</h2><div>{asks.map(([q, a]) => <details name="ask"><summary>{q}</summary><div class="answer" set:html={a.startsWith('<') ? a : `<p>${a}</p>`} /></details>)}</div><p class="rest"><a href="/features/">See everything Margin does</a></p></section>

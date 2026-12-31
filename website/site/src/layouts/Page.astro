@@ -32,7 +32,7 @@ const { title, description, path } = Astro.props, at = (p: string) => new URL(p,
         if (how === 'back_forward') addEventListener('load', () => setTimeout(keep, 800, 'manual')); else keep('manual');
         if (how === 'reload' && /^#[a-z]+$/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
         addEventListener('click', e => { if (e.target.closest?.('a[href^="/"]')) keep('auto'); });
-        addEventListener('popstate', () => { if (history.scrollRestoration === 'manual') scrollTo(0, document.getElementById(location.hash.slice(1))?.offsetTop || 0); });
+        addEventListener('popstate', () => { if (history.scrollRestoration !== 'manual') return; const e = document.getElementById(location.hash.slice(1)); if (e) e.scrollIntoView(); else scrollTo(0, 0); });
       })();
     </script>
   </head>

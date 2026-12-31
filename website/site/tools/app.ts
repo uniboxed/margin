@@ -35,6 +35,8 @@ for (const id of ORDER) {
 // Its first start (window/#first, for the film of it), and the icon that stands in it.
 mkdirSync(here('../public/window/'), { recursive: true });
 await build({ entryPoints: [root + 'app/shared/ui/start/index.ts'], bundle: true, minify: true, target: 'es2022', format: 'iife', legalComments: 'none', logLevel: 'warning', plugins: [themes], outfile: here('../public/window/start.js') });
+// Ask's panel, for the film of it.
+await build({ entryPoints: [root + 'app/shared/ui/ask/index.ts'], bundle: true, minify: true, target: 'es2022', format: 'iife', legalComments: 'none', logLevel: 'warning', plugins: [themes], outfile: here('../public/window/ask.js') });
 cpSync(root + 'brand/margin-logo/png/margin-icon-256.png', here('../public/window/margin-icon.png'));
 // The pictures of Margin's own Themes page, where that page looks for them: beside the page it's in.
 const shots = here('../public/window/pictures/'); rmSync(shots, { recursive: true, force: true }); cpSync(root + 'app/shared/ui/theme-store/pictures', shots, { recursive: true, filter: (f) => !/\.(ts|md)$/.test(f) && (!/\.webp$/.test(f) || ORDER.includes(basename(f).split('.')[0])) });
