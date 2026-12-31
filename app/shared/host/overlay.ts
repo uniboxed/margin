@@ -86,10 +86,10 @@ const notices = createAppNotices({
   show: (notice) => runtime?.setUi({ notice }),
   send: (type, payload) => host?.send(type, payload),
   frontTab: () => host?.frontTabId ?? null,
-  // The overlay's own notice (a theme it couldn't draw): Settings opens Margin's Settings in this window.
+  // The overlay's own notice (a theme it couldn't draw): Settings opens at the Theme row, which says why and changes it.
   local: (kind, action) => {
     // (Over an open command bar the other buttons leave it as it is: this one's page would come up behind it.)
-    if (kind === 'theme-failed' && action === 'settings') { runtime?.closePalette(); void host?.send('openLauncher', { settings: true }); }
+    if (kind === 'theme-failed' && action === 'settings') { runtime?.closePalette(); runtime?.dispatch('settings.show', { id: 'themeStore' }, 'behavior'); }
     // Margin.app's picker on Safari's folder (app/engines/webkit/safari/SafariFolderGrant.swift).
     if (kind === 'safari-profile' && action === 'allow') void host?.send('allowSafariProfiles', {});
     // Why Margin has no Desktop of its own: the page of System Settings that helps.
