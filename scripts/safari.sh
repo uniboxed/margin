@@ -15,6 +15,7 @@
 #
 # `--no-install`: build and sign only, install nothing; the last line printed is
 # the built Margin.app's path (the release workflow, .github/workflows/release.yml).
+# Not while Safari is open with Margin installed (below).
 # MARGIN_SIGN_IDENTITY (a Developer ID Application identity in the keychain, with
 # MARGIN_TEAM): signed with it instead of the team's automatic signing, with
 # secure timestamps, as notarization needs.
@@ -37,6 +38,13 @@ for arg in "$@"; do
   esac
 done
 IDENTITY_NAME="${MARGIN_SIGN_IDENTITY:-}"
+# Xcode makes each app it builds known to the system, and has no setting against it. A Safari that's open takes its
+# extension from that copy at once, and once the copy is gone (the next build, an install) it turns Margin off and
+# blocks it: "Disabling and blocking extension", 2026-12-31. An install puts its own copy there in the same go.
+if [ "$INSTALL" = false ] && [ -d "$DEST" ] && pgrep -U "$(id -u)" -x Safari >/dev/null 2>&1; then
+  echo "Safari is open: a build that isn't installed would take the installed Margin's place in it, and Safari would turn Margin off later. Quit Safari (and Margin) first." >&2
+  exit 1
+fi
 # Secure timestamps for a Developer ID build (notarization refuses a signature without one); none otherwise.
 if [ -n "$IDENTITY_NAME" ] && [ "$UNSIGNED" = false ]; then TIMESTAMP=--timestamp; else TIMESTAMP=--timestamp=none; fi
 
@@ -162,37 +170,12 @@ codesign --force --sign "$IDENTITY" --options runtime "$TIMESTAMP" --identifier 
 codesign --force --sign "$IDENTITY" --options runtime "$TIMESTAMP" --identifier com.unibox.margin.helper "$HELPERS/margin-helper"
 codesign --force --sign "$IDENTITY" --options runtime "$TIMESTAMP" --preserve-metadata=identifier,entitlements,requirements,flags "$BUILT"
 codesign --verify --strict "$BUILT"
-if [ "$INSTALL" = false ]; then
-  # Not left known to the system: a second registered Margin.app (this one, unsigned or signed otherwise) makes
-  # Safari take the installed one for another app's and refuse its messages (SFErrorDomain 1, 2026-11-09).
-  "$LSREGISTER" -u "$BUILT" 2>/dev/null || true
-  echo "Built (not installed):"
-  echo "$BUILT"
-  exit 0
-fi
-
-# Over the installed copy (same app, same extension: Safari takes it as an
-# update), by scripts/app-swap.sh: the new copy in place of the old one and
-# registered, then the Margin.app that was running from it quit, and only
-# then the old copy deleted; the new one started if Safari is running and
-# nothing started it.
-. scripts/app-swap.sh
-FIRST=true
-[ -d "$DEST" ] && FIRST=false
-mkdir -p "$HOME/Applications"
-rm -rf "$DEST.new" "$DEST.old" && ditto "$BUILT" "$DEST.new"
+# Safari lists Margin only once the system has the extension. Its record can
+# be dropped seconds after it's added (the copies unregistered before are
+# handled late, even after it was listed), so it's added again whenever it's
+# gone, until the system has kept listing this copy for 5 seconds.
 REGISTERED=false
-register_app() {
-  "$LSREGISTER" -u "$1.old" 2>/dev/null || true
-  # The build's own copy goes (it would be a second Margin.app on the Mac; the
-  # build folder keeps what makes the next build quick).
-  "$LSREGISTER" -u "$BUILT" 2>/dev/null || true
-  rm -rf "$BUILT"
-  "$LSREGISTER" -f -R "$1"
-  # Safari lists Margin only once the system has the extension. Its record can
-  # be dropped seconds after it's added (the copies unregistered above are
-  # handled late, even after it was listed), so it's added again whenever it's
-  # gone, until the system has kept listing this copy for 5 seconds.
+lists_extension() {
   APPEX="$1/Contents/PlugIns/Margin Extension.appex"
   KEPT=0
   for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do
@@ -208,6 +191,40 @@ register_app() {
     fi
     sleep 0.5
   done
+}
+if [ "$INSTALL" = false ]; then
+  # Not left known to the system: a second registered Margin.app (this one, unsigned or signed otherwise) makes
+  # Safari take the installed one for another app's and refuse its messages (SFErrorDomain 1, 2026-11-09).
+  "$LSREGISTER" -u "$BUILT" 2>/dev/null || true
+  # The installed one is the one Safari has again.
+  if [ -d "$DEST" ]; then
+    "$LSREGISTER" -f -R "$DEST"
+    lists_extension "$DEST"
+    [ "$REGISTERED" = true ] || echo "warning: the system doesn't list the installed Margin's extension; open $DEST once so Safari sees it." >&2
+  fi
+  echo "Built (not installed):"
+  echo "$BUILT"
+  exit 0
+fi
+
+# Over the installed copy (same app, same extension: Safari takes it as an
+# update), by scripts/app-swap.sh: the new copy in place of the old one and
+# registered, then the Margin.app that was running from it quit, and only
+# then the old copy deleted; the new one started if Safari is running and
+# nothing started it.
+. scripts/app-swap.sh
+FIRST=true
+[ -d "$DEST" ] && FIRST=false
+mkdir -p "$HOME/Applications"
+rm -rf "$DEST.new" "$DEST.old" && ditto "$BUILT" "$DEST.new"
+register_app() {
+  "$LSREGISTER" -u "$1.old" 2>/dev/null || true
+  # The build's own copy goes (it would be a second Margin.app on the Mac; the
+  # build folder keeps what makes the next build quick).
+  "$LSREGISTER" -u "$BUILT" 2>/dev/null || true
+  rm -rf "$BUILT"
+  "$LSREGISTER" -f -R "$1"
+  lists_extension "$1"
 }
 safari_running() { pgrep -x Safari >/dev/null 2>&1; }
 # In the background, never hidden (-j): a hidden Margin.app's overlays never show.
