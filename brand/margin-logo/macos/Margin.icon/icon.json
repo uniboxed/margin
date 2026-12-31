@@ -1,0 +1,28 @@
+{
+ "fill": {
+  "solid": "srgb:0.98431,0.95686,0.90196,1.00000"
+ },
+ "groups": [
+  {
+   "layers": [
+    {
+     "image-name": "opening.png",
+     "name": "opening",
+     "glass": false
+    }
+   ],
+   "shadow": {
+    "kind": "none",
+    "opacity": 0.5
+   },
+   "specular": false,
+   "translucency": {
+    "enabled": false,
+    "value": 0.5
+   }
+  }
+ ],
+ "supported-platforms": {
+  "squares": "shared"
+ }
+}
