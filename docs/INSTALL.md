@@ -10,12 +10,17 @@ From the download to the first page, with everything macOS and your browser ask 
 2. Move **Margin.app** to your Applications folder, then open it from there. Don't run it from Downloads.
 3. macOS says the app came from the internet and asks if you want to open it. Press **Open**. (It's signed and notarized: Apple has checked it for malicious software.)
 
-## 2. Set Up, in Margin's window
+## 2. The first start, in Margin's window
 
-1. **Bring your things, or start empty.** Margin brings over spaces, pinned tabs and folders where your old browser has them (Arc, Zen), and bookmarks from Safari, Chrome, Edge, Brave, Firefox and others, or from a bookmarks file. It skips passwords, cookies and browsing history, and sends nothing over the network.
+One thing is asked on each page. **Back** goes one page back, and what you picked stays picked.
+
+1. **Welcome.** Press **Get Started**.
+2. **Where are your tabs now?** Pick your browser, or press **Start Empty**. It lists the ones on your Mac. Margin brings over spaces, pinned tabs and folders from Arc, Zen, Ardia and Cra, and bookmarks from Safari, Chrome, Edge, Brave, Firefox and 12 more. Yours isn't in the list? **Any other** takes a bookmarks file. Passwords, sign-ins, cards and history are never read, and nothing is sent over the network.
    macOS keeps some browsers' files private. Then a window opens at the right folder: press **Allow**.
-2. **Pick a look.** You can change it later, for each space.
-3. **Let pages open here.** The steps for your browser come next, then macOS's permission. Margin ticks each one off by itself.
+3. **What came over.** Look it through, and take it out again if it isn't right.
+4. **Pick a look.** You can change it later, for each space.
+5. **Let pages open here.** The steps for your browser come first, then macOS's permission. Margin ticks each one off by itself. They're explained below.
+6. **You're all set.** Press **Start Browsing**.
 
 ## 3. Your browser
 
@@ -65,7 +70,7 @@ Press **⌘T**, type a site and press Return.
 
 | What | When | Why | Needed? |
 |---|---|---|---|
-| Margin can run in the background | After Set Up | A small helper starts Margin when your browser opens | No. Turn it off in System Settings › General › Login Items. |
+| Margin can run in the background | After the first start | A small helper starts Margin when your browser opens | No. Turn it off on the last page of the first start, or in System Settings › General › Login Items. |
 | Full Disk Access | Never by itself | Shows your Safari profiles by their names | No |
 | Your Downloads folder | When you press Show My Downloads | Lists your downloads in the Library | No |
 | Calendars | When you press Show calendar | Shows today's and tomorrow's events in the Brief | No |

@@ -24,7 +24,7 @@ Margin is a new interface for the browser you already use. It's not a new browse
 • Themes: 31 built in, from Arcadia to Liquid Glass and 8-Bit, with pictures and options in a theme store, and themes of your own (HTML and CSS, sandboxed: no scripts, no network).
 • Private: no account, no analytics, no ads. Your tabs, spaces, history and settings stay on your Mac. Search suggestions come from your own search engine, and you can turn them off.
 
-Margin needs its free companion app, Margin.app, for macOS 14 or later: it draws the interface around the browser window. Download it from https://github.com/uniboxed/margin/releases.
+Margin needs its free companion app, Margin.app: it draws the interface around your pages. Download it from https://github.com/uniboxed/margin/releases. Pages show inside Margin's window on macOS 27 or later. On macOS 14 to 26 they open in your browser's own window.
 
 Margin is free software under the GNU GPL, version 3 or later: https://github.com/uniboxed/margin
 

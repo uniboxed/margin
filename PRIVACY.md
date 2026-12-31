@@ -133,7 +133,7 @@ Margin makes these requests without cookies for sites you visit.
   text to your selected engine for suggestions, without cookies. Turn off **Suggestions while you type** under
   Settings → Browsers → Search to stop sending that text. Local website matches still work.
 - **A site's icon, in Safari**, which doesn't give extensions the icons of open tabs: the icon the page names, or
-  the site's own `/favicon.ico`. In Chrome and Edge, Margin uses the icons the browser already has.
+  the site's own `/favicon.ico`. In Chrome, Edge and Brave, Margin uses the icons the browser already has.
 - **A page's own style sheets, fetched again**, when the page loads one its own scripts can't read (from another
   of its addresses): Margin reads it to fit the page beside its interface. Only sheets the page itself uses, and
   never one on a local network unless the page is on one too.

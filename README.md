@@ -34,7 +34,8 @@ the page, and you can pick one, change one or write your own.
 - **A command palette** on ⌘T: open a page, search, jump to any tab or space, run any action.
 - **Sleeping tabs** that free their memory when they haven't been used for a while, and an **archive** of tabs closed
   for being idle, to bring back.
-- **Your things come along**: spaces, pinned tabs and folders from Arc and Zen, bookmarks from other browsers.
+- **Your things come along** from 21 browsers: spaces, pinned tabs and folders from Arc, Zen, Ardia and Cra, bookmarks from
+  the others.
 - **Keyboard first**: next tab and space on ⌥⌘ + arrows in Safari and ⌃⌘ + arrows in Chrome, Edge and Brave, all changeable
   in Settings.
 
@@ -84,7 +85,7 @@ open in your browser's own window.
 
 1. Download **Margin-x.y.z-macOS.zip** from the [latest release](https://github.com/uniboxed/margin/releases/latest), open it,
    and move **Margin.app** to your Applications folder. It's signed and notarized by Apple.
-2. Open Margin.app. **Set Up** brings your things over, or starts empty, then shows the steps for your browser:
+2. Open Margin.app. The first start brings your things over, or starts empty, then shows the steps for your browser:
    - **Safari:** turn Margin on under Extensions, and allow it on every website.
    - **Chrome, Edge, Brave:** turn on Developer mode on the extensions page and drag Margin's folder onto it. The Chrome Web
      Store has an older version, which doesn't work with this one yet.
