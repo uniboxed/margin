@@ -2,7 +2,15 @@
 // installed skips its tests, saying so, as the symbolic-link cases do; anywhere else a missing browser fails, as before.
 // A test in one engine only is skipped too where CI asks for the other (MARGIN_TEST_ENGINES, below).
 import { existsSync } from 'node:fs';
-import type { BrowserType } from 'playwright';
+import { chromium, type BrowserType } from 'playwright';
+
+// Headless Chromium on Linux fits every letter to whole points, so a name comes out wider than a Mac or a PC draws it
+// (Raycast's "Personal" was cut by 4 px in its narrowest sidebar): told not to, as CI's step tells it to draw letters in
+// grey (.github/workflows/ci.yml). No one uses Margin on Linux: it stands in for the two there.
+if (process.platform === 'linux') {
+  const launch = chromium.launch.bind(chromium);
+  chromium.launch = (options = {}) => launch({ ...options, args: [...(options.args ?? []), '--font-render-hinting=none'] });
+}
 
 export function absent(engine: BrowserType): string | false {
   const want = asked();

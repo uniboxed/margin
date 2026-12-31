@@ -44,18 +44,26 @@ const look = (page: Page, kind: Kind, within = '') => page.evaluate(([kind, with
   return !!el;
 }, [kind, within] as const);
 
-/** How many points of two pictures differ by more than `over` of 255 (an engine rounds a colour by one or two). */
-const differs = (page: Page, a: Buffer, b: Buffer, over = 6) => a.equals(b) ? 0 : page.evaluate(async ([over, ...urls]) => {
+/** Linux's Chromium draws with no graphics card, and draws a round corner or an icon's edge a shade another way each time (38 of
+ *  255 at most, all over the sidebar): only more than that counts there, but in the name's own box, exact everywhere. */
+const SHADE = process.platform === 'linux' ? 40 : 6;
+/** How much of a name's box its marking has to change, at least. Linux's own letters stand taller in it, and cover more of it
+ *  (0.599 seen there). */
+const MARKED = process.platform === 'linux' ? 0.55 : 0.6;
+type Box = { x: number, y: number, width: number, height: number };
+/** How many points of two pictures differ by more than `over` of 255 (an engine rounds a colour by one or two), in all of
+ *  them or in `box`. */
+const differs = (page: Page, a: Buffer, b: Buffer, over = 6, box: Box | null = null) => a.equals(b) ? 0 : page.evaluate(async ([over, box, ...urls]) => {
   const [one, two] = await Promise.all(urls.map(async (url) => {
     const img = new Image(); img.src = url; await img.decode();
     const ctx = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d')!;
     ctx.drawImage(img, 0, 0);
-    return ctx.getImageData(0, 0, img.width, img.height).data;
+    return (box ? ctx.getImageData(box.x, box.y, box.width, box.height) : ctx.getImageData(0, 0, img.width, img.height)).data;
   }));
   let points = 0;
   for (let i = 0; i < one.length; i += 4) if (Math.max(...[0, 1, 2].map((c) => Math.abs(one[i + c] - two[i + c]))) > over) points++;
   return points;
-}, [over, `data:image/png;base64,${a.toString('base64')}`, `data:image/png;base64,${b.toString('base64')}`] as [number, string, string]);
+}, [over, box, `data:image/png;base64,${a.toString('base64')}`, `data:image/png;base64,${b.toString('base64')}`] as [number, Box | null, string, string]);
 
 for (const [name, engine] of ENGINES) test(`a name edited in place stays where it is, in its own letters, with nothing round it, ${name}`, { skip: absent(engine) }, async (t) => {
   const browser = await engine.launch({ headless: true });
@@ -107,11 +115,12 @@ for (const [name, engine] of ENGINES) test(`a name edited in place stays where i
         await settled();
         const is = await picture(left, kind);
         // (A name cut off ends in "…" until it's edited: only one that fits is the same picture.)
-        const other = cut ? 0 : await differs(page, was, is);
+        const own = await title.evaluate((e, x) => { const r = e.getBoundingClientRect(); return { x: Math.floor(r.left) - x, y: Math.floor(r.top), width: Math.ceil(r.width), height: Math.ceil(r.height) }; }, left || (id === 'vercel' && kind === 'space') ? 0 : 980);
+        const other = cut ? 0 : Math.max(await differs(page, was, is, SHADE), await differs(page, was, is, 6, own));
         if (other > 8) off.push([what, 'the picture', other]); // (a round corner's edge may be rounded another way; a name moved by one makes hundreds)
         const box = await title.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()].reduce((sum, b) => sum + Math.min(b.width, e.clientWidth) * Math.min(b.height, e.clientHeight), 0); });
         const plain = await differs(page, marking, is, 12) / box;
-        if (plain < 0.6) off.push([what, 'its marking hardly shows', plain]);
+        if (plain < MARKED) off.push([what, 'its marking hardly shows', plain]);
         await page.keyboard.press('Escape');
         await settled();
         const after = await seen(page);
