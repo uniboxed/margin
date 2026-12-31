@@ -1,0 +1,54 @@
+# The feed Margin looks at for a new version of itself (docs/UPDATES.md): made from what's released on GitHub now, signed,
+# and put on the `updates` branch, from where updates.margin.style hands it on. After every change of a release, after a
+# nightly, and by hand. Nothing changed: nothing written. A release taken back is no longer offered.
+name: Updates feed
+
+on:
+  release:
+    types: [published, edited, unpublished, deleted, prereleased, released]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: updates-feed
+
+jobs:
+  feed:
+    name: The feed
+    # (The nightlies' own release is changed by nightly.yml alone, which calls this once it's whole. Its tag can't read the key.)
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-latest
+    environment: updates # MARGIN_UPDATE_KEY: main and version tags only
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: updates
+          path: feed
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+      # (Every archive it offers is downloaded and held against its signature first: scripts/updates.mts `feed`.)
+      - name: Made and signed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MARGIN_UPDATE_KEY: ${{ secrets.MARGIN_UPDATE_KEY }}
+        run: node scripts/updates.mts feed feed/mac.xml && node scripts/updates.mts check feed/mac.xml
+      - name: Put where it's handed on from
+        working-directory: feed
+        run: |
+          if git diff --quiet; then echo "Nothing changed."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "chore: the feed as of $(date -u +%Y-%m-%dT%H:%MZ)" mac.xml
+          git push -q origin HEAD:updates
+      - name: There, for everybody
+        run: |
+          for _ in $(seq 1 30); do
+            if curl -fsS --max-time 20 https://updates.margin.style/mac.xml | cmp -s - feed/mac.xml; then echo "https://updates.margin.style/mac.xml has it."; exit 0; fi
+            sleep 30
+          done
+          echo "::error::https://updates.margin.style/mac.xml still has another feed after 15 minutes"; exit 1
