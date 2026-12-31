@@ -3,6 +3,8 @@ import AppKit
 import CoreGraphics
 
 final class StepCard {
+    // (The words Set Up and Settings say too: app/shared/ui/browsers/needs.ts ACCESS_PROMISE.)
+    static let promise = "What Margin sees this way stays on your Mac. We don’t collect it, and it isn’t sent to anyone."
     private var panel: NSPanel?
     private var timer: Timer?
     private var seen = false
@@ -61,10 +63,11 @@ final class StepCard {
         stack.alignment = .leading
         stack.spacing = 10
         stack.translatesAutoresizingMaskIntoConstraints = false
-        for text in [SystemSettings.accessName] + lines {
+        for text in [SystemSettings.accessName] + lines + [Self.promise] {
             let field = NSTextField(wrappingLabelWithString: text)
             field.preferredMaxLayoutWidth = width - 32
             field.font = .systemFont(ofSize: 13, weight: text == SystemSettings.accessName ? .semibold : .regular)
+            if text == Self.promise { field.textColor = .secondaryLabelColor }
             stack.addArrangedSubview(field)
             field.widthAnchor.constraint(equalToConstant: width - 32).isActive = true
         }
