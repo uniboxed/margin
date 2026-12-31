@@ -368,6 +368,26 @@ At the end it lists what only the gate runs: the e2e suite, the WebKit host, the
 
 Measured on 2026-11-07: a shared JS module 29 s, a Swift file (with its recompile) 36 s, a theme's CSS 50 s, a doc nothing but the build and type check.
 
+## CI's Mac runners
+
+CI's Mac jobs (`margin-mac` in `.github/workflows/ci.yml`) run on our own Mac: three runners, each in a folder of its own
+(`~/actions-runner`, `-2`, `-3`) in one standard user, which has to be logged in. A fork's pull request runs on GitHub's
+Macs. The Mac needs Xcode with the macOS 27.3 SDK or newer.
+
+- **Away for 14 days, forgotten.** GitHub removes a runner it hasn't heard from in 14 days: the jobs then wait in the queue
+  and nothing says why. `gh api repos/uniboxed/margin/actions/runners` lists the ones it knows. To add them again, as that
+  user, in each of the three folders:
+  1. `./svc.sh stop` ("Unload failed: 5" is harmless: it wasn't running).
+  2. Delete `.runner`, `.runner_migrated`, `.credentials`, `.credentials_migrated` and `.credentials_rsaparams`. With a
+     `_migrated` one left, `config.sh` says "already configured".
+  3. `./config.sh --unattended --replace --url https://github.com/uniboxed/margin --token <token> --name <its name before>
+     --labels margin-mac`. The token is from the repository's Settings › Actions › Runners › New self-hosted runner.
+  4. `./svc.sh start`.
+- **`config.sh` sets the runner's PATH anew.** It writes the terminal's own into `.path`, so what only the runner had there
+  is gone, `~/.cargo/bin` among them. `scripts/ci-rust.sh` finds rustup either way and gives the job's later steps its PATH.
+- **One home, one `~/.rustup`.** The three jobs start together, so on the day of a new Rust all three updated it at once and
+  broke each other's files (2026-12-31). `scripts/ci-rust.sh` lets one in at a time (`~/.rustup-install.lock`).
+
 ## Waiting
 
 One rule for every TypeScript test (unit, theme, e2e), in `tests/support/wait.ts`: **wait on a condition or an event,
