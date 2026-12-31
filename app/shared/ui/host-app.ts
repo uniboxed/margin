@@ -66,6 +66,7 @@ import { WHY_CODE } from './page-card.ts';
 import { checked as importRequest, type Push as ImportPush } from './start/messages.ts';
 import { pageTranslation, type Geometry, type Host } from './host.ts';
 import { fromStorage } from '../../../extension/shared/stored.ts';
+import { UPDATE_ACTS } from './updates.ts';
 import { isLauncherPage } from '../../../extension/shared/view.ts';
 import { appsOf, isBundleId } from '../../../extension/shared/apps.ts';
 import type { SearchSuggestions, HistoryAnswer, HistoryRow } from '../../../extension/shared/search.ts';
@@ -741,7 +742,7 @@ export function createAppHost({ hello, post: posted, onMessage = () => {}, onNot
   // Color's ticks (`haptic.*`), the space transitions besides the circle (ui/space-transitions.ts), a split's windows
   // followed live (ui/runtime.ts `ahead`), picture in picture, Settings' rows for each.
   for (const feature of ['pageToolbar', 'haptics', 'spaceTransitions', 'liveResize', 'fillsPanes', 'pip', 'appDock', 'browserChoice',
-    'saveMemory', 'defaultBrowser', 'quickWindows', 'privateWindows', 'openAtSignIn', 'mediaFolders', 'easelFiles', 'bareCards', 'themeScheme', 'windowLook', 'ask', 'themeChanges', 'importing', 'firstStart', 'addOns'] as const) (platform.features as any)[feature] = can(feature);
+    'saveMemory', 'defaultBrowser', 'quickWindows', 'privateWindows', 'openAtSignIn', 'mediaFolders', 'easelFiles', 'bareCards', 'themeScheme', 'windowLook', 'ask', 'themeChanges', 'updates', 'importing', 'firstStart', 'addOns'] as const) (platform.features as any)[feature] = can(feature);
   // A new Split View from a menu (the "+" menu's New Split, M2.10): the overlay makes it as ⌃⇧= does (`split.new`).
   (platform.features as any).newSplit = true;
   // The palette's search in Margin.app's own window (core/session/suggest.rs): the engine macOS names, its suggestions.
@@ -1363,6 +1364,11 @@ export function createAppHost({ hello, post: posted, onMessage = () => {}, onNot
         case 'settings.about':
           if (!appWindow) return false;
           void post('perform', { name, arg: {} }).catch(() => {});
+          return true;
+        // Margin's own updates (ui/updates.ts): looked for, downloaded, Margin restarted for one or moved to Applications.
+        case 'updates':
+          if (!appWindow || !(platform.features as any).updates || !UPDATE_ACTS.includes(arg?.do)) return false;
+          void post('perform', { name, arg: { do: arg.do } }).catch(() => {});
           return true;
         case 'browser.fix':
           if (!appWindow || typeof arg?.browser !== 'string' || !/^[a-z]{2,12}$/.test(arg.browser) || !['register', 'extensions', 'quit', 'show', 'access', 'desktop', 'get', 'settings', 'check', 'replace', 'cancel', 'move'].includes(arg?.action)) return false;

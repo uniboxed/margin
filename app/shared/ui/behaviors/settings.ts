@@ -18,6 +18,7 @@ import { themeActs } from '../theme-store/acts.ts';
 import type { Rt } from '../runtime.ts';
 import { PRIVATE_LOOK } from '../private-window.ts';
 import { macKeysFor, type SettingsField, saveField, saveThemeField, runField, undoOf, browserFixOf, browserStepsOf, sitesSaid, shortcutWrong, moveShortcut, wokeText, forgotText, clearHistoryPrompt, BROWSER_CHOICE, SHORTCUT_FIELDS } from '../settings-form.ts';
+import { builtNews, updateWords, updatesOf } from '../updates.ts';
 import { SMART_PARTS } from '../settings/facts.ts';
 import { smartState, briefRequest, forgetKeyPrompt, isBriefField, BRIEF_CHOOSE, BRIEF_FORGET, BRIEF_TEST, BRIEF_TAB, sourceButton } from '../brief-settings.ts';
 import * as shortcuts from '../../../../extension/shared/shortcuts.ts';
@@ -552,6 +553,13 @@ export function installSettings(rt: SettingsHost, focusFirst = true) {
       }
       if (f && id === 'showMore') { rt.setUi({ settingsMore: true }); return true; }
       if (f && id === 'changes') return category('changes');
+      // Margin's own updates (ui/updates.ts): the row's one button does what its state offers.
+      if (f && id === 'updates') {
+        const v = updatesOf(rt.state?.settings);
+        return !!v && rt.host.perform?.('updates', { do: updateWords(v).act }) === true;
+      }
+      if (f && id === 'news' && builtNews()) return category('news');
+      if (f && (id === 'news' || id === 'newsOnline' || id === 'updateByHand')) return rt.host.perform?.('updates', { do: id === 'updateByHand' ? 'page' : 'news' }) === true;
       if (f && id === 'showAI') return category('brief');
       if (f && id === 'putBack') {
         rt.setUi({ prompt: { id: 'reset-preferences', title: 'Put every setting back?', text: 'Your spaces, tabs, themes, link rules and keys stay.',

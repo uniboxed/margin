@@ -3,6 +3,7 @@
 # previous tag, or the ones written for it (docs/releases/<version>.md; scripts/release-notes.mjs). Nothing is published until someone presses Publish on the draft.
 #
 #   Margin-<version>-macOS.zip           Margin.app (Safari's extension inside, and the connector for the other browsers)
+#   Margin-<version>-macOS.zip.sig       its signature, for Margin's own updates (scripts/updates.mts; a release without it is never offered)
 #   margin-<version>-safari-extension.zip, margin-<version>-chromium-extension.zip, margin-<version>-firefox-extension.xpi (not signed by Mozilla)
 #                                        the extension builds, for loading by hand while developing
 #
@@ -14,14 +15,24 @@
 #   APPLE_TEAM_ID                the team's ID
 #   NOTARY_KEY_ID, NOTARY_ISSUER_ID, NOTARY_KEY_P8 (base64)
 #                                an App Store Connect API key for notarytool
+# A tag needs them, and one more, in the environment `updates` (open to main and version tags only, so only the job that
+# drafts the release names it: a build from another branch would be refused before its first step):
+#   MARGIN_UPDATE_KEY            the key the updates are signed with
 # Margin for Windows isn't released yet: CI builds and tests it (ci.yml), and no release has it.
-# workflow_dispatch builds everything without making a release (to try the build).
+# workflow_dispatch builds everything without making a release (to try the build). A nightly (nightly.yml) calls this for its
+# Margin.app only, with a version of its own.
 name: Release
 
 on:
   push:
     tags: ["v*.*.*"]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: A nightly's version (0.2.0.14)
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -39,6 +50,8 @@ jobs:
       - uses: actions/checkout@v7
       - id: v
         name: The tag matches the code's version
+        env:
+          NIGHTLY: ${{ inputs.version }}
         run: |
           manifest=$(node -p "require('./extension/manifest.json').version")
           cargo=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
@@ -46,10 +59,11 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             [ "${GITHUB_REF_NAME#v}" = "$manifest" ] || { echo "::error::tag $GITHUB_REF_NAME, but the code's version is $manifest"; exit 1; }
           fi
-          echo "version=$manifest" >> "$GITHUB_OUTPUT"
+          echo "version=${NIGHTLY:-$manifest}" >> "$GITHUB_OUTPUT"
 
   extension:
     name: Extension builds
+    if: inputs.version == ''
     needs: version
     runs-on: ubuntu-latest
     steps:
@@ -112,6 +126,7 @@ jobs:
         env:
           MARGIN_TEAM: ${{ secrets.APPLE_TEAM_ID }}
           MARGIN_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+          MARGIN_VERSION: ${{ inputs.version }}
         run: |
           # A failed build fails here (tee alone would answer for it), not as a missing app later.
           set -o pipefail
@@ -144,7 +159,9 @@ jobs:
       - name: Ready for notarizing (no debugging entitlement, a Developer ID signature with a secure timestamp)
         if: env.HAS_SIGNING == 'true'
         run: |
-          for bin in "$APP" "$APP/Contents/PlugIns/Margin Extension.appex" "$APP/Contents/Helpers/margin-connector" "$APP/Contents/Helpers/margin-helper"; do
+          sparkle="$APP/Contents/Frameworks/Sparkle.framework"
+          for bin in "$APP" "$APP/Contents/PlugIns/Margin Extension.appex" "$APP/Contents/Helpers/margin-connector" "$APP/Contents/Helpers/margin-helper" \
+            "$sparkle/Versions/B/Autoupdate" "$sparkle/Versions/B/Updater.app" "$sparkle"; do
             if codesign -d --entitlements - "$bin" 2>/dev/null | grep -q get-task-allow; then echo "::error::$bin has get-task-allow"; exit 1; fi
             codesign -dvv "$bin" 2>&1 | grep -q "^Authority=Developer ID Application" || { echo "::error::$bin isn't signed with the Developer ID"; exit 1; }
             codesign -dvv "$bin" 2>&1 | grep -q "^Timestamp=" || { echo "::error::$bin has no secure timestamp"; exit 1; }
@@ -170,6 +187,9 @@ jobs:
           rm "$RUNNER_TEMP/notary.p8"
           xcrun stapler staple "$APP"
           rm "$zip" && ditto -c -k --keepParent "$APP" "$zip"
+      - name: It can update itself
+        if: env.HAS_SIGNING == 'true'
+        run: node scripts/updates.mts app "$APP"
       - uses: actions/upload-artifact@v7
         with:
           name: macos
@@ -180,6 +200,7 @@ jobs:
     if: github.ref_type == 'tag'
     needs: [version, extension, macos]
     runs-on: ubuntu-latest
+    environment: updates
     permissions:
       contents: write
     steps:
@@ -193,6 +214,10 @@ jobs:
         with:
           path: out
           merge-multiple: true
+      - name: Signed for Margin's own updates
+        env:
+          MARGIN_UPDATE_KEY: ${{ secrets.MARGIN_UPDATE_KEY }}
+        run: node scripts/updates.mts sign "out/Margin-${{ needs.version.outputs.version }}-macOS.zip"
       - name: Checksums
         run: (cd out && sha256sum * > SHA256SUMS.txt)
       - name: Notes, as written for this release, else from the commits since the last one

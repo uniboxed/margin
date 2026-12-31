@@ -122,6 +122,52 @@ export const NOTICES: Readonly<Record<string, NoticeWords>> = Object.freeze({
     tab: false,
     local: true,
   },
+  // Margin's own updates (app/platforms/macos/updates/ShellUpdates.swift; `{version}`: the new one's). One that's ready is said
+  // once: it's put in place at the next quit whatever the answer, and stays in the menu and in Settings until then. It gives
+  // way to whatever else has to be said.
+  'update-ready': {
+    text: 'Margin {version} is ready. It’s put in place when you restart or quit Margin.',
+    actions: [{ id: 'later', label: 'Later' }, { id: 'restart', label: 'Restart to Update', primary: true }],
+    ms: 30000,
+    tab: false,
+    local: true,
+    yields: true,
+  },
+  // Not downloaded by itself: turned off, or macOS asks for a password to put it in place.
+  'update-there': {
+    text: 'Margin {version} is here. Download it now?',
+    actions: [{ id: 'later', label: 'Later' }, { id: 'fetch', label: 'Download', primary: true }],
+    ms: 30000,
+    tab: false,
+    local: true,
+    yields: true,
+  },
+  // Restart to Update with a private window open: asked first, as nothing of it is kept anywhere.
+  'update-private': {
+    text: 'Restarting closes your private window, and its pages are gone for good. Everything else comes back.',
+    actions: [{ id: 'later', label: 'Not Now' }, { id: 'go', label: 'Restart to Update', primary: true }],
+    ms: 30000,
+    tab: false,
+    local: true,
+  },
+  // The first start of a new version.
+  updated: {
+    text: 'Margin is now {version}.',
+    actions: [{ id: 'ok', label: 'OK' }, { id: 'news', label: 'What’s New', primary: true }],
+    ms: 15000,
+    tab: false,
+    local: true,
+    yields: true,
+  },
+  // Opened from a disk image or from where it was downloaded to: nothing can take its place there.
+  'update-place': {
+    text: 'Margin can’t be updated from where it was opened. Move it to Applications to get new versions.',
+    actions: [{ id: 'later', label: 'Not Now' }, { id: 'move', label: 'Move to Applications', primary: true }],
+    ms: 30000,
+    tab: false,
+    local: true,
+    yields: true,
+  },
   'desktop-full': {
     text: 'Margin has no Desktop of its own because macOS has no room for another. Close one you don’t need in Mission Control, then quit Margin and open it again.',
     actions: [{ id: 'ok', label: 'OK', primary: true }],
@@ -141,6 +187,7 @@ export function fillNotice(text: string, values: Record<string, unknown> = {}): 
   const count = typeof values.count === 'number' && Number.isSafeInteger(values.count) && values.count > 0 ? values.count : 1;
   return text.replace('{count}', count === 1 ? '1 unused tab' : count + ' unused tabs').replace(/\{app\}/g, clean(values.app) || 'An app').replace(/\{space\}/g, clean(values.space) || 'this space')
     .replace(/\{rule\}/g, clean(values.rule) || 'this site')
+    .replace(/\{version\}/g, clean(values.version) || 'A new version')
     .replace(/\{how\}/g, values.os === 'win' ? DEFAULT_BROWSER_HOW.win : DEFAULT_BROWSER_HOW.mac);
 }
 

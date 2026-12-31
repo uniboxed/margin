@@ -213,7 +213,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       await page.evaluate(() => T.rtSetUi({ updateAvailable: true }));
       assert.equal(await update.locator('button:visible').count(), 0);
       await update.focus();
-      assert.equal(await update.locator('button:visible:disabled').count(), 2);
+      assert.equal(await update.locator('button:visible:enabled').count(), 3);
       await page.evaluate(() => T.rtSetUi({ updateAvailable: false }));
       assert.equal(await update.count(), 0);
     } finally { await browser.close(); }

@@ -166,6 +166,7 @@ final class Shell: ExtensionLinkDelegate {
     var browserPrepared = false // (the default browser made ready once per launch: prepareBrowserOnce)
     var privateKeys = false // the keys held are the ones for a browser's private window (ShellHostedGlue.swift `privateFront`)
     var hostedKeysRun: [String] = [] // Margin's keys run while hosting, newest last (the tests read it)
+    var ownUpdates: ShellUpdates? { didSet { hostedSettings?.updates = ownUpdates } } // Margin's own updates (updates/ShellUpdates.swift), from its start on
     var quitPrompt: QuitPrompt? // Margin's quit prompt, while it's up (ShellQuit.swift)
     var quitChoices: [QuitChoice] = [] // how each prompt was taken down, the last few (the tests read them)
     var quickOpenHeld = false // ⌘O pressed in a quick window, ⌘ not let go yet (ShellHosted.swift `quickOpenKey`)

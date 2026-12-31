@@ -114,3 +114,35 @@ func desksScenario() async {
         "gone \(gone) closed \(d.isClosed) Desktops \(world.marginDesks) apart \(engine.pidsApart) desk \(engine.desk) \(said(c))")
   check("… its app on the first one's, out of sight", world.spaces(window: its2) == [FakeHostWorld.marginSpace] && !engine.visible.keys.contains { engine.hosts[$0]?.window == its2 }, "\(world.spaces(window: its2) ?? [])")
 }
+
+// Margin quit for a new version with several windows open (ReopenNote.swift): each back on its space, the one used last at the
+// end, which alone shows again what it showed; a private one's in no note.
+func windowsBackScenario() async {
+  func check(_ label: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") { e2eCheck("windows back: \(label)", ok, detail()) }
+  var its = HostedSession.Options()
+  its.preparesBrowser = false
+  let h = HostedMargin("back", session: its)
+  defer { h.ends() }
+  let library = h.library, made = h.made, first = library.spaces().first?.id ?? ""
+  func space(_ name: String) -> String { ((library.perform("createSpace", ["windowId": 90, "name": name]).result as? JSONObject)?["spaceId"] as? String) ?? "" }
+  let work = space("Work"), rest = space("Rest")
+  let added = library.perform("addItem", ["spaceId": work, "target": ItemTarget.app(bundleId: "com.apple.Notes", name: "Notes").json, "front": true])
+  _ = library.perform("activateTab", ["windowId": 90, "tabId": (added.result as? JSONObject)?["tabId"] as? String ?? ""])
+  let left = [rest, first, work]
+  h.shell.showMarginWindow(spaces: left)
+  let there = await until(10) { made.controllers.count == 3 }
+  let on = made.controllers.map { library.space(ofWindow: $0.id) ?? "none" }
+  check("each on its own space", there && on == left, "\(on) of \(left)")
+  let last = made.controllers.last
+  check("the one used last: what it showed again; nothing asked for in the others", h.session.resuming == last?.id && last?.hosting == true && made.controllers.dropLast().allSatisfy { !$0.hosting && $0.pageState == .empty },
+        "\(String(describing: h.session.resuming)) \(made.controllers.map { $0.pageState })")
+  if let last { made.uses(last) }
+  if let one = made.controllers.first { made.uses(one) }
+  check("as it quits: each one's space, the one used last at the end", h.shell.spacesOpen.last == rest && Set(h.shell.spacesOpen) == Set(left) && h.shell.spacesOpen.count == 3, "\(h.shell.spacesOpen)")
+  _ = h.open(private: true)
+  check("a private window isn't among them", h.shell.spacesOpen.count == 3)
+  let count = made.controllers.count
+  h.shell.showMarginWindow(spaces: left)
+  try? await Task.sleep(nanoseconds: 300_000_000)
+  check("with windows open already: none more", made.controllers.count == count)
+}

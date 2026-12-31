@@ -18,7 +18,9 @@
 # Not while Safari is open with Margin installed (below).
 # MARGIN_SIGN_IDENTITY (a Developer ID Application identity in the keychain, with
 # MARGIN_TEAM): signed with it instead of the team's automatic signing, with
-# secure timestamps, as notarization needs.
+# secure timestamps, as notarization needs. Such a build updates itself (docs/UPDATES.md): it looks where
+# app/platforms/macos/updates/updates.json says. Any other is the copy of whoever built it, and stays as it is.
+# MARGIN_VERSION: another version than the extension's own, a nightly's (scripts/updates.mts nightly).
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -113,6 +115,7 @@ fi
 # project's, which isn't made again when only the version changes.
 VERSION=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' dist/webkit/manifest.json | head -n 1)
 [ -n "$VERSION" ] || { echo "safari.sh: no version in dist/webkit/manifest.json" >&2; exit 1; }
+[ "$VERSION" = "${MARGIN_VERSION:-$VERSION}" ] || { echo "safari.sh: dist/webkit is $VERSION, not $MARGIN_VERSION" >&2; exit 1; }
 VERSIONS="MARKETING_VERSION=$VERSION CURRENT_PROJECT_VERSION=$VERSION"
 # For every Mac Margin says it supports (README; scripts/mac-target.sh holds it): the converter's project
 # leaves both to the building Mac (its SDK's macOS as the minimum, its own architecture), so a build on
@@ -124,6 +127,15 @@ VERSIONS="$VERSIONS MACOSX_DEPLOYMENT_TARGET=$MIN_MACOS ARCHS=$MAC_ARCH ONLY_ACT
 CORE_LIB=$(sh scripts/build-core.sh) || { echo "safari.sh: the hosting core didn't build" >&2; exit 1; }
 # (Dead code stripped: the converter's project leaves it off, which would ship every part of the core the app never calls.)
 VERSIONS="$VERSIONS SWIFT_INCLUDE_PATHS=$PWD/app/platforms/macos/ffi/include LIBRARY_SEARCH_PATHS=$CORE_LIB DEAD_CODE_STRIPPING=YES"
+# What puts a new version in place (scripts/sparkle.sh). Without it (no internet on its first build) the app is whole all
+# the same, and can't update itself: fine for a copy of one's own, never for one that's given out.
+if SPARKLE=$(sh scripts/sparkle.sh); then
+  VERSIONS="$VERSIONS FRAMEWORK_SEARCH_PATHS=$SPARKLE"
+elif [ -n "$IDENTITY_NAME" ]; then
+  echo "safari.sh: a build that's given out has to be able to update itself" >&2; exit 1
+else
+  SPARKLE=; echo "warning: built without Sparkle; this copy couldn't update itself anyway" >&2
+fi
 
 # shellcheck disable=SC2086
 if [ -n "$IDENTITY_NAME" ] && [ "$UNSIGNED" = false ]; then
@@ -164,6 +176,15 @@ else
 fi
 codesign --force --sign "$IDENTITY" --options runtime "$TIMESTAMP" --identifier com.unibox.margin.connector "$HELPERS/margin-connector"
 codesign --force --sign "$IDENTITY" --options runtime "$TIMESTAMP" --identifier com.unibox.margin.helper "$HELPERS/margin-helper"
+[ -z "$SPARKLE" ] || sh scripts/sparkle.sh embed "$BUILT" "$IDENTITY" "$TIMESTAMP"
+# One that's given out: where it looks for the next one, and the key that one has to be signed with. Everything Sparkle
+# would do or send by itself is off (when to look, and what's said, is Margin's; no word about the Mac).
+if [ -n "$IDENTITY_NAME" ] && [ "$UNSIGNED" = false ]; then
+  node scripts/updates.mts info > "$DERIVED/updates.plist"
+  /usr/libexec/PlistBuddy -c "Merge $DERIVED/updates.plist" "$BUILT/Contents/Info.plist"
+  # (As text: what signs the archive reads it on a computer with none of macOS's tools.)
+  plutil -convert xml1 "$BUILT/Contents/Info.plist"
+fi
 codesign --force --sign "$IDENTITY" --options runtime "$TIMESTAMP" --preserve-metadata=identifier,entitlements,requirements,flags "$BUILT"
 codesign --verify --strict "$BUILT"
 # Safari lists Margin only once the system has the extension. Its record can

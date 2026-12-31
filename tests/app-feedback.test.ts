@@ -134,7 +134,12 @@ const kinds = (kind: string) => pushed.filter((p) => p.msg.type === 'notice' && 
 // ---- the words ------------------------------------------------------------------
 
 test('notices: Margin\'s words, each kind\'s buttons; a switch that didn\'t happen gets the notice for why', () => {
-  assert.deepEqual(Object.keys(words.NOTICES).sort(), ['default-browser', 'desktop-full', 'desktop-permission', 'desktop-shared', 'downloads', 'link-routed', 'new-tab-setting', 'no-answer', 'not-responding', 'not-shown', 'safari-profile', 'tab-gone', 'theme-failed', 'unused-tabs', 'updated-while-open']);
+  assert.deepEqual(Object.keys(words.NOTICES).sort(), ['default-browser', 'desktop-full', 'desktop-permission', 'desktop-shared', 'downloads', 'link-routed', 'new-tab-setting', 'no-answer', 'not-responding', 'not-shown', 'safari-profile', 'tab-gone', 'theme-failed', 'unused-tabs', 'update-place', 'update-private', 'update-ready', 'update-there', 'updated', 'updated-while-open']);
+  // Margin's own updates: the version named, one way to leave it for later, and nothing in the way of what else has to be said.
+  assert.equal(words.fillNotice(words.NOTICES['update-ready'].text, { version: '0.2.1' }), 'Margin 0.2.1 is ready. It’s put in place when you restart or quit Margin.');
+  assert.deepEqual(['update-ready', 'update-there', 'update-private', 'update-place', 'updated'].map((kind) => words.NOTICES[kind].actions.map((a) => a.id)),
+    [['later', 'restart'], ['later', 'fetch'], ['later', 'go'], ['later', 'move'], ['ok', 'news']]);
+  assert.deepEqual(['update-ready', 'update-there', 'update-place', 'updated', 'update-private'].map((kind) => words.NOTICES[kind].yields === true), [true, true, true, true, false], 'asked for by the person: at once');
   // Links from other apps (margin-core session/links.rs): a rule's link said with its space and rule, Open Here Instead;
   // the one question about the default browser, answered once whatever the answer.
   assert.equal(words.fillNotice(words.NOTICES['link-routed'].text, { space: 'Work', rule: 'github.com' }), 'Opened in Work: a link rule sends github.com there.');

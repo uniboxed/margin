@@ -1,13 +1,13 @@
-<!-- update: a new version of Margin, a notice of works over the map's key; its two controls rise over it under the pointer. They stay
-     disabled until the app can tell its policy and restart itself. -->
+<!-- update: a new version of Margin, a notice of works over the map's key; its button rises over it under the pointer. -->
     <m-if test="updateAvailable">
       <div class="release-slot">
         <div class="release-card" tabindex="0" role="group" aria-label="Margin update">
           <div class="release-controls">
-            <button disabled aria-description="Unavailable"><!-- icon: check --><svg viewBox="0 0 16 16"></svg>Automatic Updates</button>
-            <button class="restart" disabled aria-description="Unavailable">Restart and Update</button>
+            <button class="restart" m-action="update.restart">Restart to Update</button>
+            <button class="notes" data-help="What’s New" aria-label="What’s new in this version" m-action="update.notes"><!-- icon: info --><svg class="line-icon" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.5"></circle><path d="M7 6.3v3.6M7 4.2v.1"></path></svg></button>
           </div>
-          <div class="release-title"><!-- icon: up --><svg viewBox="0 0 16 16"></svg><span>New Margin Version Available</span></div>
+          <div class="release-title"><!-- icon: up --><svg viewBox="0 0 16 16"></svg><span>New Version Available</span></div>
+          <button class="release-close" data-help="Not Now" aria-label="Not now" m-action="update.hide"><!-- icon: close --><svg class="line-icon close-icon" viewBox="0 0 10.522 10.522" aria-hidden="true"><path d="M1.008 1.008L9.514 9.514M9.514 1.008L1.008 9.514"></path></svg></button>
         </div>
       </div>
     </m-if>

@@ -22,7 +22,6 @@
     "prefers-reduced-motion": "nothing in it moves"
   },
   "update": {
-    ":hover": "every push button's and gel button's states are in look.css, one for all of them",
     "prefers-reduced-motion": "nothing in it moves"
   },
   "bottom": {

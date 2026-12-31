@@ -1,12 +1,13 @@
-    <!-- A new version: a card of the phone's own suggestions, low in the list. (Off until the app can say what it would do.) -->
+    <!-- A new version: a card of the phone's own suggestions, low in the list. -->
     <m-if test="updateAvailable">
       <div class="release-slot">
         <div class="release-card" tabindex="0" role="group" aria-label="Margin update">
-          <div class="release-title"><span class="u-badge" aria-hidden="true"></span>New Margin Version Available</div>
+          <div class="release-title"><span class="u-badge" aria-hidden="true"></span>New Version Available</div>
           <div class="release-controls">
-            <button disabled aria-description="Unavailable"><!-- icon: stop --><svg viewBox="0 0 24 24" aria-hidden="true"></svg>Automatic Updates</button>
-            <button class="restart" disabled aria-description="Unavailable">Restart and Update</button>
+            <button class="restart" m-action="update.restart">Restart to Update</button>
+            <button class="notes" data-help="What’s New" aria-label="What’s new in this version" m-action="update.notes"><!-- icon: info --><svg class="line-icon" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.5"></circle><path d="M7 6.3v3.6M7 4.2v.1"></path></svg></button>
           </div>
+          <button class="release-close" data-help="Not Now" aria-label="Not now" m-action="update.hide"><!-- icon: close --><svg class="line-icon close-icon" viewBox="0 0 10.522 10.522" aria-hidden="true"><path d="M1.008 1.008L9.514 9.514M9.514 1.008L1.008 9.514"></path></svg></button>
         </div>
       </div>
     </m-if>

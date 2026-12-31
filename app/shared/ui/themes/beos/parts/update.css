@@ -8,3 +8,11 @@
 .beos .release-controls .b-btn { min-width: 0; }
 .beos .release-card:focus-visible { outline: 2px solid var(--b-focus); outline-offset: 1px; }
 .arcadia.beos.creating .margin-sidebar .release-slot { display: none; }
+/* Its "i" beside the button, its cross at the end of its words. */
+.beos .release-controls { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.beos .release-controls .notes { display: grid; place-items: center; width: 28px; padding: 0; }
+.beos .release-close { position: absolute; display: grid; place-items: center; padding: 0; top: 6px; right: 6px; width: 17px; height: 17px; }
+.beos .release-card:not(:hover, :focus-within) .release-close { display: none; }
+.beos .release-close:hover { box-shadow: inset 0 0 0 1px currentColor; }
+.beos .release-close:active { background: var(--b-l1); box-shadow: inset 0 0 0 1px currentColor; }
+.beos .release-close:focus-visible { outline: 2px solid var(--b-focus); outline-offset: 0; }

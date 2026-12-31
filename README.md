@@ -22,7 +22,8 @@ the page, and you can pick one, change one or write your own.
   it sits in a website, and it doesn't reload or flicker as pages change.
 - **Private by design.** No account, no analytics, no ads. Your tabs, spaces, history and settings stay on your Mac. What
   goes online: search suggestions, from the search engine set in Safari or in Margin's Settings (on at first, you can turn
-  them off); sites' own icons, and the cover of what plays on them; the theme catalog, when you open it; what you ask an AI you chose; and themes or Easels you decide to share.
+  them off); sites' own icons, and the cover of what plays on them; the look for a newer Margin,
+  which says nothing about you; the theme catalog, when you open it; what you ask an AI you chose; and themes or Easels you decide to share.
   [PRIVACY.md](PRIVACY.md) has the details.
 
 ## Features
@@ -93,6 +94,9 @@ You need macOS 27 or later, on a Mac with Apple silicon.
      Store has an older version, which doesn't work with this one yet.
 3. Give Margin the permission macOS asks for before one app may place another's windows. On macOS 27.3 it's called **System &
    App Protection Override**. What Margin sees this way stays on your Mac. We don’t collect it, and it isn’t sent to anyone.
+
+From 0.2.0 on, Margin updates itself: a new version comes in while you use it and is in place the next time Margin starts.
+Coming from 0.1.0, download the new one by hand once.
 
 [**Every step, and why each permission is asked**](docs/INSTALL.md)
 

@@ -2809,6 +2809,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         if (!behaviors.settings.show(arg.id)) return false;
         return !!vm?.settingsTab || dispatch('settings.open', undefined, 'behavior') !== false;
       }
+      case 'update.restart': case 'update.notes': case 'update.hide': return host.perform?.('updates', { do: name.slice('update.'.length) }) === true;
       case 'settings.category': return (settingsAction(info)?.controls ?? behaviors.settings).category(arg);
       // The palette's own rows (shared/search.ts `local` actions).
       // A command (margin-core library/commands.rs): its steps in order, each an action checked and run as Margin's own.

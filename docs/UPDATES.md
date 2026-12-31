@@ -1,0 +1,101 @@
+# Updates
+
+How Margin.app gets its next version by itself, and how one is given out. The Mac's; Windows has none yet. Why it is
+this way: `decisions/2026-12-31-margin-updates-itself.md`.
+
+## What a person sees
+
+- **By itself.** Margin looks 20 s after it starts, every 4 hours while it runs, and 30 s after the Mac wakes. A new
+  version comes in while Margin is used. It takes the old one's place once Margin has quit, however it quits.
+- **One notice**, "Margin 0.2.1 is ready", with **Restart to Update** and **Later**. It's said once per version, in a
+  normal window in front, never over another app and never with the keyboard. After Later it stays in the menu (Check for
+  Updates… reads Restart to Update… then) and in Settings › Apps & Startup.
+- **A card in the sidebar**, in each theme's own look, for as long as a version waits: **Restart to Update**, an "i" that opens
+  what's new in that version on Margin's website, and a cross that puts the card away. It's back a day later if Margin
+  wasn't quit meanwhile, or when an even newer one is ready. The version goes in place at the next quit either way.
+- **Restart to Update** quits Margin, puts the new one in place and opens it, each window on its space, the one used last
+  in front with what it showed. A private window's pages would be gone, so with one open Margin asks first.
+- **Check for Updates…** says what came of it: the newest already, coming (with how far), ready, no internet, no room on
+  the disk, not from Margin and thrown away, a newer macOS needed, or that this copy can't be replaced where it is. There
+  **Move to Applications** copies it over and opens that one.
+- **Stable** or **Nightly**, and **Download new versions by itself**. Off, Margin still looks, says a version is there and waits for
+  **Download**. From Nightly back to Stable, Margin stays on the version it has until a stable one is newer.
+
+A build made on somebody's own Mac isn't a version Margin gave out, so it never updates itself.
+
+## Parts
+
+| What | Where |
+| --- | --- |
+| The rules: which version may come, when to look, what is said once | `app/shared/core/src/updates/` (every OS's) |
+| The words and the buttons | `app/shared/ui/updates.ts`, each theme's update card |
+| Looking, downloading and putting in place, by Sparkle | `app/platforms/macos/updates/SparkleEngine.swift` |
+| Whether the app that came is from who made this one | `UpdateSigner.swift` |
+| The moment between the old one's end and the new one in its place | `UpdateSwap.swift` |
+| Moving a copy to Applications | `UpdatePlace.swift` |
+| Notices, Settings, and what a new version puts right (`UpdateCare`) | `ShellUpdates.swift` |
+| The feed's address and the public key | `updates.json` |
+| Which Sparkle, and how it gets into the app | `scripts/sparkle.sh` |
+| The key, signatures, the feed, a nightly's number | `scripts/updates.mts` |
+| `updates.margin.style` | `cloud/updates/` |
+
+`BundleWatch` stays what it was: a build put in this one's place by something else (the install script, by hand) makes
+Margin quit and start again. An update of Margin's own is put in place after Margin has quit, so it never sees one.
+
+## What is checked before anything runs
+
+In this order; one that fails is thrown away, and the version there stays as it was.
+
+1. The feed comes over HTTPS and is signed with Margin's update key. A feed that isn't, or is another app's, is refused.
+2. The version is newer than this one, and the channel is one the person takes. Older and equal ones are never installed.
+3. The archive is signed with the same key, before it's unpacked.
+4. The app in it meets this app's own signing requirement: the same bundle id, signed with the same developer's
+   certificate. macOS asks the same before an app keeps Accessibility, so one that passes keeps it.
+
+The request says "Margin", and nothing of its version, the Mac or the person (a test reads every one the stand-in makes).
+
+## Versions
+
+A stable version is `0.2.0`. A nightly has a fourth number, the commits since the last stable one: `0.2.0.14` comes after
+0.2.0 and before 0.2.1. macOS, Safari, Chrome, Edge, Brave and Firefox take such a number and put it in the same order.
+
+## The feed
+
+`https://updates.margin.style/mac.xml`, for as long as there are copies of 0.2.0: **that address can't change.** It's
+a small Worker that hands on `mac.xml` from this repository's `updates` branch, so where the file is kept can move without
+any Margin knowing. When the address can't be reached at all, the app reads the branch's file itself (`elsewhere`).
+
+One feed has both channels. `node scripts/updates.mts feed <file>` makes it from the releases on GitHub: the newest
+stable one, and the newest nightly if it's newer, each with its archive's address, size and signature, the oldest macOS it
+runs on and the Macs it's for (Apple silicon). The last two are read from the app itself, so an older Mac is never offered
+one it can't open.
+
+## What's new, on the website
+
+The card's "i" and Settings open `https://margin.style/changelog/#v0-2-1`: the version with dashes for its dots. **That
+address is in every copy given out**, so the page stays there, and a version is on it before its release is public. One that
+isn't yet opens the page at its top. A nightly's notes are on GitHub only, beside the nightly.
+
+## The key
+
+An Ed25519 key of Margin's own. The public half is in `updates.json`. The private one is in three places: the Keychain of
+the Mac it was made on ("Margin update key"), the maintainer's password manager, and GitHub's `updates` environment
+(`MARGIN_UPDATE_KEY`), which only `main` and version tags may read. No command prints it.
+
+- **Lost everywhere:** no Margin out there can be updated any more. Everybody has to download the next one by hand.
+- **Leaked:** archives signed with it still have to be signed with the developer's certificate too (check 4). Make a new
+  one, put it in a version signed with the old one, and use the new one from the version after that.
+
+## Trying it
+
+`npm run test:updates` updates a stand-in for real: an app made of the same update code, with a bundle id, a signing
+identity, a feed and a folder of its own, all gone afterwards. It never touches Margin. Old to new on quit, on restart,
+with the app busy, killed meanwhile and started again meanwhile; both channels; and every refusal: a wrong or missing
+signature, somebody else's certificate, a changed archive, an older version, a download cut off, no room, a newer macOS
+needed, feeds that are gone, unsigned, somebody else's or no feed, no internet, a disk image. One alone:
+`npm run test:updates -- quit`. Two run only by their names:
+
+- `helper`: the real margin-helper after an update, and after an install that made macOS lose it. macOS tells you that a login
+  item was added.
+- `extension`: an app extension in the stand-in, turned on. macOS knows of that one alone all the way, still turned on, and then of
+  the new version's. (A second one would be what turns Safari's off.) It isn't Safari's own kind: no browser is touched.

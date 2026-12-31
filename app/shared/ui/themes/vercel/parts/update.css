@@ -6,6 +6,14 @@
 .vercel .release-controls { display: none; gap: 8px; padding: 0 0 12px; }
 .vercel .release-card:is(:hover, :focus-within) .release-controls { display: grid; }
 .vercel .release-card:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-.arcadia.vercel .release-controls button { overflow: hidden; opacity: .5; }
-.vercel .release-controls svg.k-i { flex: none; width: 14px; height: 14px; }
+.arcadia.vercel .release-controls button { overflow: hidden; }
+.arcadia.vercel .release-controls .restart:active { background: color-mix(in srgb, var(--k-surface-fg) 72%, var(--k-surface)); }
+/* Its "i" beside the button, its cross at the end of its words. */
+.arcadia.vercel .release-controls { grid-template-columns: minmax(0, 1fr) auto; }
+.arcadia.vercel .release-controls .notes { width: 32px; min-width: 0; padding: 0; }
+.arcadia.vercel .release-close { position: absolute; display: grid; place-items: center; padding: 0; top: 8px; right: 12px; width: 24px; height: 24px; border-radius: 6px; }
+.arcadia.vercel .release-card:not(:hover, :focus-within) .release-close { display: none; }
+.arcadia.vercel .release-close:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.arcadia.vercel .release-close:active { background: color-mix(in srgb, currentColor 16%, transparent); }
+.arcadia.vercel .release-close:focus-visible { outline: 2px solid var(--ring); outline-offset: 0; }
 @media (prefers-reduced-motion: no-preference) { .vercel .release-controls { animation: vercel-fade 120ms ease-out; } }

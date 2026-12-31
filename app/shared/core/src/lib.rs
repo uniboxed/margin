@@ -62,3 +62,6 @@ pub mod brief;
 
 // Ask Margin: the chat as a machine (what happened in, what to do out), the steps an AI may ask for, one wire per AI.
 pub mod chat;
+
+// Margin's own updates: versions, channels, when to look and what to say (each app does the rest).
+pub mod updates;

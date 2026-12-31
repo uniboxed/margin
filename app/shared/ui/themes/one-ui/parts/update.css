@@ -5,8 +5,15 @@
 .one-ui .u-badge { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #f0642a; }
 .one-ui .release-controls { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .one-ui .release-controls button { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 17px; background: var(--k-field); color: var(--k-fg); font-size: 13px; font-weight: 700; }
-.one-ui .release-controls button.restart { background: var(--fill); color: #ffffff; }
-.one-ui .release-controls button:disabled { opacity: 1; background: var(--k-field); color: var(--k-muted); }
-.arcadia.one-ui .release-controls svg.k-i { width: 14px; height: 14px; }
 .arcadia.one-ui.creating .margin-sidebar .release-slot { display: none; }
-.one-ui .release-controls button:enabled:hover { background: var(--k-field-hover); }
+.one-ui .release-controls .restart { background: var(--fill); color: #ffffff; }
+.one-ui .release-controls .restart:hover { background: color-mix(in srgb, #000000 10%, var(--fill)); }
+.one-ui .release-controls .restart:active { background: color-mix(in srgb, #000000 24%, var(--fill)); }
+.one-ui .release-controls button:focus-visible { box-shadow: 0 0 0 2px var(--ring); }
+/* Its "i" beside the button, its cross at the end of its words. */
+.one-ui .release-card { position: relative; }
+.one-ui .release-controls .notes { flex: none; width: 34px; padding: 0; }
+.one-ui .release-close { position: absolute; display: grid; place-items: center; padding: 0; top: 11px; right: 11px; width: 26px; height: 26px; border-radius: 13px; }
+.one-ui .release-controls .notes:hover, .one-ui .release-close:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.one-ui .release-controls .notes:active, .one-ui .release-close:active { background: color-mix(in srgb, currentColor 26%, transparent); }
+.one-ui .release-close:focus-visible { box-shadow: 0 0 0 2px var(--ring); }
