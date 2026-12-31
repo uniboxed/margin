@@ -745,6 +745,7 @@ extension HostEngine {
                         forPerson[pid] = nil
                         over()
                         personsTurn?()
+                        CATransaction.flush() // (there and then: Margin takes 60 ms to become the front app, and its windows moved only after)
                         return await backFrom(pid, name)
                     }
                 }
@@ -771,6 +772,7 @@ extension HostEngine {
             while !isFront(own), isFront(pid), sys.now() - since < 0.3 { await sys.sleep(0.02) }
         }
         restack?()
+        CATransaction.flush()
         note("\(name)'s window for the person closed: \(page.map { "\($0)" } ?? "Margin") in front again: \(page == nil ? isFront(own) : !isFront(own)) after \(Int((sys.now() - t0) * 1000)) ms, asked \(asked) times")
     }
     // The window it opened alone, the foremost of its that's no page of Margin's: with the whole app, its pages and the empty window
