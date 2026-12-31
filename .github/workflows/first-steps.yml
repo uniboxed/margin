@@ -14,7 +14,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - run: |
-          mkdir -p dl out && gh run download 52998824275 --repo "$GITHUB_REPOSITORY" -n macos -D dl && ditto -x -k dl/Margin-*-macOS.zip /Applications
+          mkdir -p dl out && gh run download 53012891697 --repo "$GITHUB_REPOSITORY" -n macos -D dl && ditto -x -k dl/Margin-*-macOS.zip /Applications
           cat > probe.swift <<'S'
           import Cocoa
           func get(_ e: AXUIElement, _ k: String) -> CFTypeRef? { var v: CFTypeRef?; return AXUIElementCopyAttributeValue(e, k as CFString, &v) == .success ? v : nil }
@@ -90,7 +90,9 @@ jobs:
               let id = get(e, "AXIdentifier") as? String ?? "", v = get(e, "AXValue").map { "\($0)".replacingOccurrences(of: "\n", with: " ") } ?? "", b = place(e)
               guard !["AXScrollBar", "AXValueIndicator"].contains(r), !(t.isEmpty && id.isEmpty && ["AXGroup", "AXUnknown", "AXCell"].contains(r)) else { return }
               print("  \(r)\(id.isEmpty ? "" : " #\(id)") “\(t.prefix(110))”\(v.isEmpty || v == t ? "" : " = \(v.prefix(60))") \(Int(b.minX)),\(Int(b.minY)) \(Int(b.width))x\(Int(b.height))") }
-          case "press": var b: AXUIElement?; every(a[2]) { e, r, t in if b == nil, r == a[3], t.hasPrefix(a[4]) || get(e, "AXIdentifier") as? String == a[4] { b = e } }
+          case "press": var b: AXUIElement?, c: AXUIElement?; every(a[2]) { e, r, t in guard r == a[3] else { return }
+              if c == nil, t == a[4] || get(e, "AXIdentifier") as? String == a[4] { c = e }; if b == nil, t.hasPrefix(a[4]) { b = e } }
+            b = c ?? b
             guard let b else { print("press \(a[3]) \(a[4]): none"); exit(1) }
             print("press \(a[3]) \(a[4]): \(AXUIElementPerformAction(b, "AXPress" as CFString).rawValue)")
           case "mouse": var b: AXUIElement?; every(a[2]) { e, r, t in if b == nil, r == a[3], t.hasPrefix(a[4]) || get(e, "AXIdentifier") as? String == a[4] { b = e } }
