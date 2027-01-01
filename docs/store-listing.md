@@ -1,6 +1,8 @@
 # Store listings
 
-The texts for the Chrome Web Store (and, later, Edge Add-ons). Screenshots: to be made again against Margin's app-window page before the next listing update (`tools/store-shots.mts` drove the old overlay e2e harness and went with it, 2026-12-02), then scaled to 1280 × 800.
+What stands on the Chrome Web Store's page (and, later, Edge Add-ons). It can only be changed by hand, in the [dashboard](https://chrome.google.com/webstore/devconsole); new versions of the extension get there by themselves ([UPDATES.md](UPDATES.md) "The Chrome Web Store"). A change of the page goes through Google's review too: send it with **Publish automatically** off while a release is being made.
+
+**Pictures**, since 0.2.0 (sent 2027-01-01): the icon (the logo at 96 × 96 in a clear 128 × 128, as the store asks), five pictures of 1280 × 800 ("Not another browser.", "Thirty-one looks.", "Type it, and there it is.", "Two things at once.", "A space for each part of life."), the small tile (440 × 280) and the marquee (1400 × 560). They're Margin's real interface from the website's live window, over the website's own skies, with its font. The pages in them are invented: nobody else's name, logo or page is on the store's page.
 
 ## Listing
 
@@ -20,15 +22,17 @@ Margin is a new interface for the browser you already use. It's not a new browse
 • Spaces: separate sets of tabs, pins and folders for home, work or a trip, switched with a click, a swipe or a key.
 • Pinned tabs and folders in each space, kept between sessions.
 • A command palette on ⌘T: open a page, search, jump to any tab or space, or run any action.
+• Split view: two pages, or a page and a Mac app, side by side in one window.
 • Sleeping tabs that free their memory, and an archive of tabs closed for being idle, so a long day doesn't pile up.
 • Themes: 31 built in, from Arcadia to Liquid Glass and 8-Bit, with pictures and options in a theme store, and themes of your own (HTML and CSS, sandboxed: no scripts, no network).
 • Private: no account, no analytics, no ads. Your tabs, spaces, history and settings stay on your Mac. Search suggestions come from the search engine set in Safari or in Margin's Settings, and you can turn them off.
 
-Margin needs its free companion app, Margin.app: it draws the interface around your pages. Download it from https://github.com/uniboxed/margin/releases. It needs macOS 27 or later, on a Mac with Apple silicon.
+Margin needs its free companion app, Margin.app: it draws the interface around your pages. Get it at https://margin.style. It needs macOS 27 or later, on a Mac with Apple silicon.
 
+See it, and try it in the page: https://margin.style
 Margin is free software under the GNU GPL, version 3 or later: https://github.com/uniboxed/margin
 
-**Homepage:** https://github.com/uniboxed/margin
+**Homepage:** https://margin.style
 **Support:** https://github.com/uniboxed/margin/issues
 
 ## Privacy practices
@@ -66,4 +70,4 @@ Public, all regions. Free.
 
 ## The first upload
 
-The first upload keeps the extension's ID (`njeebbcmlenfopaecfbphgcfihbdmkec`, the one Margin.app's connector allows): the zip has no `key` in its manifest and the private key as `key.pem` at its root, in PKCS#8 (`BEGIN PRIVATE KEY`, as Chrome writes it; the store can't read `BEGIN RSA PRIVATE KEY`: `openssl pkcs8 -topk8 -nocrypt` converts it, same key, same ID). Later uploads need neither: the store keeps the ID.
+The first upload keeps the extension's ID (`njeebbcmlenfopaecfbphgcfihbdmkec`, the one Margin.app's connector allows): the zip has no `key` in its manifest and the private key as `key.pem` at its root, in PKCS#8 (`BEGIN PRIVATE KEY`, as Chrome writes it; the store can't read `BEGIN RSA PRIVATE KEY`: `openssl pkcs8 -topk8 -nocrypt` converts it, same key, same ID). Later uploads need neither: the store keeps the ID, and `scripts/chrome-store.mts` leaves the `key` out.

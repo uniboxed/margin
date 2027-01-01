@@ -18,6 +18,9 @@
 # A tag needs them, and one more, in the environment `updates` (open to main and version tags only, so only the job that
 # drafts the release names it: a build from another branch would be refused before its first step):
 #   MARGIN_UPDATE_KEY            the key the updates are signed with
+# And two there for the Chrome Web Store (docs/UPDATES.md "The Chrome Web Store"). Without them the store gets nothing and the release is as ever:
+#   CHROME_STORE_KEY             the store's service account, its JSON key
+#   CHROME_STORE_PUBLISHER       the publisher's id (a variable, not a secret)
 # Margin for Windows isn't released yet: CI builds and tests it (ci.yml), and no release has it.
 # workflow_dispatch builds everything without making a release (to try the build). A nightly (nightly.yml) calls this for its
 # Margin.app only, with a version of its own.
@@ -251,3 +254,28 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" out/* --draft --verify-tag \
             --title "Margin ${{ needs.version.outputs.version }}" --notes-file notes.md
+
+  # Google looks at a version for days, so it gets it with the draft. It can't go live by that: store.yml does it, once it's
+  # approved and the release is public. (A job of its own: whatever the store says, the draft is there.)
+  store:
+    name: To the Chrome Web Store, for review
+    if: github.ref_type == 'tag'
+    needs: [version, extension, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: updates
+    concurrency:
+      group: chrome-store
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: extension
+          path: out
+      - env:
+          CHROME_STORE_KEY: ${{ secrets.CHROME_STORE_KEY }}
+          CHROME_STORE_PUBLISHER: ${{ vars.CHROME_STORE_PUBLISHER }}
+        run: node scripts/chrome-store.mts send "out/margin-${{ needs.version.outputs.version }}-chromium-extension.zip"
