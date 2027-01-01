@@ -86,6 +86,15 @@ private func updatesRun() {
     let own = updates("0.2.0", fixed: .own, engine: nil), none = updates("0.2.0", engine: nil)
     own.start()
     own.look()
+    let met = FakeEngine(), m = updates("0.2.0", Kept(), engine: met)
+    func behind() -> [String] { (m.view["behind"] as? [JSONObject] ?? []).compactMap { $0["name"] as? String } }
+    m.met("chrome")
+    m.met("chrome", needs: "0.2.0")
+    check("updates: an extension this Margin is new enough for: nothing", met.did.isEmpty && behind().isEmpty)
+    m.met("chrome", needs: "0.3.0")
+    m.met("chrome", needs: "0.3.0")
+    m.met("firefox", newer: true)
+    check("updates: one that needs a newer Margin: looked for once, and said where updates are", met.did == ["look"] && behind() == ["Chrome", "Firefox"], "\(met.did) \(m.view)")
     check("updates: a copy of one's own never looks", own.state == "own" && none.state == "own" && own.view["version"] as? String == "0.2.0")
     own.stop()
     check("updates: which copy is which", ShellUpdates.fixed(["SUFeedURL": "x"], place: true) == .own && ShellUpdates.fixed(nil, place: true) == .own

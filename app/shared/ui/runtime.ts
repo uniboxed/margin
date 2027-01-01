@@ -105,6 +105,7 @@ import type { Front } from './intents.ts';
 import { createRowMotion } from './row-motion.ts';
 import { createRoomMotion } from './room-motion.ts';
 import { browserOfBundle, pageCard, slowWords, type PageCard } from './page-card.ts';
+import { tooNewIn } from './updates.ts';
 
 /** `run`: what its button does; `instead`: the one it takes the place of for good (an Undo's, by a newer Undo). */
 export type ToastOptions = { ms?: number, action?: { label: string, run: () => void } | null, instead?: string | null };
@@ -1682,7 +1683,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   let restoreCard: PageCard | null = null;
   function followRestore(root: HTMLElement, state: string) {
     restoreCard = state === 'minimized' || state === 'outside' || state === 'failed'
-      ? pageCard({ state, name: host.pageOpening ?? '', browser: pageBrowser(), why: host.pageWhy, restorable: host.pageRestorable === true, activates: host.outsideActivates === true }) : null;
+      ? pageCard({ state, name: host.pageOpening ?? '', browser: pageBrowser(), why: host.pageWhy, restorable: host.pageRestorable === true, activates: host.outsideActivates === true, tooNew: tooNewIn(host.getState()?.settings, pageBrowser()?.id) }) : null;
     if (!restoreCard?.button && !restoreCard?.detail) {
       if (restoreNote) { behaviors.start.steps(null); restoreNote.remove(); restoreNote = null; unstack(root); }
       if (root.hasAttribute('m-page-restore')) root.removeAttribute('m-page-restore');

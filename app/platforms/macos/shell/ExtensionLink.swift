@@ -322,6 +322,8 @@ final class SocketLink {
     private(set) var refusedInARow = 0
     // A dispatch Safari didn't pass on (its name and why): BundleWatch checks whether the app was replaced.
     var onDispatchRefused: ((String, String) -> Void)?
+    // A copy in this browser speaks a newer version of the link than this app: no link comes of it.
+    var onNewer: ((String) -> Void)?
 
     private var core: OpaquePointer?
     private let box = Box()
@@ -448,6 +450,8 @@ final class SocketLink {
             link.answered(id, .failure(Self.error(item["error"] as? String)))
         case "refused":
             onDispatchRefused?(item["name"] as? String ?? "", item["why"] as? String ?? "")
+        case "newer":
+            onNewer?(item["browser"] as? String ?? "")
         default:
             break
         }

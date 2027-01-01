@@ -120,6 +120,16 @@ final class Updates {
     func setChannel(_ name: String) { happened(["is": "channel", "channel": name]) }
     func setByItself(_ on: Bool) { happened(["is": "byItself", "on": on]) }
 
+    // ---- the browsers' ----
+
+    // Margin's extension in a browser, and the oldest Margin it works with (nil: this one will do); `newer`: its link is a
+    // newer version than this Margin's, so it couldn't say. Browsers update it by their own clock, so it can be ahead.
+    func met(_ browser: String, needs: String? = nil, newer: Bool = false) {
+        var event: JSONObject = ["is": "met", "browser": browser, "newer": newer]
+        if let needs { event["needs"] = needs }
+        happened(event)
+    }
+
     // ---- the core's ----
 
     private func happened(_ event: JSONObject) {

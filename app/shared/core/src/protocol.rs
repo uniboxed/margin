@@ -11,6 +11,7 @@
 use crate::browsers;
 use crate::geometry::Rect;
 use crate::json::{self, Object};
+use crate::updates::Version;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
@@ -314,6 +315,9 @@ pub struct Hello {
     pub sockets_off: Option<String>,
     /// Whether the person lets this copy into the browser's private windows (None: a copy that doesn't say).
     pub private_access: Option<bool>,
+    /// The oldest Margin.app this copy works with, when it needs a newer one than 0.2.0 (`needsApp`; None: it doesn't
+    /// say, or not as a version: it works with this one). updates/mod.rs `Event::Met`.
+    pub needs_app: Option<String>,
 }
 
 impl Hello {
@@ -355,6 +359,9 @@ impl Hello {
         o.insert("socketsOff".into(), text(&self.sockets_off));
         if let Some(access) = self.private_access {
             o.insert("privateAccess".into(), access.into());
+        }
+        if let Some(needs) = &self.needs_app {
+            o.insert("needsApp".into(), needs.clone().into());
         }
         o
     }
@@ -445,6 +452,15 @@ pub enum LinkMessage {
     Other(String),
 }
 
+/// A `hello` of another version of this link ([`VERSION`]), which [`LinkMessage::decode`] doesn't take: its browser and
+/// its version. None: not one.
+pub fn other_hello(text: &str) -> Option<(String, i64)> {
+    let value: Value = serde_json::from_str(text).ok()?;
+    let m = value.as_object().filter(|m| json::string(m.get("k")) == Some("hello"))?;
+    let browser = json::string(m.get("browser")).filter(|b| browsers::known(b))?;
+    json::int(m.get("v")).filter(|v| *v != VERSION).map(|v| (browser.to_owned(), v))
+}
+
 impl LinkMessage {
     /// `decode`: `None` if it's not a message (not JSON, or what its kind needs is missing).
     pub fn decode(text: &str) -> Option<Self> {
@@ -481,6 +497,7 @@ impl LinkMessage {
                     pid: json::int(m.get("pid")),
                     sockets_off: json::string(m.get("socketsOff")).map(|s| s.chars().take(200).collect()),
                     private_access: json::flag(m.get("privateAccess")),
+                    needs_app: text("needsApp").filter(|v| Version::read(v).is_some()),
                 }))
             }
             "snapshot" => {

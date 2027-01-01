@@ -10,6 +10,7 @@ mod version;
 
 pub use version::Version;
 
+use crate::browsers::{self, Browser};
 use crate::json::{self, Object};
 use serde_json::{Value, json};
 
@@ -119,6 +120,17 @@ pub enum State {
     Failed(Why),
 }
 
+/// The oldest Margin an extension works with, as it says itself. A browser updates its extension by its own clock, so it
+/// can be ahead of a Margin whose person waits with Restart to Update.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Needs {
+    /// It names none: this one will do.
+    Any,
+    This(Version),
+    /// It speaks a newer version of their link, so no version of it could be read.
+    Newer,
+}
+
 /// What happened, as an app says it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Event {
@@ -148,6 +160,8 @@ pub enum Event {
     Hide,
     /// The quit it asked for was called off (an app that wouldn't close).
     Stayed,
+    /// Margin's extension in a browser (its id) linked, or tried to, and the oldest Margin it works with.
+    Met(&'static Browser, Needs),
     Channel(Channel),
     /// Download new versions by itself.
     ByItself(bool),
@@ -209,6 +223,10 @@ pub struct Updates {
     wanted: bool,
     /// Until when the card for the one that's ready is put away.
     hidden: Option<f64>,
+    /// The browsers whose extension needs a newer Margin than this one.
+    behind: Vec<&'static Browser>,
+    /// A look was asked for because of that, once a start.
+    behind_looked: bool,
 }
 
 impl Updates {
@@ -234,6 +252,8 @@ impl Updates {
             from: None,
             wanted: false,
             hidden: None,
+            behind: vec![],
+            behind_looked: false,
         }
     }
 
@@ -327,9 +347,29 @@ impl Updates {
                 }
                 vec![]
             }
+            Event::Met(browser, needs) => self.met(browser, needs),
             Event::Channel(channel) => self.changed(channel),
             Event::ByItself(on) => self.set_by_itself(on),
         }
+    }
+
+    /// Only said where updates are (`view`), and looked for once: no notice, no window, nothing at the next start. The
+    /// extension stays linked and does what it can.
+    fn met(&mut self, browser: &'static Browser, needs: Needs) -> Vec<Do> {
+        self.behind.retain(|b| b.id != browser.id);
+        if match needs {
+            Needs::Any => true,
+            Needs::This(version) => version <= self.running,
+            Needs::Newer => false,
+        } {
+            return vec![];
+        }
+        self.behind.push(browser);
+        if self.behind_looked || !self.quiet() {
+            return vec![];
+        }
+        self.behind_looked = true;
+        self.look()
     }
 
     fn started(&mut self, now: f64) -> Vec<Do> {
@@ -479,6 +519,9 @@ impl Updates {
         if let Some(at) = self.read_at {
             put("readAt", json!(at));
         }
+        if !self.behind.is_empty() {
+            put("behind", self.behind.iter().map(|b| json!({ "id": b.id, "name": b.name })).collect());
+        }
         let state = match (self.fixed, self.state) {
             (Some(Fixed::Own), _) => "own",
             (Some(Fixed::Place), _) => "place",
@@ -537,6 +580,14 @@ impl Event {
             "restart" => Event::Restart,
             "hide" => Event::Hide,
             "stayed" => Event::Stayed,
+            "met" => Event::Met(
+                json::string(o.get("browser")).and_then(browsers::get)?,
+                if json::boolean(o.get("newer")) == Some(true) {
+                    Needs::Newer
+                } else {
+                    json::string(o.get("needs")).and_then(Version::read).map_or(Needs::Any, Needs::This)
+                },
+            ),
             "channel" => Event::Channel(json::string(o.get("channel")).and_then(Channel::read)?),
             "byItself" => Event::ByItself(json::boolean(o.get("on"))?),
             _ => return None,

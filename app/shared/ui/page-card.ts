@@ -27,6 +27,8 @@ export type CardFacts = {
   restorable?: boolean,
   /** An app open outside is shown where it is, not taken in (host.ts `outsideActivates`). */
   activates?: boolean,
+  /** Margin's extension in that browser is too new for this Margin (updates.ts `tooNewIn`). */
+  tooNew?: boolean,
 };
 
 /** The browser whose icon a loader or a card has (its bundle id); null: an app. */
@@ -39,7 +41,7 @@ export const slowWords = (browser: PageBrowser | null) => `${browser ? browser.n
 /** A reason as the app names it (margin-core session/failed.rs, session/private.rs `why`). */
 export const WHY_CODE = /^[a-zA-Z]{1,24}$/;
 
-export function pageCard({ state, name, browser = null, why, restorable = false, activates = false }: CardFacts): PageCard {
+export function pageCard({ state, name, browser = null, why, restorable = false, activates = false, tooNew = false }: CardFacts): PageCard {
   const code = why ?? '';
   const card = (label: string, detail = '', button = '', action: CardAction | null = null, other: PageCard['other'] = null): PageCard => ({ label, detail, button, action, other, browser: browser?.id ?? null, why: code });
   const app = name || 'This app';
@@ -70,6 +72,7 @@ export function pageCard({ state, name, browser = null, why, restorable = false,
     case 'ended': return failed(browser ? `${b} quit while it was starting.` : 'It quit while it was starting.');
     case 'window': return failed(browser ? `${b} didn’t open a window for it.` : 'It didn’t show a window.');
     case 'silent':
+      if (tooNew && browser) return failed(`Margin’s extension in ${b} is newer than this Margin. Update Margin in Settings › Apps & Startup, then try again.`);
       if (browser?.tabbed) return { ...failed(`${b} is open, but Margin in it didn’t answer. Check that it’s turned on in ${b}’s Extensions settings.`), other: { label: `Open ${b}’s Settings…`, action: 'fix' } };
       return failed(browser ? `${b} is open, but Margin in it didn’t answer.` : '');
     // A private window's (margin-core session/private.rs `why`): never a normal one in its place, never another browser's.
@@ -86,5 +89,5 @@ export function pageCard({ state, name, browser = null, why, restorable = false,
 }
 
 /** A split's pane kept without a window: its box's card (`why`: an outside browser's too). */
-export const paneCard = (name: string, browser: PageBrowser | null, why: string) =>
-  pageCard({ state: why === 'outside' || why === 'quitting' || why === 'asking' ? 'outside' : 'failed', name, browser, why: why === 'outside' ? null : why });
+export const paneCard = (name: string, browser: PageBrowser | null, why: string, tooNew = false) =>
+  pageCard({ state: why === 'outside' || why === 'quitting' || why === 'asking' ? 'outside' : 'failed', name, browser, why: why === 'outside' ? null : why, tooNew });

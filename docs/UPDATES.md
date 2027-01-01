@@ -39,6 +39,7 @@ A build made on somebody's own Mac isn't a version Margin gave out, so it never 
 | The key, signatures, the feed, a nightly's number | `scripts/updates.mts` |
 | `updates.margin.style` | `cloud/updates/` |
 | Firefox's list | `scripts/firefox-updates.mts`; its address is in `extension/engines/gecko/manifest.json` |
+| The oldest app an extension works with | `extension/shared/oldest-app.ts`, `tests/link-versions/` |
 
 `BundleWatch` stays what it was: a build put in this one's place by something else (the install script, by hand) makes
 Margin quit and start again. An update of Margin's own is put in place after Margin has quit, so it never sees one.
@@ -86,7 +87,32 @@ The list has no signature of ours. Firefox takes a file only if it has the hash 
 Mozilla's signature for that id, which only Margin's account there can get. So the worst a false list could do is offer another
 version of Margin's own.
 
-App and add-on can be a version apart for a while, either one ahead. What they say to each other has to stay readable both ways.
+## App and extension a version apart
+
+They get their new versions by different clocks. The app's comes with a restart, so somebody who never quits Margin keeps the old
+one for weeks. Firefox brings its add-on within a day, and the Chrome Web Store its extension within hours of it going live. Google's
+and Mozilla's checks can take longer than ours, so the app can be the one ahead too. Either way Margin has to go on working:
+
+- **Both ends leave out what they don't know.** A kind of message or a field neither end has heard of is ignored, and the app is told
+  which of its requests an older extension doesn't have ([PROTOCOL.md](PROTOCOL.md)). So nearly every change needs nothing more.
+- **Where an older app really can't go on,** the extension says the oldest app it works with: `OLDEST_APP` in
+  `extension/shared/oldest-app.ts`, `needsApp` in its hello. An older app stays linked and does what it can. It looks for its
+  update, once for each start, and says it in one line in Settings › Apps & Startup, and on the card of a page that can't be
+  shown. No window comes up, and nothing is said at each start. Once the newer app runs, the line is gone.
+- **A hello of another link version** can't be read, so that extension isn't linked. A newer one is said the same way and
+  is in the log; an older one is in the log only (the browser brings its next version by itself).
+- **Left out on purpose:** Safari's extension comes inside the app, and an open Safari can go on running the one from before an
+  update. That one is older, never newer, so it sets nothing off. A copy of Margin built by hand can't update itself, so it only
+  says that it's older.
+
+**When `OLDEST_APP` has to go up:** when the extension stops doing something an app that's out there asks of it (a request or a kind of
+message taken out, or one whose meaning changed), or does something in a way that breaks with an older app. New things an older app
+doesn't ask for are no reason. It goes up to the version being made, never further.
+
+`tests/link-versions/` has what the two said to each other in each version given out, and `tests/link-versions.test.ts` checks
+today's code against all of them: it fails when something is taken out and the number stayed. It can't see a changed *meaning*:
+that's for whoever changes it to know. **With each version's release notes:** `node scripts/link-record.mts <version>` writes its record;
+the test asks for it.
 
 ## What's new, on the website
 

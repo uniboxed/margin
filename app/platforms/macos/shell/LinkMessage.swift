@@ -82,6 +82,8 @@ enum LinkMessage {
         var socketsOff: String? = nil
         // Whether the person lets the copy into its browser's private windows; nil: it doesn't say.
         var privateAccess: Bool? = nil
+        // The oldest Margin the copy works with, where it needs a newer one than 0.2.0 (ShellUpdates.met).
+        var needsApp: String? = nil
 
         // The link's key: one link per browser profile.
         var key: String { "\(browser):\(profile)" }
@@ -94,6 +96,7 @@ enum LinkMessage {
                       socketsOff: h["socketsOff"] as? String)
             build = int(h["build"])
             privateAccess = h["privateAccess"] as? Bool
+            needsApp = h["needsApp"] as? String
         }
 
         init(epoch: String, profile: String, browser: String, ext: String?, owner: Bool, instanceId: String?, origin: String?, since: Double?, pid: Int?, socketsOff: String? = nil) {

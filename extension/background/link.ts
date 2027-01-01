@@ -77,6 +77,7 @@ import { navigationFor } from '../shared/shortcuts.ts';
 import { appKeyBindings } from '../shared/app-keys.ts';
 import { switchLog } from './switch-log.ts';
 import type { PrivateGate } from './private-gate.ts';
+import { withOldestApp } from '../shared/oldest-app.ts';
 
 const APP = 'com.unibox.margin';
 const VERSION = 2;
@@ -975,7 +976,7 @@ export function createLink({
     const letIn = gate.access(); // (not known: not said, and the app asks)
     // The socket guard's sightings, said once to the app and then forgotten: sockets work here.
     const offBefore = hung ? `the socket guard found an unfinished socket in ${hung.count} Safari session${hung.count === 1 ? '' : 's'}, last at ${new Date(hung.at).toISOString()}` : null;
-    send({ k: 'hello', v: VERSION, epoch, profile, browser: browserSaid ?? browserName(), ...(browserPid ? { pid: browserPid } : {}), owner: isOwner(), ext: version(), ...(folderBuild() ? { build: folderBuild() } : {}), instanceId, origin, since, ...(letIn == null ? {} : { privateAccess: letIn }), ...(offBefore ? { socketsOff: offBefore } : {}) });
+    send(withOldestApp({ k: 'hello', v: VERSION, epoch, profile, browser: browserSaid ?? browserName(), ...(browserPid ? { pid: browserPid } : {}), owner: isOwner(), ext: version(), ...(folderBuild() ? { build: folderBuild() } : {}), instanceId, origin, since, ...(letIn == null ? {} : { privateAccess: letIn }), ...(offBefore ? { socketsOff: offBefore } : {}) }));
     if (hung) {
       hung = null;
       void Promise.resolve(local().remove(HUNG_KEY)).catch(() => {});

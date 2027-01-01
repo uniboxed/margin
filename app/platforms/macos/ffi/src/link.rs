@@ -131,6 +131,7 @@ impl MarginLink {
                 HubOut::Answer { conn, id, answer: Err(e) } => {
                     json!({ "do": "answer", "conn": conn, "id": id, "error": error_name(e) })
                 }
+                HubOut::Newer { browser } => json!({ "do": "newer", "browser": browser }),
                 HubOut::Refused { name, why } => json!({ "do": "refused", "name": name, "why": why }),
                 HubOut::Log { level, text } => json!({ "do": "log", "warn": level == Level::Warn, "text": text }),
             };

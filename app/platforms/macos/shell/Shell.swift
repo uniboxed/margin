@@ -166,7 +166,15 @@ final class Shell: ExtensionLinkDelegate {
     var browserPrepared = false // (the default browser made ready once per launch: prepareBrowserOnce)
     var privateKeys = false // the keys held are the ones for a browser's private window (ShellHostedGlue.swift `privateFront`)
     var hostedKeysRun: [String] = [] // Margin's keys run while hosting, newest last (the tests read it)
-    var ownUpdates: ShellUpdates? { didSet { hostedSettings?.updates = ownUpdates } } // Margin's own updates (updates/ShellUpdates.swift), from its start on
+    // Margin's own updates (updates/ShellUpdates.swift), from its start on. (A copy may have linked before.)
+    var ownUpdates: ShellUpdates? {
+        didSet {
+            hostedSettings?.updates = ownUpdates
+            for link in links.values { ownUpdates?.updates.met(link.connection.hello.browser, needs: link.connection.hello.needsApp) }
+            for browser in newerCopies { ownUpdates?.updates.met(browser, newer: true) }
+        }
+    }
+    private var newerCopies: Set<String> = [] // the browsers whose copy speaks a newer link than this app's
     var quitPrompt: QuitPrompt? // Margin's quit prompt, while it's up (ShellQuit.swift)
     var quitChoices: [QuitChoice] = [] // how each prompt was taken down, the last few (the tests read them)
     var quickOpenHeld = false // ⌘O pressed in a quick window, ⌘ not let go yet (ShellHosted.swift `quickOpenKey`)
@@ -196,6 +204,10 @@ final class Shell: ExtensionLinkDelegate {
         backgrounds = Shell.openBackgrounds(dataRoot: dataRoot, library: library)
         StartTrace.mark("its backgrounds opened")
         link.delegate = self
+        link.onNewer = { [weak self] browser in
+            self?.newerCopies.insert(browser)
+            self?.ownUpdates?.updates.met(browser, newer: true)
+        }
         if let system = options.hostSystem { host = HostEngine(system: system, marker: nil, options: options.hostOptions ?? HostEngine.Options()) }
         apps.onChange = { [weak self] why in
             if why == "will sleep" || why == "will power off" { self?.library.flush() }
@@ -389,6 +401,8 @@ final class Shell: ExtensionLinkDelegate {
         if let hub = link.relay, let warning = Self.unheardPid(connection.key, connection.hello, heard: hub.heardPid) { Diagnostics.warn(warning) }
         links[connection.key] = entry
         options.sawBrowser?(connection.hello.browser)
+        newerCopies.remove(connection.hello.browser)
+        ownUpdates?.updates.met(connection.hello.browser, needs: connection.hello.needsApp)
         answeredCheck(connection.hello.browser)
         showSettingsWhenReady(connection.hello.browser)
         if !options.harness && !trial {

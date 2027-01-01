@@ -44,7 +44,7 @@ import { spacePlaces } from './browsers/places.ts';
 import { frontPage, searchable, results } from './settings/page.ts';
 import { changesPage } from './settings/changes.ts';
 import { newsPage } from './settings-form.ts';
-import { showsCard, updatesOf } from './updates.ts';
+import { showsCard, tooNewIn, updatesOf } from './updates.ts';
 import { findSettings } from './settings/find.ts';
 import { rowById } from './settings/table.ts';
 import { SETTINGS_CATEGORIES, categoryNamed, fieldsIn, groupsOf, searchFields, settingsFields } from './settings-form.ts';
@@ -885,7 +885,7 @@ function fresh(input: ViewModelInput): ViewModel {
   const outside = ui.pageOpening?.outside === true;
   const { browser: cardBrowser = null, why: cardWhy = null, activates = false } = ui.pageOpening ?? {};
   const card = minimized || outside || ui.pageOpening?.failed === true
-    ? pageCard({ state: minimized ? 'minimized' : outside ? 'outside' : 'failed', name: loadingName, browser: cardBrowser, why: cardWhy, restorable, activates }) : null;
+    ? pageCard({ state: minimized ? 'minimized' : outside ? 'outside' : 'failed', name: loadingName, browser: cardBrowser, why: cardWhy, restorable, activates, tooNew: tooNewIn(state?.settings, cardBrowser?.id) }) : null;
   const loadingLabel = card ? card.label
     : ui.pageOpening?.elsewhere === true ? `${loadingName || 'This tab'} is in another window. Click to show it here.`
     : ui.pageOpening?.starting === true ? 'Getting you started…' : loadingName ? `Opening ${loadingName}…` : 'Opening…';
