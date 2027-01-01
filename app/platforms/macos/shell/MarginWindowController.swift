@@ -5125,12 +5125,13 @@ final class MarginWindows {
     }
     private func tells(_ name: DesktopName, _ first: Bool) {
         guard first else {
-            (name.overview, name.closed, name.arrives, name.gaveUp, name.alone, name.opened) = ({ _ in }, {}, {}, {}, { _ in }, { _ in })
+            (name.overview, name.closed, name.arrives, name.gaveUp, name.alone, name.opened, name.inSight) = ({ _ in }, {}, {}, {}, { _ in }, { _ in }, {})
             return
         }
         name.overview = { [weak self] in self?.overview = $0 }
         name.closed = { [weak self] in self?.placed() }
         name.arrives = { [weak self] in for c in self?.controllers ?? [] { c.clears(true) } }
+        name.inSight = { [weak self] in self?.desktop?.menuBar.saysAgain() }
         name.gaveUp = { [weak self] in
             guard let self, !overview else { return }
             if ownName?.isAlone != true { for c in controllers { c.clears(false) } }
@@ -5166,6 +5167,7 @@ final class MarginWindows {
         for c in controllers { c.fillPanes(fade: overview ? 0.15 : 0); c.own() }
         paneSceneChanged()
         guard !overview else { return }
+        desktop?.menuBar.saysAgain()
         // (A frame's work and more, just as the row sets off with Margin's name on it: under the filled panes it can wait.)
         guard isHere else { return goesOn() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in if let self, !overview { goesOn() } }

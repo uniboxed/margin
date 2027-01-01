@@ -9,7 +9,8 @@ puts nothing there either.
   neither.
 - **The bar is taken out of sight on Margin's own Desktop alone** (`BarAway`, `SLSSetMenuBarSystemOverrideAlpha`,
   `docs/PRIVATE-APIS.md` row 70). The person's other Desktops and displays keep theirs, and no setting of theirs is touched. macOS
-  shows it again by itself when Margin ends, also after a crash.
+  shows it again by itself when Margin ends, also after a crash. And as Mission Control or App Exposé closes: it forgets what it
+  was told, and the bar stayed over Margin. So Margin says it again all the while that closes (`BarAway.saysAgain`).
 - **Another app in front on Margin's Desktop** has its menus the same way: down at the top edge.
 - **Where macOS doesn't do it** (the call gone, or refused once) the black band over the bar is back, as before. So it is with
   `MarginPublicOnly`.

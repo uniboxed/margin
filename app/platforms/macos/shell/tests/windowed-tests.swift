@@ -211,6 +211,17 @@ func windowedTests() {
         bar.only([7, 9])
         bar.only([9])
         check("menu bar: each Desktop's by itself", bar.much == [9: 0] && said.contains("7 -1.0") && !said.contains("9 -1.0"), "\(said)")
+        said = []
+        bar.saysAgain(for: BarAway.every * 3)
+        bar.saysAgain(for: BarAway.every * 3) // (the sentry's word and the row's both come)
+        runs()
+        check("menu bar: said again all the while Mission Control goes, and no longer", said == ["9 0.0", "9 0.0", "9 0.0", "9 0.0"], "\(said)")
+        said = []
+        bar.saysAgain(for: BarAway.every * 3)
+        bar.hide(false, on: 9, slowly: true) // (the pointer at the top meanwhile)
+        runs()
+        check("menu bar: ...not over one that's being brought down", said.first == "9 0.0" && said.dropFirst().allSatisfy { $0 != "9 0.0" } && said.last == "9 -1.0" && bar.much.isEmpty, "\(said)")
+        bar.only([9])
         bar.allBack()
         check("menu bar: all back as Margin goes", bar.much.isEmpty && said.last == "9 -1.0")
         said = []

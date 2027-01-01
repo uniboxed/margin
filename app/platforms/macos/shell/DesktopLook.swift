@@ -657,6 +657,22 @@ final class BarAway {
         if much.removeValue(forKey: space) != nil { _ = show(-1, space) }
     }
     func allBack() { for space in Array(much.keys) { back(space) } }
+
+    // As Mission Control closes, or the front app's windows alone (App Exposé), macOS fades the bar in there again and forgets what
+    // it was told (27.0.1, 2027-01-01: it stayed over Margin). So it's said all the while, until that's over.
+    static let every = 0.016
+    private var left = 0
+    func saysAgain(for seconds: Double = 1.2) {
+        let says = left > 0
+        left = Int((seconds / Self.every).rounded())
+        if !says { again() }
+    }
+    private func again() {
+        guard left > 0 else { return }
+        left -= 1
+        for (space, part) in much where part == 0 && turns[space] == nil { guard puts(0, space) else { return left = 0 } }
+        wait(Self.every) { [weak self] in self?.again() }
+    }
 }
 
 // The Dock's own list of icons, by Accessibility.

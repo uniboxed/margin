@@ -81,8 +81,9 @@ Light and in Dark, with Stage Manager off first. Known costs are in `decisions/f
   it goes as the pointer leaves. Passing the edge quickly changes nothing.
 - [ ] **On a display without a camera.** Margin reaches the very top, no black strip there. A click in its first 30 points is
   Margin's. The pointer held at the top edge: the menu bar comes down over it, its menus work, a click in it isn't Margin's. The same
-  with an app in front. Swiped away, and in Mission Control: the other Desktops have their menu bar all along. Margin ended by
-  force: it's back on its Desktop too.
+  with an app in front. Swiped away, and in Mission Control: the other Desktops have their menu bar all along. Mission Control
+  closed again, and App Exposé (⌃↓): Margin is there to the very top, no menu bar left over it. Margin ended by force: it's back
+  on its Desktop too.
 - [ ] **The very first start, without the permission.** Margin is an ordinary window in the middle, the Dock and the menu bar there. Dragged by an
   empty place, it moves. With the permission given, or after "Do This Later" some time later: it goes to a Desktop of its own and
   fills it, with no start in between.

@@ -342,6 +342,7 @@ final class DesktopName {
     // The front app's windows alone (App Exposé, a swipe down or its key), and over again. (The sentry is away from that too.)
     var alone: (Bool) -> Void = { _ in }
     private(set) var isAlone = false { didSet { if isAlone != oldValue { alone(isAlone) } } }
+    var inSight: () -> Void = {} // what was over its Desktop begins to go: either of the two, or anything else of macOS's
     // The swipe in and out of it, heard as it begins.
     var fingers: Fingers?
     private var slide: Slide?, wasOpen = false, pace: CADisplayLink?, last = 0.0
@@ -484,6 +485,7 @@ final class DesktopName {
             if !isAlone, !isOpen, slide == nil, DesktopCalls.isOpen { isAlone = true }
             return
         }
+        inSight()
         // (Its windows are on their way back for a third of a second.)
         if isAlone, slide == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in if let self, slide == nil, sentry.occlusionState.contains(.visible) { isAlone = false } } }
     }

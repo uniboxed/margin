@@ -37,6 +37,7 @@ final class MoveIn: NSObject, NSWindowDelegate {
         if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless() // (macOS may leave the Finder the front app: this was under the disk image's own window then)
         view.nudges()
     }
 
