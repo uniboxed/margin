@@ -66,7 +66,7 @@ async function go(next, time) {
 const last = $('.end'), dome = $('.end canvas'), closing = $('.close'), run = $('.close>i'); let moon = null, endAt = 0, shut = 1e9; // endAt: where it's in the middle of the screen. shut: from where on it covers all of it. In pixels, as if nothing had made the page longer
 async function eclipse() {
   const m = await stage(dome, { fades: true }); if (!m) return; const look = { ...skyOf(dress(THINGS.find(t => t.name === 'Eclipse'), Math.random() * 6 | 0)), coarse: .75 };
-  m.wander = t => close(m, t); m.spot = () => spots.end; moon = m; measure(); await m.show(look.sim, LOAD[look.sim], look.preset, look); m.sim.grown?.();
+  m.wander = t => close(m, t); m.spot = () => spots.end; moon = m; measure(); frame.wake(); await m.show(look.sim, LOAD[look.sim], look.preset, look); m.sim.grown?.();
   for (let i = 0; i < 30 && !still; i++) { await new Promise(requestAnimationFrame); m.step(1 / 60); m.render(); } dome.classList.add('on'); // (some of it is made of pieces, one a frame)
   dome.addEventListener('click', e => { const b = dome.getBoundingClientRect(); m.tap((e.clientX - b.x) / b.width, (e.clientY - b.y) / b.height); });
 }
