@@ -25,6 +25,14 @@ export function scenes({ app, lib, tour, at }, answers) {
   let rev = 0, chat = 0; const ask = (add, more = {}) => app.send('ask', { chat: 'film-' + chat, rev: ++rev, add, ...more }), AI = { id: 'mac', name: 'On This Mac', line: 'Apple’s own. Private, works offline', state: 'ready', chosen: true, agreed: true };
   const words = async (n, text) => { for (const w of text.match(/\S+\s*/g)) { ask([{ n, words: w }]); await wait(52); } };
 
+  const asked = async (say, does, answer, done) => { // one question, typed, and what comes of it
+    turn(); back('weekend'); rev = 0; chat++; await wait(700); app.press('ask.toggle'); tour.stale(); const field = await until(() => inside('textarea')); app.send('ai', { rows: [AI] }); ask([], { all: { talks: [], turns: [], cards: [], busy: false } }); await wait(1000);
+    for (let i = 1; i <= say.length; i++) { field.value = say.slice(0, i); field.dispatchEvent(new Event('input', { bubbles: true, composed: true })); await wait(38 + (i * 37) % 40); }
+    await wait(600); field.value = ''; field.dispatchEvent(new Event('input', { bubbles: true })); ask([{ turn: { n: 1, who: 'person', text: say } }, { turn: { n: 2, who: 'mac', name: 'On This Mac', text: '' } }, { doing: 'Asking On This Mac…' }]); await wait(1300); ask([{ doing: 'Doing it…' }]); await wait(700);
+    await does(); await words(2, answer); ask([{ n: 2, card: { id: 'done-2', kind: 'done', title: done.length + ' changes', state: 'open', items: done.map((text, i) => ({ id: 'ab'[i], text, things: [] })), main: { words: 'Undo' } } }, { n: 2, end: 'done' }]); await wait(3200);
+    app.press('ask.toggle'); await wait(900);
+  };
+
   Object.assign(tour.plays, {
     async pins() {
       for (;;) {
@@ -54,14 +62,25 @@ export function scenes({ app, lib, tour, at }, answers) {
       }
     },
     async ask() {
-      for (;;) {
-        turn(); back('weekend'); rev = 0; chat++; await wait(700); app.press('ask.toggle'); tour.stale(); const field = await until(() => inside('textarea')); app.send('ai', { rows: [AI] }); ask([], { all: { talks: [], turns: [], cards: [], busy: false } }); await wait(1000);
-        const say = 'Put the Japan pages in a folder and make this space green'; for (let i = 1; i <= say.length; i++) { field.value = say.slice(0, i); field.dispatchEvent(new Event('input', { bubbles: true, composed: true })); await wait(38 + (i * 37) % 40); }
-        await wait(600); field.value = ''; field.dispatchEvent(new Event('input', { bubbles: true })); ask([{ turn: { n: 1, who: 'person', text: say } }, { turn: { n: 2, who: 'mac', name: 'On This Mac', text: '' } }, { doing: 'Asking On This Mac…' }]); await wait(1300); ask([{ doing: 'Doing it…' }]); await wait(700);
+      for (;;) await asked('Put the Japan pages in a folder and make this space green', async () => {
         const { folderId } = lib.ask('createFolder', {}); lib.ask('renameFolder', { folderId, name: 'Japan' }); lib.ask('moveFolder', { folderId }); lib.ask('pinTab', { tabId: at(lib.state, 'weekend').id, folderId }); lib.ask('movePin', { pinId: 'weekend-ferry', folderId }); await wait(900);
-        lib.ask('renameSpace', { spaceId: 'weekend', color: '#6fbf8b' }); await wait(700); await words(2, 'Done. The two Japan pages are in a folder of their own, and the space is green.');
-        ask([{ n: 2, card: { id: 'done-2', kind: 'done', title: '2 changes', state: 'open', items: [{ id: 'a', text: 'Made the folder Japan with 2 things', things: [] }, { id: 'b', text: 'Changed Weekend: color', things: [] }], main: { words: 'Undo' } } }, { n: 2, end: 'done' }]); await wait(3200);
-        app.press('ask.toggle'); await wait(900);
+        lib.ask('renameSpace', { spaceId: 'weekend', color: '#6fbf8b' }); await wait(700);
+      }, 'Done. The two Japan pages are in a folder of their own, and the space is green.', ['Made the folder Japan with 2 things', 'Changed Weekend: color']);
+    },
+    // The two on the homepage, in a smaller window: a look made by asking, and the same by hand on the theme's own page.
+    async say() {
+      for (;;) await asked('Rounder, roomier, and all in green', async () => {
+        lib.ask('renameSpace', { spaceId: 'weekend', color: '#6fbf8b' }); await wait(900); lib.ask('updateThemeSettings', { themeId: 'arcadia', patch: { marginCorners: 'more', marginRows: 'roomy' } }); await wait(700);
+      }, 'Done. Weekend is green, with rounder corners and higher rows.', ['Changed Weekend: color', 'Higher rows, rounder corners']);
+    },
+    async hand() {
+      const opt = k => inside(`[data-key="opt:${k}"]`), slide = async (y, ms = 700) => { const body = inside('.body'), a = body.scrollTop, t0 = performance.now(); for (let k = 0; k < 1;) { await frame(); k = Math.min(1, (performance.now() - t0) / ms); body.scrollTop = a + (y - a) * k * k * (3 - 2 * k); } };
+      back('weekend'); await wait(700); app.press('themes.open'); tour.stale(); await wait(1200); (await until(() => inside('[data-key="cap:arcadia"]'))).click(); await until(() => opt('tint:most')); await wait(600); document.activeElement?.blur();
+      const top = inside('.options').offsetTop - 64; await slide(top, 1); await wait(300);
+      for (;;) {
+        turn(); await wait(700); await click(opt('tint:most')); await wait(900); await click(opt('front:color')); await wait(900); await slide(top + 330); await wait(200);
+        for (const k of ['font:rounded', 'rows:roomy', 'tiles:large', 'corners:more']) { await click(opt(k)); await wait(900); }
+        await wait(700); await slide(top); await wait(300); await click(inside('[data-key="opt:reset"]')); await wait(900); await leave(); await wait(900);
       }
     },
   });

@@ -5,6 +5,7 @@
 //   node tools/film.ts make <folder> <name> <width> [round]                those as src/films/<name>.mp4, .av1.mp4 and .webp (the first frame);
 //                                                                          round: a play that can't end where it began fades into its first frame
 //                                                                          near=x,y,width,height: only this part of the window, close up
+//                                                                          size=width,height: with frames, a window of another size
 //                                                                          from=seconds: where in the round it begins, so its first frame shows what it's about
 // play: what the hand does (PLAYS in src/scripts/live/tour.js), once round. src/films/README.md has the commands for all of them.
 import { createHash } from 'node:crypto';
@@ -14,13 +15,13 @@ import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { webkit } from 'playwright';
 
-const near = process.argv.find((a) => a.startsWith('near='))?.slice(5).split(',').map((n) => +n * 2), start = +(process.argv.find((a) => a.startsWith('from='))?.slice(5) ?? 0), site = fileURLToPath(new URL('..', import.meta.url)), [, , job, where = '.', name, more, round] = process.argv.filter((a) => !/^(near|from)=/.test(a)), folder = resolve(where), FRAME = 1000 / 60;
+const near = process.argv.find((a) => a.startsWith('near='))?.slice(5).split(',').map((n) => +n * 2), size = process.argv.find((a) => a.startsWith('size='))?.slice(5).split(',').map(Number), start = +(process.argv.find((a) => a.startsWith('from='))?.slice(5) ?? 0), site = fileURLToPath(new URL('..', import.meta.url)), [, , job, where = '.', name, more, round] = process.argv.filter((a) => !/^(near|from|size)=/.test(a)), folder = resolve(where), FRAME = 1000 / 60;
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 
 async function frames(play: string, phone: boolean) {
   process.chdir(join(site, '../..')); const { holdClock } = await import('../../../tests/theme/film-spaces.ts'); // (which builds from the project's own folder)
   rmSync(folder, { recursive: true, force: true }); mkdirSync(folder, { recursive: true });
-  const browser = await webkit.launch(), page = await browser.newPage({ viewport: phone ? { width: 620, height: 900 } : { width: 1240, height: 800 }, deviceScaleFactor: 2 }), wrong: string[] = [];
+  const browser = await webkit.launch(), page = await browser.newPage({ viewport: size ? { width: size[0], height: size[1] } : phone ? { width: 620, height: 900 } : { width: 1240, height: 800 }, deviceScaleFactor: 2 }), wrong: string[] = [];
   page.on('pageerror', (e) => wrong.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') wrong.push(m.text()); });
   // The built site, from its folder: no server.
   await page.route('http://margin.test/**', (r) => { let f = join(process.env.FILM_DIST ?? join(site, 'dist'), decodeURIComponent(new URL(r.request().url()).pathname)); if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html'); return existsSync(f) ? r.fulfill({ body: readFileSync(f), contentType: TYPES[extname(f)] ?? 'application/octet-stream' }) : r.fulfill({ status: 404 }); });
@@ -37,7 +38,7 @@ async function frames(play: string, phone: boolean) {
     // Whether the next frame can differ from this one.
     w.moving = () => { const was = w.touched; w.touched = 0; return was > 0 || document.getAnimations().some((a) => a.playState !== 'finished' && a.timeline === document.timeline); };
   });
-  await page.goto('http://margin.test/window/' + (play === 'begin' ? '#first' : play === 'ask' ? '#ask' : '')); await page.waitForSelector('html[data-ready]', { state: 'attached' });
+  await page.goto('http://margin.test/window/' + (play === 'begin' ? '#first' : play === 'ask' || play === 'say' ? '#ask' : '')); await page.waitForSelector('html[data-ready]', { state: 'attached' });
   await page.evaluate(async () => { const m = (window as any).margin; await Promise.all(m.SPACES.map((s: any) => m.warm(s.theme))); await document.fonts.ready; }); await page.waitForTimeout(2500); // (the space beside the first is drawn ahead by then, as in the app)
   await holdClock(page); await page.evaluate((p) => (window as any).margin.tour.go(p), play);
   const tick = () => page.evaluate(async (ms) => { const w = window as any; await w.tick(ms); await Promise.all(w.every.flatMap((r: WeakRef<ShadowRoot>) => [...r.deref()?.querySelectorAll('.page img') ?? []]).filter((i: HTMLImageElement) => i.offsetWidth && !(i.complete && i.naturalWidth)).map((i: HTMLImageElement) => { i.loading = 'eager'; return i.decode().catch(() => {}); })); const a = w.margin.app.about; return { moving: w.moving(), rounds: w.margin.tour.rounds, drawn: a.themeDrawn === w.margin.app.theme && !a.swapsPending, mouse: w.film.splice(0) }; }, FRAME).then(async (at) => { for (const [what, x, y] of at.mouse) await (what === 'move' ? page.mouse.move(x, y) : what === 'down' ? page.mouse.down() : page.mouse.up()); return at; });

@@ -1,12 +1,21 @@
 ---
-// The two ways to change Margin, in a few words: ask an AI of your own (who works with it: app/shared/core/src/chat/providers.rs), or do it by hand
-// (what there is to change: app/shared/ui/theme-options.ts and the theme page in Settings; a theme of one's own: app/shared/ui/themes/README.md).
+// The two ways to change Margin, each with a film of it: ask an AI of your own (who works with it: app/shared/core/src/chat/providers.rs), or do it by hand
+// (what there is to change: app/shared/ui/theme-options.ts and a theme's own page in Margin; a theme of one's own: app/shared/ui/themes/README.md).
+import Clip from './Clip.astro';
 ---
 <section class="part make" id="make">
-  <h2>Make your own.</h2>
-  <div class="ways">
-    <div><h3>Ask your own AI<span class="beta">Beta</span></h3><p>Say what you want: calmer, rounder, all in green. It works with the subscription you have, a key, or a model on your Mac.</p></div>
-    <div><h3>Or do it by hand</h3><p>Change the colors, fonts, corners, spacing and row height of any theme in Settings. Or write a whole one, in HTML and CSS.</p></div>
+  <div class="says"><h2>Make your own.</h2><p>Ask for it, or do it by hand. Every change can be taken back.</p></div>
+  <div class="frame" data-turns>
+    <article>
+      <Clip name="say" wide={820} high={560} what="Ask open beside a page in Margin. Somebody types: Rounder, roomier, and all in green. The window turns green, its corners get rounder and its rows higher, and Ask lists the changes with Undo." />
+      <h3>Ask your own AI<span class="beta">Beta</span></h3>
+      <p>Say what you want: rounder, roomier, all in green. It works with the subscription you have, a key, or a model on your Mac.</p>
+      <p class="fine">The answer in this film was written for it.</p>
+    </article>
+    <article>
+      <Clip name="hand" wide={820} high={560} what="A theme’s own page in Margin, with its options. Somebody picks more color, another font, roomier rows, larger favorites and rounder corners, and the window changes with each. Then Reset Options takes it all back." />
+      <h3>Or do it by hand</h3>
+      <p>Change the colors, fonts, corners, spacing and row height of any theme, and the window changes as you go. Or write a whole one, in HTML and CSS.</p>
+    </article>
   </div>
-  <p class="small">Every change can be taken back.</p>
 </section>
