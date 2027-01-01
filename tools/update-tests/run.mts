@@ -6,7 +6,7 @@
 // `helper` only runs by its name: macOS tells the person that a login item was added (it's gone again at the end).
 import { execFile, execFileSync } from 'node:child_process';
 import { generateKeyPairSync, type KeyObject } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
@@ -150,7 +150,13 @@ class Scenario {
   offer(...items: Item[]) { this.feed = () => this.signed(items); }
   signed(items: Item[], key = ours) { return signFeed(feedText(items).replace('com.unibox.margin<', `${this.id}<`), key); }
   open(app = this.app, ...args: string[]) { execFileSync('/usr/bin/open', ['-g', '-n', app, ...(args.length ? ['--args', ...args] : [])]); }
-  tell(what: string) { appendFileSync(join(this.dir, 'cmd'), `${what}\n`); }
+  // (A file for each, there only once it's whole: with one for all, the app read it just made and still empty, and took it away.)
+  tell(what: string) {
+    const file = join(this.dir, `cmd-${String(++this.told).padStart(4, '0')}`);
+    writeFileSync(`${file}~`, what);
+    renameSync(`${file}~`, file);
+  }
+  private told = 0;
   get log(): Line[] {
     const file = join(this.dir, 'log');
     return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } }) : [];

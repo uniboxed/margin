@@ -1,7 +1,7 @@
 // A stand-in for Margin.app, made of the app's own update code (app/platforms/macos/updates/, Sparkle too) and nothing
 // that hosts or draws: what run.mts updates for real, from a feed on this Mac, to see a version put in place of another.
 // Its folder (MarginTestFolder in its Info.plist) is where it says what it does (`log`, a line each) and is told what to
-// do (`cmd`). Its bundle ids are its own (com.unibox.margin.updatetest.…): it never touches Margin or its files.
+// do (`cmd-…`, a file each). Its bundle ids are its own (com.unibox.margin.updatetest.…): it never touches Margin or its files.
 
 import AppKit
 import Darwin
@@ -55,11 +55,12 @@ final class App: NSObject, NSApplicationDelegate {
     func tell() { write("view", ["view": shown.view]) }
 
     func reads() {
-        let file = folder.appendingPathComponent("cmd")
-        guard let said = try? String(contentsOf: file, encoding: .utf8) else { return }
-        try? FileManager.default.removeItem(at: file)
-        for line in said.split(separator: "\n") {
-            let words = line.split(separator: " ").map(String.init)
+        let all = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        for name in all.filter({ $0.hasPrefix("cmd-") && !$0.hasSuffix("~") }).sorted() {
+            let file = folder.appendingPathComponent(name)
+            guard let said = try? String(contentsOf: file, encoding: .utf8) else { continue }
+            try? FileManager.default.removeItem(at: file)
+            let words = said.split(separator: " ").map(String.init)
             switch words[0] {
             case "quit": NSApp.terminate(nil)
             case "nightly", "stable": updates.setChannel(words[0])
