@@ -207,8 +207,9 @@ for (const [name, engine] of ENGINES) test(`the spaces, their names and what pla
         const menu = page.locator('.nx-menu button');
         assert.equal(await menu.count(), 6);
         await focus(page, NEW);
+        const next = name === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab'; // (a Mac's Tab alone goes to fields only, unless its keyboard navigation is on)
         for (let i = 0; i < 6; i++) {
-          if (i) await page.keyboard.press('Tab');
+          if (i) await page.keyboard.press(next);
           if (!await menu.nth(i).evaluate((el) => el === document.activeElement && (el.getAttribute('aria-label') || el.textContent?.trim()) && (window as any).there(el, 0.5))) say(`command ${i + 1} in the folded menu out of reach`);
         }
         await blur(page);

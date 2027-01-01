@@ -1159,8 +1159,8 @@ func hostedScenario() async {
   shell.track()
   check("quit: no Margin window open: ⌘Q isn't held", !shell.shortcuts.guardsQuit && !hotKeys.held.values.contains(command))
   // With no window: what makes sense then is there, one opened for it.
-  check("menu: no Margin window open: Settings…, New Tab, Quick Tab, Private Window, Set Up, Import and the shortcuts are there, and the spaces; what acts on a tab isn't, nor Reopen Closed Tab with none closed",
-        MarginMenuAction.allCases.filter(made.menuTarget.enabled) == [.settings, .newTab, .newWindow, .newPrivateWindow, .about, .setUp, .importBrowser, .shortcuts, .quickTab] && made.menuTarget.facts().spaces.map { $0.hasSuffix("Personal") } == [true],
+  check("menu: no Margin window open: Settings…, Check for Updates…, New Tab, Quick Tab, Private Window, Set Up, Import and the shortcuts are there, and the spaces; what acts on a tab isn't, nor Reopen Closed Tab with none closed",
+        MarginMenuAction.allCases.filter(made.menuTarget.enabled) == [.settings, .newTab, .newWindow, .newPrivateWindow, .about, .checkUpdates, .setUp, .importBrowser, .shortcuts, .quickTab] && made.menuTarget.facts().spaces.map { $0.hasSuffix("Personal") } == [true],
         "\(MarginMenuAction.allCases.filter(made.menuTarget.enabled)) \(made.menuTarget.facts().spaces)")
   made.perform(.newTab)
   if let first = made.controllers.first {
