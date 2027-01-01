@@ -39,6 +39,8 @@ A build made on somebody's own Mac isn't a version Margin gave out, so it never 
 | The key, signatures, the feed, a nightly's number | `scripts/updates.mts` |
 | `updates.margin.style` | `cloud/updates/` |
 | Firefox's list | `scripts/firefox-updates.mts`; its address is in `extension/engines/gecko/manifest.json` |
+| The Chrome Web Store | `scripts/chrome-store.mts`, `.github/workflows/store.yml` |
+| The oldest app an extension works with | `extension/shared/oldest-app.ts`, `tests/link-versions/` |
 
 `BundleWatch` stays what it was: a build put in this one's place by something else (the install script, by hand) makes
 Margin quit and start again. An update of Margin's own is put in place after Margin has quit, so it never sees one.
@@ -74,7 +76,7 @@ one it can't open.
 ## Firefox's add-on
 
 Safari's extension is in the app, and Chrome, Edge and Brave load it from the folder the app keeps, so they get the new one with
-the app. Firefox has a copy of its own, signed by Mozilla, and updates that itself: once a day it reads
+the app (from the Chrome Web Store: with the browser, below). Firefox has a copy of its own, signed by Mozilla, and updates that itself: once a day it reads
 `https://updates.margin.style/firefox.json`, the address in the add-on's manifest (`update_url`). **That address can't change
 either**, for as long as there are add-ons signed with it. An add-on signed without one is never offered a newer one.
 
@@ -86,7 +88,60 @@ The list has no signature of ours. Firefox takes a file only if it has the hash 
 Mozilla's signature for that id, which only Margin's account there can get. So the worst a false list could do is offer another
 version of Margin's own.
 
-App and add-on can be a version apart for a while, either one ahead. What they say to each other has to stay readable both ways.
+## The Chrome Web Store
+
+Who has the extension from the store gets a new one by the browser, without doing anything. It goes there by itself too:
+
+1. **With the draft of a release** (a version tag, `release.yml`), the same build goes to the store and is sent for Google's review,
+   marked not to go live by itself. Google takes a few days, sometimes weeks. A version still with Google makes way for a newer one.
+2. **Once the release is public and Google has approved it,** `store.yml` makes it live. It looks when a release is published and every six
+   hours. An extension that needs a newer Margin (`OLDEST_APP`, below) waits until that Margin has been out for a week, so
+   people have had time to restart.
+3. **Turned down:** Google writes to the publisher, and the version people have stays. The next version goes the same way.
+
+`node scripts/chrome-store.mts status` says what's live and what's with Google; the **Chrome store** workflow can be run by hand.
+Nightlies never go there. The store's page itself (texts, pictures, the answers on privacy) can only be changed by hand, in
+its dashboard; what stands there is in [store-listing.md](store-listing.md). Approved and not live for 30 days, a version is a draft again
+and has to be sent once more.
+
+**Once, by the publisher's owner:**
+
+1. In the [Google Cloud console](https://console.cloud.google.com), a project with the **Chrome Web Store API** turned on, and a service account
+   in it, without any role. Its **Keys**, **Add key**, JSON.
+2. In the [store's dashboard](https://chrome.google.com/webstore/devconsole), under **Account**, that service account's email (the store takes one),
+   and the publisher's ID copied from there. The owner's Google account needs 2-step verification.
+3. The two into GitHub's `updates` environment, which only `main` and version tags can read, and the file deleted:
+   `gh secret set CHROME_STORE_KEY --env updates < key.json`, `gh variable set CHROME_STORE_PUBLISHER --env updates --body <id>`.
+
+With that key somebody could send Google another extension under Margin's name, for its review. Leaked, it's deleted in the Google Cloud
+console, and a new one made.
+
+## App and extension a version apart
+
+They get their new versions by different clocks. The app's comes with a restart, so somebody who never quits Margin keeps the old
+one for weeks. Firefox brings its add-on within a day, and the Chrome Web Store its extension within hours of it going live. Google's
+and Mozilla's checks can take longer than ours, so the app can be the one ahead too. Either way Margin has to go on working:
+
+- **Both ends leave out what they don't know.** A kind of message or a field neither end has heard of is ignored, and the app is told
+  which of its requests an older extension doesn't have ([PROTOCOL.md](PROTOCOL.md)). So nearly every change needs nothing more.
+- **Where an older app really can't go on,** the extension says the oldest app it works with: `OLDEST_APP` in
+  `extension/shared/oldest-app.ts`, `needsApp` in its hello. An older app stays linked and does what it can. It looks for its
+  update, once for each start, and says it in one line in Settings › Apps & Startup, and on the card of a page that can't be
+  shown. No window comes up, and nothing is said at each start. Once the newer app runs, the line is gone.
+- **A hello of another link version** can't be read, so that extension isn't linked. A newer one is said the same way and
+  is in the log; an older one is in the log only (the browser brings its next version by itself).
+- **Left out on purpose:** Safari's extension comes inside the app, and an open Safari can go on running the one from before an
+  update. That one is older, never newer, so it sets nothing off. A copy of Margin built by hand can't update itself, so it only
+  says that it's older.
+
+**When `OLDEST_APP` has to go up:** when the extension stops doing something an app that's out there asks of it (a request or a kind of
+message taken out, or one whose meaning changed), or does something in a way that breaks with an older app. New things an older app
+doesn't ask for are no reason. It goes up to the version being made, never further.
+
+`tests/link-versions/` has what the two said to each other in each version given out, and `tests/link-versions.test.ts` checks
+today's code against all of them: it fails when something is taken out and the number stayed. It can't see a changed *meaning*:
+that's for whoever changes it to know. **With each version's release notes:** `node scripts/link-record.mts <version>` writes its record;
+the test asks for it.
 
 ## What's new, on the website
 

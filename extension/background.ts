@@ -91,8 +91,11 @@ async function startWorkDue() {
   return true;
 }
 started.then(async () => {
-  if (!isOwner() || !(await startWorkDue())) return;
-  void engine.onboarding?.reportAccess(); // to Margin's Mac app, if it's open (Settings › Browser shows it)
+  if (!isOwner()) return;
+  // Whether it may run on every website, to Margin's Mac app if it's open: Set Up and Settings › Browser show it. At each
+  // start of the background, until the app has heard yes: the step in Set Up ticks as it's allowed.
+  if (await startWorkDue()) void engine.onboarding?.reportAccess();
+  else engine.onboarding?.watchAccess();
 }).catch((err) => { if (!(err instanceof StaleError)) console.error('[margin]', err); });
 
 // Margin allowed on more or fewer sites: the Mac app's Settings › Browser shows it.

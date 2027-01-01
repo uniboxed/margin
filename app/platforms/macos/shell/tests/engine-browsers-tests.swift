@@ -608,7 +608,7 @@ private func ownSafari() {
         r.safariOn()
         // (Whether Margin has the window keys there: ShellHostedGlue `updateHostedKeys`.)
         func margins() -> Bool {
-            ShortcutSet.guardsAppKeys(quitting: false, frontPid: r.its, ownPid: FakeHostWorld.own, hostedPids: r.engine.pids, personsPid: r.engine.personsSafari, marginWindowOpen: true, marginOnCurrentSpace: true)
+            ShortcutSet.guardsAppKeys(quitting: false, frontPid: r.its, ownPid: FakeHostWorld.own, hostedPids: r.engine.pids, personsPid: r.engine.personsBrowser, marginWindowOpen: true, marginOnCurrentSpace: true)
         }
         let before = margins()
         _ = r.run { Task { await r.engine.safariForPerson() }; await w.sleep(1) }
@@ -617,6 +617,63 @@ private func ownSafari() {
         w.personTabs(to: FakeHostWorld.own)
         r.waits(3)
         check("own Safari: ...Margin's again once they're back", margins(), "\(r.front)")
+    }
+    // The window opened for them (its Extensions settings): that one in front, Safari another app meanwhile, whose windows Margin's
+    // stay under (taken for one of Margin's own, it was put behind Margin as it came, 2026-12-31).
+    for page in [false, true] {
+        let r = HostRig(), w = r.world, on = page ? ", a page of its shown" : ""
+        if page { r.open("page") } else { r.safariOn() }
+        var turns: [pid_t?] = [], settings = 0
+        r.engine.personsTurn = { [weak r] in turns.append(r?.engine.forPerson.keys.first) }
+        _ = r.run { Task { _ = await r.engine.safariForPerson { settings = w.newWindow(of: r.its, CGRect(x: 300, y: 200, width: 836, height: 600), in: here) } }; await w.sleep(1.5) }
+        check("own Safari: its settings opened for the person\(on): that window in front, Safari not Margin's", settings != 0 && w.order().first { $0 != FakeHostWorld.marginPanel } == settings && r.front == "Safari" && r.engine.isLent(r.its) && turns == [r.its],
+              "\(settings) \(w.order()) \(r.front) \(turns)")
+        // Closed: back in Margin by itself.
+        w.personCloses(settings)
+        r.waits(2)
+        check("own Safari: ...closed: Margin in front again\(on), Safari its own", (page ? r.front == "Safari" : r.front == "Margin") && !r.engine.isLent(r.its) && turns.count == 2 && turns[1] == nil, "\(r.front) \(turns)")
+    }
+    // The first time that window takes a second to come: its pages stay under Margin all the while, and after (they came over
+    // Margin's own page as the whole app was asked for, and stayed there, 2026-12-31).
+    do {
+        let r = HostRig(), w = r.world
+        r.open("page")
+        r.run { await r.engine.leave(desk: 0); await w.sleep(0.5) }
+        let pages = Set(w.windows(of: r.its))
+        var settings = 0, over = 0
+        func looks() { let o = w.order(), base = o.firstIndex(of: FakeHostWorld.marginWindow) ?? 0; if o[..<base].contains(where: pages.contains) { over += 1 } }
+        _ = r.run {
+            Task { _ = await r.engine.safariForPerson { Task { await w.sleep(1.2); settings = w.newWindow(of: r.its, CGRect(x: 300, y: 200, width: 836, height: 600), in: here) } } }
+            for _ in 0..<50 { await w.sleep(0.05); looks() }
+        }
+        check("own Safari: its settings a second late: in front as they come, none of its pages over Margin's own", !pages.isEmpty && settings != 0 && r.front == "Safari" && over == 0
+              && w.order().first { $0 != FakeHostWorld.marginPanel } == settings, "\(pages) \(settings) \(w.order()) \(r.front) \(over)")
+        w.personCloses(settings)
+        r.waits(2)
+        looks()
+        check("own Safari: ...closed: Margin in front, its pages under it", r.front == "Margin" && over == 0, "\(r.front) \(w.order()) \(over)")
+    }
+    do {
+        let r = HostRig()
+        var opened = false
+        let its = r.run { await r.engine.safariForPerson { opened = true } }
+        check("own Safari: none of Margin's runs: left to macOS", its == false && !opened)
+    }
+    // A step of Set Up done in another app, that one the active app still: Margin in front again by itself, with none of its pages;
+    // with a page shown, or as it quits, it isn't (2026-12-31).
+    do {
+        let r = HostRig(), w = r.world
+        let pid = w.personOpens("test.Other")
+        r.waits(1)
+        let before = w.front == pid
+        let back = r.engine.comesBack(FakeHostWorld.marginWindow)
+        check("a step done in another app: Margin in front again", before && back && r.front == "Margin", "\(before) \(back) \(r.front)")
+        let other = w.personOpens("test.Other")
+        r.waits(1)
+        let all = w.front == other && r.engine.comesBack(FakeHostWorld.marginWindow, all: true)
+        check("a step done in another app: ...with all its windows, where the one wasn't enough", all && r.front == "Margin", r.front)
+        r.open("page")
+        check("a step done in another app: a page shown: left to the usual way", !r.engine.comesBack(FakeHostWorld.marginWindow) && r.front == "Safari", r.front)
     }
 }
 
@@ -1146,6 +1203,47 @@ private func chromiumPages() {
         r.run { _ = await r.engine.start(bundleId: c.bundle) }
         r.waits(4)
         check("Firefox: Margin's add-on not in it: its window closed all the same", w.windows(of: c.pid).isEmpty && r.engine.startWindows.isEmpty, "\(r.order)")
+    }
+    // ...its settings asked for: not held up till then (half a minute, then "Firefox didn't open", 2026-12-31). They come up in the
+    // window it started with, in front.
+    do {
+        let r = HostRig(), c = Chromium(r, "firefox"), w = r.world
+        c.links = false
+        r.engine.options.browserArguments = { ["--profile", "/\($0)"] }
+        r.run { _ = await r.engine.start(bundleId: c.bundle) }
+        check("Firefox: started with the profile it was used with last, where it says one", w.lastArguments.contains("--profile") && w.lastArguments.contains("/firefox"), "\(w.lastArguments)")
+        let t0 = w.now()
+        r.run { await r.engine.startWindowGone(c.pid) }
+        let first = w.windows(of: c.pid)
+        check("Firefox: Margin's add-on not in it, its settings asked for: its first window kept, after 8 s", first.count == 1 && (8...9).contains(w.now() - t0), "\(first) \(w.now() - t0)")
+        _ = r.run { await r.engine.browserForPerson(c.bundle) {} }
+        r.waits(40)
+        check("Firefox: ...in front with them, and not closed later", w.windows(of: c.pid) == first && r.front == "Firefox", "\(r.order) \(r.front)")
+    }
+    // Margin's own, its settings opened from Margin: that window in front, not under Margin's as any other of its is, until it's
+    // closed (2026-12-31: Safari's alone was, and Firefox's came up where nobody saw it).
+    for id in ["chrome", "edge", "firefox"] {
+        for page in [false, true] {
+            let r = HostRig(), c = Chromium(r, id), w = r.world, on = page ? ", a page of its shown" : ""
+            r.engine.options.startWindowWait = 5
+            if page { c.open("mail") } else { r.run { _ = await r.engine.start(bundleId: c.bundle) } }
+            r.run { await r.engine.startWindowGone(c.pid) }
+            check("\(id): started from Margin's Settings\(on): the window it starts with is gone before its settings are asked for", page || w.windows(of: c.pid).isEmpty, "\(r.order)")
+            var turns = 0, settings = 0
+            r.engine.personsTurn = { turns += 1 }
+            let its = r.run { await r.engine.browserForPerson(c.bundle) { settings = w.newWindow(of: c.pid, CGRect(x: 300, y: 200, width: 836, height: 600), in: here) } }
+            r.waits(1.5)
+            check("\(id): its settings opened for the person\(on): that window in front, another app meanwhile", its == true && settings != 0 && w.order().first { $0 != FakeHostWorld.marginPanel } == settings
+                  && w.frontApp() == c.pid && r.engine.isLent(c.pid) && turns == 1 && r.engine.hosts.count == (page ? 1 : 0), "\(settings) \(w.order()) \(r.front) \(turns) \(r.engine.hosts.count)")
+            w.personCloses(settings)
+            r.waits(2)
+            check("\(id): ...closed: Margin in front again\(on)", w.frontApp() == (page ? c.pid : FakeHostWorld.own) && !r.engine.isLent(c.pid) && turns == 2, "\(r.front) \(turns)")
+        }
+    }
+    do {
+        let r = HostRig()
+        var opened = false
+        check("Edge: none of Margin's runs: left to macOS", r.run { await r.engine.browserForPerson("com.microsoft.edgemac") { opened = true } } == false && !opened)
     }
     // Beside an app: each in its half, the page's title bar above it, both in front of Margin.
     do {

@@ -14,6 +14,11 @@ extension HostEngine {
     struct Outside { var app: HostApp; var asked: UInt64 = 0; var wasFront = false }
     private static let startsWithin = 20.0, comesWithin = 2.5, every = 0.03
 
+    // One Margin itself sends the person to (a step of its set-up, a card's button: OpensOver.swift): its windows come up here, in
+    // front of Margin. Sent to the person's Desktop as any other's, System Settings was opened out of sight behind Margin, and
+    // the display went there seconds later (2026-12-31).
+    func invites(_ bundle: String) { invited[bundle] = sys.now() + 600 }
+
     // Opened, not running before. (macOS says so before the app has done anything.)
     func outsideStarts(_ pid: pid_t) { outside(pid, starts: true) }
     // In front, and none of Margin's.
@@ -39,7 +44,7 @@ extension HostEngine {
             return
         }
         let bundle = app.bundleId, starts = starts || app.launchedAt.map { Date().timeIntervalSince1970 - $0 < 3 } == true
-        guard !DesktopLook.system.contains(bundle), !isMargins(pid, bundle), !(sys.keepsDesktop(bundle: bundle)) else { return }
+        guard !DesktopLook.system.contains(bundle), invited[bundle].map({ $0 > sys.now() }) != true, !isMargins(pid, bundle), !(sys.keepsDesktop(bundle: bundle)) else { return }
         guard starts || sys.policy(pid: pid) == .regular else { return }
         outsiders[pid] = Outside(app: HostApp(pid: pid, bundleId: bundle, launchedAt: nil), wasFront: starts && outsideFronted == pid)
         Task { await goesOut(pid, starts: starts) }

@@ -81,6 +81,7 @@ import { maxPanes, paneLeast, splitWith, type PaneLeast } from '../picks.ts';
 import { appIcon, type InstalledApp } from '../../../../extension/shared/apps.ts';
 import { checkIconUrl } from '../sanitize.ts';
 import { paneCard, type PageCard } from '../page-card.ts';
+import { tooNewIn } from '../updates.ts';
 import { DEFAULT_BROWSER } from '../platform.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
 
@@ -967,7 +968,7 @@ export function installSplit(rt: Rt) {
       // (Its window opening beside the panes shown, or the split's panes covered while its windows come: its loader.)
       const loading = opening && opening.item === id ? opening : cover.find((c) => c.item === id) ?? null;
       loader(p, loading ? loading.name : null, loading?.bundleId ?? null);
-      unopened(p, !loading && kept.includes(id) ? paneCard(pane.title || pane.host || '', browserOf(pane.tabId), host().paneWhys?.[id] ?? '') : null);
+      unopened(p, !loading && kept.includes(id) ? paneCard(pane.title || pane.host || '', browserOf(pane.tabId), host().paneWhys?.[id] ?? '', tooNewIn(rt.state?.settings, browserOf(pane.tabId)?.id)) : null);
       const clip = maskClip(edges.get(id) ?? { top: true, right: true, bottom: true, left: true });
       if (p.style.getPropertyValue('--m-pane-clip') !== clip) p.style.setProperty('--m-pane-clip', clip);
     }

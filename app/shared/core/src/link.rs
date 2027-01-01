@@ -44,7 +44,7 @@
 //! message; the caller says so with [`Link::heard`].
 
 use crate::json::Object;
-use crate::protocol::{AppMessage, Hello, LinkMessage, MAX_INCOMING};
+use crate::protocol::{AppMessage, Hello, LinkMessage, MAX_INCOMING, VERSION, other_hello};
 use crate::time::Secs;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -103,6 +103,8 @@ pub enum Action {
     Down { conn: ConnId, key: String, why: String },
     /// A request's answer: the reply's body (`{ ok, result }` or `{ ok: false, error, stale? }`), or why none.
     Answer { conn: ConnId, key: String, id: i64, answer: Result<Object, LinkError> },
+    /// A copy whose link is a newer version than this app knows: it can't be talked to until the app is updated.
+    Newer { browser: String },
     /// A line for the app's log (`Diagnostics.note` and `.warn`).
     Log { level: Level, text: String },
 }
@@ -187,6 +189,8 @@ pub struct Link {
     links: BTreeMap<String, Connection>,
     /// Closed here, not yet said to have ended by the transport: whatever comes on them is left.
     ended: BTreeSet<ConnId>,
+    /// The copies with another version of this link heard so far: their browser and its version.
+    others: BTreeSet<(String, i64)>,
     /// The ticker's next time, while any link is up.
     next_tick: Option<Secs>,
     stopped: bool,
@@ -209,6 +213,7 @@ impl Link {
             opening: BTreeMap::new(),
             links: BTreeMap::new(),
             ended: BTreeSet::new(),
+            others: BTreeSet::new(),
             next_tick: None,
             stopped: false,
             wall: 0.0,
@@ -324,6 +329,18 @@ impl Link {
             return out;
         }
         let Some(message) = LinkMessage::decode(text) else {
+            if let Some((browser, v)) = other_hello(text) {
+                // (Said once: the copy asks again and again. An older copy, in a Safari still open since before an update,
+                // is replaced by itself: nothing for the person to do.)
+                if self.others.insert((browser.clone(), v)) {
+                    let its = if v > VERSION { "a newer" } else { "an older" };
+                    warn(&mut out, format!("{browser}: a copy with {its} link, version {v} (here {VERSION}): left"));
+                    if v > VERSION {
+                        out.push(Action::Newer { browser });
+                    }
+                }
+                return out;
+            }
             let start: String = text.chars().take(40).collect();
             warn(&mut out, format!("not a link message ({start})"));
             return out;
@@ -1122,6 +1139,52 @@ mod tests {
             let out = link.on_text(1, text, 1.0);
             assert!(matches!(&out[..], [Action::Received { conn: 1, key, .. }] if key == "chrome:P1"), "{text}");
         }
+    }
+
+    #[test]
+    fn a_copy_of_another_link_version_is_left_and_a_newer_one_said_once() {
+        let other = |v: i64, browser: &str| {
+            let mut m: Value = serde_json::from_str(&hello("P1", "A")).unwrap();
+            (m["v"], m["browser"]) = (v.into(), browser.into());
+            m.to_string()
+        };
+        let newer = |out: &[Action]| {
+            out.iter()
+                .filter_map(|a| if let Action::Newer { browser } = a { Some(browser.clone()) } else { None })
+                .collect::<Vec<_>>()
+        };
+        let mut link = Link::new(Timing::default(), "K".into());
+        link.on_open(1, 0.0);
+        let out = link.on_text(1, &other(VERSION + 1, "chrome"), 1.0);
+        assert_eq!(newer(&out), ["chrome"]);
+        assert!(logged(&out, "chrome: a copy with a newer link, version 3 (here 2): left"));
+        assert!(ups(&out) == 0 && closes(&out).is_empty());
+        assert!(link.on_text(1, &other(VERSION + 1, "chrome"), 2.0).is_empty(), "it asks again and again: said once");
+        assert_eq!(newer(&link.on_text(1, &other(VERSION + 1, "firefox"), 2.0)), ["firefox"], "another browser's too");
+        // A Safari still open since before an update runs the extension from before it: in the log, nothing more.
+        let out = link.on_text(1, &other(VERSION - 1, "safari"), 3.0);
+        assert!(newer(&out).is_empty() && logged(&out, "safari: a copy with an older link, version 1"));
+        assert!(newer(&link.on_text(1, &other(VERSION + 1, "netscape"), 3.0)).is_empty(), "no browser of Margin's");
+        assert_eq!(ups(&link.on_text(1, &hello("P1", "A"), 4.0)), 1, "one this app knows still links there");
+    }
+
+    #[test]
+    fn the_oldest_app_a_copy_works_with_is_read_when_its_a_version() {
+        for (said, read) in [
+            (json!("0.3.0"), Some("0.3.0")),
+            (json!("0.2.0.14"), Some("0.2.0.14")),
+            (json!("soon"), None),
+            (json!(3), None),
+            (Value::Null, None),
+        ] {
+            let mut m: Value = serde_json::from_str(&hello("P1", "A")).unwrap();
+            m["needsApp"] = said.clone();
+            let Some(LinkMessage::Hello(h)) = LinkMessage::decode(&m.to_string()) else { panic!("{said}") };
+            assert_eq!(h.needs_app.as_deref(), read, "{said}");
+            assert_eq!(h.object().get("needsApp").and_then(Value::as_str), read);
+        }
+        let Some(LinkMessage::Hello(h)) = LinkMessage::decode(&hello("P1", "A")) else { panic!() };
+        assert_eq!(h.needs_app, None, "0.2.0's own names none");
     }
 
     #[test]

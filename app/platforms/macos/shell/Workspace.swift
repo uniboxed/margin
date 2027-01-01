@@ -114,7 +114,7 @@ final class Workspace {
         }
         if let id = (p["open"] ?? p["reveal"]) as? String {
             guard let url = media[id], FileManager.default.fileExists(atPath: url.path) else { return ["error": "missing"] }
-            if p["open"] != nil { NSWorkspace.shared.open(url) } else { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+            if p["open"] != nil { OpensOver.open(url) } else { OpensOver.reveal(url) }
             return ["ok": true]
         }
         if let ids = p["thumbs"] as? [String] {
@@ -164,7 +164,7 @@ final class Workspace {
     }
     /// System Settings where a refused folder is allowed again.
     static func openFolderPrivacy() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders") { NSWorkspace.shared.open(url) }
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders") { OpensOver.app(SystemSettings.bundle) { NSWorkspace.shared.open(url) } }
     }
 
     struct MediaEntry: Sendable { let url: URL, at: Double, size: Int, kind: String, folder: String, local: Bool }

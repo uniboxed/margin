@@ -5,6 +5,7 @@
 
 import AppKit
 import Foundation
+import ServiceManagement
 
 private final class FakeEngine: UpdateEngine {
     var says: (UpdateWord) -> Void = { _ in }
@@ -85,6 +86,15 @@ private func updatesRun() {
     let own = updates("0.2.0", fixed: .own, engine: nil), none = updates("0.2.0", engine: nil)
     own.start()
     own.look()
+    let met = FakeEngine(), m = updates("0.2.0", Kept(), engine: met)
+    func behind() -> [String] { (m.view["behind"] as? [JSONObject] ?? []).compactMap { $0["name"] as? String } }
+    m.met("chrome")
+    m.met("chrome", needs: "0.2.0")
+    check("updates: an extension this Margin is new enough for: nothing", met.did.isEmpty && behind().isEmpty)
+    m.met("chrome", needs: "0.3.0")
+    m.met("chrome", needs: "0.3.0")
+    m.met("firefox", newer: true)
+    check("updates: one that needs a newer Margin: looked for once, and said where updates are", met.did == ["look"] && behind() == ["Chrome", "Firefox"], "\(met.did) \(m.view)")
     check("updates: a copy of one's own never looks", own.state == "own" && none.state == "own" && own.view["version"] as? String == "0.2.0")
     own.stop()
     check("updates: which copy is which", ShellUpdates.fixed(["SUFeedURL": "x"], place: true) == .own && ShellUpdates.fixed(nil, place: true) == .own
@@ -180,6 +190,8 @@ private func updateCares() {
     let still = "gui/501/com.unibox.margin.helper = {\n\tstate = not running\n\tlast exit code = 0\n}"
     check("care: margin-helper runs, is off, stands still, or macOS can't find it any more",
           UpdateCare.helperState(runs) == .runs && UpdateCare.helperState(nil) == .none && UpdateCare.helperState(still) == .still && UpdateCare.helperState(lost) == .lost)
+    check("care: a helper macOS lost is added again, also one it knows nothing of any more; never one the person turned off",
+          [.enabled, .notRegistered, .notFound].allSatisfy(UpdateCare.mayAddAgain) && !UpdateCare.mayAddAgain(.requiresApproval))
     let line = "     com.unibox.margin.Extension(0.2.1)\t3CC96202-5DEA-4D26-AE48-381734C2A019\t2026-12-31 09:45:06 +0000\t/Applications/Margin.app/Contents/PlugIns/Margin Extension.appex\n (1 plug-in)"
     let app = URL(fileURLWithPath: "/Applications/Margin.app")
     check("care: Safari's extension listed as this version, from here",

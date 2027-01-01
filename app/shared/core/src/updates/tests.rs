@@ -53,6 +53,63 @@ fn it_comes_in_by_itself_and_is_said_once() {
     assert_eq!(u.state(), State::Ready(v("0.2.1")), "an app that wouldn't close: it still waits");
 }
 
+/// An extension ahead of the app, as browsers update theirs by their own clock.
+#[test]
+fn an_extension_that_needs_a_newer_margin_is_said_and_looked_for_once() {
+    let met = |u: &mut Updates, browser: &str, needs: Needs| {
+        u.happened(Event::Met(browsers::get(browser).unwrap(), needs), NOW)
+    };
+    let behind = |u: &Updates| u.view().get("behind").cloned();
+    let needs = |text: &str| Needs::This(v(text));
+    let mut u = margin(json!({}));
+    // Today's extensions name none, and one made for this version or an older one is fine.
+    for fine in [Needs::Any, needs("0.2.0"), needs("0.1.0")] {
+        assert_eq!(met(&mut u, "chrome", fine), []);
+        assert_eq!(behind(&u), None);
+    }
+    assert_eq!(met(&mut u, "chrome", needs("0.3.0")), [Do::Look]);
+    assert_eq!(behind(&u), Some(json!([{ "id": "chrome", "name": "Chrome" }])));
+    // The feed hasn't it yet. The browser starts its extension again all day: not looked for again, and no notice.
+    u.happened(Event::Nothing, NOW);
+    assert_eq!(met(&mut u, "chrome", needs("0.3.0")), []);
+    assert_eq!(met(&mut u, "firefox", Needs::Newer), []);
+    assert_eq!(behind(&u).map(|b| b.as_array().map_or(0, Vec::len)), Some(2));
+    // One that does well with this Margin again isn't spoken of any more.
+    met(&mut u, "chrome", Needs::Any);
+    met(&mut u, "firefox", needs("0.2.0"));
+    assert_eq!(behind(&u), None);
+    // It doesn't last: the next start says it only if it's still so.
+    met(&mut u, "chrome", needs("0.3.0"));
+    assert!(!u.kept().to_string().contains("behind"));
+
+    // A nightly is older than the stable version after it, by the same count as the updates'.
+    let mut nightly = Updates::new(v("0.2.0.14"), None, &kept(json!({ "ran": "0.2.0.14" })));
+    assert_eq!(met(&mut nightly, "edge", needs("0.2.0.14")), []);
+    assert_eq!(met(&mut nightly, "edge", needs("0.2.1")), [Do::Look]);
+
+    // The new version waits for the quit already: nothing to look for.
+    let mut u = ready(json!({}));
+    assert_eq!(met(&mut u, "chrome", needs("0.2.1")), []);
+    assert!(behind(&u).is_some() && u.state() == State::Ready(v("0.2.1")));
+    // A copy built by hand can't update itself: it only says so.
+    let mut own = Updates::new(v("0.2.0"), Some(Fixed::Own), &kept(json!({})));
+    assert_eq!(met(&mut own, "chrome", Needs::Newer), []);
+    assert!(behind(&own).is_some() && own.view()["state"] == "own");
+
+    // As an app says it.
+    let read = |o: Value| Event::read(&kept(o));
+    let chrome = browsers::get("chrome").unwrap();
+    for (said, its) in [
+        (json!({ "is": "met", "browser": "chrome", "needs": "0.3.0" }), Needs::This(v("0.3.0"))),
+        (json!({ "is": "met", "browser": "chrome" }), Needs::Any),
+        (json!({ "is": "met", "browser": "chrome", "needs": "later" }), Needs::Any),
+        (json!({ "is": "met", "browser": "chrome", "newer": true }), Needs::Newer),
+    ] {
+        assert_eq!(read(said), Some(Event::Met(chrome, its)));
+    }
+    assert_eq!(read(json!({ "is": "met", "browser": "netscape", "newer": true })), None);
+}
+
 #[test]
 fn its_card_put_away_stays_away_for_a_day() {
     let mut u = looking(json!({}));

@@ -297,8 +297,10 @@ impl Links {
                     done.push(LinkDo::Log { warn: true, text: format!("{name} not passed on: {why}") })
                 }
                 // (The copies' state, themes and other messages: the app owns the library here, none read yet.
-                // Safari's dispatch, its note and appUp: the Mac's.)
+                // Safari's dispatch, its note and appUp: the Mac's. A copy newer than this app: logged by the hub, and
+                // Windows' Margin has no updates of its own to look for.)
                 HubOut::Received { .. }
+                | HubOut::Newer { .. }
                 | HubOut::State { .. }
                 | HubOut::Theme { .. }
                 | HubOut::ThemeRefused { .. }

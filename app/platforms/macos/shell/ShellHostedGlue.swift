@@ -353,7 +353,12 @@ extension Shell {
                 return .init(hostFile: "ok", extensionState: self.everLinked(browser) ? "on" : "missing", profilesOn: self.linkedProfiles(browser).count)
             }
         }
-        let fixes = CardFixes(over: { [weak session] in _ = session?.uiRequest("failed.over", $0) }, safari: { [weak self] in await self?.host?.safariForPerson() })
+        let fixes = CardFixes(over: { [weak session] in _ = session?.uiRequest("failed.over", $0) }, safari: { [weak self] opens in
+            guard let host = self?.host else { return false }
+            // (Not running, and Margin may start its own: opened by macOS it would be the person's, to be quit again before a page.)
+            if SafariAX.trusted, host.safariRun() == nil { _ = await host.start(bundleId: safariIdentifier) }
+            return await host.safariForPerson(opens)
+        })
         session.onFailedCard = { [weak fixes] in fixes?.card($0, $1, $2) }
         session.readSafariExtension = { [weak fixes] in if let fixes { fixes.reads($0, $1) } else { $1(nil) } }
         cardFixes = fixes
@@ -622,7 +627,7 @@ extension Shell {
         if guards != shortcuts.guardsQuit { Diagnostics.note("⌘Q \(guards ? "is Margin's first: it asks before it quits" : "let go: the front app's own")") }
         shortcuts.setQuitGuard(active: guards)
         let appKeys = !records && ShortcutSet.guardsAppKeys(quitting: hostQuitting || quitsAsked > 0, frontPid: apps.frontPid, ownPid: own,
-                                                hostedPids: hostedPids, personsPid: host?.personsSafari,
+                                                hostedPids: hostedPids, personsPid: host?.personsBrowser,
                                                 marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here)
         if appKeys != shortcuts.guardsAppKeys { Diagnostics.note("a hosted app's ⌘W, ⌘M, ⌘H, ⌃⌘F \(appKeys ? "are Margin's while it's in front" : "let go")") }
         privateKeys = privateFront

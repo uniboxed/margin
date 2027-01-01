@@ -41,6 +41,7 @@ extension Shell {
         engine.options.safariBundle = UserDefaults.standard.string(forKey: "MarginHostedSafari") ?? safariIdentifier
         // (Safari with no toolbar of its own: SafariBare.swift. Without Full Disk Access or Accessibility it keeps it.)
         engine.options.safariBareRepair = { _, after in SafariBare.repair(ids: nil, final: after) }
+        engine.options.browserArguments = { $0 == GeckoSetup.id ? GeckoSetup.profileArguments() : [] }
         engine.options.safariBareArguments = {
             let put = SafariBare.repairBeforeLaunch()
             let before = put.isEmpty ? "" : "; \(put.count) saved hidden by a pinned Safari before, put back as they were"
@@ -83,7 +84,13 @@ extension Shell {
     func join(_ engine: HostEngine, _ windows: MarginWindows) {
         guard windows.options.onDesktop else { return }
         let desktop = windows.desktop // (none in a harness: the Dock, the menu bar and the Desktops there are the person's)
-        desktop?.ours = { [weak engine] pid in pid == ProcessInfo.processInfo.processIdentifier || engine?.pids.contains(pid) == true }
+        desktop?.ours = { [weak engine] pid in pid == ProcessInfo.processInfo.processIdentifier || engine?.pids.contains(pid) == true && engine?.isLent(pid) != true }
+        engine.personsTurn = { [weak desktop] in desktop?.front(NSWorkspace.shared.frontmostApplication) }
+        OpensOver.invites = { [weak engine] in engine?.invites($0) }
+        OpensOver.fronts = { [weak engine] in engine?.sys.allFront(pid: $0) == true }
+        OpensOver.there = { [weak engine] in engine?.personsTurn?() }
+        // (Started with another app staying the front one, nothing says so: Margin's panel lay over that app's windows, 2026-12-31.)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak engine] in MainActor.assumeIsolated { engine?.personsTurn?() } }
         windows.heldWindows = { [weak engine] in engine?.heldWindows ?? [] }
         desktop?.home = { [weak windows] in windows?.front?.window.screen.map { ScreenGeometry.appKitRect($0.frame) } }
         windows.secondWindows = { [weak engine] in engine?.seconds ?? [] }
@@ -189,6 +196,7 @@ extension Shell {
         engine.toolbarsMade = { [weak windows] in windows?.quickBars.readsAgain() }
         desktop?.small = { [weak engine] in engine.map { $0.quickComes || !$0.quickWindows.isEmpty } ?? false }
         desktop?.barChanged = { [weak windows] in for c in windows?.controllers ?? [] { c.coverBar(slowly: true) } }
+        desktop?.clearsBar = { [weak engine] in engine?.clearsBar() }
         desktop?.tracking = { [weak windows] in (windows?.menusTracking ?? 0) > 0 }
         desktop?.takeFront = { [weak windows] in
             if windows?.controllers.first.map({ windows?.takeFront($0.panel.windowNumber) == true }) != true { NSApp.activate() }

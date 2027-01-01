@@ -680,6 +680,7 @@ export function installSettings(rt: SettingsHost, focusFirst = true) {
           if (fix.action === 'extensions' && !b.way) status(id, 'Waiting for ' + (b.short || b.name) + '…');
           return true;
         }
+        if (done && (fix.action === 'compact' || fix.action === 'newTabs')) return true; // (its row goes, or says what to press)
         status(id, done ? (fix.action === 'quit' ? 'Asked it to quit…' : fix.action === 'register' ? 'Connecting…' : 'Opened.') : 'Margin couldn’t do it here.');
         return done;
       }

@@ -8,12 +8,13 @@ import AppKit
 import SafariServices
 
 final class CardFixes {
-    private let over: (JSONObject) -> Void, safari: () async -> Void
+    private let over: (JSONObject) -> Void, safari: (_ opens: () async -> Void) async -> Bool
     private var up: [Int: String] = [:] // what's in the way, by the Margin window whose card says it
     private var timer: Timer?
     private var waited = SafariProfiles.defaultMargin // the profile of Safari's whose copy was last waited for
 
-    init(over: @escaping (JSONObject) -> Void, safari: @escaping () async -> Void) { (self.over, self.safari) = (over, safari) }
+    // `safari`: Margin's own Safari in front with what `opens` brings up; false: there's none, and it's the person's.
+    init(over: @escaping (JSONObject) -> Void, safari: @escaping (_ opens: () async -> Void) async -> Bool) { (self.over, self.safari) = (over, safari) }
 
     // Whether Margin's extension is on in Safari (nil: not known). In one profile: off where Safari's own file says so, read only
     // with Full Disk Access. Else as macOS says it, in one word for all of them: turned off in the profile the pages were in and
@@ -73,12 +74,29 @@ final class CardFixes {
         if let place = Self.permission(why) { return place.open() }
         if why == "privateLimited" { return SystemSettings.screenTime.open() }
         guard Self.safaris.contains(why) else { return }
-        SFSafariApplication.showPreferencesForExtension(withIdentifier: marginExtensionIdentifier) { error in
-            let failed = error != nil
-            DispatchQueue.main.async { MainActor.assumeIsolated {
+        Task { await showsSafari(Self.extensions) }
+    }
+    // Safari's own settings, its extensions in them, in front of Margin: in Margin's Safari, or in the person's, started if need be.
+    func showsSafari(_ opens: @escaping () async -> Void) async {
+        guard !PrivateCalls.inTests else { return }
+        if await safari(opens) { return }
+        await OpensOver.comes(safariIdentifier, opens)
+    }
+    // (Its answer can wait for as long as Safari starts: not waited for longer than that takes.)
+    static func extensions() async {
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            var over = false
+            let ends = { (failed: Bool) in
+                guard !over else { return }
+                over = true
                 if failed { Diagnostics.note("page card: Safari didn't open its Extensions settings") }
-                Task { await self.safari() }
-            } }
+                done.resume()
+            }
+            SFSafariApplication.showPreferencesForExtension(withIdentifier: marginExtensionIdentifier) { error in
+                let failed = error != nil
+                DispatchQueue.main.async { MainActor.assumeIsolated { ends(failed) } }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { MainActor.assumeIsolated { ends(false) } }
         }
     }
 }

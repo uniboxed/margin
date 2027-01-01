@@ -306,7 +306,7 @@ final class Downloads {
     func request(_ p: JSONObject) async -> JSONObject {
         if let id = (p["open"] ?? p["reveal"]) as? String {
             guard let file = files[id], FileManager.default.fileExists(atPath: file.path) else { return ["error": "missing"] }
-            if p["open"] != nil { NSWorkspace.shared.open(file) } else { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+            if p["open"] != nil { OpensOver.open(file) } else { OpensOver.reveal(file) }
             return ["ok": true]
         }
         if p["forget"] as? Bool == true { show(nil) }

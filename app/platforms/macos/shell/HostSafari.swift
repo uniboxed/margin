@@ -24,7 +24,6 @@ extension HostEngine {
         var lends = false // its toolbars are in its windows for a moment (`overToolbar`)
         var hung: (window: Int, rect: CGRect)? // ...and what hangs from one of them meanwhile
         var asksNow = false // it asks something as it starts, in front for that
-        var forPerson = false // in front for the person to do something in (`safariForPerson`)
         var repairAt: Double
         var firstBy = 0.0 // the window it opens as it starts is there by then
         init(app: HostApp, ax: HostAX, pinned: Bool, repairAt: Double) { (self.app, self.ax, self.pinned, self.repairAt) = (app, ax, pinned, repairAt) }
@@ -706,22 +705,155 @@ extension HostEngine {
         guard closing[options.safariBundle] == nil, let app = runningSafari else { return nil }
         return HostSafariRun(pid: app.pid, hosting: launched[app.pid]?.identifies(app) == true, hosted: hosts.values.contains { $0.pid == app.pid })
     }
-    // Margin's own Safari in front for the person, a window of its own to do something in (its Extensions settings), until
-    // they're back in Margin: it has no Dock icon to go to it by, and is hidden as it starts.
-    func safariForPerson() async {
-        guard let run = safari, sys.processRuns(pid: run.app.pid), !run.asksNow else { return }
-        let pid = run.app.pid, t0 = sys.now()
-        note("Safari in front for the person")
-        (run.asksNow, run.forPerson) = (true, true)
-        defer { (run.asksNow, run.forPerson) = (false, false) }
-        _ = sys.unhide(pid: pid)
-        _ = await run.ax.frontmost(pid: pid) { true }
-        while !quitting, sys.processRuns(pid: pid), sys.now() - t0 < 600, sys.now() - t0 < 2 || !isFront(own) { await sys.sleep(0.5) }
+    // One of Margin's own browsers in front for the person, a window of its own to do something in (its settings, its Extensions),
+    // until they're back in Margin: it has no Dock icon to go to it by, and is hidden as it starts. `opens` brings that window
+    // up. All the while it counts as another app: taken for Margin's own, that window was put under Margin's as it came
+    // (2026-12-31). Back as that window is in front. False: none of Margin's to do it with.
+    func browserForPerson(_ bundle: String, _ opens: () async -> Void) async -> Bool {
+        if bundle == options.safariBundle { return await safariForPerson(opens) }
+        guard HostTarget.isItemBrowser(bundle: bundle), let pid = launchedPid(bundleId: bundle) else { return false }
+        await showsPerson(pid, sys.accessibility(), HostTarget.itemBrowser(bundle: bundle)?.name ?? bundle, true, opens) {}
+        return true
     }
-    // That Safari while it's theirs, Margin showing nothing of it: ⌘W, ⌘M and ⌘H there are its own.
-    var personsSafari: pid_t? {
-        guard let run = safari, run.forPerson, !hosts.values.contains(where: { $0.pid == run.app.pid }) else { return nil }
-        return run.app.pid
+    // (As it is, nothing opened in it.)
+    @discardableResult func safariForPerson() async -> Bool { await safariForPerson(waits: false) {} }
+    @discardableResult func safariForPerson(waits: Bool = true, _ opens: () async -> Void) async -> Bool {
+        guard let run = safari, sys.processRuns(pid: run.app.pid), !run.asksNow || forPerson[run.app.pid] != nil else { return false }
+        run.asksNow = true
+        await showsPerson(run.app.pid, run.ax, "Safari", waits, opens) { run.asksNow = false }
+        return true
+    }
+    private func showsPerson(_ pid: pid_t, _ ax: HostAX, _ name: String, _ waits: Bool, _ opens: () async -> Void, over: @escaping () -> Void) async {
+        // (Pressed again while it's theirs, another of its windows maybe.)
+        if forPerson[pid] != nil {
+            forPerson[pid] = await inFrontForPerson(pid, ax, waits, opens) ?? 0
+            return
+        }
+        let t0 = sys.now()
+        note("\(name) in front for the person")
+        forPerson[pid] = 0
+        personsTurn?()
+        _ = sys.unhide(pid: pid)
+        forPerson[pid] = await inFrontForPerson(pid, ax, waits, opens) ?? 0
+        Task {
+            while !quitting, sys.processRuns(pid: pid), sys.now() - t0 < 600, sys.now() - t0 < 2 || !isFront(own) {
+                // (Closed: nothing of its is left to be in front for, and they're back in Margin.)
+                if let n = forPerson[pid], n != 0, sys.orderedIn(window: n) != true {
+                    forPerson[pid] = 0
+                    if isFront(pid) {
+                        // (Margin's own again first: its page goes over that browser's there and then, not once Margin is in front.)
+                        forPerson[pid] = nil
+                        over()
+                        personsTurn?()
+                        CATransaction.flush() // (there and then: Margin takes 60 ms to become the front app, and its windows moved only after)
+                        return await backFrom(pid, name)
+                    }
+                }
+                // (Looked at closely while it's there: as it closes, macOS puts the app's next window in front, a page of Margin's,
+                // and it was seen for as long as nobody looked, half a second, 2026-12-31.)
+                await sys.sleep(forPerson[pid] ?? 0 != 0 && isFront(pid) ? 0.008 : 0.25)
+            }
+            forPerson[pid] = nil
+            over()
+            personsTurn?()
+        }
+    }
+    // Margin itself in front, a step the person took in another app done (Set Up): by the window server, AppKit's own way is
+    // refused while that app is the active one. `window`: its window, not told here before a page or an app was shown. `all`: with
+    // every window it has, the one before not enough. False: a page or an app is shown, or it can't be done so.
+    func comesBack(_ window: Int, all: Bool = false) -> Bool {
+        let not = quitting ? "Margin quits" : shown.map { "\($0) is shown" } ?? ((all ? sys.allFront(pid: own) : givesFront(to: own, window)) ? nil : "refused: \(sys.frontRefusal ?? "no window")")
+        restack?()
+        CATransaction.flush()
+        note("a step in another app done: " + (not.map { "Margin not brought in front by the window server (\($0))\(hidden ? ", hidden" : "")" } ?? "Margin in front again\(all ? ", with all its windows" : "")"))
+        return not == nil
+    }
+    // Its window closed: what Margin shows in front again, else Margin itself, that browser's pages under it. (Looked at till it's so:
+    // Safari stayed the front app with its pages over Margin's own page, 2026-12-31.)
+    private func backFrom(_ pid: pid_t, _ name: String) async {
+        let t0 = sys.now(), page = shown
+        if page != nil { comeBack(); await returning?.value }
+        var asked = 0
+        while page == nil, !quitting, !hidden, isFront(pid), asked < 3 {
+            // (By the window server first, then as everywhere else.)
+            if asked > 0 || !givesFront(to: own, marginWindow) { await keysHome() }
+            asked += 1
+            let since = sys.now()
+            while !isFront(own), isFront(pid), sys.now() - since < 0.3 { await sys.sleep(0.02) }
+        }
+        restack?()
+        CATransaction.flush()
+        note("\(name)'s window for the person closed: \(page.map { "\($0)" } ?? "Margin") in front again: \(page == nil ? isFront(own) : !isFront(own)) after \(Int((sys.now() - t0) * 1000)) ms, asked \(asked) times")
+    }
+    // The window it opened alone, the foremost of its that's no page of Margin's: with the whole app, its pages and the empty window
+    // it starts with came over Margin too. None to be seen: the app.
+    private func inFrontForPerson(_ pid: pid_t, _ ax: HostAX, _ waits: Bool, _ opens: () async -> Void) async -> Int? {
+        func its() -> [ServerWindow] {
+            var pages = Set(hosts.values.map(\.window)).union(startWindows[pid] ?? [])
+            if let run = safari, run.app.pid == pid { pages.formUnion(run.popups.keys) }
+            return (sys.serverWindows(pid: pid) ?? []).filter { $0.isWindow && !pages.contains($0.number) && sys.orderedIn(window: $0.number) == true }.sorted { $0.order < $1.order }
+        }
+        // (Its app the front one first, then the window raised: raised before that, Firefox's stayed under Margin's, the front app
+        // with nothing of it to be seen, 2026-12-31. Looked at till it's over them.)
+        func over(_ window: Int) -> Bool {
+            let all = (sys.onScreenWindows() ?? []).map(\.number)
+            guard let its = all.firstIndex(of: window) else { return false }
+            return all.firstIndex(of: marginWindow).map { its < $0 } ?? true
+        }
+        func brings(_ window: Int?) async {
+            guard let window else { _ = await ax.frontmost(pid: pid) { true }; return }
+            for _ in 0..<4 where !quitting && sys.bounds(window: window) != nil {
+                if !sys.becomesFront(pid: pid, window: window) { _ = await ax.frontmost(pid: pid) { true } }
+                // (Found again: Safari's settings have the number they had when they open again, and the element kept was the closed
+                // one's. Nothing was raised, and they stayed under Margin's, one opening in two, 2026-12-31.)
+                _ = await ax.refresh(pid: pid, window: window)
+                await raise(pid, window, ax)
+                let t = sys.now()
+                while !(over(window) && isFront(pid)), sys.now() - t < 0.15 { await sys.sleep(0.01) }
+                if over(window), isFront(pid) { return }
+            }
+            note("window \(window) of pid \(pid) for the person: not over Margin's")
+        }
+        let there = its(), before = Set(there.map(\.number))
+        await opens()
+        guard waits else { // (nothing on its way: what it has)
+            await brings(there.first?.number)
+            return there.first?.number
+        }
+        // (Open already: no new one comes, and it's the foremost, just asked for. One made for the first time can take a second or more:
+        // the whole app, asked for meanwhile, had its pages over Margin, 2026-12-31.)
+        let t0 = sys.now()
+        var window: Int?
+        while !quitting, sys.processRuns(pid: pid), sys.now() - t0 < (window == nil ? 4 : 2), isFront(pid) || isFront(own) || window == nil {
+            let now = its()
+            if let new = now.first(where: { !before.contains($0.number) })?.number {
+                await brings(new)
+                return new
+            }
+            // (The one that was the foremost already: it may be another of its, that one still on its way.)
+            if window == nil, let first = now.first?.number, sys.now() - t0 > (first == there.first?.number ? 1.5 : 0.4) {
+                window = first
+                await brings(first)
+            }
+            await sys.sleep(0.05)
+        }
+        if window == nil, !quitting, isFront(pid) || isFront(own) { await brings(nil) }
+        return window
+    }
+    // Whose turn it is changed with no app coming in front (it was there already): asked again (DesktopLook `front`).
+    func isLent(_ pid: pid_t) -> Bool { forPerson[pid] != nil }
+    // One of them while it's theirs, Margin showing nothing of it: ⌘W, ⌘M and ⌘H there are its own.
+    var personsBrowser: pid_t? {
+        forPerson.keys.first { pid in isFront(pid) && !hosts.values.contains { $0.pid == pid } }
+    }
+    // The empty window a browser starts with closed again (HostBrowser.swift `dropsStart`): what's asked of it then has its own.
+    // Its copy says nothing in that time, Margin's extension not in it: that window is the person's then.
+    func startWindowGone(_ pid: pid_t, within: Double = 8) async {
+        let t0 = sys.now()
+        while !quitting, sys.processRuns(pid: pid), startWindows[pid] != nil {
+            if sys.now() - t0 > within, startWindows[pid]?.isEmpty == false { startWindows[pid] = nil }
+            await sys.sleep(0.05)
+        }
     }
     func canCloseRestoredSafari(pid: pid_t) async -> Bool {
         guard !quitting, let app = launched[pid], app.bundleId == options.safariBundle, app.identifies(sys.app(pid: pid)),

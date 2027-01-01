@@ -147,6 +147,19 @@ nonisolated enum SafariBare {
     }
     static let frameKey = "NSWindow Frame BrowserWindowFrame"
     static let layoutKeys = ["TabBarStyle", "ShowStandaloneTabBar"]
+    // The person's Tab Layout, by its menu item's name after `TabBarStyle`: the one noted while it's switched away, else the
+    // one Safari saved (at once, from its menu and its Settings), else the one its menu marks. The mark comes last: it's
+    // Separate's in a Safari that has just started, until Safari looks at its menu again (2026-12-31: a person's Compact
+    // taken for Separate, the toolbars left in and Safari left on the other layout). `there`: the menu's own items.
+    static let layoutNames = ["Separate", "Compact", "Vertical"] // (by the number saved, 27.3)
+    static func layout(noted: NSNumber?, saved: NSNumber?, marked: String?, there: [String]) -> String? {
+        for n in [noted, saved] { if let n, layoutNames.indices.contains(n.intValue), there.contains(layoutNames[n.intValue]) { return layoutNames[n.intValue] } }
+        return marked
+    }
+    static func layout(marked: String?, there: [String]) -> String? {
+        guard !PrivateCalls.inTests else { return marked }
+        return layout(noted: marker(in: record)?.layout?[layoutKeys[0]], saved: daemon().read(layoutKeys[0]) as? NSNumber, marked: marked, there: there)
+    }
     // Around the two presses of a rebuild (SafariAX `rebuildToolbars`), off the main thread: the person's Tab Layout noted
     // in the marker, and out of it again once it's back.
     static func noteLayout() {
@@ -206,6 +219,8 @@ nonisolated enum SafariBare {
         return FileManager.default.fileExists(atPath: container.path)
             ? container.appendingPathComponent("com.apple.Safari").path as CFString : "com.apple.Safari" as CFString
     }
+    // Safari's settings as they are now, one by one; nil where macOS doesn't let Margin read them.
+    static func saved() -> ((String) -> Any?)? { savedPreferences() == nil ? nil : daemon().read }
     private static func daemon() -> Preferences {
         let domain = domain()
         _ = CFPreferencesAppSynchronize(domain)

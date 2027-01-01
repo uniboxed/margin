@@ -108,6 +108,10 @@ pub enum HubOut {
         conn: ConnId,
         hello: Hello,
     },
+    /// A copy too new for this app, by its link's version: no link comes of it ([`Action::Newer`]).
+    Newer {
+        browser: String,
+    },
     /// A snapshot, a delta or a window list, applied to the link's mirror (or not: [`StateApplied::outcome`]).
     State {
         conn: ConnId,
@@ -494,6 +498,7 @@ impl LinkHub {
                 out.push(HubOut::Down { conn, key, why });
             }
             Action::Answer { conn, id, answer, .. } => out.push(HubOut::Answer { conn, id, answer }),
+            Action::Newer { browser } => out.push(HubOut::Newer { browser }),
             Action::Log { level, text } => out.push(HubOut::Log { level, text }),
             // (The socket link writes these itself.)
             Action::Send { .. } | Action::Close { .. } => {}
@@ -537,6 +542,7 @@ mod tests {
             pid,
             sockets_off: None,
             private_access: None,
+            needs_app: None,
         };
         let said = unheard_pid("edge:p", &h("edge", Some(42)), |_| false).expect("said");
         assert!(said.contains("browser process 42") && said.starts_with("edge:p: "), "{said}");

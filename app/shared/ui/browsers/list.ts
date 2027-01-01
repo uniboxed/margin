@@ -1,5 +1,5 @@
 // Rows of the theme's own form. Opening another browser's instructions never chooses it.
-import { accessStep, browserList, browserState, browserWords, stepsFor, type BrowserFacts } from './needs.ts';
+import { accessStep, browserList, browserState, browserWords, extrasFor, stepsFor, type BrowserFacts } from './needs.ts';
 import { placesFor } from './places.ts';
 import { field, type SettingsField } from '../settings-form.ts';
 import { LOOK_NEEDS, PRIVATE_LOOK, settingsOf } from '../private-window.ts';
@@ -68,6 +68,7 @@ export function browserRows(s: any, spaces: any[], expanded: string | null, prof
       const names = b.names?.map(n => n.name).join(', ');
       rows.push(button('profileHelp:' + b.id, names ? 'Profiles in Margin · ' + names : 'Profiles in Margin', 'Add a Profile…'));
       if (profileHelp) rows.push(button(fix(b, 'extensions'), 'Open ' + short(b) + ' with the other profile and add Margin there too.', 'Open Extensions'));
+      for (const step of extrasFor(setup, b.id).filter(step => !step.done)) rows.push(button(fix(b, step.action), step.title, step.button, step.how));
       const opening = b.stage === 'opening' || b.stage === 'showing';
       const failed = b.stage === 'notOpened';
       const settings = button('browserSettings:' + b.id, 'Passwords, cookies, extensions and the rest are in ' + short(b) + '.',

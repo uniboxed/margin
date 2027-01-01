@@ -102,8 +102,7 @@ if [ "$UNSIGNED" = true ]; then
   SIGN="CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM="
   echo "Building unsigned (Safari turns it off at each launch)."
 elif [ -n "$IDENTITY_NAME" ]; then
-  # (No get-task-allow: Xcode adds it unless told not to, and notarization refuses a build that has it.)
-  SIGN="DEVELOPMENT_TEAM=$TEAM CODE_SIGN_STYLE=Manual OTHER_CODE_SIGN_FLAGS=--timestamp CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO"
+  SIGN="DEVELOPMENT_TEAM=$TEAM CODE_SIGN_STYLE=Manual OTHER_CODE_SIGN_FLAGS=--timestamp"
   echo "Signing with $IDENTITY_NAME (team $TEAM)."
 else
   SIGN="DEVELOPMENT_TEAM=$TEAM CODE_SIGN_STYLE=Automatic"
@@ -184,8 +183,18 @@ if [ -n "$IDENTITY_NAME" ] && [ "$UNSIGNED" = false ]; then
   /usr/libexec/PlistBuddy -c "Merge $DERIVED/updates.plist" "$BUILT/Contents/Info.plist"
   # (As text: what signs the archive reads it on a computer with none of macOS's tools.)
   plutil -convert xml1 "$BUILT/Contents/Info.plist"
+  # Its entitlements are the ones every build gets from the project's settings (the extension's sandbox, without which
+  # macOS doesn't list it and Safari never sees it; the app's calendar), but for get-task-allow, which Xcode adds and
+  # notarization refuses. Not by CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO: in an app or extension that drops all of them.
+  # (The release build checks both: .github/workflows/release.yml.) The extension first, then the app around it.
+  for bundle in "$BUILT/Contents/PlugIns/Margin Extension.appex" "$BUILT"; do
+    codesign -d --entitlements - --xml "$bundle" 2>/dev/null > "$DERIVED/entitlements.plist"
+    /usr/libexec/PlistBuddy -c "Delete :com.apple.security.get-task-allow" "$DERIVED/entitlements.plist" >/dev/null 2>&1 || true
+    codesign --force --sign "$IDENTITY" --options runtime "$TIMESTAMP" --preserve-metadata=identifier,requirements,flags --entitlements "$DERIVED/entitlements.plist" "$bundle"
+  done
+else
+  codesign --force --sign "$IDENTITY" --options runtime "$TIMESTAMP" --preserve-metadata=identifier,entitlements,requirements,flags "$BUILT"
 fi
-codesign --force --sign "$IDENTITY" --options runtime "$TIMESTAMP" --preserve-metadata=identifier,entitlements,requirements,flags "$BUILT"
 codesign --verify --strict "$BUILT"
 # Safari lists Margin only once the system has the extension. Its record can
 # be dropped seconds after it's added (the copies unregistered before are

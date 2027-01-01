@@ -31,6 +31,7 @@ final class HostEngine {
         var privateSettle = 0.6 // two new windows at once, one of them maybe a private one: told apart by then, or neither is taken
         var safariFirstWindow = 3.0 // the one Safari opens as it starts: waited for this long before its menu is asked for a private one
         var unaskedAfter = 0.5 // a browser's window nobody asked for stands this long before it's looked at
+        var unlinkedAfter = 15.0 // ...and this long with none of its browser's copies linked: nobody to say whose it is
         var leftAfter = 6.0 // ...and a private page's this long, for its row to come, before it has one of its own
         var startWindowWait = 30.0 // the window a browser starts with, open for its copy to link: no longer
         var togetherWait = 1.5 // a split's windows are shown together for so long, then those that are there
@@ -38,6 +39,7 @@ final class HostEngine {
         var nextWindowWait = 3.0 // a window gone while its app starts (a splash): its next one by then
         var safariBundle = safariIdentifier
         var safariBareArguments: () -> (arguments: [String]?, why: String) = { (nil, "not asked for") }
+        var browserArguments: (String) -> [String] = { _ in [] } // what a browser is started with, read as it starts (by its id)
         var safariBareRepair: @Sendable ([String], Bool) -> [String] = { _, _ in [] }
         // (Its windows appear in place in one go: macOS grows and fades each in for ~0.25 s, and an app's first open showed it
         // half see-through in the page, 2026-12-23. AppKit's own setting, for this run of the app alone.)
@@ -401,6 +403,9 @@ final class HostEngine {
     var openedOutside: [pid_t: Double] = [:]
     var outsiders: [pid_t: Outside] = [:] // apps not Margin's, on their way to the person's Desktop (HostOutside.swift)
     var outsideFronted: pid_t? // the last of them that came in front
+    var forPerson: [pid_t: Int] = [:] // Margin's own browsers in front for the person, and the window that's for, 0: none (`browserForPerson`)
+    var personsTurn: (() -> Void)? // one is the person's for now, or Margin's again
+    var invited: [String: Double] = [:] // ...that stay on Margin's Desktop, until then (`invites`)
     var outsideSeen: Set<Int> = [] // their windows over Margin that were looked at
     var comesHomeWith: (() -> Void)? // Margin's own shown, where it wouldn't either
     var goesHomeWith: (() -> Void)? // the person's Desktop shown, where macOS didn't go to it by itself
@@ -1020,6 +1025,17 @@ final class HostEngine {
     private var inDock: Set<pid_t> = [] // browsers whose title bars are covered for Stage Manager: said once
     private var flats: [pid_t: Int] = [:] // browsers whose windows didn't go up, that many in a row: not asked any more
     private func isLifted(_ h: Host, _ frame: CGRect) -> Bool { frame.minY < screenTop(placement(of: h).page) - 0.5 }
+    // The menu bar about to be seen, an app's own: the pages waiting behind that app are put down to the line, out of the bar's
+    // strip, or macOS lays the wallpaper there (DesktopLook `plain`). Each goes up again as it's next shown (`place`).
+    func clearsBar() {
+        guard !quitting, !hidden else { return }
+        for h in hosts.values where h.isCopys && visible[h.id] == nil && opening[h.id] == nil {
+            let line = screenTop(placement(of: h).page)
+            guard let b = sys.bounds(window: h.window), b.minY < line - 0.5, b.maxY > line else { continue }
+            h.asked = nil
+            Task { _ = await h.ax.setFrame(pid: h.pid, window: h.window, CGRect(x: b.minX, y: line, width: b.width, height: b.height), size: false) }
+        }
+    }
     // It's below the place it was put up to: its title bar is covered there, as long as this page is shown.
     private func staysFlat(_ h: Host, _ want: CGRect, _ why: String) {
         h.flat = true
@@ -2698,7 +2714,7 @@ final class HostEngine {
         }
     }
     // Margin the front app again (before the front one goes: macOS would pick another app).
-    private func keysHome() async { guard !hidden else { return }; _ = await sys.accessibility().frontmost(pid: own) { true } }
+    func keysHome() async { guard !hidden else { return }; _ = await sys.accessibility().frontmost(pid: own) { true } }
 
     private var pressedOwn: (host: HostID?, at: Double) = (nil, -10)
     @discardableResult func focus(_ id: HostID) async -> Bool { await focus(id, fronted: false) }
@@ -3609,6 +3625,7 @@ final class HostEngine {
         guard let pid, !quitting else { return }
         if pid != fronts.pid { fronts = (pid, fronts.pid, sys.now()); leftTo = nil }
         frontAt[pid] = sys.now()
+        if forPerson[pid] != nil { return }
         if let run = safari, run.app.pid == pid, run.asksNow { return } // (its question is on the screen, for the person to answer)
         guard !hidden else {
             // (One of its apps opened with Margin hidden, by its Dock icon or ⌘Tab: never there without Margin. One that comes

@@ -279,7 +279,7 @@ extension Shell {
               let item = library.items(space: space).first(where: { $0.value["selected"] as? Bool == true }),
               let address = item.value["url"] as? String, let url = URL(string: address),
               ["https", "http"].contains(url.scheme), let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: safariIdentifier) else { return }
-        NSWorkspace.shared.open([url], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+        OpensOver.app(safariIdentifier) { _ = try? await NSWorkspace.shared.open([url], withApplicationAt: app, configuration: .init()) }
     }
 }
 

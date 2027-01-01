@@ -10,13 +10,15 @@ export type BrowserFacts = {
   fromFile?: boolean,
   /** Margin in it may run on every website (Safari's, as its copy said it last). */
   sites?: boolean,
+  /** Safari's own settings that suit Margin (EXTRAS), as last seen: its Compact tabs, and Margin for its new windows and tabs. */
+  compact?: boolean, newTabs?: boolean,
   /** Whether its Margin is let into its private windows (its copy's `privateAccess`): none, not known. */
   privateAccess?: boolean,
 };
 const STATES = ['ready', 'new', 'steps', 'closing', 'asking', 'unconnected', 'elsewhere', 'silent', 'outside', 'gone'] as const;
 export type BrowserState = typeof STATES[number];
 export const BROWSER_IDS = /^[a-z]{2,12}$/;
-export const FIX_ACTIONS = ['register', 'extensions', 'quit', 'access', 'get', 'show', 'check', 'settings'] as const;
+export const FIX_ACTIONS = ['register', 'extensions', 'quit', 'access', 'get', 'show', 'check', 'settings', 'compact', 'newTabs'] as const;
 export type BrowserFix = typeof FIX_ACTIONS[number];
 
 type Need = {
@@ -28,6 +30,8 @@ type Need = {
   step: (b: BrowserFacts) => string,
   how: (b: BrowserFacts) => string,
   fix?: { action: BrowserFix, label: string },
+  /** What to press in its settings, where Margin couldn't do it itself. */
+  asked?: string,
 };
 /** What a browser needs to work in Margin, in the order it's set up: `{name}` its name, `{short}` its short one. */
 export const BROWSER_NEEDS: readonly Need[] = Object.freeze([
@@ -45,7 +49,7 @@ export const BROWSER_NEEDS: readonly Need[] = Object.freeze([
     // (Linked: added and on, whatever its profiles' files say, as with a profile kept in a folder of its own.)
     id: 'extension', applies: (b) => b.extension != null, ok: (b) => b.state !== 'silent' && (b.extension === 'on' || b.sites == null && b.linked === true),
     step: (b) => b.sites != null || b.extension === 'off' ? 'Turn on Margin in {short}' : b.extension === 'unknown' ? 'Check that Margin is in {short}' : 'Add Margin to {short}',
-    how: (b) => b.sites != null ? 'In {short}’s list, tick Margin.' : b.extension === 'off' ? 'It’s there, but turned off. Turn it on in {short}’s list of extensions.'
+    how: (b) => b.sites != null ? 'In {short}’s list, tick Margin. {short} asks about new windows and tabs: press “Use for New Windows and Tabs”.' : b.extension === 'off' ? 'It’s there, but turned off. Turn it on in {short}’s list of extensions.'
       : b.extension === 'unknown' ? 'Margin couldn’t read {short}’s extensions. Make sure Margin is there and turned on.'
       : b.fromFile ? 'In {short}’s list of extensions, open the gear menu, choose Install Add-on From File, and pick the firefox-extension file that came with Margin.'
       : 'In {short}’s list of extensions, turn on Developer mode, choose Load unpacked, and pick the chromium-extension folder that came with Margin.',
@@ -68,6 +72,21 @@ export const BROWSER_NEEDS: readonly Need[] = Object.freeze([
   },
 ] satisfies Need[]);
 
+/** What isn't needed for pages to open, and makes a browser suit Margin better: asked once its steps are done, and one press
+ *  each (engines/webkit/safari/SafariSetup.swift does it). The person can leave them. */
+export const EXTRAS: readonly Need[] = Object.freeze([
+  {
+    id: 'compact', applies: (b) => b.compact != null, ok: (b) => b.compact === true,
+    step: () => 'Use {short}’s Compact tabs', how: () => 'Its tabs and address share one thin bar, so your pages get more room.',
+    fix: { action: 'compact', label: 'Use Compact' }, asked: 'In {short}’s Settings, open Tabs and choose Compact.',
+  },
+  {
+    id: 'newTabs', applies: (b) => b.newTabs != null, ok: (b) => b.newTabs === true,
+    step: () => 'Open new {short} tabs with Margin', how: () => 'New windows and tabs in {short} start with Margin. You can change it in {short}’s Settings.',
+    fix: { action: 'newTabs', label: 'Use Margin' }, asked: 'In {short}’s Settings, open General and choose Margin beside “New windows open with” and “New tabs open with”.',
+  },
+] satisfies Need[]);
+
 /** The browsers Margin.app says, each only with the facts it gave and their kinds as they should be. */
 export function browserList(setup: unknown): BrowserFacts[] {
   const list = (setup as { browsers?: unknown } | null)?.browsers;
@@ -84,7 +103,7 @@ export function browserList(setup: unknown): BrowserFacts[] {
     if (Array.isArray(b.names)) facts.names = b.names.slice(0, 100).filter((p: any) => typeof p?.id === 'string' && p.id && p.id.length <= 256 && typeof p.name === 'string')
       .map((p: any) => ({ id: p.id, name: p.name.slice(0, 40) }));
     if (typeof b.short === 'string') facts.short = b.short;
-    for (const k of ['running', 'outside', 'linked', 'fromFile', 'sites', 'privateAccess', 'tabbed'] as const) if (typeof b[k] === 'boolean') facts[k] = b[k];
+    for (const k of ['running', 'outside', 'linked', 'fromFile', 'sites', 'privateAccess', 'tabbed', 'compact', 'newTabs'] as const) if (typeof b[k] === 'boolean') facts[k] = b[k];
     const ext = one(b.extension, ['on', 'off', 'missing', 'unknown'] as const);
     if (ext) facts.extension = ext;
     if (Number.isInteger(b.profiles) && b.profiles >= 0) facts.profiles = b.profiles;
@@ -96,7 +115,9 @@ export function browserList(setup: unknown): BrowserFacts[] {
 }
 
 
-export type Step = { id: string, title: string, how: string, button: string, action: string, browser: string, done: boolean };
+export type Step = { id: string, title: string, how: string, button: string, action: string, browser: string, done: boolean,
+  /** Not needed for pages to open (EXTRAS). */
+  extra?: boolean };
 
 /** What Margin does with what it sees through macOS's permission to place windows, said wherever it's asked for (Set Up,
  *  Settings, a page waiting for it; StepCard.swift beside System Settings has the same words; PRIVACY.md "Permissions"). */
@@ -133,7 +154,7 @@ export function stepsFor(setup: any, id?: string): Step[] {
       const current = steps.at(-1)!;
       current.button = 'Open Both';
       current.how = (b.state === 'silent' ? 'If Margin is in the list, turn it on. Otherwise, ' : '') +
-        `Turn on Developer mode at the ${b.corner || 'top right'}. Drag the Margin folder onto the page. Leave the folder where it is. If that doesn’t work, press Load unpacked and drag the folder there.`;
+        `Turn on Developer mode at the ${b.corner || 'top right'}. Drag the Margin folder onto the page. Leave the folder where it is. If that doesn’t work, press Load unpacked and drag the folder there. If ${short} asks about your new tab page, keep Margin’s.`;
     }
     if (n.id === 'extension' && b.way === 'absent') {
       // (The app GitHub builds has no add-on of Firefox's in it: the signed one is on the release page. ShellBrowsers.swift opens it.)
@@ -153,6 +174,15 @@ export function stepsFor(setup: any, id?: string): Step[] {
     steps.push({ id: 'outside', title: words(quit.step(b)), how: words(quit.how(b)), done: false, browser: b.id, button: words(quit.fix!.label), action: 'quit' });
   }
   return steps;
+}
+
+/** What to ask for once a browser's steps are done: none for one that has steps left, or that says nothing of these. */
+export function extrasFor(setup: any, id?: string): Step[] {
+  const all = browserList(setup), b = all.find(row => row.id === (id || setup?.chosen)) ?? all[0];
+  if (!b?.installed || setup?.older) return [];
+  const short = b.short || b.name, words = (s: string) => s.replaceAll('{short}', short).replaceAll('{name}', b.name);
+  return EXTRAS.filter(n => n.applies(b)).map(n => ({ id: n.id, title: words(n.step(b)), how: words(b.stage === 'byHand' ? n.asked! : n.how(b)),
+    done: n.ok(b), browser: b.id, button: words(n.fix!.label), action: n.fix!.action, extra: true }));
 }
 
 /** Older hosts report just the individual facts. A previous answer counts even when the app is asleep. */

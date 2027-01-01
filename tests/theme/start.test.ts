@@ -174,7 +174,21 @@ for (const [engine, api] of enginesInScope([['webkit', webkit], ['chromium', chr
       await press('Enter');
       assert.equal((await last())[0], 'browser.fix');
       await capture('waiting');
-      await page.evaluate(s => (window as any).facts({ browserSetup: s }), { ...setup, access: 'on', browsers: [{ ...setup.browsers[0], sites: true }] });
+      // What isn't needed for pages comes after what is, on the same page: one press each, or none.
+      const safari = (more: object) => page.evaluate(s => (window as any).facts({ browserSetup: s }), { ...setup, access: 'on', browsers: [{ ...setup.browsers[0], sites: true, ...more }] });
+      await safari({ compact: false, newTabs: false });
+      assert.equal(await name(), 'Pages open here now');
+      assert.equal((await last())[0], 'start.ready', 'pages wait for none of it');
+      await capture('extras');
+      await press('Enter');
+      assert.deepEqual(await last(), ['browser.fix', { browser: 'safari', action: 'compact' }]);
+      assert.match(await sheet(), /Setting it in Safari/);
+      await safari({ compact: false, newTabs: false, stage: 'byHand' });
+      assert.match(await sheet(), /open Tabs and choose Compact/);
+      await safari({ compact: true, newTabs: false });
+      assert.match(await sheet(), /One more thing/);
+      await capture('extras-second');
+      await key('pass').press('Enter');
       assert.equal(await name(), 'You’re all set');
       assert.match(await page.locator('[data-start] .stage .caps').innerText(), /Open a page or an app/);
       await capture('ready');
@@ -305,7 +319,11 @@ for (const [engine, api] of enginesInScope([['webkit', webkit], ['chromium', chr
         await check('looks');
         await reply({ ...sources, mark: { is: 'open', picked: 'arc' }, just: { goneOn: true } });
         await check('steps');
-        await facts({ browserSetup: { ...setup, access: 'on', browsers: [{ ...setup.browsers[0], sites: true }] } });
+        await facts({ browserSetup: { ...setup, access: 'on', browsers: [{ ...setup.browsers[0], sites: true, compact: false, newTabs: false }] } });
+        await check('extras');
+        await key('step-newTabs').click();
+        await check('extras-second');
+        await facts({ browserSetup: { ...setup, access: 'on', browsers: [{ ...setup.browsers[0], sites: true, compact: true, newTabs: true }] } });
         await check('ready');
         assert.deepEqual(stage.errors, [], id);
         await stage.close();

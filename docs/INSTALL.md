@@ -19,7 +19,7 @@ One thing is asked on each page. **Back** goes one page back, and what you picke
    macOS keeps some browsers' files private. Then a window opens at the right folder: press **Allow**.
 3. **What came over.** Look it through, and take it out again if it isn't right.
 4. **Pick a look.** You can change it later, for each space.
-5. **Let pages open here.** The steps for your browser come first, then macOS's permission. Margin ticks each one off by itself. They're explained below.
+5. **Let pages open here.** The steps for your browser come first, then macOS's permission. Margin ticks each one off by itself. They're explained below. With Safari two more follow, for a better fit. You can skip them.
 6. **You're all set.** Want links from Mail or Messages to open in Margin? Press **Use Margin**, and macOS asks you to confirm. You don't have to. Then press **Start Browsing**.
 
 ## 3. Your browser
@@ -28,9 +28,13 @@ Margin's extension tells the app which tabs there are, and opens and closes them
 
 ### Safari
 
-1. Press **Open Safari's Extensions** and tick **Margin**.
+1. Press **Open Safari's Extensions** and tick **Margin**. Safari asks about new windows and tabs: press **Use for New Windows and Tabs**.
 2. Choose Margin in that list, press **Edit Websites…**, and set it to **Allow** on every website. Safari warns that the extension can read pages: every extension with this access gets that warning.
 3. If you use several Safari profiles, turn Margin on in each one you want in Margin.
+4. Press **Use Compact**. Safari's tabs and address share one thin bar then, so your pages get more room. By hand: Safari › Settings › Tabs › Tab layout.
+5. Press **Use Margin**, if you chose Not Now before. New windows and tabs in Safari start with Margin then. By hand: Safari › Settings › General, **New windows open with** and **New tabs open with**.
+
+Steps 4 and 5 are up to you. Margin needs macOS's permission below to set them, so they come last.
 
 ### Chrome, Edge and Brave
 
@@ -38,6 +42,7 @@ Margin's extension tells the app which tabs there are, and opens and closes them
 2. Turn on **Developer mode** in the corner of that page.
 3. Drag the **Margin** folder onto the page. If that does nothing, press **Load unpacked** and choose the folder.
 4. Leave the folder where it is: the browser reads it from there each time.
+5. The browser may ask about your new tab page later. Keep Margin's.
 
 The Chrome Web Store still has version 0.1.0, which can't show pages in this version's window. Use the folder until the store has 0.2.0.
 

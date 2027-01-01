@@ -74,10 +74,10 @@ final class SafariAX: @unchecked Sendable {
     }
 
     // ---- Safari's toolbars made again (SafariBare.swift) ----
-    // View › Tab Layout (its items known by their identifiers in any language: TabBarStyleCompact, …Separate, …Vertical,
-    // the one in use marked) switched to another layout and back: Safari makes every window's toolbar again from its
-    // saved configuration (the launch arguments' hidden one). The menu is never opened. The layout the person had (the one
-    // marked) is pressed back straight after, again if that press isn't taken (three times at most).
+    // View › Tab Layout (its items known by their identifiers in any language: TabBarStyleCompact, …Separate, …Vertical)
+    // switched to another layout and back: Safari makes every window's toolbar again from its saved configuration (the
+    // launch arguments' hidden one). The menu is never opened. The layout the person had (SafariBare `layout`) is pressed
+    // back straight after, again if that press isn't taken (three times at most).
 
     /// Whether they were made again with the person's layout back, and what was done or why not (the log's).
     func rebuildToolbars(pid: pid_t, done: @escaping @MainActor (Bool, String) -> Void) {
@@ -135,7 +135,8 @@ final class SafariAX: @unchecked Sendable {
             }
         }
         func name(_ id: String) -> String { String(id.dropFirst("TabBarStyle".count)) }
-        guard let start = layouts.first(where: { (attr($0.value, "AXMenuItemMarkChar") as? String).map { !$0.isEmpty } == true })?.key else {
+        let marked = layouts.first(where: { (attr($0.value, "AXMenuItemMarkChar") as? String).map { !$0.isEmpty } == true })?.key
+        guard let start = SafariBare.layout(marked: marked.map(name), there: layouts.keys.map(name)).map({ "TabBarStyle" + $0 }) else {
             return .not(layouts.isEmpty ? "View › Tab Layout not found" : "no Tab Layout marked")
         }
         let other = start == "TabBarStyleCompact" ? "TabBarStyleSeparate" : "TabBarStyleCompact"

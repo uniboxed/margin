@@ -12,12 +12,15 @@ export type UpdatesView = {
   from?: string, next?: string, part?: number, why?: UpdateWhy, readAt?: number, password?: boolean, moved?: 'taken' | 'failed',
   /** The card in the sidebar is put away for now. */
   hidden?: boolean,
+  /** The browsers whose copy of Margin's extension needs a newer Margin than this one. */
+  behind?: { id: string, name: string }[],
 };
 /** What one of its buttons asks the app for (`host.perform('updates', { do })`). */
 export const UPDATE_ACTS = ['look', 'fetch', 'restart', 'restartNow', 'hide', 'notes', 'news', 'move', 'page'] as const;
 export type UpdateAct = typeof UPDATE_ACTS[number];
 
 const VERSION = /^\d{1,5}(\.\d{1,5}){2,3}$/;
+const ID = /^[a-z]{1,20}$/;
 const version = (v: unknown) => (typeof v === 'string' && VERSION.test(v) ? v : undefined);
 const one = <T extends string>(all: readonly T[], v: unknown) => all.find((x) => x === v);
 
@@ -25,12 +28,15 @@ const one = <T extends string>(all: readonly T[], v: unknown) => all.find((x) =>
 export function updatesOf(settings: any): UpdatesView | null {
   const v = settings?.updates, state = one(UPDATE_STATES, v?.state), its = version(v?.version);
   if (!state || !its) return null;
+  const behind = (Array.isArray(v.behind) ? v.behind : []).slice(0, 20).filter((b: any) => typeof b?.id === 'string' && ID.test(b.id) && typeof b.name === 'string' && b.name.trim() && b.name.length <= 40)
+    .map((b: any) => ({ id: b.id as string, name: b.name as string }));
   const part = Number.isFinite(v.part) ? Math.max(0, Math.min(100, Math.round(v.part))) : undefined;
   return {
     version: its, state, channel: v.channel === 'nightly' ? 'nightly' : 'stable', byItself: v.byItself !== false, nightly: v.nightly === true,
     ...(version(v.from) ? { from: v.from } : {}), ...(version(v.next) ? { next: v.next } : {}), ...(part != null ? { part } : {}),
     ...(one(UPDATE_WHYS, v.why) ? { why: v.why } : {}), ...(Number.isFinite(v.readAt) && Math.abs(v.readAt) < 8.64e15 ? { readAt: v.readAt } : {}),
     ...(v.password === true ? { password: true } : {}), ...(v.hidden === true ? { hidden: true } : {}), ...(v.moved === 'taken' || v.moved === 'failed' ? { moved: v.moved } : {}),
+    ...(behind.length ? { behind } : {}),
   };
 }
 
@@ -46,6 +52,17 @@ const WHY: Record<UpdateWhy, string> = {
   install: 'The new version couldn’t be put in place. This one works as before.',
 };
 
+/** Margin's extension in a browser needs a newer Margin than this one: what that means, before how the update stands. */
+export function behindText(v: UpdatesView) {
+  const names = v.behind?.map((b) => b.name) ?? [], last = names.pop();
+  if (!last) return '';
+  const where = names.length ? `${names.join(', ')} and ${last}` : last;
+  return `Margin’s extension in ${where} is newer than this Margin, so some things there may not work until Margin is updated.`;
+}
+
+/** Whether the page card of a browser that didn't answer says so: its extension is too new for this Margin. */
+export const tooNewIn = (settings: any, browser: string | null | undefined) => !!browser && !!updatesOf(settings)?.behind?.some((b) => b.id === browser);
+
 /** When the list was last read, by the clock: it's drawn once and stays true. */
 export function checkedText(at: number | undefined, now = new Date()) {
   if (at == null) return '';
@@ -56,7 +73,12 @@ export function checkedText(at: number | undefined, now = new Date()) {
 }
 
 /** The row's line and its button (none: nothing to press); `by`: the downloads page offered under it. */
-export function updateWords(v: UpdatesView, { mac = true, now = new Date() } = {}): { text: string, button?: string, act?: UpdateAct, waits?: boolean, by?: boolean, error?: boolean } {
+type Words = { text: string, button?: string, act?: UpdateAct, waits?: boolean, by?: boolean, error?: boolean };
+export function updateWords(v: UpdatesView, at: { mac?: boolean, now?: Date } = {}): Words {
+  const words = standing(v, at), behind = behindText(v);
+  return behind ? { ...words, text: `${behind} ${words.text}` } : words;
+}
+function standing(v: UpdatesView, { mac = true, now = new Date() }: { mac?: boolean, now?: Date }): Words {
   const next = v.next ? `Margin ${v.next}` : 'A new version', checked = checkedText(v.readAt, now), system = mac ? 'macOS' : 'Windows';
   const look = { button: 'Check for Updates', act: 'look' as const };
   switch (v.state) {
@@ -70,7 +92,8 @@ export function updateWords(v: UpdatesView, { mac = true, now = new Date() } = {
     case 'idle': return { text: checked || 'Not checked yet.', ...look };
     case 'looking': return { text: 'Looking for a new version…', ...look, waits: true };
     case 'newest': return {
-      text: [v.nightly && v.channel === 'stable' ? 'You keep this nightly until a newer stable version is out.' : 'You have the newest version.', checked].filter(Boolean).join(' '), ...look,
+      // (The extension came out first: nothing newer to offer yet.)
+      text: [v.behind ? 'The newer Margin isn’t out yet.' : v.nightly && v.channel === 'stable' ? 'You keep this nightly until a newer stable version is out.' : 'You have the newest version.', checked].filter(Boolean).join(' '), ...look,
     };
     case 'system': return { text: `There’s a newer version, but it needs a newer ${system}. ${checked}`.trim(), ...look };
     case 'there': return { text: `${next} is here.${v.password ? ` ${system} asks for your password to put it in place.` : ''}`, button: 'Download', act: 'fetch' };

@@ -2,7 +2,8 @@
 // (margin-core updates/), Settings' rows, the sidebar's card, the notices, and what's new, from the release's notes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { UPDATE_ACTS, UPDATE_STATES, UPDATE_WHYS, checkedText, channelHelp, updateWords, updatesOf } from '../app/shared/ui/updates.ts';
+import { UPDATE_ACTS, UPDATE_STATES, UPDATE_WHYS, checkedText, channelHelp, tooNewIn, updateWords, updatesOf } from '../app/shared/ui/updates.ts';
+import { pageCard, paneCard } from '../app/shared/ui/page-card.ts';
 import { settingsFields } from '../app/shared/ui/settings-form.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
 import { NOTICES, fillNotice } from '../extension/shared/notices.ts';
@@ -42,6 +43,29 @@ test('every state is said in plain words, with one thing to press at most', () =
   assert.match(says({ version: '0.2.0.14', nightly: true }).text, /keep this nightly until a newer stable version/);
   assert.match(channelHelp(view({ version: '0.2.0.14', nightly: true })), /keep it until a newer stable version/);
   assert.doesNotMatch(channelHelp(view()), /keep it/);
+});
+
+test('a browser’s extension ahead of this Margin: one plain line before how the update stands, and on a page’s card', () => {
+  const chrome = { id: 'chrome', name: 'Chrome' }, edge = { id: 'edge', name: 'Edge' }, brave = { id: 'brave', name: 'Brave' };
+  const says = (more: object) => updateWords(view(more), { now: NOW });
+  const line = 'Margin’s extension in Chrome is newer than this Margin, so some things there may not work until Margin is updated. ';
+  assert.equal(says({ behind: [chrome], state: 'ready', next: '0.2.1' }).text, `${line}Margin 0.2.1 is ready. It’s put in place when you restart or quit Margin.`);
+  assert.equal(says({ behind: [chrome], state: 'ready', next: '0.2.1' }).act, 'restart', 'its button stays');
+  assert.equal(says({ behind: [chrome], state: 'own' }).text, `${line}This copy was built on this computer, so it doesn’t update itself.`);
+  assert.match(says({ behind: [chrome] }).text, /The newer Margin isn’t out yet\. Checked today/, 'never “You have the newest version” beside it');
+  assert.match(says({ behind: [chrome, edge, brave] }).text, /^Margin’s extension in Chrome, Edge and Brave is newer/);
+  assert.equal(rows({ behind: [chrome] })[0].help!.startsWith(line), true);
+  // Checked as the rest is: nothing that isn't a browser's name.
+  for (const behind of [null, 'x', [], [{}], [{ id: '<b>', name: 'x' }], [{ id: 'chrome' }], [{ id: 'chrome', name: ' ' }], [null]]) assert.equal(view({ behind }).behind, undefined, JSON.stringify(behind));
+  // The card of a page that can't come up, in that browser only.
+  const settings = { updates: { version: '0.2.0', state: 'newest', behind: [chrome] } };
+  assert.deepEqual([tooNewIn(settings, 'chrome'), tooNewIn(settings, 'edge'), tooNewIn(settings, null), tooNewIn({}, 'chrome')], [true, false, false, false]);
+  const browser = { id: 'chrome', name: 'Chrome', engine: 'chromium', tabbed: false };
+  const card = (tooNew: boolean, why = 'silent') => pageCard({ state: 'failed', name: 'News', browser, why, tooNew });
+  assert.match(card(true).detail, /^Margin’s extension in Chrome is newer than this Margin\. Update Margin in Settings › Apps & Startup/);
+  assert.match(card(false).detail, /didn’t answer/);
+  assert.match(card(true, 'start').detail, /didn’t start/, 'another reason stays what it is');
+  assert.equal(paneCard('News', browser, 'silent', true).detail, card(true).detail);
 });
 
 test('when it last looked, by the clock', () => {
