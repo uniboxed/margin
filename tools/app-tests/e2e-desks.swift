@@ -51,6 +51,15 @@ func desksScenario() async {
   c.visible = { true }
   guard await until(15, { c.isReady }) else { return check("Margin's window's page drawn", false) }
   guard await pick(notes, in: c) else { return check("an app shown in the first window", false, said(c)) }
+  // (Safari, started for the page made ahead, is hidden till its toolbar is out. Out of hiding only once the person is on the other
+  // Desktop, its windows come over the app on this one, and Safari has the keys as they're back. Not what this is about: first
+  // in view behind the app.)
+  let behind = await until(15) {
+    guard let app = c.hosted, let list = world.onScreenWindows(), let at = list.firstIndex(where: { $0.number == app }) else { return false }
+    let pids = Set(engine.hosts.values.filter(\.isPage).map(\.pid)), its = list.indices.filter { pids.contains(list[$0].pid) }
+    return !engine.busy && !its.isEmpty && its.allSatisfy { $0 > at }
+  }
+  guard behind else { return check("Safari's page made ahead, behind the app", false, "\(world.order()) hidden \(world.hidden) \(said(c))") }
 
   // ---- ⌘N ----
   let d = h.open(from: c.id, palette: true, desk: 1)
