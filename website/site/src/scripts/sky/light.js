@@ -17,12 +17,14 @@ c+=textureLod(I,u+s,0.).rgb+textureLod(I,u-s,0.).rgb+textureLod(I,u+vec2(s.x,-s.
 export const UP = `out vec4 o;uniform sampler2D I,J;uniform vec2 size;uniform float mixin;void main(){vec2 u=gl_FragCoord.xy/size,s=.5/vec2(textureSize(I,0));vec3 c=vec3(0);
 c+=texture(I,u+vec2(-2.*s.x,0)).rgb+texture(I,u+vec2(2.*s.x,0)).rgb+texture(I,u+vec2(0,2.*s.y)).rgb+texture(I,u-vec2(0,2.*s.y)).rgb;
 c+=2.*(texture(I,u+s).rgb+texture(I,u-s).rgb+texture(I,u+vec2(s.x,-s.y)).rgb+texture(I,u+vec2(-s.x,s.y)).rgb);o=vec4(c/12.*mixin+texture(J,u).rgb,1);}`;
-export const FILM = `out vec4 o;uniform sampler2D I,G;uniform vec2 size;uniform float ev,asis,flip;uniform vec4 tone[3];void main(){vec2 u=gl_FragCoord.xy/size;if(flip>0.)u.x=1.-u.x;
+export const FILM = `out vec4 o;uniform sampler2D I,G;uniform vec2 size;uniform float ev,asis,flip,fade;uniform vec4 tone[3];void main(){vec2 u=gl_FragCoord.xy/size;if(flip>0.)u.x=1.-u.x;
+// fade: how much of its height the picture takes to come up out of what's behind its canvas, from the top edge on
+float a=fade>0.?smoothstep(0.,fade,1.-u.y):1.;
 // asis: light measured from a telescope picture, so only tone may change it: which colour stands for which kind of light
-if(asis>0.){vec3 c=texture(I,u).rgb+texture(G,u).rgb*.05;c=max(vec3(dot(c,tone[0].rgb),dot(c,tone[1].rgb),dot(c,tone[2].rgb)),0.);c=min(mix(12.92*c,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c)),1.);o=vec4(c+(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.,1);return;}
+if(asis>0.){vec3 c=texture(I,u).rgb+texture(G,u).rgb*.05;c=max(vec3(dot(c,tone[0].rgb),dot(c,tone[1].rgb),dot(c,tone[2].rgb)),0.);c=min(mix(12.92*c,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c)),1.);o=vec4(c+(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.,1)*a;return;}
 vec3 c=(texture(I,u).rgb+texture(G,u).rgb*.16)*ev;
 c=mat3(.5972,.076,.0284,.3546,.9083,.1338,.0482,.0157,.8378)*c;c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.432951)+.238081);c=mat3(1.6048,-.1021,-.0033,-.5311,1.1081,-.0728,-.0737,-.0060,1.0760)*c;
-c=pow(clamp(c,0.,1.),vec3(1./2.2));float d=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));o=vec4(c+(d-.5)/255.,1);}`;
+c=pow(clamp(c,0.,1.),vec3(1./2.2));float d=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));o=vec4(c+(d-.5)/255.,1)*a;}`;
 // One sky becomes the next, and no one sees it happen: nothing moves, nothing slides over anything. What is lit in the old sky falls into its own night,
 // from its dark side on; only then does the new light come up in its place. In the dark between them the stars simply change, a few here, a few there. t: 0 to 1.
 export const DUSK = `out vec4 o;uniform sampler2D A,B;uniform vec2 R,mid,way;uniform float t,seed,reach;

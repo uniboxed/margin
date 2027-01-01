@@ -1,10 +1,14 @@
 ---
-// The end of the homepage. Its words stand in the middle of the eclipse, which is the sky of this part (scripts/home.js).
+// The end of the homepage. Its words stand in the middle of an eclipse, which scrolls with them: the canvas is this part's own sky ("The end" in scripts/home.js).
 import { download, out, repo } from '../data/latest.js';
 ---
+<div class="close">
 <section class="end">
+  <canvas aria-hidden="true"></canvas>
   <h2>Keep your browser.</h2>
   <p>Change everything around it.</p>
   {out ? <a class="go" href={download}>Download for Mac</a> : <a class="go" href={repo}>Follow it on GitHub</a>}
   <small>{out ? 'macOS 27 or later' : 'Coming soon, for macOS 27 or later'}</small>
 </section>
+<i></i>
+</div>

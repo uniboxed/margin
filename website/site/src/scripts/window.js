@@ -118,6 +118,5 @@ if (parent !== window) addEventListener('wheel', e => {
   for (const x of e.composedPath()) if (x instanceof Element && x.scrollHeight > x.clientHeight + 1 && (e.deltaY < 0 ? x.scrollTop > 0 : x.scrollTop + x.clientHeight < x.scrollHeight - 1) && /auto|scroll/.test(getComputedStyle(x).overflowY)) return;
   e.preventDefault(); if (isWhole()) return; const by = turned(e); around('push', [by, performance.timeOrigin + e.timeStamp - parent.performance.timeOrigin]); parent.scrollBy({ top: by, behavior: 'instant' });
 }, { passive: false });
-if (parent !== window) addEventListener('pointermove', e => parent.dispatchEvent(new CustomEvent('over', { detail: [e.clientX, e.clientY] })), { passive: true });
 if (window.film) (await import('./live/scenes.js')).scenes(window.margin, DID);
 document.documentElement.dataset.ready = ''; parent !== window && parent.dispatchEvent(new CustomEvent('window-ready'));

@@ -1,4 +1,4 @@
-/* The homepage from the window on: its words, the dial of themes, the notes by hand, and the two parts after them. */
+/* The homepage from the window on: its words, the dial of themes, the notes by hand, and the end. What's between them: parts.css. */
 @import "./parts.css";
 .said{position:absolute;left:0;right:0;width:fit-content;max-width:calc(100% - 88px);margin:auto;text-align:center;opacity:0;text-shadow:0 0 18px var(--g),0 0 5px var(--g);--shade:color-mix(in srgb,var(--g) 78%,transparent)}.said h2{font-size:clamp(40px,3vw,60px)}.said p{font-size:clamp(18px,1.35vw,24px);line-height:1.4;margin-top:8px;text-wrap:balance}.said.low h2{font-size:clamp(34px,2.5vw,52px)}.said.low p{margin-top:3px}.said>*{opacity:0;transition:opacity .4s}.said.there>*{opacity:1}.tap{display:none}@media (hover:none) and (pointer:coarse){.click{display:none}.tap{display:inline}}
 .said:not(.there):before{display:none}.said:before{content:"";position:absolute;z-index:-1;inset:-60px -110px;background:radial-gradient(closest-side,var(--shade) 40%,transparent);opacity:.9}
@@ -22,11 +22,15 @@
 @media (hover:none) and (pointer:coarse){.pad{display:none}}
 @media (max-width:1060px),(orientation:portrait){.hints p{max-width:calc(100% - 120px)}.pad{display:none}}
 
-/* The end: its words stand inside the eclipse. --moon: how large that is, from its middle to its edge (scripts/home.js reads it). */
+/* The end: its words stand inside the eclipse. --moon: how large that is, from its middle to its edge (scripts/home.js reads it). The canvas begins above it, where the picture
+   comes up out of the sky behind, and goes on a little under the footer, which covers it. :before is a plain eclipse, there from the start, for somebody who's faster than the real one. */
 @property --moon{syntax:"<length>";inherits:true;initial-value:0px}
 body>footer{max-width:none}
-.end{--moon:min(31vh,30vw);position:relative;height:100vh;margin-top:34vh;display:grid;align-content:center;justify-items:center;text-align:center;gap:calc(var(--moon)*.045)}.end h2{font-size:min(84px,var(--moon)*.2);max-width:6.2em}.end p{font-size:min(28px,var(--moon)*.082)}.end .go{margin-top:calc(var(--moon)*.05);font-size:min(21px,var(--moon)*.085);padding:.62em 1.24em;border-radius:.66em}.end small{font-size:min(19px,var(--moon)*.066);text-wrap:balance}
+.close{margin-top:34vh}.close>i{display:block}
+.end>canvas{position:absolute;z-index:-1;left:0;top:-34vh;width:100%;height:calc(134vh + 150px);opacity:0;transition:opacity .5s;pointer-events:auto}.end>canvas.on{opacity:1}
+.end:before{content:"";position:absolute;z-index:-2;inset:-34vh 0 -150px;background:radial-gradient(circle at 50% 84vh,#07080b calc(var(--moon)*.985),#fff var(--moon),#ffffff73 calc(var(--moon)*1.05),#ffffff2e calc(var(--moon)*1.3),transparent calc(var(--moon)*2)),linear-gradient(transparent,var(--g) 32vh)}
+.end{--moon:min(31vh,30vw);position:sticky;top:0;isolation:isolate;height:100vh;display:grid;align-content:center;justify-items:center;text-align:center;gap:calc(var(--moon)*.045)}.end h2{font-size:min(84px,var(--moon)*.2);max-width:6.2em}.end p{font-size:min(28px,var(--moon)*.082)}.end .go{margin-top:calc(var(--moon)*.05);font-size:min(21px,var(--moon)*.085);padding:.62em 1.24em;border-radius:.66em}.end small{font-size:min(19px,var(--moon)*.066);text-wrap:balance}
 @media (orientation:portrait){.end{--moon:min(25vh,42vw)}}
-@media (max-width:760px) and (orientation:portrait){.end{margin-top:26vh}.end h2{font-size:min(46px,var(--moon)*.27)}.end p{font-size:min(20px,var(--moon)*.115)}.end .go{font-size:min(20px,var(--moon)*.12)}.end small{max-width:12em;font-size:min(17px,var(--moon)*.1)}}
+@media (max-width:760px) and (orientation:portrait){.end h2{font-size:min(46px,var(--moon)*.27)}.end p{font-size:min(20px,var(--moon)*.115)}.end .go{font-size:min(20px,var(--moon)*.12)}.end small{max-width:12em;font-size:min(17px,var(--moon)*.1)}}
 @media (max-width:760px){.said{max-width:calc(100% - 40px)}.said h2{font-size:33px}.said p{font-size:17px;line-height:1.35;margin-top:5px}.dial{font-size:19px}.hints{font-size:20px}}
 @media (prefers-reduced-motion:reduce){.live.on,.said>*,.hints *,.hints span:after{transition:none!important}.tips{animation:none}}

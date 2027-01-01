@@ -7,7 +7,7 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const turned = (d, k) => { const a = d * Math.PI / 180, c = Math.cos(a), s = Math.sin(a) / Math.sqrt(3), e = (1 - c) / 3, grey = [.3, .59, .11, 0]; return new Float32Array([c + e, e - s, e + s, 0, e + s, c + e, e - s, 0, e - s, e + s, c + e, 0].map((v, i) => v * k + grey[i % 4] * (1 - k))); };
 
 export async function stage(canvas, opt = {}) {
-  const G = gpu(canvas, { preserveDrawingBuffer: !!opt.keep });
+  const G = gpu(canvas, { preserveDrawingBuffer: !!opt.keep, alpha: !!opt.fades });
   if (!G) return null;
   const { gl, draw, target } = G, P = {}, sims = {}, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const compile = async map => { const need = Object.fromEntries(Object.entries(map).filter(([k]) => !P[k])); if (Object.keys(need).length) Object.assign(P, await G.programs(need)); };
@@ -16,6 +16,8 @@ export async function stage(canvas, opt = {}) {
   let now = place(), old = place(), one = now, change = null, slow = 0, last = 0, raf = 0, visible = true, idle = false, half = false, odd = false, asked = 0, drag = null, vel = 0, time = 0;
   // S.drawn: told each time the picture is there, while it can still be read.
   const S = { ...G, G, P, compile, canvas, still, small: () => innerWidth <= 880,
+    // fade: how much of its height the picture takes to come up out of the page behind it (on a stage made with `fades`). calm: no hand plays with it, seen or unseen.
+    fade: 0, calm: false,
     // The free space the subject has to itself: its middle (in screen heights from the screen's middle, y up) and the radius it may fill. The page sets it, for each sky.
     spot: look => ({ at: [0, 0], r: .3 }), risen: look => 0, // risen: how much a browser covers the middle, 0 to 1
     // The same, zoomed: what the simulations use. A telescope picture zooms by itself.
@@ -31,7 +33,7 @@ export async function stage(canvas, opt = {}) {
   const point = (x, y, soft) => { for (const l of [now, old]) l.sim?.hover?.(x, y, soft); };
   // Nothing stands still when the mouse does: after a moment an unseen hand takes over from where it stopped, slowly.
   function play(dt) {
-    if (!now.sim?.hover || drag || time - moved < 1.1) return; const to = S.wander(time), k = 1 - Math.exp(-dt * Math.min(1.6, (time - moved - 1.1) * 1.2));
+    if (!now.sim?.hover || drag || S.calm || time - moved < 1.1) return; const to = S.wander(time), k = 1 - Math.exp(-dt * Math.min(1.6, (time - moved - 1.1) * 1.2));
     ghost = ghost ? ghost.map((v, i) => v + (to[i] - v) * k) : to; point(...ghost, true);
   }
   await compile({ down: DOWN, up: UP, film: FILM, dusk: DUSK });
@@ -65,7 +67,7 @@ export async function stage(canvas, opt = {}) {
     let from = scene; const n = glow.length / 2;
     for (let i = 0; i < n; i++) { draw(P.down, glow[i * 2], { I: from.tex[0], first: i ? 0 : 1 }); from = glow[i * 2]; }
     for (let i = n - 2; i >= 0; i--) { const to = glow[i * 2 + 1]; draw(P.up, to, { I: from.tex[0], J: glow[i * 2].tex[0], size: [to.w, to.h], mixin: 1 }); from = to; }
-    draw(P.film, null, { I: scene.tex[0], G: from.tex[0], size: R, ev: look.ev || .82, asis: look.asis || 0, flip: look.flip || 0, tone: turned(...(look.hue || [0, 1])) }); one = now;
+    draw(P.film, null, { I: scene.tex[0], G: from.tex[0], size: R, ev: look.ev || .82, asis: look.asis || 0, flip: look.flip || 0, fade: S.fade, tone: turned(...(look.hue || [0, 1])) }); one = now;
   }
   function step(dt) {
     time += dt; closer(dt); play(dt); if (!drag && vel) { vel *= Math.exp(-dt * 2.2); if (Math.abs(vel) < 1e-3) vel = 0; now.sim?.turn(vel * dt); }

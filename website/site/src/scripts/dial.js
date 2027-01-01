@@ -1,9 +1,10 @@
 // The dial of themes beside the window (components/Dial.astro). It turns under the wheel, a drag, the arrow keys or a click, and the theme it's turned to is the
-// one the window goes to. A swipe in the window's own sidebar turns it too, so the two always say the same. One swipe is one theme, however hard it was
-// (scripts/pushes.js), fingers that go on turn it on, and it goes straight to the theme that's chosen: never past it, and never back. It has no end: after the last
-// theme comes the first again, either way round.
+// one the window goes to. A swipe in the window's own sidebar turns it too, so the two always say the same. It rolls with the fingers and always ends at a theme,
+// never past it and back. It has no end: after the last theme comes the first again, either way round.
 import { pushes, notched, turned } from './pushes.js';
-const now = () => performance.now(), LONG = 1500, ON = 380; // in ms. LONG: fingers that go on for so long want more than one theme (a slow swipe takes a second). ON: how long they stay with each from then on
+const now = () => performance.now();
+// SLOW: pixels of a slow scroll for one theme. KNEE: how fast a scroll may be, in pixels a millisecond, before it holds back. FADED: themes a second at which a fading one is done. By recorded swipes: a light one goes one theme, most go five to seven, a very hard one nine.
+const SLOW = 90, KNEE = .8, FADED = 1.6;
 
 /** pick(i): to that theme. near(list): these may be next. used(): somebody turned it by hand. (Out there a theme has its number, 0 to the last. In here they count on, round after round: the first is 0, n, 2n and -n.) */
 export function dial(box, { still, pick, near, used }) {
@@ -28,27 +29,32 @@ export function dial(box, { still, pick, near, used }) {
   // One clock: a spring that never swings past, resting when it's there. What it was turned with, it takes along, as long as that's the way it goes, and not so fast that it would pass.
   function frame(t) {
     const dt = Math.min(.033, (t - before) / 1000 || 1 / 60); before = t;
-    if (!held?.on) { const left = to - at, way = Math.sign(left); if (still || !left) at = to, speed = 0; else { speed = Math.max(0, Math.min(speed * way, Math.abs(left) * 13)) * way; for (let k = 0; k < 2; k++) { speed += (196 * (to - at) - 28 * speed) * dt / 2; at += speed * dt / 2; } if ((to - at) * way < .001) at = to, speed = 0; } }
+    if (!held?.on) { const left = to - at, way = Math.sign(left), w = roll && !roll.done ? 34 : 14; /* (close behind the fingers while it rolls) */ if (still || !left) at = to, speed = 0; else { speed = Math.max(0, Math.min(speed * way, Math.abs(left) * w * .93)) * way; for (let k = 0; k < 4; k++) { speed += (w * w * (to - at) - 2 * w * speed) * dt / 4; at += speed * dt / 4; } if ((to - at) * way < .001) at = to, speed = 0; } }
     draw(); clock = !held?.on && at !== to ? requestAnimationFrame(frame) : 0; if (!clock) before = 0;
   }
   const wake = () => { clock ||= requestAnimationFrame(frame); };
   const ask = i => { wanted = is(i); until = now() + 6000; pick(wanted); }, choose = i => { aim(i); ask(to); used(); };
-  let later = 0, turn = 0; const soon = (i, ms) => { aim(i); clearTimeout(later); later = setTimeout(() => { if (held?.on) return; ask(to); used(); }, ms); };
+  let later = 0, turn = 0; const soon = (i, ms) => { aim(i); wanted = is(i); until = now() + 6000; clearTimeout(later); later = setTimeout(() => { if (held?.on) return; ask(to); used(); }, ms); };
 
   // ---- By hand.
   box.addEventListener('keydown', e => {
     const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1, PageDown: 5, PageUp: -5 }[e.key], end = { Home: 0, End: n - 1 }[e.key]; if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (by || end >= 0) { e.preventDefault(); soon(by ? Math.round(to) + by : nearest(end, to), 280); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(Math.round(to)); }
   });
-  // The wheel is the page's, unless the pointer has come onto the dial since the page last moved.
-  let mine = false, moved = 0, spent = 0, more = false, notches = false; const push = pushes();
-  box.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && now() - moved > 180) mine = true; }, { passive: true }); box.addEventListener('pointerleave', () => { mine = false; }); addEventListener('scroll', () => { moved = now(); mine = false; }, { passive: true });
+  // What scrolls over it rolls it along with the fingers: a slow scroll all the way, a faster one further, but less and less so, or one swipe would take it round and round.
+  // As the scroll fades it goes on to the next theme that way and stays there, and only then the window goes too. The rest of that swipe moves nothing.
+  // A swipe is the dial's when it begins on it, with a pointer that has come here since the page last scrolled: whoever goes down the page with the pointer at rest gets down the page.
+  const push = pushes(); let its = false, from = null, roll = null, notches = false, last = 0; // its: this swipe is the dial's. from: where the pointer was when the page's last one began. roll: what this one has done so far
+  const sideways = e => Math.abs(e.deltaX) > Math.abs(e.deltaY), came = e => !from || Math.hypot(e.screenX - from[0], e.screenY - from[1]) >= 4, begins = (here, e) => { clearTimeout(roll?.rest); its = here; roll = null; if (!here) from = e ? [e.screenX, e.screenY] : null; };
+  addEventListener('wheel', e => { const side = sideways(e); if (!e.ctrlKey && push.turn(turned(e, side ? e.deltaX : e.deltaY), e.timeStamp)) { begins(e.composedPath().includes(box) && (side || (!how.flat && came(e))), e); notches = !side && notched(e); } }, { capture: true, passive: true });
+  addEventListener('push', ({ detail: [by, t] }) => { if (push.turn(by, t)) begins(false); }); // (one in the window: scripts/window.js)
+  function rolled() { const { raw, way, was } = roll, i = way > 0 ? Math.ceil(Math.max(raw - .15, at - .03)) : Math.floor(Math.min(raw + .15, at + .03)); clearTimeout(roll.rest); roll.done = true; if (i === was) aim(i); else soon(i, 120); }
   box.addEventListener('wheel', e => {
-    if (e.ctrlKey) return; const side = Math.abs(e.deltaX) > Math.abs(e.deltaY), d = turned(e, how.flat || side ? e.deltaX : e.deltaY);
-    if (side) e.preventDefault(); /* (never back or on in the browser) */ if (how.flat ? !side : !mine) return;
-    if (push.turn(d, e.timeStamp)) { spent = 0; notches = !side && notched(e); } e.preventDefault();
-    if (notches && notched(e)) return soon(Math.round(to) + Math.sign(d), 160); if (push.moved < 14) return;
-    if (!spent) { spent = e.timeStamp; more = false; clearTimeout(later); choose(Math.round(to) + push.way); } else if (push.steady && e.timeStamp - spent > (more ? ON : LONG)) { spent = e.timeStamp; more = true; soon(Math.round(to) + push.way, ON + 120); } // (the window goes along once they stop)
+    if (e.ctrlKey) return; const side = sideways(e), d = turned(e, side ? e.deltaX : e.deltaY), way = Math.sign(d), t = e.timeStamp; if (side) e.preventDefault(); /* (never back or on in the browser) */ if (!its || held?.on) return; e.preventDefault(); if (!d) return;
+    if (notches && notched(e)) return soon(Math.round(to) + way, 160);
+    if (roll?.done) { if (!push.steady) return; roll = null; } if (!roll) { clearTimeout(later); last = t - 8; roll = { raw: to, was: Math.round(to), way, pace: 0, peak: 0, rest: 0, done: false }; }
+    const dt = Math.min(40, Math.max(6, t - last)), by = Math.abs(d) / (1 + Math.abs(d) / dt / KNEE) / SLOW; last = t; roll.way = way; roll.raw = to = roll.raw + by * way; roll.pace = roll.pace * .6 + by / dt * 400; roll.peak = Math.max(roll.peak, roll.pace); mark(is(Math.round(to))); wake();
+    clearTimeout(roll.rest); if (roll.pace < Math.min(FADED, roll.peak * .5) && Math.abs(roll.raw - roll.was) > .5) rolled(); else roll.rest = setTimeout(rolled, 110);
   }, { passive: false });
   // A hand turns it as far as it likes. Close to a theme it stays on it for a bit, so that it's easy to stop there; let go between two, it goes on the way it was going.
   let dragged = 0; const stay = v => { const i = Math.floor(v), f = v - i; return i + (f < .5 ? 4 * f ** 3 : 1 - 4 * (1 - f) ** 3); }, loose = v => { const i = Math.floor(v), f = v - i; return i + (f < .5 ? Math.cbrt(f / 4) : 1 - Math.cbrt((1 - f) / 4)); };
@@ -69,7 +75,7 @@ export function dial(box, { still, pick, near, used }) {
     /** To a theme, and nobody turned it: the page's scroll did. */
     lead(i) { if (held?.on) return; clearTimeout(later); aim(nearest(i, to)); wanted = i; until = now() + 6000; },
     /** The window is in that theme now. */
-    said(i) { if (i < 0 || held?.on) return; if (wanted !== null && i !== wanted && now() < until) return; wanted = null; clearTimeout(later); aim(nearest(i, to)); },
+    said(i) { if (i < 0 || held?.on || (roll && !roll.done)) return; if (wanted !== null && i !== wanted && now() < until) return; wanted = null; clearTimeout(later); aim(nearest(i, to)); },
     /** Fingers in the window have it between two. */
     turning(v) { if (held?.on) return; const t = now(), was = at; wanted = null; clearTimeout(later); at = to = nearest(v, at); speed = t - turn < 60 ? (at - was) / Math.max(8, t - turn) * 1000 : 0; turn = t; mark(is(Math.round(at))); wake(); },
     /** 0 to the last, also between two. */ get at() { return is(at); }, get to() { return is(to); },
