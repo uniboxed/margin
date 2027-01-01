@@ -1,4 +1,4 @@
-# A shorter homepage, where scrolling only scrolls
+# A shorter homepage, where scrolling only scrolls (`feat/website-launch`, 2026-12-31)
 
 The maintainer found the homepage too long, and the scene that went through the themes with the scroll in the way (2026-12-31).
 

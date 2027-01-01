@@ -1,4 +1,4 @@
-# Real pages and apps in the site's window
+# Real pages and apps in the site's window (`feat/website-launch`, 2026-12-31)
 
 The window on the homepage shows pictures of real public pages and real Mac apps instead of drawn ones. The maintainer has seen them all and said yes on 2026-12-31.
 
