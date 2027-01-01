@@ -17,7 +17,7 @@ ${panelTokens('.store')}
  border-radius:inherit!important; /* (the page card's it lies in, whatever a window of the theme's has) */
  color:var(--m-ink);background:var(--m-paper);font-size:13.5px;font-weight:400;line-height:1.45;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;cursor:default}
 .store[data-look]{--m-go:var(--own-main,var(--m-key))}
-.store.comes{animation:store-comes .34s cubic-bezier(.3,.1,.3,1)}
+.store.comes{animation:store-comes .34s cubic-bezier(.3,.1,.3,1) forwards} /* (its end kept till the class goes: in the last frame Safari's engine now and then said it's as unseen as in the first) */
 .store.goes{animation:store-goes .28s cubic-bezier(.4,0,.6,1) forwards}
 @keyframes store-comes{from{opacity:0}}
 @keyframes store-goes{to{opacity:0}}
