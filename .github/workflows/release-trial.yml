@@ -1,43 +1,8 @@
-# A release, from a version tag (v0.2.0: numbers only, as browsers take a version; matching extension/manifest.json and the Rust workspace's version):
-# everything built, checksums, and a draft GitHub Release with notes from the Conventional Commits since the
-# previous tag, or the ones written for it (docs/releases/<version>.md; scripts/release-notes.mjs). Nothing is published until someone presses Publish on the draft.
-#
-#   Margin.dmg                           what people download: Margin.app in a window of Margin's own, beside the Applications folder
-#                                        (scripts/disk-image.sh). No version in its name, so one link is always the newest's
-#   Margin-<version>-macOS.zip           the same Margin.app (Safari's extension inside, and the connector for the other browsers), for Margin's own updates
-#   Margin-<version>-macOS.zip.sig       its signature, for Margin's own updates (scripts/updates.mts; a release without it is never offered)
-#   margin-<version>-safari-extension.zip, margin-<version>-chromium-extension.zip, margin-<version>-firefox-extension.xpi (not signed by Mozilla)
-#                                        the extension builds, for loading by hand while developing
-#
-# Margin.app is signed with a Developer ID and notarized when these secrets are set (Settings → Secrets and
-# variables → Actions); without them it's built ad hoc signed, and macOS warns on first open:
-#   MACOS_CERTIFICATE_P12        the Developer ID Application certificate and its key, exported as .p12, base64
-#   MACOS_CERTIFICATE_PASSWORD   the .p12's password
-#   MACOS_SIGN_IDENTITY          its name, as "Developer ID Application: Name (TEAMID)"
-#   APPLE_TEAM_ID                the team's ID
-#   NOTARY_KEY_ID, NOTARY_ISSUER_ID, NOTARY_KEY_P8 (base64)
-#                                an App Store Connect API key for notarytool
-# A tag needs them, and one more, in the environment `updates` (open to main and version tags only, so only the job that
-# drafts the release names it: a build from another branch would be refused before its first step):
-#   MARGIN_UPDATE_KEY            the key the updates are signed with
-# And two there for the Chrome Web Store (docs/UPDATES.md "The Chrome Web Store"). Without them the store gets nothing and the release is as ever:
-#   CHROME_STORE_KEY             the store's service account, its JSON key
-#   CHROME_STORE_PUBLISHER       the publisher's id (a variable, not a secret)
-# Margin for Windows isn't released yet: CI builds and tests it (ci.yml), and no release has it.
-# workflow_dispatch builds everything without making a release (to try the build). A nightly (nightly.yml) calls this for its
-# Margin.app only, with a version of its own.
-name: Release
+name: Trial, the release build
 
 on:
   push:
-    tags: ["v*.*.*"]
-  workflow_dispatch:
-  workflow_call:
-    inputs:
-      version:
-        description: A nightly's version (0.2.0.14)
-        type: string
-        required: true
+    branches: ["ci/release-trial"]
 
 permissions:
   contents: read
@@ -232,61 +197,3 @@ jobs:
           name: macos
           path: out/
 
-  release:
-    name: Draft the release
-    if: github.ref_type == 'tag'
-    needs: [version, extension, macos]
-    runs-on: ubuntu-latest
-    environment: updates
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-      - uses: actions/download-artifact@v8
-        with:
-          path: out
-          merge-multiple: true
-      - name: Signed for Margin's own updates
-        env:
-          MARGIN_UPDATE_KEY: ${{ secrets.MARGIN_UPDATE_KEY }}
-        run: node scripts/updates.mts sign "out/Margin-${{ needs.version.outputs.version }}-macOS.zip"
-      - name: Checksums
-        run: (cd out && sha256sum * > SHA256SUMS.txt)
-      - name: Notes, as written for this release, else from the commits since the last one
-        run: node scripts/release-notes.mjs "$GITHUB_REF_NAME" > notes.md
-      - name: Draft
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" out/* --draft --verify-tag \
-            --title "Margin ${{ needs.version.outputs.version }}" --notes-file notes.md
-
-  # Google looks at a version for days, so it gets it with the draft. It can't go live by that: store.yml does it, once it's
-  # approved and the release is public. (A job of its own: whatever the store says, the draft is there.)
-  store:
-    name: To the Chrome Web Store, for review
-    if: github.ref_type == 'tag'
-    needs: [version, extension, release]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment: updates
-    concurrency:
-      group: chrome-store
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-      - uses: actions/download-artifact@v8
-        with:
-          name: extension
-          path: out
-      - env:
-          CHROME_STORE_KEY: ${{ secrets.CHROME_STORE_KEY }}
-          CHROME_STORE_PUBLISHER: ${{ vars.CHROME_STORE_PUBLISHER }}
-        run: node scripts/chrome-store.mts send "out/margin-${{ needs.version.outputs.version }}-chromium-extension.zip"
