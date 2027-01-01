@@ -74,12 +74,14 @@ let waits = 0, from = null, to = null; function follow() {
   else { if (from === null) from = place(here()); else if (to !== null) { const low = Math.min(from, to) - .05, high = Math.max(from, to) + .05, held = [to, from].find(p => p + by >= low && p + by <= high); from = round(held ?? to); to = null; } around('turning', from + Math.max(-1, Math.min(1, by))); } // (fingers that catch it on its way go on from there)
   turning = requestAnimationFrame(follow);
 }
-/** To a space, however far: one slide, the theme there before it begins. Asked for again meanwhile: that one next. */
+/** To a space, however far, and at once: its page is there, and its theme comes in over the last one. (No slide first, as with a click in the sidebar: the dial has moved already, and that
+ *  would be two motions one after the other.) Asked for again meanwhile: that one next, and none of those in between. */
 async function go(id) {
-  wanted = id; if (going) return; going = true; show.stop();
+  wanted = id; if (going) return; going = true; show.stop(); const limit = ms => new Promise(r => setTimeout(r, ms)), until = async (yes, ms) => { for (const t = performance.now(); !yes() && performance.now() - t < ms;) await limit(12); };
   while (wanted && wanted !== here()) {
-    const to = wanted, limit = ms => new Promise(r => setTimeout(r, ms)); await Promise.race([Promise.all([warm(SPACES[place(to)].theme), ahead(to)]), limit(2500)]); for (let i = 0; i < 60 && !rested(); i++) await limit(50); if (wanted !== to) continue;
-    app.lib.near(to); await limit(60); app.press('space.switch', to); await limit(700);
+    const to = wanted; await Promise.race([Promise.all([warm(SPACES[place(to)].theme), ahead(to)]), limit(2500)]); await until(rested, 1500); if (wanted !== to) continue;
+    app.lib.near(to); const e = document.querySelector('[m-swipe=spaces]'), feel = '--m-swipe-feel'; e?.style.setProperty(feel, 'none'); app.press('space.switch', to); e?.style.removeProperty(feel); // (feel: how a theme slides its spaces; with none Margin goes there without)
+    await until(() => here() === to, 700); await limit(20);
   }
   going = false;
 }
