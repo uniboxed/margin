@@ -34,7 +34,7 @@ if (live) {
     const html = readFileSync(f, 'utf8'), at = f.slice(dist.length); if (!/<title>[^<]{4,}/.test(html)) bad(at, 'has no title'); if (!/<html lang=/.test(html)) bad(at, 'has no language'); if (!html.includes('noindex') && !(html.includes('rel="canonical"') && html.includes('og:image') && html.includes('name="description"'))) bad(at, 'lacks its description, address or picture');
     for (const m of html.matchAll(/<img\b[^>]*>/g)) if (!/\salt[=\s>]/.test(m[0])) bad(at, 'has a picture without words:', m[0].slice(0, 90));
     for (const m of html.matchAll(HTML)) {
-      const to = (m[1] ?? m[2] ?? m[3] ?? m[4] ?? m[5]).replaceAll('&amp;', '&'); if (/^(data|blob):/.test(to) || /\.example\//.test(to)) continue; if (/^http/.test(to) && !to.startsWith('https://margin.style')) { out.add(to); continue; }
+      const to = (m[1] ?? m[2] ?? m[3] ?? m[4] ?? m[5]).replaceAll('&amp;', '&'); if (/^(data|blob):/.test(to) || /\.example\//.test(to)) continue; if (/^http/.test(to) && new URL(to).origin !== 'https://margin.style') { out.add(to); continue; }
       const u = new URL(to, 'https://margin.style' + at.replace(/index\.html$/, '')); let g = join(dist, decodeURIComponent(u.pathname)); if (u.pathname.endsWith('/')) g = join(g, 'index.html'); else if (!extname(g)) bad(at, 'links to a folder without its slash:', to); if (!existsSync(g)) bad(at, 'leads nowhere:', to); else if (u.hash.length > 1 && g.endsWith('.html') && !ids(g).has(u.hash.slice(1))) bad(at, 'no such place:', to);
     }
   }

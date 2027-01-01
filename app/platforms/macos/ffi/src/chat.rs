@@ -200,7 +200,7 @@ pub unsafe extern "C" fn margin_chat_call(
     out_len: *mut usize,
 ) -> *mut u8 {
     // SAFETY: from margin_chat_new and not freed (the caller's contract); one call at a time.
-    let Some(c) = (!chat.is_null()).then(|| unsafe { &mut *chat }) else {
+    let Some(c) = (unsafe { chat.as_mut() }) else {
         return answer(&json!({ "error": "no chat object" }), out_len);
     };
     // SAFETY: null, or from margin_library_new and not freed (the caller's contract); only read here.

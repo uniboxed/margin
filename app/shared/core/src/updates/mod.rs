@@ -141,7 +141,7 @@ pub enum Event {
     Woke,
     /// The person asked: Check for Updates.
     Asked,
-    /// The feed's newest for this channel. `password`: putting it in place takes an administrator's.
+    /// The feed's newest for this channel. `guarded`: putting it in place takes an administrator's password.
     Found(Version, bool),
     Nothing,
     /// Only ones this computer's system is too old for.
@@ -293,7 +293,7 @@ impl Updates {
                 _ if self.quiet() => self.look(),
                 _ => vec![],
             },
-            Event::Found(version, password) => self.found(version, password, now),
+            Event::Found(version, guarded) => self.found(version, guarded, now),
             // (Under way too: what was found is gone from the feed again.)
             Event::Nothing | Event::TooNew => {
                 if !matches!(self.state, State::Idle | State::Ready(_)) {
@@ -416,7 +416,7 @@ impl Updates {
         self.due = Some(now + EVERY);
     }
 
-    fn found(&mut self, version: Version, password: bool, now: f64) -> Vec<Do> {
+    fn found(&mut self, version: Version, guarded: bool, now: f64) -> Vec<Do> {
         if self.state != State::Looking {
             return vec![];
         }
@@ -426,7 +426,7 @@ impl Updates {
             self.state = State::Newest;
             return vec![Do::Stop];
         }
-        if self.by_itself && !password {
+        if self.by_itself && !guarded {
             self.state = State::Coming(version, 0);
             return vec![Do::Download];
         }

@@ -13,7 +13,7 @@
 // secret), else the Keychain.
 import { execFileSync } from 'node:child_process';
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign as edSign, verify as edVerify, type KeyObject } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -235,9 +235,9 @@ function makeFeed(out: string, empty: boolean) {
   try {
     const items = picked.map((p): Item => {
       gh('release', 'download', p.tag, '--repo', REPO, '--dir', work, '--pattern', p.name, '--pattern', `${p.name}.sig`);
-      const zip = join(work, p.name), s = readSig(readFileSync(`${zip}.sig`, 'utf8'));
+      const zip = join(work, p.name), bytes = readFileSync(zip), s = readSig(readFileSync(`${zip}.sig`, 'utf8'));
       // (What people would get is what was signed: looked at once more, as it's there now.)
-      if (s.version !== p.version || s.length !== statSync(zip).size || !isSigned(readFileSync(zip), s.signature)) throw Error(`${p.name} on GitHub isn’t the archive that was signed`);
+      if (s.version !== p.version || s.length !== bytes.length || !isSigned(bytes, s.signature)) throw Error(`${p.name} on GitHub isn’t the archive that was signed`);
       console.error(`${p.version}: its signature is right`);
       return { ...s, url: `https://github.com/${REPO}/releases/download/${p.tag}/${p.name}`, at: p.at };
     });
