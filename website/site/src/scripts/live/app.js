@@ -11,10 +11,11 @@ export const warm = id => theme(id).catch(() => {});
 
 /**
  * first: the library it starts with. lay(places): where each page or app stands, in front of nothing else: [{ item, rect, radii }]. card({ rect, radius }): the
- * preview card's page, or null. did(what, more): what the visitor asked of the app itself. touched(): two fingers begin to swipe. extra: more answers, by the request's name.
+ * preview card's page, or null. did(what, more): what the visitor asked of the app itself. touched(): two fingers begin to swipe. quick(): whether the last one still
+ * shows as the next begins; that one is the page's then, and it's told step(way), once, as soon as it's clear which way. extra: more answers, by the request's name.
  * ground(colour): the theme's round the page, for what shows under the pages.
  */
-export async function play({ first, lay, card = () => {}, did = () => {}, touched = () => {}, ground = () => {}, extra = {}, features = [] }) {
+export async function play({ first, lay, card = () => {}, did = () => {}, touched = () => {}, quick = () => false, step = () => {}, ground = () => {}, extra = {}, features = [] }) {
   const lib = library(first, changed), listeners = new Set(); let hits = [], whole = false, area = null, told = '', space = null, page = null, none = false, sizing = false, floats = false, dark = null, kept = false, ready, up = new Promise(r => { ready = r; });
   const send = (type, more) => globalThis.marginApp?.receive(JSON.stringify({ type, ...more }));
   const its = () => lib.state.spaces.find(s => s.id === shownSpace(lib.state)), worn = s => (s ?? its())?.theme ?? lib.state.settings.theme;
@@ -94,22 +95,28 @@ export async function play({ first, lay, card = () => {}, did = () => {}, touche
   await new Promise((done, fail) => document.head.append(Object.assign(document.createElement('script'), { src: '/margin/app.js', onload: done, onerror: fail }))); await up;
 
   // A swipe over the sidebar: the app tells the page when the fingers touch and lift. A browser doesn't say: it's read from the turns themselves (live/fingers.js).
-  let resting = 0, since = 0; const gesture = fingers((phase, { up, ...more } = {}) => { send('wheelPhase', { phase, ...(up !== undefined && { up, now: performance.now() }), ...more }); if (phase === 'began') touched(); });
+  // One that begins while the last one still shows (quick) is the page's own: Margin hears nothing of it, and it counts as one step as soon as it's clear which way it goes.
+  let resting = 0, since = 0, over = false, own = null; const gesture = fingers((phase, { up, ...more } = {}) => { // (own: how far such a one has gone, Infinity once it has counted)
+    if (phase === 'mayBegin') own = over && quick() ? 0 : null; if (own !== null) { if (phase === 'ended') went(more.dx, 4); return; }
+    send('wheelPhase', { phase, ...(up !== undefined && { up, now: performance.now() }), ...more }); if (phase === 'began') touched();
+  });
+  const went = (by, least) => { if (own === Infinity || Math.abs(by) < least) return; own = Infinity; step(Math.sign(by)); }, ours = e => { if (own === null) return; if (!gesture.sideways) { own = null; return; } if (own !== Infinity) went(own += e.deltaX, 10); e.stopImmediatePropagation(); };
   // (Late itself, the page was busy: what the fingers did meanwhile is heard first.)
   const rest = () => { if (performance.now() - since > gesture.wait + 40) { since = performance.now(); resting = setTimeout(() => gesture.rest(), 50); } else gesture.rest(); };
   addEventListener('wheel', e => {
     const now = performance.now(), t = e.timeStamp > now - 1000 && e.timeStamp <= now + 1 ? e.timeStamp : now, mouse = e.deltaMode || e.shiftKey || e.ctrlKey || (e.wheelDeltaX && e.wheelDeltaX % 120 === 0 && Math.abs(Math.abs(e.wheelDeltaX) - Math.abs(e.deltaX) * 3) > 3);
-    if (!e.isTrusted) return gesture.told(t, e.deltaX, e.deltaY); clearTimeout(resting); const sideways = !mouse && gesture.turn(t, e.deltaX, e.deltaY); since = now; if (!mouse) resting = setTimeout(rest, gesture.wait);
-    if (e.cancelable && !e.ctrlKey && (sideways || Math.abs(e.deltaX) > Math.abs(e.deltaY))) e.preventDefault(); // (sideways never goes back or on in the browser)
+    over = e.composedPath().some(x => x.matches?.('[m-swipe=spaces]')); if (!e.isTrusted) { gesture.told(t, e.deltaX, e.deltaY); return ours(e); } clearTimeout(resting); const sideways = !mouse && gesture.turn(t, e.deltaX, e.deltaY); since = now; if (!mouse) resting = setTimeout(rest, gesture.wait);
+    if (e.cancelable && !e.ctrlKey && (sideways || Math.abs(e.deltaX) > Math.abs(e.deltaY))) e.preventDefault(); ours(e); // (sideways never goes back or on in the browser)
   }, { capture: true, passive: false });
   // One finger on glass does what two do on a trackpad, and there the browser says when it lifts. The sidebar goes as far as the finger.
-  let finger = null; const push = (x, y, t) => { const by = finger.x - x; finger.x = x; for (let left = by * 2; Math.abs(left) > .01;) { const d = Math.max(-110, Math.min(110, left)); left -= d; const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, deltaX: d, deltaY: 0, clientX: x, clientY: y }); Object.defineProperty(e, 'timeStamp', { value: t }); finger.on.dispatchEvent(e); } };
-  addEventListener('touchstart', e => { const [a] = e.touches, on = e.composedPath()[0]; finger = e.touches.length === 1 && on instanceof Element && on.closest('[m-swipe=spaces]') ? { on, x: a.clientX, y: a.clientY, is: '' } : null; }, { capture: true, passive: true });
-  addEventListener('touchmove', e => {
+  let finger = null; const push = (x, y, t) => { const by = finger.x - x; finger.x = x; for (let left = by * 2; Math.abs(left) > .01;) { const d = Math.max(-110, Math.min(110, left)); left -= d; const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, deltaX: d, deltaY: 0, clientX: x, clientY: y }); Object.defineProperty(e, 'timeStamp', { value: t }); (finger.on.isConnected ? finger.on : document.querySelector('[m-swipe=spaces]'))?.dispatchEvent(e); } };
+  // (The sidebar may be drawn anew under a finger, for the next space. What it touched is gone then, and the rest of its touch is told to that alone.)
+  addEventListener('touchstart', e => { const [a] = e.touches, on = e.composedPath()[0]; finger = e.touches.length === 1 && on instanceof Element && on.closest('[m-swipe=spaces]') ? { on, x: a.clientX, y: a.clientY, is: '' } : null; if (finger) for (const n of ['touchmove', 'touchend', 'touchcancel']) on.addEventListener(n, alone, { passive: false }); }, { capture: true, passive: true });
+  const alone = e => { if (!e.currentTarget.isConnected) (e.type === 'touchmove' ? moved : lifts)(e); }, lifts = () => { if (finger?.is) gesture.lift(); finger = null; }, moved = e => {
     if (!finger) return; const [a] = e.touches, x = a.clientX - finger.x, y = a.clientY - finger.y; if (!finger.is) { if (Math.hypot(x, y) < 7) return; if (Math.abs(x) <= Math.abs(y)) { finger = null; return; } finger.is = 'on'; finger.x += Math.sign(x) * 6; }
     if (e.cancelable) e.preventDefault(); push(a.clientX, a.clientY, Math.min(performance.now(), e.timeStamp || Infinity));
-  }, { capture: true, passive: false });
-  for (const n of ['touchend', 'touchcancel']) addEventListener(n, () => { if (finger?.is) gesture.lift(); finger = null; }, { capture: true, passive: true });
+  };
+  addEventListener('touchmove', moved, { capture: true, passive: false }); for (const n of ['touchend', 'touchcancel']) addEventListener(n, lifts, { capture: true, passive: true });
   // (And it never drags a tab along, as a mouse does: most of the sidebar is tabs.)
   addEventListener('pointermove', e => { const on = e.composedPath()[0]; if (e.pointerType === 'touch' && on instanceof Element && on.closest('[m-swipe=spaces]') && !on.closest('[m-resize],input')) e.stopImmediatePropagation(); }, true);
   // The keys a browser leaves to a page.

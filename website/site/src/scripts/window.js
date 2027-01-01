@@ -57,29 +57,39 @@ const DID = {
 };
 let heard = null; const around = (name, detail) => { if (parent !== window) parent.dispatchEvent(new CustomEvent(name, { detail })); };
 const start = location.hash === '#first' ? await import('./live/start.js') : null, normal = await first(), began = start?.begun(normal) ?? normal;
-const app = await play({ first: normal, lay, card, features: location.hash === '#ask' ? ['ask'] : start?.FEATURES, did: (name, a) => { DID[name]?.(a); heard?.(name, a); }, touched: () => { turning ||= requestAnimationFrame(follow); }, ground: c => { if (c) document.documentElement.style.setProperty('--base', c); } });
+const app = await play({ first: normal, lay, card, features: location.hash === '#ask' ? ['ask'] : start?.FEATURES, did: (name, a) => { DID[name]?.(a); heard?.(name, a); }, touched: () => { turning ||= requestAnimationFrame(follow); }, quick: () => going || !rested() && !shelf(), step: way => step(way), ground: c => { if (c) document.documentElement.style.setProperty('--base', c); } });
 if (start) { const { past, ...did } = start.answers(app); Object.assign(DID, did); app.past = past; app.lib.back(began); }
 
 // ---- From space to space: the page around this one has a dial with the same themes (scripts/dial.js), and the two agree.
 const here = () => app.lib.state.activeSpaceByWindow[1], place = id => SPACES.findIndex(s => s.id === id), round = i => (i + SPACES.length) % SPACES.length; // (round: after the last comes the first)
 let was = here(), wanted = null, going = false, turning = 0, tidy = 0;
 const rested = () => app.about.themeDrawn === app.theme && !app.about.swapsPending && !document.querySelector('[m-swipe=spaces].m-swiping');
-app.on(() => { const id = here(); if (id === was) return; was = id; if (from === null) around('look', place(id)); clearTimeout(tidy); tidy = setTimeout(async function done() { if (!rested()) { tidy = setTimeout(done, 300); return; } app.lib.rest(); for (const by of [1, -1]) { if (id === here()) await ahead(SPACES[round(place(id) + by)].id); } }, 700); });
+app.on(() => { const id = here(); if (id === was) return; was = id; if (from === null && !going) around('look', place(id)); clearTimeout(tidy); tidy = setTimeout(async function done() { if (!rested()) { tidy = setTimeout(done, 300); return; } app.lib.rest(); for (const by of [1, -1]) { if (id === here()) await ahead(SPACES[round(place(id) + by)].id); } }, 700); });
 // How far the fingers have brought the next one in, while they do; where it goes once they lift; and, when it has come to rest, where it is. from: the space this
 // swipe set out from, to: the one it settles on. (Margin is in the new space as soon as they lift, with the slide still to come: counted from there, it would be one too far.)
 let waits = 0, from = null, to = null; function follow() {
   const e = document.querySelector('[m-swipe=spaces]'), on = e?.classList.contains('m-swiping'), by = on ? -(parseFloat(e.style.getPropertyValue('--m-swipe-offset')) || 0) / (e.offsetWidth || 1) : 0, goes = on && e.classList.contains('m-settling'); turning = 0;
-  if (!on) { if (to !== null) from = round(to); to = null; if (++waits < 12) { turning = requestAnimationFrame(follow); return; } from = null; around('look', place(here())); waits = 0; return; } waits = 0;
+  if (!on) { if (to !== null) from = round(to); to = null; if (++waits < 12) { turning = requestAnimationFrame(follow); return; } from = null; if (!going) around('look', place(here())); waits = 0; return; } waits = 0;
   if (goes) { if (from !== null && to === null) { to = from + Math.round(by); if (to < 0 && app.lib.state.near[0] === SPACES[0].id) to = 0; around('look', round(to)); } } // (before the first is the Library, at the start)
   else { if (from === null) from = place(here()); else if (to !== null) { const low = Math.min(from, to) - .05, high = Math.max(from, to) + .05, held = [to, from].find(p => p + by >= low && p + by <= high); from = round(held ?? to); to = null; } around('turning', from + Math.max(-1, Math.min(1, by))); } // (fingers that catch it on its way go on from there)
   turning = requestAnimationFrame(follow);
+}
+// Whether the one on its way goes to the Library or comes from it: that's before the first space, at the start, and Margin's alone. (No space moves aside for it, it only progresses.)
+const shelf = () => { const e = document.querySelector('[m-swipe=spaces].m-swiping'), of = name => parseFloat(e.style.getPropertyValue(name)) || 0; return !!e && app.lib.state.near[0] === SPACES[0].id && here() === SPACES[0].id && !of('--m-swipe-offset') && of('--m-swipe-progress') > 0; };
+// Swipes right after each other, each begun while the last still shows: one space a swipe, told to the dial at once, and the window goes to the newest. (Margin's own slide can't be
+// that quick here. It takes a theme as soon as nobody swipes, and a browser says too little of the fingers.) The first of them is Margin's: where it goes is known once it's let go.
+let steps = 0, sums = 0; function step(way) {
+  steps += way; if (sums) return; let tries = 0; (function sum() {
+    const e = document.querySelector('[m-swipe=spaces]'); sums = 0; if (!going && e?.classList.contains('m-swiping') && !e.classList.contains('m-settling') && tries++ < 20) { sums = requestAnimationFrame(sum); return; }
+    if (!going && e?.classList.contains('m-settling')) { cancelAnimationFrame(turning); follow(); } const i = round((going ? place(wanted) : to === null ? place(here()) : round(to)) + steps); steps = 0; around('look', i); go(SPACES[i].id);
+  })();
 }
 /** To a space, however far, and at once: its page is there, and its theme comes in over the last one. (No slide first, as with a click in the sidebar: the dial has moved already, and that
  *  would be two motions one after the other.) Asked for again meanwhile: that one next, and none of those in between. */
 async function go(id) {
   wanted = id; if (going) return; going = true; show.stop(); const limit = ms => new Promise(r => setTimeout(r, ms)), until = async (yes, ms) => { for (const t = performance.now(); !yes() && performance.now() - t < ms;) await limit(12); };
-  while (wanted && wanted !== here()) {
-    const to = wanted; await Promise.race([Promise.all([warm(SPACES[place(to)].theme), ahead(to)]), limit(2500)]); await until(rested, 1500); if (wanted !== to) continue;
+  while (wanted !== here() || !rested()) { // (a swipe still on its way: where that one lands is known once it has)
+    const to = wanted; await Promise.race([Promise.all([warm(SPACES[place(to)].theme), ahead(to)]), limit(2500)]); await until(rested, 1500); if (wanted !== to) continue; if (to === here() || !app.lib.state.spaces.some(s => s.id === to)) break;
     app.lib.near(to); const e = document.querySelector('[m-swipe=spaces]'), feel = '--m-swipe-feel'; e?.style.setProperty(feel, 'none'); app.press('space.switch', to); e?.style.removeProperty(feel); // (feel: how a theme slides its spaces; with none Margin goes there without)
     await until(() => here() === to, 700); await limit(20);
   }
