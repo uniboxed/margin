@@ -8,6 +8,8 @@ import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import { ARCADIA_LOOKS } from '../../app/shared/ui/themes/packages.ts';
+import { until } from '../support/wait.ts';
+import { frames } from '../support/frames.ts';
 import type { Harness } from './harness.ts';
 
 declare const T: Harness;
@@ -30,10 +32,15 @@ for (const [name, engine] of ENGINES) for (const [id, dir] of themesInScope(THEM
       await page.addScriptTag({ content: script });
       const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
       const pkg = themeForPage(dir);
+      // Drawn and standing still: nothing that ends still moving, each part where it was some frames before.
+      const places = () => ev(() => document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity)
+        ? null : JSON.stringify(T.rtCentres('.margin-sidebar, .library, .chip, [m-drag="tab"]')));
+      const rest = (what: string) => until(async () => { await frames(page); const at = await places(); await frames(page); return at && at === await places(); }, { what: `${what} to stand still` });
       assert.equal((await ev(({ p, i }) => T.loadBuiltin(p, i), { p: pkg, i: id })).ok, true);
       await ev((h) => T.mountRuntime({ width: 1280, height: h, mode: 'fullscreen', closed: false, hosted: true }), height);
       await ev(() => T.rtChange('switchSpace', 'work'));
-      await page.waitForTimeout(80);
+      await until(async () => (await ev(() => T.rtVmFull())).space === 'work', { what: 'the space switched to' });
+      await rest('the sidebar');
       const menu = async () => { const m = (await ev(() => T.rtUi())).menu; return m ? { kind: m.kind, id: m.id } : null; };
       const right = async (x: number, y: number) => { await page.mouse.click(x, y, { button: 'right' }); return menu(); };
       const labels = async () => (await ev(() => T.rtVmFull())).menu;
@@ -78,7 +85,8 @@ for (const [name, engine] of ENGINES) for (const [id, dir] of themesInScope(THEM
           await ev(() => T.rtDispatch('newSpace.cancel'));
         }
         await ev(() => T.rtDispatch('library.open'));
-        await page.waitForTimeout(500);
+        await until(async () => (await ev(() => T.rtVmFull())).library, { what: 'the Library open' });
+        await rest('the Library');
         const lib = (await ev(() => T.rtCentres('.library')))[0];
         if (lib) assert.notEqual((await right(lib.x, lib.bottom - 6))?.kind, 'space', 'the Library');
       });
