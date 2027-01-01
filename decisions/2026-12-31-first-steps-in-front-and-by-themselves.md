@@ -32,3 +32,6 @@ Turning Margin on, and allowing it on websites, stays the person's own press: th
   its own was told the same at that very moment, and got in front by opening itself. So does Margin then: `NSWorkspace`'s ordinary
   open, what a click on its Dock icon does, only once the person's step is done. It's looked at until Margin is in front, and the log
   names what was in the way. Hidden by the person, or another app in front by then: left so.
+- **On a slow start the card and the way back were both lost** (2027-01-01, one of two runs on a clean Mac): the card was given up when
+  Safari had no window within 15 s, or none for a moment, and with it went the look at whether the step is done. It waits two minutes
+  for a first window now, and five seconds for one that's gone (the card itself goes at once). The log says when it gives up, and why.

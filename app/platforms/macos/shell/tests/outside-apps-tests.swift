@@ -38,6 +38,8 @@ private let theirs = FakeHostWorld.desktop, here = FakeHostWorld.marginSpace, ot
         check("the card: beside the window, its top level with it", at(100, 700) == NSPoint(x: 812, y: 600) && at(600, 700) == NSPoint(x: 308, y: 600))
         check("the card: no room beside it: over its right edge", at(100, 1200) == NSPoint(x: 1108, y: 600))
         check("the card: never below the display", at(100, 700, top: 120).y == 0 && at(100, 700, top: 990).y == 700)
+        check("the card: an app that starts slowly is waited for, one that never comes isn't", StepCard.givenUp(160, begun: 100, last: nil) == nil && StepCard.givenUp(221, begun: 100, last: nil) != nil)
+        check("the card: a moment without a window isn't the end, its window closed is", StepCard.givenUp(104, begun: 1, last: 100) == nil && StepCard.givenUp(106, begun: 1, last: 100) != nil)
         check("the card: Safari's steps, only the ones that are left", StepCard.Words.extensions(on: false).lines.count == 3 && StepCard.Words.extensions(on: true).lines.count == 2)
     }
     func rig(_ set: (HostRig) -> Void = { _ in }) -> HostRig {

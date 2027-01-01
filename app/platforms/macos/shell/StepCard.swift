@@ -20,16 +20,15 @@ final class StepCard {
     }
     private var panel: NSPanel?
     private var timer: Timer?
-    private var seen = false
     private var at = NSRect.zero
-    private var until = Date.distantPast
+    private var begun = 0.0, last: Double? // since when its window is waited for, and when it was there last
 
-    /// Beside that app's window for as long as it's the app in front, and gone with it. `met`: what's asked for is done.
+    /// Beside that app's window for as long as it's the app in front, and gone with it. `met`: what's asked for is done, looked at
+    /// from the press of the button on, whether the card is up yet or not.
     func show(_ words: Words, met: @escaping () -> Bool, done: @escaping () -> Void) {
         guard !PrivateCalls.inTests else { return }
         dismiss()
-        seen = false
-        until = Date().addingTimeInterval(15)
+        (begun, last) = (ProcessInfo.processInfo.systemUptime, nil)
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick(words, met, done) }
         }
@@ -47,11 +46,17 @@ final class StepCard {
             dismiss()
             return done()
         }
+        let now = ProcessInfo.processInfo.systemUptime
         guard let frame = Self.frame(of: words.beside) else {
-            if seen || Date() > until { dismiss() }
+            panel?.orderOut(nil)
+            if let why = Self.givenUp(now, begun: begun, last: last) {
+                Diagnostics.note("the card beside \(words.beside): given up: \(why)")
+                dismiss()
+            }
             return
         }
-        seen = true
+        if last == nil { Diagnostics.note("the card beside \(words.beside): its window there after \(Int((now - begun) * 1000)) ms") }
+        last = now
         // (Over that app alone: with another in front, or Margin again, it waits.)
         guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == words.beside else {
             panel?.orderOut(nil)
@@ -65,6 +70,13 @@ final class StepCard {
         }
         panel = card
         if !card.isVisible { card.orderFrontRegardless() }
+    }
+    // With none of that app's windows there: why the step isn't waited for any longer. An app's first start on a Mac can take
+    // long (Safari's: over 15 s on a slow one, 2027-01-01, and Margin never came back after the step), and its windows can be
+    // gone for a moment, as one makes way for the next. Nil: still waited for.
+    nonisolated static func givenUp(_ now: Double, begun: Double, last: Double?) -> String? {
+        if let last { return now - last > 5 ? "its window was closed" : nil }
+        return now - begun > 120 ? "it never had a window" : nil
     }
     // At its right, else at its left, else over its right edge, the tops level.
     nonisolated static func place(_ size: NSSize, beside frame: NSRect, in visible: NSRect) -> NSPoint {
