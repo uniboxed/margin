@@ -27,7 +27,7 @@ export function show(box, { layers }) {
     /** Whether the window is whole: only then can it be Margin itself. */
     whole(yes) { if (yes === whole) return; whole = yes; yes ? come() : leave(); },
     /** To a theme's space, as soon as it can. */
-    go(id) { live ? live.go(id) : wants = id; start(); }, /** The themes somebody may go to next. */ warm(id) { ready?.warm(id); },
+    go(id) { live ? live.go(id) : wants = id; start(); }, /** The themes somebody may go to next. */ warm(id) { return ready?.warm(id); },
     whenLive(f) { live ? f() : told.add(f); }, /** Told each time it comes or goes. */ onLive(f) { changed.add(f); f(!!live); },
   };
 }

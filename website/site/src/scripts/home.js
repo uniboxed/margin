@@ -124,7 +124,8 @@ addEventListener('click', e => { if (e.target.closest?.('a[href*="#"]')) rest();
 
 // ---- The window: Margin itself.
 const big = $('#big'), stack = layers(big, $('.tags'), { still }), win = show(big, { layers: stack }), wheel = $('.dial'), notes = hints($('.hints'), { still });
-const turner = dial(wheel, { still, pick: i => { fingers = false; win.go(SPACES[i].id); }, near: list => { for (const i of list) win.warm(SPACES[i].theme); }, used: () => { own = true; notes.done('dial'); } });
+let soon = 0; const about = async list => { const mine = ++soon; if (!navigator.connection?.saveData) for (const i of list) { if (mine !== soon) return; await win.warm(SPACES[i].theme); await wait(60); } }; // (one after the other, so that the one they go to never waits for the rest)
+const turner = dial(wheel, { still, pick: i => { fingers = false; hold(900); win.go(SPACES[i].id); }, near: async list => { for (const i of list) await win.warm(SPACES[i].theme); }, about, used: () => { own = true; notes.done('dial'); } });
 // It comes at the first sign of a person, so a page nobody touches stays light. Until the window can be used, nothing says so.
 win.onLive(on => { $('.said').classList.toggle('there', on); if (!on) { theme = 0; turner.lead(0); } else { look(); turner.said(0); win.live.heard = did; win.frame.contentDocument.addEventListener('input', typed, true); } frame.wake?.(); });
 const signs = ['pointermove', 'pointerdown', 'wheel', 'touchstart', 'keydown', 'scroll'], sign = () => { for (const n of signs) removeEventListener(n, sign); if (up === 1) win.start(); else late = true; }; let late = false; for (const n of signs) addEventListener(n, sign, { passive: true });
