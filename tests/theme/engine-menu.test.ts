@@ -23,18 +23,19 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       page.setDefaultTimeout(scaled(4000));
       await mountOverlay(page);
       await page.evaluate(() => {
-        // (After every listener of the page's: whether the engine is still to open its own.)
-        addEventListener('contextmenu', (e) => { (window as any).engines = !e.defaultPrevented; });
+        addEventListener('contextmenu', (e) => { (window as any).pressed = e; }, true);
       });
+      // (Read once every listener of the page's had it, also one that keeps it to itself: whether the engine is still to open its own.)
       const engines = async (at: Locator, position?: { x: number, y: number }) => {
-        await page.evaluate(() => { (window as any).engines = null; });
+        await page.evaluate(() => { (window as any).pressed = null; });
         await at.click({ button: 'right', position, force: true });
-        return page.evaluate(() => (window as any).engines as boolean | null);
+        return page.evaluate(() => { const e = (window as any).pressed as Event | null; return e && !e.defaultPrevented; });
       };
-      await t.test('over New Tab, over an empty place and over a tab (its own menu): never', async () => {
+      await t.test('over New Tab, over an empty place (the space’s menu) and over a tab (its own): never', async () => {
         assert.equal(await engines(page.locator('.new-tab-row').first()), false, 'New Tab');
         assert.equal(await engines(page.locator('.margin-sidebar'), { x: 3, y: 600 }), false, 'the empty part');
-        assert.notEqual(await engines(page.locator('a.tab').first()), true, 'a tab');
+        await page.keyboard.press('Escape');
+        assert.equal(await engines(page.locator('a.tab').first()), false, 'a tab');
         await page.keyboard.press('Escape');
       });
       await t.test('the command bar: in its field, not on its rows beside it', async () => {
