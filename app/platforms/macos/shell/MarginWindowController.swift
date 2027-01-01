@@ -1995,7 +1995,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             panelMoves = NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification, object: panel, queue: nil) { [weak self] _ in
                 MainActor.assumeIsolated { if let self, self.owner?.asWindow == true, self.window.frame != self.panel.frame { self.window.setFrame(self.panel.frame, display: false) } }
             }
-            let middle = ScreenGeometry.appKitRect(Self.centred())
+            // (A second one beside the first, not right over it.)
+            let n = CGFloat((owner?.controllers.firstIndex { $0 === self } ?? owner?.controllers.count ?? 0) % 6) * 28
+            let middle = ScreenGeometry.appKitRect(Self.centred().offsetBy(dx: n, dy: n))
             if window.frame != middle { window.setFrame(middle, display: true) }
         } else if !NSScreen.screens.contains(where: { $0.visibleFrame.insetBy(dx: 40, dy: 40).intersects(window.frame) }) { // (its display gone)
             window.setFrame(ScreenGeometry.appKitRect(Self.centred()), display: true)
