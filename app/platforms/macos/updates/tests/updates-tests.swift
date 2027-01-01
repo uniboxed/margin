@@ -35,6 +35,7 @@ func updatesTests() {
     updatesShown()
     updateSwaps()
     updatePlaces()
+    movesIn()
     updateCares()
 }
 
@@ -182,6 +183,64 @@ private func updatePlaces() {
     try? files.setAttributes([.posixPermissions: 0o500], ofItemAtPath: to.path)
     check("place: a folder that can't be written to: nothing there is changed", ["failed", "taken"].contains(fails(false)) && version(to.appendingPathComponent("Margin.app")) == "9")
     try? files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: to.path)
+
+    // Opened from the disk image with one in Applications already.
+    try? files.removeItem(at: to.appendingPathComponent("Margin.app"))
+    let own = root.appendingPathComponent("Own"), both = [to, own]
+    check("place: none in Applications: none to start instead", UpdatePlace.settled(from, in: both) == nil)
+    let old = app("Applications/Margin.app", "a.margin", "1.9")
+    check("place: ...nor an older one", UpdatePlace.settled(from, in: both) == nil)
+    let same = app("Own/Margin.app", "a.margin", "2")
+    check("place: ...the same one, in one's own Applications folder too", UpdatePlace.settled(from, in: both)?.path == same.path)
+    _ = app("Applications/Margin.app", "a.margin", "2.0.14")
+    check("place: ...a newer one, and another app by that name never", UpdatePlace.settled(from, in: both)?.path == old.path && UpdatePlace.settled(app("Downloads/Margin.app", "somebody.else", "1"), in: both) == nil)
+    let known = ["/Volumes/Margin/Margin.app", "/Volumes/Margin/Margin.app", "/Volumes/Margin 1/Margin.app", "/Volumes/Backup/Margin.app", "/Volumes/Margin 2/Old/Margin.app", "/Applications/Margin.app"].map { URL(fileURLWithPath: $0) }
+    func images(_ me: String) -> [String] { UpdatePlace.images(known, me: URL(fileURLWithPath: me), readOnly: { $0.path != "/Volumes/Backup" }).map(\.path) }
+    check("place: its disk images are closed, each once; no other disk, nor one it lies deeper in", images("/Applications/Margin.app") == ["/Volumes/Margin", "/Volumes/Margin 1"], "\(images("/Applications/Margin.app"))")
+    check("place: ...never the one this Margin runs from", images("/Volumes/Margin 1/Margin.app") == ["/Volumes/Margin"])
+}
+
+// The window for a Margin opened from its download: the icon dragged onto the folder, or the button.
+private func movesIn() {
+    let view = MoveInView(picture: nil), home = MoveInView.places.app, folder = MoveInView.places.folder
+    var moves = 0, stays = 0
+    view.onMove = { moves += 1 }
+    view.onStay = { stays += 1 }
+    let window = NSWindow(contentRect: view.bounds, styleMask: [.titled], backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    window.contentView = view
+    func middle(_ icon: NSView) -> CGPoint { CGPoint(x: icon.frame.midX, y: icon.frame.midY) }
+    check("move in: the app waits in the margin, the folder on the page, what to do said", middle(view.app) == home && middle(view.folder) == folder && view.says.stringValue == MoveInView.line)
+    view.takes(CGPoint(x: home.x + 10, y: home.y - 6))
+    view.drags(CGPoint(x: home.x + 110, y: home.y + 24))
+    check("move in: the icon goes along where it was taken", middle(view.app) == CGPoint(x: home.x + 100, y: home.y + 30), "\(middle(view.app))")
+    view.lets()
+    check("move in: let go of on the way, nothing is moved", moves == 0 && !view.going)
+    view.takes(CGPoint(x: 600, y: 400))
+    view.drags(folder)
+    view.lets()
+    check("move in: nor by a press beside it", moves == 0)
+    view.app.frame = MoveInView.box(home)
+    view.takes(home)
+    view.drags(CGPoint(x: folder.x + 30, y: folder.y + 20))
+    view.lets()
+    check("move in: let go of over the folder, it goes in, once", moves == 1 && view.going && view.says.stringValue == MoveInView.moving && !view.moves.isEnabled && !view.stays.isEnabled)
+    view.takes(middle(view.app))
+    view.move()
+    view.stay()
+    check("move in: nothing else can be pressed while it does", moves == 1 && stays == 0)
+    view.comesBack(MoveInView.taken)
+    check("move in: it couldn't: why is said, and it can be tried again", !view.going && view.says.stringValue == MoveInView.taken && view.moves.isEnabled && view.stays.isEnabled)
+    view.moves.performClick(nil)
+    check("move in: the button does the same", moves == 2)
+    view.comesBack(MoveInView.failed)
+    view.stays.performClick(nil)
+    check("move in: Not Now moves nothing", moves == 2 && stays == 1)
+    let words = [MoveInView.line, MoveInView.taken, MoveInView.failed].map { text in
+        view.says.stringValue = text
+        return view.says.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: view.says.frame.width, height: 500)).height ?? 999
+    }
+    check("move in: every line has room over the buttons, and they're on the page", words.allSatisfy { $0 <= view.says.frame.height } && view.says.frame.maxY < view.moves.frame.minY && view.moves.frame.maxY < 428, "\(words) \(view.says.frame) \(view.moves.frame)")
 }
 
 private func updateCares() {

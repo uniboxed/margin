@@ -2,7 +2,9 @@
 # everything built, checksums, and a draft GitHub Release with notes from the Conventional Commits since the
 # previous tag, or the ones written for it (docs/releases/<version>.md; scripts/release-notes.mjs). Nothing is published until someone presses Publish on the draft.
 #
-#   Margin-<version>-macOS.zip           Margin.app (Safari's extension inside, and the connector for the other browsers)
+#   Margin.dmg                           what people download: Margin.app in a window of Margin's own, beside the Applications folder
+#                                        (scripts/disk-image.sh). No version in its name, so one link is always the newest's
+#   Margin-<version>-macOS.zip           the same Margin.app (Safari's extension inside, and the connector for the other browsers), for Margin's own updates
 #   Margin-<version>-macOS.zip.sig       its signature, for Margin's own updates (scripts/updates.mts; a release without it is never offered)
 #   margin-<version>-safari-extension.zip, margin-<version>-chromium-extension.zip, margin-<version>-firefox-extension.xpi (not signed by Mozilla)
 #                                        the extension builds, for loading by hand while developing
@@ -182,18 +184,27 @@ jobs:
           NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
         run: |
           zip="out/Margin-${{ needs.version.outputs.version }}-macOS.zip"
-          echo "$NOTARY_KEY_P8" | base64 --decode > "$RUNNER_TEMP/notary.p8"
-          out=$(xcrun notarytool submit "$zip" --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" --wait --output-format json)
-          echo "$out"
-          id=$(echo "$out" | python3 -c 'import sys,json; print(json.load(sys.stdin)["id"])')
-          if ! echo "$out" | grep -q '"status" *: *"Accepted"'; then
-            xcrun notarytool log "$id" --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID"
-            rm "$RUNNER_TEMP/notary.p8"
-            echo "::error::notarization: not accepted (Apple's log above)"; exit 1
-          fi
-          rm "$RUNNER_TEMP/notary.p8"
+          sh scripts/notarize.sh "$zip"
           xcrun stapler staple "$APP"
           rm "$zip" && ditto -c -k --keepParent "$APP" "$zip"
+      # (A nightly is only ever an update: nobody downloads it by hand.)
+      - name: The disk image people download
+        if: inputs.version == ''
+        env:
+          IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+          NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+        run: |
+          [ "$HAS_SIGNING" = true ] || IDENTITY=
+          sh scripts/disk-image.sh "$APP" out/Margin.dmg "$IDENTITY"
+          if [ "$HAS_SIGNING" = true ]; then
+            sh scripts/notarize.sh out/Margin.dmg
+            xcrun stapler staple out/Margin.dmg
+            # As macOS asks on a person's Mac, for the image and for the app in it.
+            spctl --assess --type open --context context:primary-signature -vv out/Margin.dmg
+            spctl --assess --type execute -vv "$APP"
+          fi
       - name: It can update itself
         if: env.HAS_SIGNING == 'true'
         run: node scripts/updates.mts app "$APP"

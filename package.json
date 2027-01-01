@@ -35,6 +35,7 @@
     "ai:try": "node scripts/ask-try.ts",
     "bench:theme": "node tests/theme/bench.ts",
     "icons": "node scripts/make-icons.ts",
+    "disk-picture": "node scripts/disk-picture.ts",
     "build": "node scripts/build.ts",
     "theme:pack": "node scripts/pack-theme.ts",
     "theme:check": "node scripts/check-theme.ts",

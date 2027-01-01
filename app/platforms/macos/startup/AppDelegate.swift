@@ -101,11 +101,47 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         StartTrace.mark("AppKit's launch: did finish")
+        if !movesIn() { begins() }
+    }
+
+    // Opened straight from its download: into Applications first, and nothing else until then (updates/MoveIn.swift).
+    private var moveIn: MoveIn?
+    private func movesIn() -> Bool {
+        guard Self.seemsOpened, !atLogin, !shell.trial, early.isEmpty, ShellUpdates.fixed(place: UpdatePlace.canBeReplaced()) == .place else { return false }
+        if let there = UpdatePlace.settled() {
+            Diagnostics.note("opened from its download, and Margin is in \(there.deletingLastPathComponent().path) already: that one instead")
+            goesOn(there)
+            return true
+        }
+        let defaults = UserDefaults.standard, version = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""
+        guard defaults.string(forKey: ShellUpdates.placeSaid) != version else { return false }
+        Diagnostics.note("opened from its download: asked to move to Applications first")
+        let asks = MoveIn(moved: { [weak self] there in
+            Diagnostics.note("Margin was moved to \(there.deletingLastPathComponent().path): that one starts")
+            defaults.removeObject(forKey: "MarginHelperAdded") // (macOS knows the helper by where the app was: added again from there)
+            self?.goesOn(there)
+        }, stays: { [weak self] in
+            Diagnostics.note("not moved to Applications: Margin starts where it is")
+            defaults.set(version, forKey: ShellUpdates.placeSaid)
+            self?.moveIn = nil
+            self?.begins()
+        }, closed: { NSApp.terminate(nil) })
+        moveIn = asks
+        asks.show()
+        return true
+    }
+    // (From the run loop: a quit waits in it.)
+    private func goesOn(_ app: URL) {
+        next = app
+        RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } }
+    }
+
+    private func begins() {
         shell.hearsFronts() // (where the person is as a link from another app comes)
         if !shell.trial {
             findOthers()
             bundle = BundleWatch(quit: { RunLoop.main.perform { NSApp.terminate(nil) } })
-            registration.heal("launch", force: false)
+            registration.heal("launch", force: false, images: Self.seemsOpened && !atLogin)
         }
         // How it started goes in the log, and is kept: only a start in the background may end in a quit by itself
         // (IdleQuit.swift), and only while the person hasn't opened Margin since.
@@ -356,6 +392,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if let moveIn, !ending.on { moveIn.show(); return false }
         // Margin's own window: in front, or a new one.
         if ending.on || bundle?.check("opened again") == true { wanted() } else {
             if shell.library.startMark["is"] as? String == "waiting" { shell.beginSetUp(background: false) }
@@ -366,7 +403,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     // Its Dock icon's menu, from wherever the person is. (Not as it goes: nothing opens then.)
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
-        guard !ending.on else { return nil }
+        guard !ending.on, moveIn == nil else { return nil }
         let menu = NSMenu()
         for (title, action) in [("New Window", #selector(dockNewWindow)), ("New Tab", #selector(dockNewTab))] { menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self }
         return menu
@@ -411,7 +448,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let once = { if !over { over = true; then() } }
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.addsToRecentItems = false
-        configuration.createsNewApplicationInstance = true
+        configuration.createsNewApplicationInstance = next.map { !UpdatePlace.isRunning($0) } ?? true // (one that's open already comes in front)
         NSWorkspace.shared.openApplication(at: next ?? Bundle.main.bundleURL, configuration: configuration) { _, error in
             DispatchQueue.main.async {
                 if let error { Diagnostics.warn("Margin couldn't be started again: \(error.localizedDescription)") }

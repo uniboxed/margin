@@ -17,7 +17,8 @@ this way: `decisions/2026-12-31-margin-updates-itself.md`.
   in front with what it showed. A private window's pages would be gone, so with one open Margin asks first.
 - **Check for Updates…** says what came of it: the newest already, coming (with how far), ready, no internet, no room on
   the disk, not from Margin and thrown away, a newer macOS needed, or that this copy can't be replaced where it is. There
-  **Move to Applications** copies it over and opens that one.
+  **Move to Applications** copies it over and opens that one. Opened straight from its disk image or a browser's download, Margin
+  asks that first, before anything else, with a window like the disk image's own.
 - **Stable** or **Nightly**, and **Download new versions by itself**. Off, Margin still looks, says a version is there and waits for
   **Download**. From Nightly back to Stable, Margin stays on the version it has until a stable one is newer.
 
@@ -32,7 +33,8 @@ A build made on somebody's own Mac isn't a version Margin gave out, so it never 
 | Looking, downloading and putting in place, by Sparkle | `app/platforms/macos/updates/SparkleEngine.swift` |
 | Whether the app that came is from who made this one | `UpdateSigner.swift` |
 | The moment between the old one's end and the new one in its place | `UpdateSwap.swift` |
-| Moving a copy to Applications | `UpdatePlace.swift` |
+| Moving a copy to Applications | `UpdatePlace.swift`; asked as it's opened straight from the download: `MoveIn.swift` |
+| The disk image people download | `scripts/disk-image.sh`, `app/platforms/macos/disk-image/` |
 | Notices, Settings, and what a new version puts right (`UpdateCare`) | `ShellUpdates.swift` |
 | The feed's address and the public key | `updates.json` |
 | Which Sparkle, and how it gets into the app | `scripts/sparkle.sh` |

@@ -1,6 +1,6 @@
 // Where this copy of Margin is, and whether it can be replaced there. Opened from a disk image, or where a download was
 // unpacked (macOS runs that one from a hidden read-only copy of it until it's moved), nothing can take its place, so
-// Margin offers to move itself to Applications: a copy put there, the one here left alone, and that one started.
+// Margin offers to move itself to Applications (MoveIn.swift): a copy put there, the one here left alone, and that one started.
 
 import AppKit
 
@@ -25,6 +25,43 @@ enum UpdatePlace {
         return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications", isDirectory: true)
     }
 
+    // The Margin that's in Applications already, as new as this one: the one that was meant. (Dragged there, and then opened in
+    // the disk image's window, which still has one in it too.)
+    nonisolated static func settled(_ app: URL = Bundle.main.bundleURL, in folders: [URL]? = nil) -> URL? {
+        let all = folders ?? [URL(fileURLWithPath: "/Applications", isDirectory: true), FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications", isDirectory: true)]
+        guard let id = said("CFBundleIdentifier", app), let version = said("CFBundleVersion", app) else { return nil }
+        return all.map { $0.appendingPathComponent(app.lastPathComponent, isDirectory: true) }.first { there in
+            said("CFBundleIdentifier", there) == id && said("CFBundleVersion", there).map { $0.compare(version, options: .numeric) != .orderedAscending } == true
+        }
+    }
+
+    // Margin's disk images still open, by the copies of it macOS knows: `/Volumes/<name>/Margin.app`, where nothing can be written.
+    // Never the one this Margin runs from.
+    nonisolated static func images(_ registered: [URL], me: URL, readOnly: (URL) -> Bool = isReadOnly) -> [URL] {
+        var seen = Set<String>()
+        return registered.compactMap { url in
+            let parts = url.standardizedFileURL.pathComponents // "/", "Volumes", its name, the app
+            guard parts.count == 4, parts[1] == "Volumes", !me.standardizedFileURL.path.hasPrefix("/Volumes/\(parts[2])/"), seen.insert(parts[2]).inserted else { return nil }
+            let volume = URL(fileURLWithPath: "/Volumes/\(parts[2])", isDirectory: true)
+            return readOnly(volume) ? volume : nil
+        }
+    }
+    nonisolated static func isReadOnly(_ volume: URL) -> Bool { (try? volume.resourceValues(forKeys: [.volumeIsReadOnlyKey]))?.volumeIsReadOnly == true }
+
+    // Closes one, its window in the Finder with it. Off the main thread: the Margin that was opened in it can be a moment
+    // in ending, and macOS keeps it open for that long.
+    @discardableResult nonisolated static func eject(_ volume: URL, tries: Int = 5, every: TimeInterval = 2) -> Bool {
+        for attempt in 0 ..< tries {
+            if attempt > 0 { Thread.sleep(forTimeInterval: every) }
+            let done = DispatchSemaphore(value: 0)
+            nonisolated(unsafe) var failure: Error?
+            FileManager.default.unmountVolume(at: volume, options: [.allPartitionsAndEjectDisk, .withoutUI]) { failure = $0; done.signal() }
+            guard done.wait(timeout: .now() + 20) == .success else { return false }
+            if failure == nil { return true }
+        }
+        return false
+    }
+
     // A copy of `app` in `folder`. One there already goes to the Trash first, unless it's running or is no Margin.
     nonisolated static func move(_ app: URL = Bundle.main.bundleURL, to folder: URL = applications(), running: (URL) -> Bool = isRunning) throws -> URL {
         let files = FileManager.default
@@ -34,7 +71,7 @@ enum UpdatePlace {
         do {
             try files.createDirectory(at: folder, withIntermediateDirectories: true)
             if files.fileExists(atPath: there.path) {
-                guard let its = identifier(there), its == identifier(app), !running(there) else { throw MoveFailure.taken }
+                guard let its = said("CFBundleIdentifier", there), its == said("CFBundleIdentifier", app), !running(there) else { throw MoveFailure.taken }
             }
             // (Whole before it has its name: a copy that breaks off never stands there as Margin.)
             try files.copyItem(at: app, to: coming)
@@ -47,8 +84,8 @@ enum UpdatePlace {
     }
 
     // (From the file: a Bundle is remembered by its path, and would answer for what was there before.)
-    nonisolated private static func identifier(_ app: URL) -> String? {
-        NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))?["CFBundleIdentifier"] as? String
+    nonisolated private static func said(_ key: String, _ app: URL) -> String? {
+        NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))?[key] as? String
     }
 
     nonisolated static func isRunning(_ app: URL) -> Bool {

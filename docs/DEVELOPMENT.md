@@ -136,6 +136,7 @@ npm run test:app    # Margin.app's shell: unit checks and end to end against a f
 npm run test:webkit # Margin's Safari build on WebKit's own extension engine, off screen (tools/webkit-host/README.md)
 npm run test:e2e    # the whole thing in headless Chromium and WebKit, on a local site of realistic pages (TESTING.md)
 npm run log:app     # Margin.app's and the extension's lines in the system log
+npm run disk-picture # the picture in the window of Margin's download, after a change to scripts/disk-picture.ts (Mac)
 npm run icons       # Margin's icon in every size and place, and the skies to choose from (Mac with Xcode)
 ```
 

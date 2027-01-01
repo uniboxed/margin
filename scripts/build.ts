@@ -200,7 +200,7 @@ export const PIP_FILES = ['pip.html', 'pip.js'];
 export const QUICK_BAR_FILES = ['quick-bar.html', 'quick-bar.js'];
 export const PICTURES_DIR = 'pictures';
 const FACTS_FILE = 'facts.json';
-export const APP_FILES = ['website-notice.txt', 'overlay.html', 'overlay.js', 'ask.js', 'start.js', 'margin-icon.png', FACTS_FILE, 'arcadia.js', ...[...BUILTIN_THEMES, ...BLANK].flatMap((id) => [builtinThemeFile(id), cleanThemeFile(id)]), ...QUIT_PROMPT_FILES, ...PIP_FILES, ...QUICK_BAR_FILES];
+export const APP_FILES = ['website-notice.txt', 'move-in.webp', 'overlay.html', 'overlay.js', 'ask.js', 'start.js', 'margin-icon.png', FACTS_FILE, 'arcadia.js', ...[...BUILTIN_THEMES, ...BLANK].flatMap((id) => [builtinThemeFile(id), cleanThemeFile(id)]), ...QUIT_PROMPT_FILES, ...PIP_FILES, ...QUICK_BAR_FILES];
 export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile?: Target } = {}) {
   const out = outDir instanceof URL ? fileURLToPath(outDir) : outDir;
   rmSync(out, { recursive: true, force: true });
@@ -238,6 +238,8 @@ export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile
   cpSync(fileURLToPath(new URL('app/shared/ui/theme-store/pictures/', root)), `${out}/${PICTURES_DIR}`, { recursive: true, filter: (src) => !src.endsWith('/.DS_Store') });
   // Margin's own icons (ui/app-icons.ts), for Settings and the Dock (AppIcon.swift).
   for (const { id } of APP_ICONS) cpSync(fileURLToPath(new URL(`brand/margin-logo/choices/${id}.webp`, root)), `${out}/${appIconPicture(id)}`);
+  // Behind the step that moves Margin to Applications (app/platforms/macos/updates/MoveIn.swift; the picture is scripts/disk-picture.ts's).
+  cpSync(fileURLToPath(new URL('app/platforms/macos/disk-image/move-in.webp', root)), `${out}/move-in.webp`);
   return out;
 }
 

@@ -115,13 +115,19 @@ final class Registration {
         force || !strays.isEmpty || !registered.contains { $0.standardizedFileURL.path == me.standardizedFileURL.path }
     }
 
-    func heal(_ why: String, force: Bool = true, now: Double = Diagnostics.now()) {
+    // `images`: Margin was opened by the person, so its disk image has done its work: closed first. Left open, the copy in it is
+    // a second registered Margin.app, and Safari can take its extension from there.
+    func heal(_ why: String, force: Bool = true, images: Bool = false, now: Double = Diagnostics.now()) {
         guard ProcessInfo.processInfo.environment["MARGIN_APP_TESTS"] == nil, now - lastHeal >= 60,
               let id = Bundle.main.bundleIdentifier else { return }
         if force { lastHeal = now }
         let me = Bundle.main.bundleURL
         queue.async {
             let registered = (LSCopyApplicationURLsForBundleIdentifier(id as CFString, nil)?.takeRetainedValue() as? [URL]) ?? []
+            for volume in images ? UpdatePlace.images(registered, me: me) : [] {
+                let gone = UpdatePlace.eject(volume)
+                DispatchQueue.main.async { MainActor.assumeIsolated { Diagnostics.note("Margin's disk image is \(gone ? "closed: it's been moved out of it" : "still open: macOS wouldn't close it")") } }
+            }
             let strays = BundleWatch.strays(registered, me: me)
             guard Self.needsRepair(registered, me: me, strays: strays, force: force) else { return }
             for url in strays {

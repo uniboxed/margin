@@ -86,9 +86,9 @@ download. It works with Chrome and Edge only: it was signed wrongly, so Safari n
 
 You need macOS 27 or later, on a Mac with Apple silicon.
 
-1. Download **Margin-x.y.z-macOS.zip** from the [latest release](https://github.com/uniboxed/margin/releases/latest), open it,
-   and move **Margin.app** to your Applications folder. It's signed and notarized by Apple.
-2. Open Margin.app. The first start brings your things over, or starts empty, then shows the steps for your browser:
+1. [**Download Margin**](https://github.com/uniboxed/margin/releases/latest/download/Margin.dmg), open it, and drag Margin
+   onto the Applications folder in the window that comes up. It's signed and notarized by Apple.
+2. Open Margin from Applications. The first start brings your things over, or starts empty, then shows the steps for your browser:
    - **Safari:** turn Margin on under Extensions, and allow it on every website.
    - **Chrome, Edge, Brave:** turn on Developer mode on the extensions page and drag Margin's folder onto it. The Chrome Web
      Store has an older version, which doesn't work with this one yet.

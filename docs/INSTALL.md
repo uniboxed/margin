@@ -6,8 +6,8 @@ From the download to the first page, with everything macOS and your browser ask 
 
 ## 1. Get Margin
 
-1. Download **Margin-x.y.z-macOS.zip** from the [latest release](https://github.com/uniboxed/margin/releases/latest) and open it.
-2. Move **Margin.app** to your Applications folder, then open it from there. Don't run it from Downloads.
+1. Download [**Margin.dmg**](https://github.com/uniboxed/margin/releases/latest/download/Margin.dmg) and open it.
+2. In the window that comes up, drag Margin onto the Applications folder. Then open Margin from there. (Opened from the download, Margin shows the same window once more, and moves itself when you let go. It can only update itself from Applications.)
 3. macOS says the app came from the internet and asks if you want to open it. Press **Open**. (It's signed and notarized: Apple has checked it for malicious software.)
 
 ## 2. The first start, in Margin's window
