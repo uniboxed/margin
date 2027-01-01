@@ -8,8 +8,8 @@ const [a, b] = (version ?? '0.0').split('.').map(Number);
 export const out = a > 0 || b >= 2;
 /** The day it came out. */
 export const since = day;
-/** Always the newest: GitHub sends this address on to it. */
-export const download = repo + '/releases/latest';
+/** Always the newest one's disk image: GitHub sends this address on to it (.github/workflows/release.yml). */
+export const download = repo + '/releases/latest/download/Margin.dmg';
 
 // ---- The switches.
 /** Whether the Chrome Web Store has a Margin that works with this one. It has 0.1.0, which doesn't: so Chrome, Edge and Brave take the folder that comes
