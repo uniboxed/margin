@@ -61,6 +61,7 @@ type Made = { version: string, helper?: boolean, extension?: boolean, by?: strin
 
 class Scenario {
   readonly name: string;
+  readonly kind: string;
   readonly dir: string;
   readonly id: string;
   readonly app: string;
@@ -72,8 +73,9 @@ class Scenario {
   private files = new Map<string, Buffer>();
   private server = createServer((q, r) => this.serve(q, r));
   private outcome: string[] = [];
-  constructor(name: string) {
-    this.name = name;
+  constructor(kind: string, turn = '') {
+    this.kind = kind;
+    const name = this.name = kind + turn;
     this.dir = join(work, name);
     this.id = `${ID}.${name}`;
     this.app = join(this.dir, 'Place', 'Margin Updates Test.app');
@@ -155,8 +157,10 @@ class Scenario {
     const file = join(this.dir, `cmd-${String(++this.told).padStart(4, '0')}`);
     writeFileSync(`${file}~`, what);
     renameSync(`${file}~`, file);
+    if (['quit', 'restart', 'move'].includes(what)) this.ends++;
   }
   private told = 0;
+  private ends = 0; // told to end
   get log(): Line[] {
     const file = join(this.dir, 'log');
     return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } }) : [];
@@ -200,19 +204,27 @@ class Scenario {
     this.check('the old one still there, whole', this.version() === '0.9.0' && this.verifies());
   }
   verifies(app = this.app) { try { execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', app], { stdio: 'ignore' }); return true; } catch { return false; } }
+  /**
+   * It quit with nobody asking. Sparkle's Updater looks once whether the app it updates runs, and macOS 27 can
+   * leave a running one out of that list for an instant while other apps start (Finder too: 22 of 1,257 looks with eight of these apps
+   * starting at a time, none of 377 with the Mac at rest; 2027-01-01). It takes the app for gone then: the new version is put in place at
+   * once and the old one asked to quit. Nothing a scenario is about, so it's played once more.
+   */
+  get takenForGone() { return this.log.filter((l) => l.what === 'quits').length > this.ends; }
   async play(does: (s: Scenario) => Promise<void>) {
     const began = Date.now();
     try {
       await this.listen();
-      await this.build(this.app, { version: '0.9.0', ...before[this.name] });
+      await this.build(this.app, { version: '0.9.0', ...before[this.kind] });
       await does(this);
     } catch (e) { this.check((e as Error).message, false, this.log.slice(-12).map((l) => l.line ?? (l.view ? `${l.view.state}${l.view.why ? `/${l.view.why}` : ''}` : l.what)).join(' | ')); }
     if (this.outcome.some((o) => o.startsWith('FAIL'))) this.outcome.push(`     ${this.name}, what its app said: ${this.log.map((l) => `${l.version} ${l.line ?? (l.view ? l.view.state : l.what)}`).join(' | ')}`);
     for (const pid of this.running()) try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ }
     this.server.closeAllConnections();
     this.server.close();
-    console.log([...this.outcome, `     ${this.name}: ${((Date.now() - began) / 1000).toFixed(1)} s`].join('\n'));
-    return !this.outcome.some((o) => o.startsWith('FAIL'));
+    const good = !this.outcome.some((o) => o.startsWith('FAIL')), again = !good && this.takenForGone;
+    console.log([...this.outcome.map((o) => again ? o.replace(/^FAIL/, '    ') : o), `     ${this.name}: ${((Date.now() - began) / 1000).toFixed(1)} s${again ? ', taken for gone while it ran: once more' : ''}`].join('\n'));
+    return good;
   }
   clean() {
     try { execFileSync('/usr/bin/defaults', ['delete', this.id], { stdio: 'ignore' }); } catch { /* none kept */ }
@@ -302,8 +314,17 @@ const all: Record<string, (s: Scenario) => Promise<void>> = {
     await s.state('ready');
     s.tell('quit');
     await s.until('its end', () => s.log.some((l) => l.what === 'gone'));
-    for (let i = 0; i < 8; i++) { try { s.open(); break; } catch { await wait(30); } } // (mid-swap there's nothing to open for a moment)
-    await s.until('the new one', () => s.log.some((l) => l.what === 'started' && l.version === '0.9.1'));
+    // (Mid-swap there can be nothing to open for a moment, and macOS can lose a start that meets it: no line of it ever came on a busy Mac,
+    // 2027-01-01. Opened again then, as the person would.)
+    const came = () => s.log.some((l) => l.what === 'started' && l.version === '0.9.1'), since = Date.now(), old = s.log[0].pid;
+    const runs = () => s.running().some((pid) => pid !== old);
+    for (let tries = 1; !came() && Date.now() - since < 25_000; tries++) {
+      let said = 'nothing came of it';
+      try { s.open(); await s.until('its start', () => came() || runs(), 3000).catch(() => {}); } catch (e) { said = String((e as { stderr?: Buffer }).stderr || e).trim(); await wait(30); }
+      if (runs() || came()) { await s.until('the new one', came); break; }
+      console.log(`     quickrace: start ${tries}, ${Date.now() - since} ms after the quit: ${said}`);
+    }
+    s.check('the new one came', came());
     await s.until('only it', () => s.running().length === 1 && !s.updater());
     s.check('the new one runs, alone', s.version() === '0.9.1' && s.log.filter((l) => l.what === 'started' && l.version === '0.9.0').length <= 2, s.log.map((l) => l.what));
     await s.quits();
@@ -547,7 +568,14 @@ let good = true;
 try {
   // (A few at a time: each app, its feed and its bundle id are its own.)
   const left = [...scenarios];
-  await Promise.all(Array.from({ length: 4 }, async () => { for (let s = left.shift(); s; s = left.shift()) good = (await s.play(all[s.name])) && good; }));
+  await Promise.all(Array.from({ length: 4 }, async () => { for (let s = left.shift(); s; s = left.shift()) {
+    let fine = await s.play(all[s.kind]);
+    if (!fine && s.takenForGone && s.name === s.kind) {
+      scenarios.push(s = new Scenario(s.kind, '-again'));
+      fine = await s.play(all[s.kind]);
+    }
+    good = fine && good;
+  } }));
 } finally {
   for (const s of scenarios) s.clean();
   try { execFileSync('/usr/bin/security', ['delete-keychain', keychain], { stdio: 'ignore' }); } catch { /* gone */ }
