@@ -79,6 +79,16 @@ Light and in Dark, with Stage Manager off first. Known costs are in `decisions/f
   used before is shown. ⌘H and back, ⌘Q with three open, one Desktop taken away by its × in Mission Control.
 - [ ] **The menu bar.** The pointer held at the top edge: the menu bar comes down over a plain strip, its menus work, and
   it goes as the pointer leaves. Passing the edge quickly changes nothing.
+- [ ] **On a display without a camera.** Margin reaches the very top, no black strip there. A click in its first 30 points is
+  Margin's. The pointer held at the top edge: the menu bar comes down over it, its menus work, a click in it isn't Margin's. The same
+  with an app in front. Swiped away, and in Mission Control: the other Desktops have their menu bar all along. Margin ended by
+  force: it's back on its Desktop too.
+- [ ] **The very first start, without the permission.** Margin is an ordinary window in the middle, the Dock and the menu bar there. Dragged by an
+  empty place, it moves. With the permission given, or after "Do This Later" some time later: it goes to a Desktop of its own and
+  fills it, with no start in between.
+- [ ] **From the download.** `Margin.dmg` opened: the window with Margin and the folder. Margin dragged over, opened from Applications. And opened straight
+  from the image: the same window, the icon dragged in it or the button pressed; Margin opens from Applications, the image is closed, and
+  Safari lists its extension once.
 - [ ] **Stage Manager on, then off again.** The app shown never goes to the strip. With Settings › "Hide app icons in
   the Dock" off, both halves of a split stay side by side. Open a file from the app shown into another app and come back: the
   page isn't left empty.

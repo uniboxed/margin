@@ -12,7 +12,7 @@ It needs macOS 27 or later (`HostDestination.hostsAppsHere`), as all of Margin.a
 
 | Window | Level | What it is |
 |---|---|---|
-| `DesktopLook.Band` | 25 | black over the menu bar's strip and beside the camera, as in any app's own full screen; it fades as the menu bar comes down. Margin's ground over the first points of its window, where the hidden menu bar throws its shadow |
+| `DesktopLook.Band` | 25 | only on a display with a camera: black over the menu bar's strip and beside it, as in any app's own full screen; it fades as the menu bar comes down. Margin's ground over the first points of its window, where the hidden menu bar throws its shadow |
 | `Band.under` | 23 | the plain ground behind the menu bar while it's down. macOS lays its own picture of the wallpaper over it where an ordinary window reaches into the bar's strip: the bar is asked to be plain itself then (`DesktopLook.setPlain`), and with a hosted app's menus in it those pages go down out of the strip (`HostEngine.clearsBar`) |
 | `MarginPanel` | 1 | Margin's UI, see-through where the page is. Level 0 while another app is in front, or another window of an app shown is let in over the page (its settings, a dialog) |
 | the apps and pages shown | 0 | each placed over its page and a little larger, so its edge, corners and shadow are under the panel: an app's 4 pt on every side (`HostEngine.crop`), a page's 1 pt at its sides and below (`line`: the browser is started with square corners, `squareArguments`), and its title bar above. Where macOS doesn't take that, 2 pt at the sides (`side`) and below as far as the page area's own corner asks (`low`). A preview card's window isn't larger |
@@ -25,8 +25,8 @@ It needs macOS 27 or later (`HostDestination.hostsAppsHere`), as all of Margin.a
 `MarginWindowController.stand()` puts them in this order and `settle()` looks again until it holds. `HostEngine` raises
 what's shown; nothing is moved or resized for a switch.
 
-An ordinary window whose place is asked for has its top no higher than the menu bar's height (34 pt on a Mac with a camera):
-its own app puts it back. With Margin's toolbar off a page's title bar is really taken out of its page all the same (next
+An ordinary window whose place is asked for has its top no higher than the menu bar's height (34 pt on a Mac with a camera, 30
+on a display without one, whether the bar is in sight or not): its own app puts it back. With Margin's toolbar off a page's title bar is really taken out of its page all the same (next
 section), and painted over where that doesn't work.
 
 ## The title bar out of the page
@@ -77,7 +77,7 @@ the band, or past the display's top edge where there is none.
 | Margin's Desktop: made, shown, left, removed | `shell/OwnDesktop.swift`, `private/DesktopCalls.swift` |
 | Its name in Mission Control | `shell/DesktopName.swift` |
 | Nothing of Margin's moved while Mission Control is open, and the panes filled till all is back | `shell/MarginWindowController.swift` (`isHeld`, `misses`, `lands`, `clears`), in the engine `overview`, `landed` |
-| The Dock, the menu bar, the strip at the top | `shell/DesktopLook.swift`; the Dock kept away at its edge: `shell/DockEdge.swift` |
+| The Dock, the menu bar, the strip at the top | `shell/DesktopLook.swift`; the Dock kept away at its edge: `shell/DockEdge.swift`; the menu bar out of sight on Margin's Desktop: `BarAway`, `private/BarCalls.swift` |
 | Stage Manager | `shell/StageStay.swift`, and in the engine `beside`, `mark`, `inPlaceOf`, `holdsItsStage` |
 | Other apps opened from Margin's Desktop: on the person's | `shell/HostOutside.swift` |
 | Two apps side by side as the person goes to another Desktop (a swipe, its keys, another app) | `shell/SwipeTap.swift`, `StageStay.Ties`, and in the engine `swipeBegan`, `swipeEnded`, `untuck` |
@@ -96,8 +96,10 @@ macOS has no call that makes one, so `DesktopCalls` presses Mission Control's ow
 Margin's (`OwnDesktop.cover`). It's one job at a time (`work`; what's asked meanwhile waits in `next`), with a limit of 3 s: if
 anything fails, Margin opens on the Desktop shown.
 
-- **Made** as the first window opens (`enter`), or, with the permission given only after that, as Margin's Dock icon is clicked
-  (`entersAfterAll`), right after the Desktop the person is on. Its uuid is kept (`MarginOwnDesktop`), so that one a crash left
+- **Before the permission** Margin is an ordinary window on the Desktop shown, the Dock and the menu bar as they are
+  (`MarginWindows.asWindow`, `standsAsWindow`, `decisions/2027-01-01-an-ordinary-window-until-allowed.md`). It looks twice a second
+  whether it may place windows by now (`looksWhetherAllowed`), and goes to a Desktop of its own then (`fillsDisplay`).
+- **Made** as the first window opens (`enter`), or as the permission is there (`entersAfterAll`), right after the Desktop the person is on. Its uuid is kept (`MarginOwnDesktop`), so that one a crash left
   is used again.
 - **Not made** (`whyNot`, said in the log, and once in Margin's window for the ones the person can change, `Reason`): two displays that share their Desktops, 16 Desktops already, another person's
   screen, Mission Control not among the apps Margin may use (a per-app choice from macOS 27.3), or two starts in a row
@@ -106,6 +108,9 @@ anything fails, Margin opens on the Desktop shown.
   Dock answers, or as Margin's icon is clicked (`decisions/2026-12-24-a-hung-dock-doesnt-hold-margin-up.md`).
 - **Kept to it:** Margin's own process and every app it holds are assigned to that Space (`keep(on:)`, `HostSystem.assign`).
   If a window of Margin's is found on another one, the assignment is lifted and set again, which brings all of them back.
+- **The menu bar** is out of sight on it. Beside a camera a band lies over it. Without one Margin's window goes up to the top and the
+  bar is hidden on that Desktop alone (`BarAway`, `decisions/2027-01-01-no-camera-from-top-to-bottom.md`), another app in front or not.
+  It comes down at the top edge, and a press in it is the bar's (`barDown`).
 - **The Dock** hides as Margin's Desktop slides into view, and is back as another one is shown. It's made to forget a pointer that was in
   it as the Desktops changed, or it would stay up over Margin (`DesktopLook` `forgetsPointer`,
   `decisions/2026-12-24-dock-forgets-the-pointer.md`).

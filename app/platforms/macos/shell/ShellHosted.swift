@@ -387,6 +387,7 @@ extension Shell {
             guard let sys = self?.host?.sys, let its = sys.spaces(window: n), let first = its.first, let shown = sys.currentSpace(onDisplayOf: first) else { return nil }
             return its.contains(shown)
         }
+        windows.spaceOf = { [weak self] n in self?.host?.sys.spaces(window: n).flatMap { $0.count == 1 ? $0[0] : nil } }
         bars.isShown = { [weak windows] n in windows?.isShown(n) }
         bars.theme = { [weak windows] in
             guard let windows, let c = windows.front ?? windows.controllers.first else { return nil }
@@ -404,7 +405,9 @@ extension Shell {
             self?.updateHostedKeys()
         }
         bars.onGone = { [weak self] id, window, pid, frame in self?.quickWindowClosed(id, window, of: pid, at: frame) }
-        if o.onDesktop, !o.harness, !startQuietly {
+        windows.stepsUp = { [weak self] in self.map { $0.startQuietly && ["waiting", "open"].contains($0.library.startMark["is"] as? String ?? "") } ?? false }
+        windows.allowed = { [weak self] in self?.entersWhole() }
+        if o.onDesktop, !o.harness, !startQuietly || DesktopCalls.allowed {
             windows.own = ownAhead ?? makeOwnDesktop()
             ownAhead = nil
         }
@@ -573,7 +576,7 @@ extension Shell {
     // Its own Desktop is the longest wait of a start, most of it macOS's: asked for before Margin's session and its window are
     // made, which takes as long as the cover's fade. (What it tells is heard by then: nothing comes of it in this turn.)
     private func asksDesktop() {
-        guard !startQuietly, marginWindows == nil, ownAhead == nil, !options.harness, HostDestination.hostsAppsHere else { return }
+        guard !startQuietly || DesktopCalls.allowed, marginWindows == nil, ownAhead == nil, !options.harness, HostDestination.hostsAppsHere else { return }
         ownAhead = makeOwnDesktop()
         ownAhead?.enter(ahead: true)
     }
@@ -584,7 +587,15 @@ extension Shell {
         prepareBrowserOnce()
         guard !options.harness, HostDestination.hostsAppsHere, let windows = marginWindows else { return }
         if windows.own == nil { windows.own = makeOwnDesktop() }
-        _ = windows.entersAfterAll(setUp: true)
+        if !windows.entersAfterAll(setUp: true), windows.mayPlace(), windows.own?.isAtWork != true { windows.fillsDisplay() }
+    }
+    // Margin was an ordinary window until macOS let it place windows (`MarginWindows.asWindow`), and it's allowed by now: on a Desktop
+    // of its own, or over the whole display where it can't have one.
+    private func entersWhole() {
+        guard let windows = marginWindows, windows.asWindow, windows.own?.isAtWork != true else { return }
+        if startQuietly { return enterAfterSetUp() }
+        if windows.own == nil { windows.own = makeOwnDesktop() }
+        if !windows.entersAfterAll(setUp: true) { windows.fillsDisplay() }
     }
 
     // `normal`: for what goes into no private window (a link, a quick window's page).

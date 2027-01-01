@@ -163,6 +163,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     private(set) var isReady = false
     var isShownAndDrawn: Bool { isReady && isShown }
+    var isMeasured: Bool { layout.map { MarginWindowGeometry.measuredAt($0, window.frame.size) } ?? true } // its page drawn at the size it has now
     // The one of Margin's Desktops it's on (OwnDesktop `all`): its own, but where macOS had none to give.
     var desk = 0
     // Opened by ⌘N from this window (its id: the space it opens on, the core's window_space.rs); nil: none said.
@@ -699,6 +700,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         owner?.windowThere() // (its Desktop later than its time to be shown: `show` had come and gone, and all Margin holds stayed hidden)
         settle() // (the strip over the menu bar with it: it came as something else next stirred, up to 0.7 s later, 2026-12-23)
         setAlpha(1)
+        if owner?.asWindow == true { panel.invalidateShadow() } // (round the corners of what's drawn by now)
         StartTrace.done("its window shown, its page drawn at its full-screen size")
         Diagnostics.note("Margin's window \(id) shown, in full screen")
         // (A new window's command bar open by now: what's typed goes into it from here on, not from its time to be shown on.)
@@ -881,6 +883,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         plates.values.forEach { $0.close() }
         plates = [:]
         if let b = backdrop { takeOutBackdrop(b); b.orderOut(nil) }
+        owner?.hidesBars()
     }
 
     func close() {
@@ -906,7 +909,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         window.setPageRect(next.rect, radius: next.radius)
     }
     // Its display's frame (top left), nil: none.
-    private var displayFrame: CGRect? { window.screen.map { ScreenGeometry.appKitRect($0.frame) } }
+    // (None as an ordinary window: its page area is the window's own then, not a display's cut short by something.)
+    private var displayFrame: CGRect? { owner?.asWindow == true ? nil : window.screen.map { ScreenGeometry.appKitRect($0.frame) } }
 
     // ---- hosting another app's window in its page area (HostedSession.swift) ----
 
@@ -1502,7 +1506,17 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if owner?.isHeld == true { owner?.misses(); return false }
         return !window.isVisible || isSeen
     }
+    // The Desktop whose menu bar is to be out of sight by itself: this window goes up to the display's top there, with no band
+    // over the bar (`DesktopLook.hides`). Whichever Desktop is shown: each has its own bar.
+    var barSpace: UInt64? {
+        guard options.onDesktop, !options.harness, !isClosed, isShown, isFullScreen, window.isVisible, let owner, !owner.hidden, !owner.asWindow, let screen = ownScreen, DesktopLook.hides(on: screen) > 0,
+              owner.desktop?.hidesBar(over: ScreenGeometry.appKitRect(screen.frame)) == true else { return nil }
+        return owner.own?.all[desk] ?? owner.spaceOf(window.windowNumber)
+    }
+    // (macOS doesn't take the bar away after all: a band over it, and this window below that.)
+    func barRefused() { if options.onDesktop, !options.harness, isFullScreen, !isClosed { fillDisplay() } }
     func coverBar(slowly: Bool = false) {
+        owner?.hidesBars(slowly: slowly)
         // (Its Space there again, and the look not told of it yet, 40 ms: the strip off for a frame or two at a swipe back, the
         // menu bar over the wallpaper, 2026-12-23. As it was left until then.)
         guard owner?.hidden != true, isShown, inView, owner?.desktop?.here != false else { return }
@@ -1943,6 +1957,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // Its place: the display's full-screen area, the band above it.
     private func fillDisplay() {
         guard let screen = ownScreen else { return }
+        if owner?.asWindow == true { return standsAsWindow() }
         ownDisplay.takes(OwnDisplay.One(of: screen), of: NSScreen.screens.map(OwnDisplay.One.init(of:)))
         var frame = screen.frame
         frame.size.height -= DesktopLook.top(of: screen)
@@ -1961,11 +1976,63 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard asked, options.onDesktop, !options.harness else { return }
         push(#"{"type":"topGround","above":\#(Double(band?.height ?? 0)),"below":\#(Double(band?.below ?? 0))}"#)
     }
+
+    // ---- as an ordinary window (`MarginWindows.asWindow`) ----
+    //
+    // All that's seen is the panel: its corners round, its shadow round them, moved by its own top. The base, drawn clear, is right
+    // under it wherever it goes.
+    private static let corner: CGFloat = 16
+    private var panelMoves: NSObjectProtocol?
+    private func standsAsWindow() {
+        if let band { band.close(); self.band = nil }
+        if panelMoves == nil {
+            (panel.movesItself, panel.hasShadow) = (true, true)
+            panel.contentView?.layer?.cornerRadius = Self.corner
+            panel.contentView?.layer?.cornerCurve = .continuous
+            panel.contentView?.layer?.masksToBounds = true
+            (window.isOpaque, window.backgroundColor) = (false, .clear)
+            fillsPanel(panel.backgroundColor)
+            panelMoves = NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification, object: panel, queue: nil) { [weak self] _ in
+                MainActor.assumeIsolated { if let self, self.owner?.asWindow == true, self.window.frame != self.panel.frame { self.window.setFrame(self.panel.frame, display: false) } }
+            }
+            let middle = ScreenGeometry.appKitRect(Self.centred())
+            if window.frame != middle { window.setFrame(middle, display: true) }
+        } else if !NSScreen.screens.contains(where: { $0.visibleFrame.insetBy(dx: 40, dy: 40).intersects(window.frame) }) { // (its display gone)
+            window.setFrame(ScreenGeometry.appKitRect(Self.centred()), display: true)
+        }
+        if panel.frame != interfaceFrame { panel.setFrame(interfaceFrame, display: true) }
+    }
+    // (Under round corners its ground is the content's, the panel itself clear.)
+    private func fillsPanel(_ color: NSColor?) {
+        let round = owner?.asWindow == true, its = round ? .clear : color ?? .clear
+        if panel.backgroundColor != its { panel.backgroundColor = its }
+        let under = round ? color?.cgColor : .clear
+        if let layer = panel.contentView?.layer, layer.backgroundColor != under { layer.backgroundColor = under }
+    }
+    // Over the whole display from here on, as always.
+    func fillsDisplay() {
+        guard let panelMoves, !isClosed else { return }
+        let color = panel.contentView?.layer?.backgroundColor.flatMap { NSColor(cgColor: $0) }
+        NotificationCenter.default.removeObserver(panelMoves)
+        self.panelMoves = nil
+        (panel.movesItself, panel.hasShadow) = (false, false)
+        panel.contentView?.layer?.cornerRadius = 0
+        panel.contentView?.layer?.masksToBounds = false
+        (window.isOpaque, window.backgroundColor) = (true, .windowBackgroundColor)
+        fillsPanel(color)
+        owner?.desktop?.enter()
+        fillDisplay()
+        attachPanel("over the display")
+        updatePage()
+        owner?.onEnteredFullScreen?(self)
+    }
+
     // (Something moved or narrowed it: back.)
     private var filling = false
     private func heldInPlace() {
-        guard options.onDesktop, isFullScreen, !isClosed, !filling, let screen = ownScreen,
-              window.frame.width != screen.frame.width || window.frame.minX != screen.frame.minX || window.frame.minY != screen.frame.minY else { return }
+        guard options.onDesktop, owner?.asWindow != true, isFullScreen, !isClosed, !filling, let screen = ownScreen,
+              window.frame.width != screen.frame.width || window.frame.minX != screen.frame.minX || window.frame.minY != screen.frame.minY
+                || DesktopLook.hides(on: screen) > 0 && window.frame.maxY != screen.frame.maxY else { return }
         filling = true
         Diagnostics.warn("Margin's window \(id): moved to \(window.frame) by something else: back over the display")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
@@ -2830,7 +2897,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // AppKit orders the base in again, and it came over the wallpaper and all the windows in there for half a second, till they jumped
     // to their places (2026-12-25). So it's seen through until that's closed and all are back in their places. App Exposé had it and the plates as dark blocks behind the app's windows.
     fileprivate func clears(_ on: Bool) {
-        guard options.onDesktop, !isClosed, window.isOpaque == on else { return }
+        guard options.onDesktop, owner?.asWindow != true, !isClosed, window.isOpaque == on else { return }
         window.isOpaque = !on
         window.backgroundColor = on ? .clear : .windowBackgroundColor
         Diagnostics.note("Margin's window \(id): its base \(on ? "see-through" : "solid again")")
@@ -2914,7 +2981,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             ground.show(color: fill, holes: holes)
             if panel.backgroundColor != .clear { panel.backgroundColor = .clear }
         case .none:
-            if panel.backgroundColor != fill { panel.backgroundColor = fill }
+            fillsPanel(fill)
             ground.clear()
         }
         // (Behind a window-mode app's window, smaller than the page area: the page's colour, so what its window leaves
@@ -2924,7 +2991,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         defer { placePlates() } // (in the base's new colour)
         let behind = core.backdropGround && windowAppGround == nil ? fill : (hosted.flatMap { windowAppGrounds[$0]?.color } ?? NSColor.windowBackgroundColor)
         if let backdrop, backdrop.backgroundColor != behind { backdrop.backgroundColor = behind }
-        if options.onDesktop, window.backgroundColor != behind { window.backgroundColor = behind }
+        if options.onDesktop, owner?.asWindow != true, window.backgroundColor != behind { window.backgroundColor = behind }
         // The pointer's slot: the hole, less what the theme draws over it that takes the pointer (`hits`: the palette, a
         // menu, a notice) and the page card's rounded corners where the hole's are its; several: each one's hole (a
         // card's content alone while one is open). The core's (`PagePointer`).
@@ -3010,7 +3077,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard let now, !now.buttonsDown else { return }
         let wasIgnoring = ignoring
         let content = contentFrame
-        if beyond.contains(where: { $0.contains(now.at) }) {
+        if isBeyond(now.at) {
             setIgnoring(true)
             return hover(now.at, content: content, inside: false, buttonsDown: false)
         }
@@ -3020,13 +3087,16 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         }
     }
 
+    // (The menu bar down over this window's top too, where no band is over it.)
+    private func isBeyond(_ at: CGPoint) -> Bool { beyond.contains { $0.contains(at) } || owner?.desktop?.barDown?.contains(at) == true }
+
     // Each pointer event: its way, its hover, the cut pane it's over and the position its page wants (one typed call).
     func pointerMoved(_ at: CGPoint, buttonsDown: Bool = PointerWatch.buttonsDown) {
         guard window.isVisible || options.harness else { return }
         lastPointer = (at, buttonsDown)
         if buttonsDown { heldAt = ProcessInfo.processInfo.systemUptime }
         let content = contentFrame
-        if beyond.contains(where: { $0.contains(at) }), !buttonsDown || panel.ignoresMouseEvents {
+        if isBeyond(at), !buttonsDown || panel.ignoresMouseEvents {
             setIgnoring(true)
             if core.follows { pointerGone() }
             return hover(at, content: content, inside: false, buttonsDown: buttonsDown)
@@ -3573,7 +3643,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             return true
         }
         if options.onDesktop {
-            owner?.desktop?.enter()
+            if owner?.asWindow != true { owner?.desktop?.enter() }
             fillDisplay()
             orderIn()
             attachPanel("over the display")
@@ -4988,6 +5058,42 @@ final class MarginWindows {
         }
     } }
     var several: Bool { (own?.all.count ?? 0) > 1 }
+    // Margin as an ordinary window in the middle of the person's Desktop, the Dock and the menu bar left as they are: as long as macOS
+    // doesn't let it place windows. It can't have a Desktop of its own before that, nor show an app, and its first steps lay over
+    // everything the person had there (2027-01-01). Looked at again till it's allowed: then it's over the whole display, on its own.
+    private(set) var asWindow = false
+    var mayPlace: () -> Bool = { SafariAX.trusted }
+    var stepsUp: () -> Bool = { false } // the first steps are still gone through: nothing moves meanwhile, until an app is to be shown
+    var allowed: () -> Void = {} // (Shell `entersWhole`)
+    private func startsAsWindow() {
+        let was = asWindow
+        asWindow = desktop != nil && !options.harness && !mayPlace()
+        if asWindow, !was {
+            Diagnostics.note("Margin as an ordinary window: macOS doesn't let it place windows yet")
+            looksWhetherAllowed()
+        }
+    }
+    private func looksWhetherAllowed() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self, asWindow, !quitting else { return }
+            if !hidden, mayPlace(), !stepsUp() || controllers.contains(where: \.hosting) { allowed() }
+            looksWhetherAllowed()
+        }
+    }
+    func fillsDisplay() {
+        guard asWindow else { return }
+        asWindow = false
+        Diagnostics.note("Margin over the whole display from here on")
+        for c in controllers { c.fillsDisplay() }
+    }
+    // The menu bar out of sight on each Desktop a window of Margin's fills to the top, and there again on any other.
+    var spaceOf: (_ window: Int) -> UInt64? = { _ in nil }
+    func hidesBars(slowly: Bool = false) {
+        guard let desktop, !options.harness else { return }
+        let was = desktop.menuBar.much.isEmpty
+        desktop.menuBar.only(Set(quitting ? [] : controllers.compactMap(\.barSpace)), slowly: slowly)
+        if desktop.menuBar.much.isEmpty != was { paneSceneChanged() }
+    }
     var spaceShown: () -> Void = {} // (HostEngine `spaceShown`)
     var clearsDesktop: (_ n: Int, _ next: Int) -> Void = { _, _ in } // (HostEngine `clears`)
     // Which of Margin's own windows go on which: each one's, and round the one in use what stops macOS's ⌘`.
@@ -5171,7 +5277,7 @@ final class MarginWindows {
             self?.paneHover.moved(at, held: held)
             // (Without separate Spaces only the main display has a menu bar: none to be had at another one's top.)
             if let desktop = self?.desktop, desktop.on, let s = self?.front?.window.screen, NSScreen.screensHaveSeparateSpaces || s == NSScreen.screens.first {
-                desktop.pointer(at, in: ScreenGeometry.appKitRect(s.frame), band: DesktopLook.top(of: s))
+                desktop.pointer(at, in: ScreenGeometry.appKitRect(s.frame), band: DesktopLook.top(of: s), bar: DesktopLook.hides(on: s))
             }
             if let desktop = self?.desktop, desktop.on {
                 let its = !desktop.here ? nil : self?.controllers.lazy.filter { $0.window.isVisible }.compactMap { $0.window.screen }.map { ScreenGeometry.appKitRect($0.frame) }.first { $0.contains(at) }
@@ -5494,6 +5600,7 @@ final class MarginWindows {
             comesBy = ProcessInfo.processInfo.systemUptime + 1.5
             own?.comesUp({ [weak self] in self?.goesThere == true }, over: { [weak self] in self?.whereShown(); self?.own?.spreads() })
         }
+        if on { hidesBars() }
         // (On its way to its own Desktop: the Dock gives up its strip there now, before the apps' windows come back, or macOS cuts
         // them to the height above it.)
         desktop?.onSpace(!on && (own?.there == true || controllers.contains(where: \.isSeen)))
@@ -5741,6 +5848,7 @@ final class MarginWindows {
         guard let own, !controllers.isEmpty, !hidden, own.entersAfterAll(setUp: setUp) else { return false }
         own.whenThere { [weak self] in
             guard let self, !hidden else { return own.uncover() }
+            fillsDisplay()
             NSApp.activate()
             front?.show()
             opensUnder(own)
@@ -5761,6 +5869,7 @@ final class MarginWindows {
     private func opens(from: Int? = nil, palette: Bool = false, private isPrivate: Bool = false, wasOn: (space: String, more: Bool)? = nil) -> MarginWindowController {
         let first = controllers.isEmpty, on = own?.at ?? 0
         var new: Int?
+        if first { startsAsWindow() }
         if first { own?.enter() } else if own?.there == true, !hidden {
             new = own?.more()
             if new != nil { for c in controllers { c.floats(shown: false, small: false) } } // (their own Desktop's from here on)
@@ -5845,7 +5954,7 @@ final class MarginWindows {
 
     // The cover over its opening away once its page is drawn.
     private func opensUnder(_ own: OwnDesktop, since: Double = ProcessInfo.processInfo.systemUptime) {
-        guard front?.isShownAndDrawn != true, ProcessInfo.processInfo.systemUptime - since < 2.5 else { return DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { own.uncover() } }
+        guard front?.isShownAndDrawn != true || front?.isMeasured == false, ProcessInfo.processInfo.systemUptime - since < 2.5 else { return DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { own.uncover() } }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.01) { [weak self] in self == nil ? own.uncover() : self?.opensUnder(own, since: since) }
     }
 
@@ -6114,6 +6223,7 @@ final class MarginWindows {
             scene?.panels = panels
             scene?.stay = controllers.flatMap(\.stayScene)
         }
+        if let down = desktop?.barDown { scene?.barDown = down } else if desktop?.menuBar.much.isEmpty == false { scene?.marginWindows.append(PaneClick.menuBar) }
         guard let scene else {
             guard let tap = paneTap else { return }
             tap.update(nil)

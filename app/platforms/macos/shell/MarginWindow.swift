@@ -158,6 +158,7 @@ final class MarginPanel: NSPanel {
     var harness = false
     var allowKey = false
     weak var base: MarginWindow?
+    var movesItself = false // an ordinary window on the Desktop (`MarginWindows.asWindow`), the base after it
     // Where a press moves the window (the theme's <m-drag-region>s), top left in the content.
     var dragRegions: [CGRect] = []
     // Presses that moved or zoomed the window (the tests read it), and every press Margin's UI got (a press over the
@@ -202,7 +203,7 @@ final class MarginPanel: NSPanel {
     }
 
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
-        harness ? frameRect : super.constrainFrameRect(frameRect, to: screen)
+        harness || base?.onDesktop == true ? frameRect : super.constrainFrameRect(frameRect, to: screen) // (AppKit keeps it under the menu bar)
     }
 
     override func setFrame(_ frameRect: NSRect, display flag: Bool) {
@@ -221,6 +222,7 @@ final class MarginPanel: NSPanel {
                 drags += 1
                 // (The window moved is the base; the panel, its child, moves with it. A test's window never moves.)
                 // (Not on the Desktop, where it stays over its display: AppKit's drag doesn't ask whether the window can be moved.)
+                if !harness, movesItself { performDrag(with: event) }
                 if !harness, let base, !base.onDesktop { if event.clickCount == 2 { base.zoom(nil) } else { base.performDrag(with: event) } }
                 return
             }

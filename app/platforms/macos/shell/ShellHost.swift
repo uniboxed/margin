@@ -195,7 +195,12 @@ extension Shell {
         engine.smallChanged = { [weak desktop] in desktop?.smallChanged() }
         engine.toolbarsMade = { [weak windows] in windows?.quickBars.readsAgain() }
         desktop?.small = { [weak engine] in engine.map { $0.quickComes || !$0.quickWindows.isEmpty } ?? false }
-        desktop?.barChanged = { [weak windows] in for c in windows?.controllers ?? [] { c.coverBar(slowly: true) } }
+        desktop?.barChanged = { [weak windows] in
+            for c in windows?.controllers ?? [] { c.coverBar(slowly: true) }
+            windows?.paneSceneChanged() // (a press under the bar is the bar's)
+        }
+        desktop?.ownDesktop = { [weak windows] in (windows?.own?.id ?? 0) != 0 }
+        desktop?.menuBar.refused = { [weak windows] in for c in windows?.controllers ?? [] { c.barRefused() } }
         desktop?.clearsBar = { [weak engine] in engine?.clearsBar() }
         desktop?.tracking = { [weak windows] in (windows?.menusTracking ?? 0) > 0 }
         desktop?.takeFront = { [weak windows] in

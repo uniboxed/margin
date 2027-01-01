@@ -1,6 +1,7 @@
 // Margin's full-screen look on an ordinary Desktop: its window over the display's full-screen area, a black band beside the
 // camera above it, the Dock out of the way while that window is on the Desktop shown (at the screen's edge
 // too: DockEdge.swift), the menu bar while Margin or an app it holds is in front. No full-screen Space.
+// A display with no camera has no band: Margin goes up to its very top, and the menu bar is out of sight on that Desktop (`BarAway`).
 
 import AppKit
 import ImageIO
@@ -46,7 +47,7 @@ final class DesktopLook {
     }
 
     func enter() { (on, here) = (true, true); apply() }
-    func leave() { on = false; drop(); apply() }
+    func leave() { on = false; drop(); menuBar.allBack(); apply() }
     // Margin's window on the Space shown, or another Space (another app's full screen, another Desktop): the Dock back there.
     private(set) var here = true
     let stage = StageStay()
@@ -96,7 +97,7 @@ final class DesktopLook {
         guard next != away || bar != barAway || menus != ownMenus else { return }
         ownMenus = menus
         barAway = bar
-        if barAway { drop() }
+        if barAway, !(noBand && ownDesktop()) { drop() }
         if next != away {
             away = next
             changes += 1
@@ -133,6 +134,14 @@ final class DesktopLook {
     private(set) var ownMenus = false // the front app's, one Margin holds with a Dock icon
     private(set) var barAway = false // another app's bar (one with no Dock icon has none: a launcher's panel over Margin)
     var covers: Bool { on && here && !barAway && !lifted }
+    // With no band: the bar is out of sight whichever Desktop is shown, each has its own. On Margin's own it is with another app in
+    // front too, as in full screen: that one's menus come down at the top edge. On the person's, that app has it as ever.
+    let menuBar = BarAway()
+    var ownDesktop: () -> Bool = { false }
+    func hidesBar(over display: CGRect) -> Bool { on && !(lifted && place.intersects(display)) && (!barAway || ownDesktop()) }
+    // Down over Margin's window then: what's pressed or pointed at in there is the bar's (top left).
+    var barDown: CGRect? { lifted && noBand ? CGRect(x: place.minX, y: place.minY, width: place.width, height: band) : nil }
+    private var noBand = false
     var barChanged: () -> Void = {}
     var tracking: () -> Bool = { false } // a menu of Margin's open
     // What's seen behind the bar then. An ordinary window that reaches into it by a point, one drawn see-through too, has macOS
@@ -166,27 +175,33 @@ final class DesktopLook {
     }
     private var place = CGRect.zero, band: CGFloat = 0
     private var watch: Timer?, quiet = 0
+    // (With no band Margin's own buttons are right under the bar: it goes as soon as the pointer is down there.)
     private var atTop: Bool {
         let p = PointerWatch.location
-        return p.x >= place.minX && p.x <= place.maxX && p.y >= place.minY && p.y <= place.minY + band + 24
+        return p.x >= place.minX && p.x <= place.maxX && p.y >= place.minY && p.y <= place.minY + band + (noBand ? 6 : 24)
     }
-    // The pointer moved, Margin's display given (top left, points) and what its camera takes of it.
-    func pointer(_ at: CGPoint, in screen: CGRect, band height: CGFloat) {
-        guard on, here, !barAway else { return }
+    // The pointer moved, Margin's display given (top left, points) and what its camera takes of it. `bar`: with no band, how high
+    // the menu bar is, out of sight by itself (0: there's a band, or the person has it hide).
+    func pointer(_ at: CGPoint, in screen: CGRect, band height: CGFloat, bar: CGFloat = 0) {
+        guard on, here, !barAway || bar > 0 && ownDesktop() else { return }
         if !hovering {
-            // (Another display right above: nothing stops the pointer at this one's edge, a point high, and the menu bar was
-            // out of reach. The whole strip is the top there.)
-            guard at.x >= screen.minX, at.x <= screen.maxX, at.y >= screen.minY, at.y <= screen.minY + max(1, height),
-                  at.y <= screen.minY + 1 || NSScreen.screens.contains(where: { ScreenGeometry.appKitRect($0.frame).contains(CGPoint(x: at.x, y: screen.minY - 1)) }) else { return }
-            (hovering, place, band, quiet) = (true, screen, height, 0)
+            guard Self.arrives(at, in: screen, band: height, bar: bar, above: { p in NSScreen.screens.contains { ScreenGeometry.appKitRect($0.frame).contains(p) } }) else { return }
+            (hovering, place, band, quiet, noBand) = (true, screen, max(height, bar), 0, bar > 0)
             arrivals += 1
-            if ownMenus { clearsBar() } else { setPlain(true) }
+            // (With no band Margin's own window lies under the bar, whatever the pages do: nothing to put out of its way.)
+            if !ownMenus { setPlain(true) } else if !noBand { clearsBar() }
             let mine = arrivals
             // (Stays a moment first, as for macOS's own: one on its way past changes nothing.)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in if let self, hovering, arrivals == mine { atTop ? reveal() : drop() } }
         } else if !atTop, NSEvent.pressedMouseButtons == 0, !tracking(), !opened() {
             end()
         }
+    }
+    // (Another display right above: nothing stops the pointer at this one's edge, a point high, and the menu bar was out of
+    // reach. The whole strip is the top there, with no band a few points: what's below is Margin's.)
+    static func arrives(_ at: CGPoint, in screen: CGRect, band: CGFloat, bar: CGFloat, above: (CGPoint) -> Bool) -> Bool {
+        guard at.x >= screen.minX, at.x <= screen.maxX, at.y >= screen.minY, at.y <= screen.minY + max(1, bar > 0 ? 4 : band) else { return false }
+        return at.y <= screen.minY + 1 || above(CGPoint(x: at.x, y: screen.minY - 1))
     }
     private var arrivals = 0
     private func reveal() {
@@ -342,6 +357,7 @@ final class DesktopLook {
     // Quitting: back before the app goes, however long the rest took.
     func giveBackNow() {
         on = false
+        menuBar.allBack()
         edge.letGo()
         // (What was asked just before goes first: a hiding still in the line came after this, and the Dock stayed hidden once
         // Margin was gone, 2026-12-24.)
@@ -527,14 +543,20 @@ final class DesktopLook {
             NSAnimationContext.runAnimationGroup({ $0.duration = 0.12; animator().alphaValue = on ? 1 : 0 }, completionHandler: { MainActor.assumeIsolated { end() } })
         }
     }
-    // What's above Margin's window on a display: beside its camera, or where it has none its menu bar, out of sight under the
-    // same band. (macOS's own hiding of the bar works only while Margin is the front app, never over an app it shows.)
-    // Nothing where the person has the bar hide by itself, or on a display without one.
-    static func top(of screen: NSScreen) -> CGFloat {
+    // What's above Margin's window on a display: beside its camera. Nothing on one without: Margin goes up to the top, its menu bar
+    // out of sight by itself. (Where macOS doesn't do that for Margin, `BarAway.works`, that bar too, out of sight under the same
+    // band. Its own hiding of it works only while Margin is the front app, never over an app it shows.)
+    static func top(of screen: NSScreen) -> CGFloat { camera(of: screen) > 0 || !BarAway.works ? line(of: screen) : 0 }
+    // How high the menu bar is that's to be out of sight by itself there. 0: there's a band over it, or none to be seen.
+    static func hides(on screen: NSScreen) -> CGFloat { camera(of: screen) > 0 || !BarAway.works ? 0 : line(of: screen) }
+    private static func camera(of screen: NSScreen) -> CGFloat { noCamera ? 0 : screen.safeAreaInsets.top.rounded(.up) }
+    // Where macOS keeps the tops of other apps' windows: the menu bar's line, in sight or not. Nothing where the person has the
+    // bar hide by itself, or on a display without one.
+    static func line(of screen: NSScreen) -> CGFloat {
         // (On the whole point under the menu bar, which is 34 high where the camera takes 33.5. Begun at 33, Margin's window
         // reached a point into the bar, and as soon as an ordinary window does, macOS 27.3 lays its own copy of the
         // wallpaper behind the bar, over whatever is there.)
-        let camera = noCamera ? 0 : screen.safeAreaInsets.top.rounded(.up), key = screen.frame.debugDescription
+        let camera = camera(of: screen), key = screen.frame.debugDescription
         if camera > 0 {
             // (The bar's own height where that's more, as it can be at another resolution. The most it was read as: it's read
             // as less while another app's full screen is on that display.)
@@ -570,6 +592,71 @@ final class DesktopLook {
         p.under = under
         return p
     }
+}
+
+// The menu bar out of sight on Margin's Desktop, where no camera and so no band is above its window (BarCalls.swift): faded in as
+// the pointer comes to the top edge, and out again. Every other Desktop's is as it was.
+final class BarAway {
+    // Whether macOS does it for Margin at all. Refused once: the band lies over it from then on, as beside a camera.
+    static private(set) var works = BarCalls.shared != nil
+    static let fade = 0.12, steps = 8
+    private let show: (Float, UInt64) -> Bool, wait: (Double, @escaping @MainActor () -> Void) -> Void
+    private(set) var much: [UInt64: Float] = [:] // how much of it is shown, by the Desktop's number; none: as macOS has it
+    private var turns: [UInt64: Int] = [:]
+    var refused: () -> Void = {}
+
+    init(show: ((Float, UInt64) -> Bool)? = nil, wait: @escaping (Double, @escaping @MainActor () -> Void) -> Void = { s, then in
+        DispatchQueue.main.asyncAfter(deadline: .now() + s) { MainActor.assumeIsolated { then() } }
+    }) {
+        self.show = show ?? { BarCalls.shared?.show($0, on: $1) == true }
+        self.wait = wait
+    }
+
+    // Out of sight on these, as macOS has it on any other.
+    func only(_ spaces: Set<UInt64>, slowly: Bool = false) {
+        for s in much.keys where !spaces.contains(s) { hide(false, on: s, slowly: slowly) }
+        for s in spaces { hide(true, on: s, slowly: slowly) }
+    }
+    // (Said again each time it's looked at: a display that came or went, and it was there again with nobody told.)
+    func hide(_ hidden: Bool, on space: UInt64, slowly: Bool = false) {
+        guard space != 0, hidden || much[space] != nil else { return }
+        let to: Float = hidden ? 0 : 1, from = much[space] ?? 1
+        if from == to, hidden { _ = puts(0, space); return }
+        // (On its way there already.)
+        if let turn = turns[space], turn == (hidden ? 1 : -1) { return }
+        guard slowly else {
+            turns[space] = nil
+            if hidden { _ = puts(0, space) } else { back(space) }
+            return
+        }
+        turns[space] = hidden ? 1 : -1
+        steps(space, from, to, 1)
+    }
+    private func steps(_ space: UInt64, _ from: Float, _ to: Float, _ n: Int) {
+        guard turns[space] == (to == 0 ? 1 : -1) else { return }
+        guard n < Self.steps else {
+            turns[space] = nil
+            return to == 0 ? _ = puts(0, space) : back(space)
+        }
+        guard puts(from + (to - from) * Float(n) / Float(Self.steps), space) else { turns[space] = nil; return }
+        wait(Self.fade / Double(Self.steps)) { [weak self] in self?.steps(space, from, to, n + 1) }
+    }
+    private func puts(_ part: Float, _ space: UInt64) -> Bool {
+        guard show(part, space) else {
+            if Self.works { Diagnostics.warn("desktop: macOS doesn't take the menu bar out of sight: a band over it instead") }
+            (Self.works, much[space]) = (false, nil)
+            refused()
+            return false
+        }
+        much[space] = part
+        return true
+    }
+    // As macOS has it.
+    func back(_ space: UInt64) {
+        turns[space] = nil
+        if much.removeValue(forKey: space) != nil { _ = show(-1, space) }
+    }
+    func allBack() { for space in Array(much.keys) { back(space) } }
 }
 
 // The Dock's own list of icons, by Accessibility.

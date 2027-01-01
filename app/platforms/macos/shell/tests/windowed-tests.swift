@@ -186,6 +186,48 @@ func windowedTests() {
         check("full screen look: ...Margin's ground under it, no further", (at(35).first ?? 0) > 100, "\(at(35))")
     }
 
+    // The menu bar out of sight on Margin's Desktop by itself, where no camera and so no strip is above Margin.
+    do {
+        var said: [String] = [], later: [@MainActor () -> Void] = [], takes = true, refused = 0
+        let bar = BarAway(show: { much, space in said.append("\(space) \((much * 100).rounded() / 100)"); return takes }, wait: { _, then in later.append(then) })
+        bar.refused = { refused += 1 }
+        func runs() { while !later.isEmpty { later.removeFirst()() } }
+        bar.only([7])
+        check("menu bar: out of sight at once on Margin's Desktop", said == ["7 0.0"] && bar.much == [7: 0], "\(said)")
+        bar.only([7])
+        check("menu bar: ...said again at each look", said == ["7 0.0", "7 0.0"])
+        said = []
+        bar.only([], slowly: true)
+        bar.only([], slowly: true) // (looked at again on the way: the same way once)
+        runs()
+        check("menu bar: the pointer at the top, it's faded in, then as macOS has it", said.first == "7 0.13" && said.count == BarAway.steps && said.last == "7 -1.0" && bar.much.isEmpty, "\(said)")
+        said = []
+        bar.only([7], slowly: true)
+        later.removeFirst()()
+        bar.only([], slowly: true)
+        runs()
+        check("menu bar: the pointer back before it was gone: in again from where it was", said.prefix(3) == ["7 0.88", "7 0.75", "7 0.78"] && said.last == "7 -1.0" && bar.much.isEmpty, "\(said)")
+        said = []
+        bar.only([7, 9])
+        bar.only([9])
+        check("menu bar: each Desktop's by itself", bar.much == [9: 0] && said.contains("7 -1.0") && !said.contains("9 -1.0"), "\(said)")
+        bar.allBack()
+        check("menu bar: all back as Margin goes", bar.much.isEmpty && said.last == "9 -1.0")
+        said = []
+        bar.only([0])
+        check("menu bar: never every Desktop's at once", said.isEmpty && bar.much.isEmpty)
+        takes = false
+        bar.only([7])
+        check("menu bar: not taken by macOS: said once, nothing kept", refused == 1 && bar.much.isEmpty)
+
+        let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        func at(_ y: CGFloat, band: CGFloat, bar: CGFloat, above: Bool = false) -> Bool { DesktopLook.arrives(CGPoint(x: 700, y: y), in: screen, band: band, bar: bar, above: { _ in above }) }
+        check("menu bar: it comes as the pointer is at the very top", at(0, band: 0, bar: 30) && at(1, band: 0, bar: 30) && !at(3, band: 0, bar: 30) && at(0, band: 34, bar: 0) && !at(3, band: 34, bar: 0))
+        check("menu bar: a few points more under another display, a strip's whole height", at(3, band: 0, bar: 30, above: true) && !at(8, band: 0, bar: 30, above: true) && at(30, band: 34, bar: 0, above: true))
+        check("menu bar: a press goes through one that's out of sight, never through one that's there",
+              PaneClick.away(layer: 24, [5, PaneClick.menuBar]) && !PaneClick.away(layer: 24, [5]) && !PaneClick.away(layer: 101, [5, PaneClick.menuBar]))
+    }
+
     // A page's card 800 × 600 and its window: reaching it all round, nothing to fill; short of it on a side, that side.
     let card = CGSize(width: 800, height: 600)
     check("windowed app: a page that fills its card has nothing beside it", AppColorFill.beside(CGRect(x: -4, y: -4, width: 808, height: 608), in: card) == nil)

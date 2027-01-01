@@ -191,6 +191,11 @@ private func panelPressPipeTests() {
           !core.event(.leftMouseDown, ev(.leftMouseDown, inSidebar)) && f.log.isEmpty)
     f.onPanelHit = nil
     f.cover = nil
+    // The menu bar down over the panel's top, with no strip of Margin's between: what's pressed in there is the bar's.
+    var under = panelScene()
+    under.barDown = CGRect(x: content.minX, y: content.minY, width: content.width, height: inSidebar.y - content.minY + 1)
+    core.update(under)
+    check("panel press: a press in the menu bar that's down over Margin's top: goes on as it came", !core.event(.leftMouseDown, ev(.leftMouseDown, inSidebar)) && f.log.isEmpty, "\(f.log)")
     // A field of Margin's has the keys: as before (routed: the panel takes the press and keeps the keys).
     core.update(panelScene(panel(keysStay: false)))
     check("panel press: a field of Margin's has the keys: goes on as it came", !core.event(.leftMouseDown, ev(.leftMouseDown, inSidebar)) && f.log.isEmpty, "\(f.log)")

@@ -1037,11 +1037,12 @@ nonisolated final class AXPaneFocus: PaneFocusing, @unchecked Sendable {
         for w in list {
             guard let number = (w[kCGWindowNumber as String] as? NSNumber)?.intValue, !except.contains(number) else { continue }
             if let alpha = (w[kCGWindowAlpha as String] as? NSNumber)?.doubleValue, alpha <= 0 { continue }
-            if PaneClick.overlay(layer: (w[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0) { continue }
+            let layer = (w[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0
+            if PaneClick.overlay(layer: layer) || PaneClick.away(layer: layer, except) { continue }
             guard let b = w[kCGWindowBounds as String], CFGetTypeID(b as CFTypeRef) == CFDictionaryGetTypeID(),
                   let r = CGRect(dictionaryRepresentation: b as! CFDictionary), r.contains(point) else { continue }
             return PaneClickCover(window: number, pid: (w[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value ?? 0,
-                                  layer: (w[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0, bounds: r)
+                                  layer: layer, bounds: r)
         }
         return nil
     }
@@ -1319,7 +1320,7 @@ final class RealHostSystem: HostSystem {
     var stageManager: Bool { StageStay.stageManager }
     var marksStages: Bool { StageStay.allowed }
     var spansDisplays: Bool { !NSScreen.screensHaveSeparateSpaces }
-    func screens() -> [HostScreen] { NSScreen.screens.map { HostScreen(all: ScreenGeometry.appKitRect($0.frame), free: ScreenGeometry.appKitRect($0.visibleFrame), bar: DesktopLook.top(of: $0)) } }
+    func screens() -> [HostScreen] { NSScreen.screens.map { HostScreen(all: ScreenGeometry.appKitRect($0.frame), free: ScreenGeometry.appKitRect($0.visibleFrame), bar: DesktopLook.line(of: $0)) } }
     // (Only with Accessibility on: without it no key is heard, and macOS could ask the person for one more permission. Given
     // while Margin runs, it listens from the next question on.)
     private func heard() -> InputTimes { if !input.listens, trusted { input.start() }; return input }

@@ -102,6 +102,7 @@ nonisolated struct PaneClickScene: Equatable, Sendable {
         var page = false // a browser's page: nothing in it moves its window, only its corners size it
     }
     var stay: [Stay] = []
+    var barDown: CGRect? // the menu bar down over Margin's window, with no band between (top left): what's pressed there is the bar's
 }
 
 // A press on Margin's own panel (docs/SIDEBAR-PRESS.md): its way, the core's (core/page/press.rs `press_way`), and the
@@ -132,6 +133,10 @@ nonisolated enum PaneClick {
     // keep-awake app's two full-screen windows at layer 2147483628 over every pane, and every held press let go for them.
     // A menu (101), a sheet or panel (3-8), the Dock (20), a system dialog (1000) still cover.
     static let overlayLayer = Int(CGWindowLevelForKey(.assistiveTechHighWindow))
+    // Among Margin's own windows (`marginWindows`): the menu bar is out of sight there, over Margin's top all the same, and still
+    // listed as if it was seen (27.3, 2027-01-01). Every press goes through it then.
+    static let menuBar = -1
+    static func away(layer: Int, _ own: [Int]) -> Bool { layer == Int(CGWindowLevelForKey(.mainMenuWindow)) && own.contains(menuBar) }
     static func overlay(layer: Int) -> Bool { layer >= overlayLayer }
 
     // The windows on the screen, for whether the keys can go from pane to pane (`PaneFocusing.free`).
@@ -541,6 +546,7 @@ nonisolated final class PaneClickCore: @unchecked Sendable {
         lock.lock()
         let now = self.scene
         lock.unlock()
+        if now?.barDown?.contains(p.point) == true { return false }
         if let panel = PanelPress.target(p.point, scene: now, otherButtons: otherButtons) {
             if let cover = focuser.cover(at: p.point, above: panel.window, except: now?.marginWindows ?? []) {
                 // A full-display system overlay can have alpha 1 throughout its
