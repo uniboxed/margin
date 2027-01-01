@@ -202,7 +202,9 @@ private func updatePlaces() {
 
 // The window for a Margin opened from its download: the icon dragged onto the folder, or the button.
 private func movesIn() {
-    let view = MoveInView(picture: nil), home = MoveInView.places.app, folder = MoveInView.places.folder
+    let ground = NSImage(contentsOf: testAppRoot.appendingPathComponent(MoveIn.picture.lastPathComponent))
+    check("move in: its picture is among the app's own files, beside its pages", MoveIn.picture.deletingLastPathComponent().path == OverlayPages.appRoot.path && (ground?.size.width ?? 0) >= MoveInView.size.width, "\(MoveIn.picture.path)")
+    let view = MoveInView(picture: ground), home = MoveInView.places.app, folder = MoveInView.places.folder
     var moves = 0, stays = 0
     view.onMove = { moves += 1 }
     view.onStay = { stays += 1 }

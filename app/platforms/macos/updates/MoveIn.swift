@@ -13,10 +13,14 @@ final class MoveIn: NSObject, NSWindowDelegate {
     let view: MoveInView
     private let closed: () -> Void
     private var over = false
+    // (Among the app's own files, beside its pages: scripts/build.ts APP_FILES.)
+    static var picture: URL { OverlayPages.appRoot.appendingPathComponent("move-in.webp") }
 
     // `move`: off the main thread. `moved`: where it is now. `stays`: Not Now. `closed`: the window closed by the person.
-    init(move: @escaping () throws -> URL = { try UpdatePlace.move() }, root: URL = DataSets.appRoot, moved: @escaping (URL) -> Void, stays: @escaping () -> Void, closed: @escaping () -> Void) {
-        view = MoveInView(picture: NSImage(contentsOf: root.appendingPathComponent("move-in.webp")))
+    init(move: @escaping () throws -> URL = { try UpdatePlace.move() }, picture: URL = MoveIn.picture, moved: @escaping (URL) -> Void, stays: @escaping () -> Void, closed: @escaping () -> Void) {
+        let ground = NSImage(contentsOf: picture)
+        if ground == nil { Diagnostics.warn("no picture for the window that moves Margin in: \(picture.path)") }
+        view = MoveInView(picture: ground)
         window = NSWindow(contentRect: NSRect(origin: .zero, size: MoveInView.size), styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         self.closed = closed
         super.init()
