@@ -621,6 +621,25 @@ final class DesktopName {
         }
         look()
     }
+    // Its own button taken along with the pointer. macOS takes a Desktop to the display it's let go over, but for the one shown:
+    // that one goes back to its place (27.0.1 and 27.3, 2027-01-02). So Margin has it there then, unless macOS did by itself.
+    var letGo: (_ over: CGDirectDisplayID) -> Void = { _ in }
+    private var grabbed = false
+    func grabs() {
+        guard !grabbed, isOpen, !own.isAtWork, own.isShown, NSScreen.screens.count > 1, let from = own.display,
+              shown?.holds(ScreenGeometry.topLeftPoint(NSEvent.mouseLocation)) == true else { return }
+        grabbed = true
+        func look() {
+            guard NSEvent.pressedMouseButtons & 1 == 0 else { return DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { look() } }
+            let at = NSEvent.mouseLocation, over = NSScreen.screens.first { $0.frame.contains(at) }?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
+            guard let to = over?.uint32Value, to != from, DesktopCalls.isOpen else { return grabbed = false }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [self] in
+                grabbed = false
+                if !own.isAtWork, own.isShown, own.display == from { letGo(to) }
+            }
+        }
+        look()
+    }
     // What Mission Control's row says. Nil: there's none, or it has begun to close.
     private func show(_ plate: DesktopCalls.Plate?) {
         guard !gone || plate == nil else { return }

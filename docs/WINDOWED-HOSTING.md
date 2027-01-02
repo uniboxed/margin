@@ -123,7 +123,10 @@ anything fails, Margin opens on the Desktop shown.
   Margin goes on to the one the person was on, if that's another.
 - **Its display** is the one that Desktop is on (`OwnDisplay`). Unplugged, macOS moves the Desktop to another one, and back once
   it's plugged in again: Margin's windows go with it, looked at again 1 and 3 s after such a change. The person can drag it to
-  another one in Mission Control: every app is placed anew there (`onDisplay`). Without a Desktop of its
+  another one in Mission Control: every app is placed anew there (`onDisplay`). macOS takes only a Desktop that isn't shown over that
+  way, and puts the one shown back in its place. So Margin moves it there itself once it's let go over another display, and has it
+  shown there, under its cover (`DesktopName.grabs`, `OwnDesktop.moves`,
+  `decisions/2027-01-02-margins-desktop-goes-to-another-display.md`). Without a Desktop of its
   own, Margin goes back to its display by itself.
 - **Another display beside or below it** (`HostEngine` `beyond`, `decisions/2026-12-25-two-displays.md`): macOS gives a window whose
   centre is past the edge to the display there. An app wider than its pane at that edge keeps its centre on Margin's (`inside`),

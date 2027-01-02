@@ -15,7 +15,7 @@ final class OwnDesktop {
     nonisolated static let moreKey = "MarginOwnDesktops" // ...the others': those are taken away again
     static let off = "MarginNoOwnDesktop" // YES: none, for measuring without
     private static let failed = "MarginOwnDesktopFailed"
-    private static let atMost = 3.0, quitAtMost = 4.0
+    private static let atMost = 3.0, quitAtMost = 4.0, movesAtMost = 4.0
     private let calls: DesktopCalls? = UserDefaults.standard.bool(forKey: OwnDesktop.off) ? nil : DesktopCalls()
     private let queue = DispatchQueue(label: "margin.own-desktop", qos: .userInteractive)
     // Each of Margin's windows has its own, under a number of Margin's (`MarginWindowController.desk`). `at`: the one in use.
@@ -465,6 +465,25 @@ final class OwnDesktop {
                 taken(n)
                 keeps()
             }
+        }
+    }
+
+    // Taken to another display by the person in Mission Control (DesktopName `grabs`): it goes there, and is shown there. Under
+    // the cover, which stays till Margin's window fills that one (`uncover`). Nothing to be done: `over` isn't called.
+    func moves(_ n: Int, to screen: CGDirectDisplayID, over: @escaping () -> Void) {
+        asks { [self] in
+            guard !quitting, let calls, let space = all[n], let from = calls.find({ $0.id == space })?.display, from.spaces.count > 1,
+                  let to = calls.display(screen), to.name != from.name else { return }
+            let back = to.home(last: to.current, beside: to.current, own: ours)
+            go(.send(space), on: screen, within: Self.movesAtMost, reached: { [self] got in
+                if got != nil, !quitting { near() }
+            }, over: { [self] in
+                if calls.display(screen)?.has(space) == true {
+                    at = n
+                    if let back { home = back }
+                }
+                over()
+            })
         }
     }
 

@@ -246,13 +246,14 @@ nonisolated final class DesktopCalls: @unchecked Sendable {
         press(space, "AXRemoveDesktop", on: id, within: 0.7, work) { self.isGone(space) }
     }
 
-    // `home`: where the display goes should the Desktop shown not be let go as it is.
-    enum Goal { case make, show(UInt64), remove(UInt64, home: UInt64) }
+    // `home`: where the display goes should the Desktop shown not be let go as it is. `send`: from another display to this one.
+    enum Goal { case make, show(UInt64), remove(UInt64, home: UInt64), send(UInt64) }
 
     // `made`: the new Desktop, as soon as there is one and before it's shown. `reached`: as soon as it's so, the Space it's about (nil: it
     // didn't come to that in time). Returns once Mission Control is gone again, and with it what was made for nothing. `also`: more
     // Desktops of Margin's to be gone, before that; `gone`: each that is.
     func ask(_ goal: Goal, on id: CGDirectDisplayID, _ work: Work, also: [UInt64] = [], gone: (UInt64) -> Void = { _ in }, made: (Space) -> Void, reached: (UInt64?) -> Void) {
+        if case .send(let space) = goal { return send(space, to: id, work, reached: reached) }
         // (The person's in it, or just leaving it.)
         guard Self.wait(1.5, work, until: { !Self.isOpen }) else { work.say("not asked"); return reached(nil) }
         // (The Dock hung, as a display went: each ask waited in its line, and all of them came once it went on, Mission Control
@@ -281,7 +282,27 @@ nonisolated final class DesktopCalls: @unchecked Sendable {
             let gone = there && !work.isOver && open(id, work) && remove(space, on: id, work)
             reached(gone && work.done() ? space : nil)
             if there { close(id, byItself: false, work) }
+        case .send: break // (above)
         }
+    }
+    // Moved to that display and shown there, the person in Mission Control: pressed in there if its row has it by then, else
+    // once that's closed and open again. (The display it was on goes to another Desktop of its own by itself. Not moved: all stays as
+    // it is, Mission Control open.)
+    private func send(_ space: UInt64, to id: CGDirectDisplayID, _ work: Work, reached: (UInt64?) -> Void) {
+        func has() -> Bool { display(id)?.has(space) == true }
+        func isShown() -> Bool { display(id)?.current == space }
+        guard let move, displays().count > 1, let d = display(id), work.starts() else { work.say("not asked"); return reached(nil) }
+        if !has() { _ = move(connection, space, d.name as CFString, UInt32(d.spaces.count)) }
+        guard Self.wait(0.6, work, until: has) else { work.say("not moved"); return reached(nil) }
+        work.say("moved")
+        var there = Self.isOpen && press(space, kAXPressAction, on: id, within: 0.6, work, until: isShown)
+        if !there {
+            close(id, byItself: false, work)
+            there = isShown() || open(id, work) && go(to: space, on: id, work)
+        }
+        work.say(there ? "shown" : "not shown")
+        reached(there && work.done() ? space : nil)
+        close(id, byItself: there, work)
     }
     private func make(_ before: Display, on id: CGDirectDisplayID, _ work: Work, made: (Space) -> Void, reached: (UInt64?) -> Void) {
         let all = displays(), one = all.count == 1, names = Set(all.map(\.name)), known = Set(all.flatMap(\.spaces).map(\.id))
@@ -362,6 +383,8 @@ nonisolated final class DesktopCalls: @unchecked Sendable {
             let w = ((number + 20) * 2).rounded() / 2
             return CGRect(x: ((middle.x - w / 2) * 2).rounded() / 2, y: middle.y - 11.8, width: w, height: 24)
         }
+        // A press there takes its button: its picture, and the name under it.
+        func holds(_ p: CGPoint) -> Bool { abs(p.x - middle.x) <= room / 2 && p.y >= top && p.y <= middle.y + 12 }
         // The row comes down from over the display's top edge, and goes back up there: how far up it's then.
         var rise: CGFloat { row + 4 }
     }
