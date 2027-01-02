@@ -6,12 +6,19 @@ const notes = v => ['Full notes on GitHub', repo + '/releases/tag/v' + v];
 const last = out && !['0.2.0', '0.2.1'].includes(version);
 export const RELEASES = [
   {
-    id: '0.2.2', name: '0.2.2', date: version === '0.2.2' ? since : null, title: 'Chrome, from the store.',
+    id: '0.2.2', name: '0.2.2', date: version === '0.2.2' ? since : null, title: 'Chrome from the store, and split view put right.',
     line: last ? 'If you have an older one, this one comes by itself. It’s in place the next time Margin starts.' : 'This one isn’t out yet.',
     link: last ? notes('0.2.2') : null,
     lists: [
       ['Put right', [
         ['Pages in Chrome, Edge and Brave,', 'with Margin from the Chrome Web Store. They didn’t open. Your browser brings the new extension by itself.'],
+        ['The cross on a page in a split', 'closed its tab too. Now it only leaves the split, and the other page has the window to itself again.'],
+        ['Margin on another display.', 'Drag its Desktop from one display to the other in Mission Control, and it stays there.'],
+        ['An empty strip over Safari’s pages', 'on some Macs, mostly while searching.'],
+        ['Safari and System Settings', 'stayed open behind Margin during the first steps. Each goes out of sight when its step is done.'],
+      ]],
+      ['New', [
+        ['Error reports, if you want to help.', 'When something goes wrong in Margin it asks once. A report says where in Margin’s code it was, and nothing about you. Off until you say yes.'],
       ]],
     ],
   },
