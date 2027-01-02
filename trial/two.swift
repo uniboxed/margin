@@ -49,14 +49,39 @@ open()
 if let add = row(one).flatMap({ named("mc.spaces.add", $0) }) { print("  add \(AXUIElementPerformAction(add, "AXPress" as CFString).rawValue)"); usleep(600000) }
 say("one more"); let home = ds().first { $0.id == one }!.now, mine = ds().first { $0.id == one }!.all.last!
 press(one, mine); say("on it")
-print("== the one shown, dragged"); open(); drag(mine, from: one, to: two, "shown"); shut(); say("after")
-print("== the one shown, moved by the call"); print("  call \(moveSpace(cid, mine, ds().first { $0.id == two }!.name as CFString, 1))"); usleep(500000); say("after")
-if ds().first(where: { $0.id == two })!.all.contains(mine) { print("  (went; back)"); _ = moveSpace(cid, mine, ds().first { $0.id == one }!.name as CFString, 1); usleep(500000); say("back") }
-if ds().first(where: { $0.id == one })!.now == mine { open(); press(one, home); shut(); say("home") }
-print("== not shown, dragged"); open(); drag(mine, from: one, to: two, "behind"); shut(); say("after")
-if ds().first(where: { $0.id == two })!.all.contains(mine) { print("  call, back: \(moveSpace(cid, mine, ds().first { $0.id == one }!.name as CFString, 1))"); usleep(500000); say("back") }
-print("== not shown, moved by the call"); print("  call \(moveSpace(cid, mine, ds().first { $0.id == two }!.name as CFString, 1))"); usleep(500000); say("after")
-print("== in Mission Control: home pressed, then the call at once")
-_ = moveSpace(cid, mine, ds().first { $0.id == one }!.name as CFString, 1); usleep(400000); open(); press(one, mine); shut(); say("on it"); open()
-if let d = ds().first(where: { $0.id == one }), let i = d.all.firstIndex(of: home), items(one).count > i { let t = Date(); _ = AXUIElementPerformAction(items(one)[i], "AXPress" as CFString); while ds().first(where: { $0.id == one })!.now != home, Date().timeIntervalSince(t) < 2 { usleep(2000) }; print("  home after \(Int(Date().timeIntervalSince(t) * 1000)) ms; call \(moveSpace(cid, mine, ds().first { $0.id == two }!.name as CFString, 1))"); usleep(300000); say("then") }
-usleep(1_000_000); open(); press(two, mine); shut(); say("shown over there"); shot("end")
+
+// A window of its own on it, as Margin has.
+let win = Process(); win.executableURL = URL(fileURLWithPath: "./win"); try! win.run(); usleep(2_000_000)
+let spacesOf = sym("SLSCopySpacesForWindows", (@convention(c) (Int32, Int32, CFArray) -> Unmanaged<CFArray>?).self)
+func its() { for w in (CGWindowListCopyWindowInfo([.excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? [] where w["kCGWindowOwnerPID"] as? pid_t == win.processIdentifier && w["kCGWindowLayer"] as? Int == 0 {
+  let n = w["kCGWindowNumber"] as! Int, b = CGRect(dictionaryRepresentation: w["kCGWindowBounds"] as! NSDictionary)!
+  print("   its window \(n) at \(b) seen \(w["kCGWindowIsOnscreen"] as? Bool ?? false) on \((spacesOf(cid, 7, [NSNumber(value: n)] as CFArray)?.takeRetainedValue() as? [NSNumber]) ?? [])") } }
+func isOpen() -> Bool { ids().contains { !items($0).isEmpty } }
+func until(_ most: Double, _ so: () -> Bool) -> Int { let t = Date(); while !so(), Date().timeIntervalSince(t) < most { usleep(3000) }; return Int(Date().timeIntervalSince(t) * 1000) }
+func name(_ id: CGDirectDisplayID) -> CFString { ds().first { $0.id == id }!.name as CFString }
+func there(_ id: CGDirectDisplayID) -> Bool { ds().first { $0.id == id }!.all.contains(mine) }
+func quick(_ id: CGDirectDisplayID, _ space: UInt64) -> Int32 { guard let d = ds().first(where: { $0.id == id }), let i = d.all.firstIndex(of: space), items(id).count == d.all.count else { return -1 }; return AXUIElementPerformAction(items(id)[i], "AXPress" as CFString).rawValue }
+say("with a window"); its(); shot("a0")
+print("== A: in Mission Control, shown: the call alone, then pressed there")
+open(); usleep(700000); var t = Date()
+print("  call \(moveSpace(cid, mine, name(two), UInt32(ds().first { $0.id == two }!.all.count)))"); print("  there after \(until(1) { there(two) }) ms"); say("  then"); its()
+print("  its button after \(until(1.5) { items(two).count == ds().first { $0.id == two }!.all.count }) ms (\(items(one).count), \(items(two).count))")
+print("  press \(quick(two, mine))"); print("  shown after \(until(1.5) { ds().first { $0.id == two }!.now == mine }) ms, closed after \(until(2) { !isOpen() }) ms, all \(Int(Date().timeIntervalSince(t) * 1000)) ms"); usleep(800000)
+say("A"); its(); shot("a1")
+func back() { if isOpen() { shut() }
+  if there(two) { open(); if let h = ds().first(where: { $0.id == two })!.all.first(where: { $0 != mine }) { press(two, h) }; if isOpen() { shut() }; _ = moveSpace(cid, mine, name(one), 1); usleep(400000) }
+  open(); press(one, mine); if isOpen() { shut() }; say("  back"); its() }
+back()
+print("== B: no Mission Control, shown: the call alone, then pressed there")
+print("  call \(moveSpace(cid, mine, name(two), 1))"); usleep(500000); say("  then"); its(); shot("b0")
+open(); press(two, mine); if isOpen() { shut() }; say("B"); its(); shot("b1")
+back()
+print("== C: in Mission Control: home, the call, pressed there")
+open(); usleep(700000); t = Date(); print("  press \(quick(one, home))"); print("  home after \(until(1.5) { ds().first { $0.id == one }!.now == home }) ms")
+print("  call \(moveSpace(cid, mine, name(two), 1)), there after \(until(1) { there(two) }) ms, closed after \(until(2) { !isOpen() }) ms"); its()
+_ = notify("com.apple.expose.awake" as CFString, 0); print("  open after \(until(2) { items(two).count == ds().first { $0.id == two }!.all.count }) ms; press \(quick(two, mine))"); print("  shown after \(until(1.5) { ds().first { $0.id == two }!.now == mine }) ms, closed after \(until(2) { !isOpen() }) ms, all \(Int(Date().timeIntervalSince(t) * 1000)) ms"); usleep(800000)
+say("C"); its(); shot("c1")
+back()
+print("== D: dragged while not shown, as a person does, and its window")
+open(); press(one, home); if isOpen() { shut() }; open(); drag(mine, from: one, to: two, "d"); shut(); say("D"); its(); open(); press(two, mine); if isOpen() { shut() }; say("  shown"); its(); shot("d1")
+win.terminate()
