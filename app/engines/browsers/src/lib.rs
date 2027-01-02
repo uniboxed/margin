@@ -94,6 +94,8 @@ pub struct Mac {
     /// Where Developer mode is, if this browser takes an unpacked folder.
     pub settings: Option<&'static str>,
     pub developer_mode: Option<&'static str>,
+    /// What to press on Margin's page in the Chrome Web Store, if this browser takes extensions from there.
+    pub store: Option<&'static str>,
     pub private: Private,
 }
 
@@ -139,6 +141,7 @@ pub const ALL: &[Browser] = &[
             extensions: None,
             settings: None,
             developer_mode: None,
+            store: None,
             private: Private { word: "Private", allow: "Allow in Private Browsing", key: "N", way: PrivateWay::Menu },
         }),
         windows: None,
@@ -158,6 +161,7 @@ pub const ALL: &[Browser] = &[
             extensions: Some("chrome://extensions"),
             settings: Some("chrome://settings/"),
             developer_mode: Some("top right"),
+            store: Some("Press Add to Chrome, then Add extension."),
             private: Private { word: "Incognito", allow: "Allow in Incognito", key: "N", way: PrivateWay::Extension },
         }),
         windows: Some(Windows { exe: "chrome.exe", data: &["Google", "Chrome", "User Data"] }),
@@ -177,6 +181,7 @@ pub const ALL: &[Browser] = &[
             extensions: Some("edge://extensions"),
             settings: Some("edge://settings/"),
             developer_mode: Some("bottom left"),
+            store: Some("Press Get, then Add extension. If Edge asks about other stores first, allow them."),
             private: Private { word: "InPrivate", allow: "Allow in InPrivate", key: "N", way: PrivateWay::Extension },
         }),
         windows: Some(Windows { exe: "msedge.exe", data: &["Microsoft", "Edge", "User Data"] }),
@@ -201,6 +206,7 @@ pub const ALL: &[Browser] = &[
             extensions: Some("brave://extensions"),
             settings: Some("brave://settings/"),
             developer_mode: Some("top right"),
+            store: Some("Press Add to Brave, then Add extension."),
             private: Private { word: "Private", allow: "Allow in Private", key: "N", way: PrivateWay::Extension },
         }),
         windows: Some(Windows { exe: "brave.exe", data: &["BraveSoftware", "Brave-Browser", "User Data"] }),
@@ -220,6 +226,7 @@ pub const ALL: &[Browser] = &[
             extensions: Some("about:addons"),
             settings: None,
             developer_mode: None,
+            store: None,
             private: Private {
                 word: "Private",
                 allow: "Run in Private Windows",
@@ -337,6 +344,20 @@ mod tests {
         // (One Margin doesn't know: neither, and called by the default's name.)
         assert!(!tabbed("opera") && !by_connector("opera"));
         assert_eq!((name("edge"), name("opera")), ("Edge", "Safari"));
+    }
+
+    /// Who takes Margin from a folder takes it from the Chrome Web Store too, and nobody else does.
+    #[test]
+    fn the_store_is_for_the_chromium_ones() {
+        for b in ALL.iter() {
+            let Some(mac) = b.mac else { continue };
+            assert_eq!(
+                (mac.store.is_some(), mac.developer_mode.is_some()),
+                (b.engine == Engine::Chromium, mac.store.is_some()),
+                "{}",
+                b.id
+            );
+        }
     }
 
     #[test]

@@ -111,12 +111,14 @@ interface MarginBrowserApi {
     getURL(path: string): string;
     getManifest(): any;
     reload?(): void;
+    requestUpdateCheck?(): Promise<{ status: string, version?: string }>;
     sendMessage(message: any): Promise<any>;
     sendNativeMessage(application: string, message: any): Promise<any>;
     connectNative(application: string): BrowserPort;
     onMessage: BrowserEvent<(message: any, sender: BrowserMessageSender, sendResponse: (response?: any) => void) => boolean | void | Promise<any>>;
     onInstalled: BrowserEvent<(details: { reason: string, previousVersion?: string }) => void>;
     onStartup: BrowserEvent<() => void>;
+    onUpdateAvailable?: BrowserEvent<(details: { version: string }) => void>;
   };
   tabs: {
     get(tabId: number): Promise<BrowserTab>;

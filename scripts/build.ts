@@ -89,16 +89,6 @@ export function buildTo(outDir: string | URL, { profile, manifest = profile }: {
   // The files pages load as they are. Skip Finder's .DS_Store files (git-ignored) so a Mac build matches CI, and
   // extension/engines/ (each engine's code is bundled from there; its manifest goes through manifestFor).
   cpSync(fileURLToPath(SOURCE), out, { recursive: true, filter: (src) => !src.endsWith('/.DS_Store') && !isEngines(src) });
-  // The built-in themes' files, at themes/<id>/ as before they moved to app/shared/ui/themes/ (2026-11-22): the
-  // background still reads the active one from its own URL (background/theme-package.ts) until step 4 removes it.
-  cpSync(fileURLToPath(THEMES), `${out}/themes`, { recursive: true, filter: (src) => !src.endsWith('/.DS_Store') });
-  for (const id of BUILTIN_THEMES) {
-    writeFileSync(`${out}/themes/${id}/theme.css`, builtinThemeCss(id));
-    if (!isLook(id)) continue;
-    writeFileSync(`${out}/themes/${id}/theme.html`, builtinThemeHtml(id));
-    for (const file of ['look.css', 'look.html', 'icons/icons.svg', 'parts']) rmSync(`${out}/themes/${id}/${file}`, { recursive: true, force: true });
-  }
-  rmSync(`${out}/themes/looks`, { recursive: true });
   const built = manifestFor(manifest);
   bundle(out, built, profile);
   dropSources(out);
@@ -265,7 +255,7 @@ function bundleScript(out: string, entry: string, from: string, profile: Target,
 // when the theme it's handed is refused, missing, or leaves no usable page.
 // A script, not JSON: the overlay's policy allows no connections (fetch),
 // only Margin's own scripts from its folder. The package in the `theme`
-// message's shape (background/theme-package.ts ThemeMessage), loaded only
+// message's shape (docs/PROTOCOL.md "Chunks"), loaded only
 // when it's needed (app/shared/host/overlay.ts fallBack).
 export const FALLBACK_FILE = 'arcadia.js';
 export function fallbackPackage() { return themePackage('arcadia'); }
@@ -370,7 +360,7 @@ export function builtinThemeSource(id: string, trial?: Trial) {
   if (wrong.length) throw new Error(`${id}: ${wrong.join('; ')}`);
   return css;
 }
-// A built-in theme's theme.css as Margin ships it (each engine's themes/<id>/, the app's theme.<id>.json and
+// A built-in theme's theme.css as Margin ships it (the app's theme.<id>.json and
 // arcadia.js), minified: its comments and the whitespace between tokens taken out, so a theme keeps room under the
 // sanitizer's 256 KB (ui/sanitize.ts LIMITS.cssBytes: Arcadia's readable source came within 31 bytes of it,
 // 2026-12-01). The source stays as written, comments and all.

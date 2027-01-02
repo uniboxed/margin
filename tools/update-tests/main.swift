@@ -83,14 +83,25 @@ final class App: NSObject, NSApplicationDelegate {
         }
     }
 
-    // As Margin's: what it holds is given back first, which takes as long as MarginTestQuit says; then its note is left.
+    // As Margin's: what it holds is given back first, which takes as long as MarginTestQuit says; then its note is left. Taken for gone
+    // while it ran (UpdateSwap `asked`), it starts the new one itself.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        write("quits", ["restarting": updates.restarting])
-        let restarts = updates.restarting, takes = Bundle.main.object(forInfoDictionaryKey: "MarginTestQuit") as? Double ?? 0.1
+        let restarts = updates.restarting, asked = !restarts && UpdateSwap.asked(NSAppleEventManager.shared().currentAppleEvent)
+        write("quits", ["restarting": restarts, "under": updates.takenForGone || asked])
+        let takes = Bundle.main.object(forInfoDictionaryKey: "MarginTestQuit") as? Double ?? 0.1
         DispatchQueue.main.asyncAfter(deadline: .now() + takes) { [self] in
-            if restarts || updates.isReady { UpdateSwap.leave(version: here, at: note) }
-            write("gone")
-            NSApp.reply(toApplicationShouldTerminate: true)
+            let under = asked || updates.takenForGone
+            if restarts || under || updates.isReady { UpdateSwap.leave(version: here, at: note) }
+            Task {
+                if under {
+                    await UpdateSwap.settled(bundle.started)
+                    let open = NSWorkspace.OpenConfiguration()
+                    (open.createsNewApplicationInstance, open.activates) = (true, false)
+                    do { _ = try await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: open) } catch { write("lost", ["error": "\(error)"]) }
+                }
+                write("gone", ["under": under])
+                NSApp.reply(toApplicationShouldTerminate: true)
+            }
         }
         return .terminateLater
     }

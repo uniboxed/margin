@@ -203,11 +203,7 @@ extension HostEngine {
         while roams, desktopAway, !givenUp(), sys.processRuns(pid: pid) { await sys.sleep(0.05) } // (it would come up where the person is)
         // (A hidden app's new window is never drawn.)
         asleep.remove(pid)
-        if sys.isHidden(pid: pid) == true {
-            _ = sys.unhide(pid: pid)
-            let t = sys.now()
-            while sys.isHidden(pid: pid) == true, sys.now() - t < options.unhideWait { await sys.sleep(0.01) }
-        }
+        await comesOutHere(run.app) { !givenUp() }
         // (With a Dock icon, Stage Manager puts a new window of its in the strip unless it's the active app, drawn small: it
         // wasn't found there, 2026-12-24. On every stage while it's made; with public calls only in front for it, picked.)
         let flies = hides && staged(pid)
@@ -604,6 +600,7 @@ extension HostEngine {
     // windows are ordered out: only that none is on the screen. (A page picked before that was out never came, 2026-12-24.)
     func unseenDockless(_ pid: pid_t, _ window: Int) -> Bool { sys.policy(pid: pid) != .regular && sys.windowOnScreen(window)?.onScreen == false }
     private func out(_ run: SafariRun) async {
+        await comesUpHere(run.app) { !quitting } // (`comesOutHere`)
         guard await sys.setHidden(false, for: run.app) else { run.out = false; return }
         Task { for wait in [0, 0.05, 0.15, 0.4] { await sys.sleep(wait); look(); restack?() } }
     }

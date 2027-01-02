@@ -5,7 +5,8 @@ this way: `decisions/2026-12-31-margin-updates-itself.md`.
 
 ## What a person sees
 
-- **By itself.** Margin looks 20 s after it starts, every 4 hours while it runs, and 30 s after the Mac wakes. A new
+- **By itself.** Margin looks 20 s after it starts (the very first time at once: its first steps go by the feed too, "The
+  Chrome Web Store" below), every 4 hours while it runs, and 30 s after the Mac wakes. A new
   version comes in while Margin is used. It takes the old one's place once Margin has quit, however it quits.
 - **One notice**, "Margin 0.2.1 is ready", with **Restart to Update** and **Later**. It's said once per version, in a
   normal window in front, never over another app and never with the keyboard. After Later it stays in the menu (Check for
@@ -42,10 +43,16 @@ A build made on somebody's own Mac isn't a version Margin gave out, so it never 
 | `updates.margin.style` | `cloud/updates/` |
 | Firefox's list | `scripts/firefox-updates.mts`; its address is in `extension/engines/gecko/manifest.json` |
 | The Chrome Web Store | `scripts/chrome-store.mts`, `.github/workflows/store.yml` |
+| When an extension the browser has brought is taken in | `extension/background/upgrade.ts`, `ExtensionTurn.swift` |
 | The oldest app an extension works with | `extension/shared/oldest-app.ts`, `tests/link-versions/` |
 
 `BundleWatch` stays what it was: a build put in this one's place by something else (the install script, by hand) makes
 Margin quit and start again. An update of Margin's own is put in place after Margin has quit, so it never sees one.
+
+One exception: Sparkle looks once whether Margin runs, as it has unpacked a new version. On a Mac that's starting several apps at
+that very instant macOS can leave a running one out of its list. The new version is then put in place under a running Margin, and Sparkle asks
+it to quit. Margin knows that quit by who sent it, or by Sparkle's own word (`UpdateSwap.asked`, `takenForGone`). It asks the person nothing, and
+starts the new one itself, with the windows it had.
 
 ## What is checked before anything runs
 
@@ -95,16 +102,34 @@ version of Margin's own.
 Who has the extension from the store gets a new one by the browser, without doing anything. It goes there by itself too:
 
 1. **With the draft of a release** (a version tag, `release.yml`), the same build goes to the store and is sent for Google's review,
-   marked not to go live by itself. Google takes a few days, sometimes weeks. A version still with Google makes way for a newer one.
+   marked not to go live by itself. Google takes a few days, sometimes weeks.
 2. **Once the release is public and Google has approved it,** `store.yml` makes it live. It looks when a release is published and every six
    hours. An extension that needs a newer Margin (`OLDEST_APP`, below) waits until that Margin has been out for a week, so
    people have had time to restart.
 3. **Turned down:** Google writes to the publisher, and the version people have stays. The next version goes the same way.
 
+With a version of Margin every few days there's a queue, so that Google gets through with one at all:
+
+- **The same extension isn't sent again.** Most versions change the app alone. Nothing but the version's number differs from what's
+  live: nothing is sent, and people's browsers keep what they have.
+- **A running review is never stopped for a newer version.** The newest goes after it, at one of the looks; the ones between are left out.
+  Approved, the older one goes live first. Only one whose release never came out makes way for a newer one.
+- **An urgent fix** doesn't wait: `gh workflow run store.yml -f now=true` gives up the running review and sends the newest version. It
+  also sends one again that Google turned down, once what they asked for is put right in the dashboard.
+- **Something only a person can settle** (Margin taken down by the store) stops it: nothing is sent until somebody asks for it that way.
+
 `node scripts/chrome-store.mts status` says what's live and what's with Google; the **Chrome store** workflow can be run by hand.
 Nightlies never go there. The store's page itself (texts, pictures, the answers on privacy) can only be changed by hand, in
 its dashboard; what stands there is in [store-listing.md](store-listing.md). Approved and not live for 30 days, a version is a draft again
 and has to be sent once more.
+
+**What the store has is in the feed** (`margin:chromeStore`, in each version of it), since Google's approval can come any day and the app has to
+know without a new version of its own. It's read where browsers ask for updates, without a key (`node scripts/chrome-store.mts version`),
+so it's right too when somebody makes a version live by hand, or the store takes Margin down. `store.yml` compares the two at each look,
+and has the feed made again when they differ. In the first steps for Chrome, Edge and Brave, Margin offers the store from 0.2.0 on
+(`STORE_FROM`, margin-core `updates/`; 0.1.0 can't show pages), and the folder in the app until then. Who has the folder keeps it
+(margin-core `session/browser_setup.rs` `way`), and so does a build of one's own, which can need more of the extension than the store's has.
+Raise `STORE_FROM` when an older extension won't do for the app any more. What to press there is in the browser table (`store`, `app/engines/browsers`).
 
 **Once, by the publisher's owner:**
 
@@ -118,10 +143,29 @@ and has to be sent once more.
 With that key somebody could send Google another extension under Margin's name, for its review. Leaked, it's deleted in the Google Cloud
 console, and a new one made.
 
+## The extension's turn
+
+A browser brings an approved extension by itself and puts it in place once the old one is idle. One that's linked to Margin never is: the
+link keeps it running. Left at that, it would wait for the browser's next start, which can be weeks away.
+
+- **The extension says that one waits** (`extensionUpdate`, `extension/background/upgrade.ts` `storeUpdate`). Margin says when:
+  once nobody is at the Mac, which is a locked or dark screen, or nothing touched for 10 minutes, at two looks half a minute
+  apart (`ExtensionTurn.swift`). The extension then starts again as the new one, and its link is back in about a second. Pages aren't loaded
+  again, and what's typed in them stays.
+- **Not while something would be lost or noticed:** a private window of Margin's, a small window for a link, or a page with sound. It's
+  asked again half a minute later.
+- **With no Margin running,** the extension takes it in by itself, by the same rule.
+- **Once the Chrome Web Store has a newer one** than a browser's, as the feed says, Margin asks that browser to look there now, not in
+  some hours (`hostFindUpdate`), at most every 5 hours: a browser asked more often doesn't look.
+
+For Chrome, Edge, Brave and Firefox. Firefox has no such question and looks once a day. Safari's extension is in the app, and the copy
+Margin keeps in a folder of its own is started again as before (`hostUpgrade`).
+
 ## App and extension a version apart
 
 They get their new versions by different clocks. The app's comes with a restart, so somebody who never quits Margin keeps the old
-one for weeks. Firefox brings its add-on within a day, and the Chrome Web Store its extension within hours of it going live. Google's
+one for weeks. Firefox brings its add-on within a day, and the Chrome Web Store its extension within hours of it going live. Both are taken in the next
+time nobody is at the Mac (above). Google's
 and Mozilla's checks can take longer than ours, so the app can be the one ahead too. Either way Margin has to go on working:
 
 - **Both ends leave out what they don't know.** A kind of message or a field neither end has heard of is ignored, and the app is told

@@ -64,9 +64,10 @@ extension Shell {
             var row = list[i]
             row["tabbed"] = Browsers.named(id)?.tabbed
             if !options.harness && !PrivateCalls.inTests && !trial {
-                if let corner = Browsers.named(id)?.developerMode {
+                if let b = Browsers.named(id), let corner = b.developerMode {
                     row["corner"] = corner
-                    row["way"] = ExtensionFolder.current == nil ? "absent" : "folder"
+                    row["press"] = b.store
+                    row["way"] = browserWay(b)
                 } else if row["fromFile"] as? Bool == true {
                     row["way"] = ExtensionFolder.signedFile == nil ? "absent" : "file"
                 }
@@ -100,6 +101,15 @@ extension Shell {
         setup["waitsFor"] = browserWaiting
         if browserMove?["browser"] as? String == chosen { setup["move"] = browserMove }
         return setup
+    }
+
+    // How Margin gets into Chrome, Edge or Brave: from the Chrome Web Store once the feed says it has one that works, else from the
+    // folder (margin-core session/browser_setup.rs `way`).
+    func browserWay(_ b: Browser) -> String {
+        var facts: JSONObject = ["rule": "browserWay", "folder": ExtensionFolder.current != nil, "linked": everLinked(b.id), "open": browserFolders.contains(b.id),
+                                 "store": b.store != nil && ownUpdates?.updates.store == true]
+        facts["from"] = UserDefaults.standard.string(forKey: "setup.from." + b.id)
+        return SessionRules.call(facts)["way"] as? String ?? "folder"
     }
 
     // Whether Margin in Safari may run on every website, by profile: each profile's copy can see only its own, and says so as
@@ -335,9 +345,11 @@ extension Shell {
             guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle), let page = b.extensions.flatMap(URL.init(string:)) else { return }
             // (Firefox takes a signed file only: this copy's own, or the one on the release page, pressed there in Firefox.)
             let file = browser == GeckoSetup.id ? ExtensionFolder.signedFile ?? URL(string: "https://github.com/uniboxed/margin/releases/latest") : nil
-            let folder = b.developerMode == nil ? nil : ExtensionFolder.current?.url
+            let store = b.developerMode != nil && browserWay(b) == "store" ? ChromiumSetup.store : nil
+            let folder = b.developerMode == nil || store != nil ? nil : ExtensionFolder.current?.url
+            if folder != nil { browserFolders.insert(browser) }
             Task {
-                await inFront(bundle) { _ = try? await NSWorkspace.shared.open([file ?? page], withApplicationAt: app, configuration: .init()) }
+                await inFront(bundle) { _ = try? await NSWorkspace.shared.open([file ?? store ?? page], withApplicationAt: app, configuration: .init()) }
                 // (The folder to drag there, over it.)
                 if let folder { await OpensOver.comes("com.apple.finder") { NSWorkspace.shared.activateFileViewerSelecting([folder]) } }
             }

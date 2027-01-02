@@ -96,9 +96,8 @@ export const onlyMark = (changes: Record<string, unknown>) => Object.keys(change
 // open tabs (read in full when `openTabs` isn't there), lostTabs (only the
 // background's), or the envelope an old development build kept.
 const PAGE_KEYS = Object.freeze([OPEN_TABS, 'spaces', 'pins', 'favorites', 'airTraffic', 'splits', 'folders', 'archive', 'settings', 'owner', 'showing', MOUSE_WHEEL, FAVICONS_MARK]);
-// The active theme's package (`uiTheme`, background/theme-package.ts) is
-// Margin.app's (the link reads it): never read by a page (Margin 2 Phase 2
-// step 7; before, its first read of everything took it, some 100 KB to 3 MB).
+// The theme a copy before 0.2.1 kept for Margin.app (`uiTheme`, some 100 KB
+// to 3 MB, until background.ts clears it away): never read by a page.
 const NOT_FOR_PAGES = new Set([FAVICONS, ...OPEN_TABS_KEYS, 'lostTabs', ...Object.values(RENAMED), 'workspace', 'workspaceBackup', 'uiTheme']);
 /** @param seen storage keys a page has seen */
 // Nor the lasting data set's queue an older build left (`dataMeta:<collection>`; the sync went 2026-12-02).

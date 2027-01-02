@@ -57,8 +57,8 @@ JOBS=(-j"$(sysctl -n hw.ncpu 2>/dev/null || echo 4)")
 NODE="${NODE:-$(command -v node || echo /opt/homebrew/bin/node)}"
 WHAT="${1:-all}"
 
-# Another build can replace dist midway through a test. Load both the
-# page and its sibling theme packages from one private build for this run.
+# Another build can replace dist midway through a test. So the page, with
+# its theme packages, is from a private build for this run.
 PAGES=$(mktemp -d "${TMPDIR:-/tmp}/margin-test-pages.XXXXXXXX") || exit 1
 trap 'rm -rf "$PAGES"' EXIT
 export MARGIN_APP_ROOT="$PAGES/app"
@@ -67,10 +67,9 @@ export MARGIN_EXAMPLE_THEME="$(cd ../../skills/margin-theme/template && pwd)"
 app_page() {
   if [ ! -f "$MARGIN_APP_ROOT/overlay.js" ]; then
     "$NODE" --input-type=module -e '
-      import { buildApp, buildTo } from "../../scripts/build.ts";
-      buildTo(process.argv[1] + "/webkit", { profile: "safari" });
+      import { buildApp } from "../../scripts/build.ts";
       buildApp(process.env.MARGIN_APP_ROOT);
-    ' "$PAGES" || exit 1
+    ' || exit 1
   fi
 }
 

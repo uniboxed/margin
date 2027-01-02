@@ -9,7 +9,7 @@ import ServiceManagement
 
 private final class FakeEngine: UpdateEngine {
     var says: (UpdateWord) -> Void = { _ in }
-    var nightlies = false
+    var nightlies = false, takenForGone = false
     var did: [String] = []
     func look() { did.append("look") }
     func download() { did.append("download") }
@@ -37,6 +37,7 @@ func updatesTests() {
     updatePlaces()
     movesIn()
     updateCares()
+    extensionTurns()
 }
 
 private func updatesRun() {
@@ -46,9 +47,13 @@ private func updatesRun() {
     u.onChange = { changes += 1 }
     u.onUpdated = { news += 1 }
     u.start()
-    check("updates: a first start here says so, and doesn't look at once", news == 1 && engine.did.isEmpty && u.state == "idle" && kept.text?.contains(#""ran":"0.2.0""#) == true, "\(kept.text ?? "nothing kept")")
-    u.look()
-    check("updates: asked: the engine looks", engine.did == ["look"] && u.state == "looking")
+    check("updates: a first start here says so, and the very first looks at once", news == 1 && engine.did == ["look"] && u.state == "looking" && kept.text?.contains(#""ran":"0.2.0""#) == true, "\(kept.text ?? "nothing kept")")
+    engine.says(.store("0.1.0"))
+    check("updates: an extension in the store that won't do isn't offered", !u.store && u.state == "looking")
+    engine.says(.store("0.2.0"))
+    check("updates: the store's extension, as the feed said it last", u.store && updates("0.2.0", kept, engine: FakeEngine()).store && !updates("0.2.0", kept, fixed: .own, engine: nil).store)
+    engine.says(.store(nil))
+    check("updates: a feed that says nothing of it takes it back", !u.store)
     engine.says(.found("0.2.1", password: false))
     engine.says(.progress(40))
     check("updates: a newer one comes in by itself", engine.did == ["look", "download"] && u.state == "coming" && u.view["part"] as? Int == 40 && u.next == "0.2.1", "\(engine.did)")
@@ -68,7 +73,7 @@ private func updatesRun() {
     var from: String?
     again.onUpdated = { from = again.view["from"] as? String }
     again.start()
-    check("updates: the new one's first start knows the one before", from == "0.2.0")
+    check("updates: the new one's first start knows the one before, and looks later", from == "0.2.0" && again.state == "idle")
     again.setChannel("nightly")
     check("updates: the channel, kept, the engine told", (again.view["channel"] as? String) == "nightly" && kept.text?.contains("nightly") == true)
     again.stop()
@@ -152,6 +157,12 @@ private func updateSwaps() {
     check("swap: the updater runs from inside the app it replaces", UpdateSwap.isUpdater("\(app)/Contents/Frameworks/\(tool)", of: app, bundle: "com.unibox.margin"))
     check("swap: ...and from the caches once they changed places", UpdateSwap.isUpdater("/Users/a/Library/Caches/com.unibox.margin/org.sparkle-project.Sparkle/Installation/x/y/Margin.app/Contents/Frameworks/\(tool)", of: app, bundle: "com.unibox.margin"))
     check("swap: ...not another app's, nor another program", !UpdateSwap.isUpdater("/Applications/Other.app/Contents/Frameworks/\(tool)", of: app, bundle: "com.unibox.margin") && !UpdateSwap.isUpdater("\(app)/Contents/MacOS/Margin", of: app, bundle: "com.unibox.margin"))
+    let agent = "Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater", caches = "/Users/a/Library/Caches/com.unibox.margin/org.sparkle-project.Sparkle/Installation/x/y/Margin.app/Contents/Frameworks"
+    check("swap: the one that asks Margin to quit is another program of its, in the same two places",
+          ["\(app)/Contents/Frameworks/\(agent)", "\(caches)/\(agent)"].allSatisfy { UpdateSwap.isUpdater($0, of: app, bundle: "com.unibox.margin", asks: true) && !UpdateSwap.isUpdater($0, of: app, bundle: "com.unibox.margin") }
+          && !UpdateSwap.isUpdater("/Applications/Other.app/Contents/Frameworks/\(agent)", of: app, bundle: "com.unibox.margin", asks: true) && !UpdateSwap.isUpdater("\(app)/Contents/Frameworks/\(tool)", of: app, bundle: "com.unibox.margin", asks: true))
+    let quit = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(kAEQuitApplication), targetDescriptor: nil, returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+    check("swap: a quit by the person, or by another program, isn't the updater's", !UpdateSwap.asked(nil) && !UpdateSwap.asked(quit))
     check("swap: no updater of Margin's runs in the tests", !UpdateSwap.updaterRuns(for: "com.unibox.margin.nobody"))
 }
 
@@ -258,4 +269,63 @@ private func updateCares() {
     check("care: Safari's extension listed as this version, from here",
           UpdateCare.isListed(line, app: app, version: "0.2.1") && !UpdateCare.isListed(line, app: app, version: "0.2.0")
           && !UpdateCare.isListed(line, app: URL(fileURLWithPath: "/Users/a/Applications/Margin.app"), version: "0.2.1") && !UpdateCare.isListed("", app: app, version: "0.2.1"))
+}
+
+// The extension's turn (ExtensionTurn.swift): when a version waiting in a browser is taken in, and when a browser is asked
+// to look for one.
+private func extensionTurns() {
+    var clock = 100.0, still = 0.0, unseen = false, asked: [String] = [], answer: Any? = true
+    var o = ExtensionTurn.Options()
+    o.tick = 3600
+    (o.still, o.unseen, o.now) = ({ still }, { unseen }, { clock })
+    let turn = ExtensionTurn(options: o)
+    func ask(_ key: String) -> ExtensionTurn.Ask { { asked.append("\(key) \($0)"); return answer } }
+    func run(_ work: @escaping () async -> Void) {
+        var done = false
+        Task { await work(); done = true }
+        let most = Date().addingTimeInterval(5)
+        while !done, Date() < most { _ = RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.01)) }
+    }
+    // A look each `tick`, as the timer has it.
+    func looks(_ n: Int = 1, after: Double = 3600) { for _ in 0..<n { clock += after; run { await turn.look() } } }
+    func since(_ work: () -> Void) -> [String] { asked = []; work(); return asked }
+
+    turn.waits("chrome:P1", "0.2.1", ask: ask("chrome"))
+    check("extension's turn: somebody is here: it waits", since { looks(3) }.isEmpty)
+    unseen = true
+    check("extension's turn: the screen just locked: not yet", since { looks() }.isEmpty)
+    check("extension's turn: and still: taken in, once", since { looks(3) } == ["chrome hostTakeUpdate"], "\(asked)")
+    turn.waits("chrome:P1", "0.2.1", ask: ask("chrome"))
+    answer = false
+    check("extension's turn: it can't yet (something plays): asked again at each look", since { looks(3) }.count >= 2, "\(asked)")
+    unseen = false
+    check("extension's turn: back at the Mac: no more", since { looks(2) }.isEmpty)
+    (still, answer) = (700, true)
+    check("extension's turn: nothing touched for long is away too", since { looks(2) } == ["chrome hostTakeUpdate"], "\(asked)")
+    turn.waits("edge:P1", "0.2.1", ask: ask("edge"))
+    turn.down("edge:P1")
+    check("extension's turn: one whose link is gone isn't asked", since { looks(3) }.isEmpty)
+    turn.waits("edge:P1", "0.2.1", ask: ask("edge"))
+    still = 0
+    looks()
+    still = 700
+    looks()
+    check("extension's turn: the first look after a sleep doesn't count", since { looks(after: 30_000) }.isEmpty && since { looks() } == ["edge hostTakeUpdate"], "\(asked)")
+
+    func settles() { run { await Task.yield(); await Task.yield() } }
+    func met(_ key: String, _ ext: String?, store: Bool = true) -> [String] { since { turn.linked(key, ext: ext, fromStore: store, ask: ask(key)); settles() } }
+    func store(_ version: String?) -> [String] { since { turn.storeHas(version); settles() } }
+    check("extension's turn: what the store has isn't known: no browser is asked to look there", met("chrome:P1", "0.2.0").isEmpty)
+    check("extension's turn: nor with the same one in the store, or an older", store("0.2.0").isEmpty && store("0.1.0").isEmpty)
+    check("extension's turn: the store has a newer one: the browser looks there now", store("0.2.1") == ["chrome:P1 hostFindUpdate"], "\(asked)")
+    check("extension's turn: not again with each link", met("chrome:P1", "0.2.0").isEmpty)
+    clock += 6 * 3600
+    check("extension's turn: again hours later", met("chrome:P1", "0.2.0") == ["chrome:P1 hostFindUpdate"])
+    check("extension's turn: the folder's copy is no store's, and one that says no version isn't asked", met("edge:P1", "0.2.0", store: false).isEmpty && met("edge:P2", nil).isEmpty)
+    _ = met("brave:P1", "0.2.9")
+    check("extension's turn: 0.2.10 is newer than 0.2.9", store("0.2.10") == ["brave:P1 hostFindUpdate"], "\(asked)")
+    turn.down("brave:P1")
+    clock += 6 * 3600
+    check("extension's turn: one that's gone isn't asked", store("0.2.11") == ["chrome:P1 hostFindUpdate"], "\(asked)")
+    turn.stop()
 }

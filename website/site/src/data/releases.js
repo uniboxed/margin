@@ -1,12 +1,30 @@
 // The changelog, newest first. Written by hand for people, from what is in the version; its own notes (docs/releases/<version>.md) are the source.
 // clip: a film of src/films/, recorded from Margin's own page (tools/film.ts). A version that isn't out has no date.
 import { inStore, out, repo, since, updates, version } from './latest.js';
-const here = out && version?.startsWith('0.2.');
+const notes = v => ['Full notes on GitHub', repo + '/releases/tag/v' + v];
+// (The newest one's day is GitHub's word. As the next one is written down here, this one gets its day by hand.)
+const last = out && version !== '0.2.0';
 export const RELEASES = [
   {
-    id: '0.2.0', name: '0.2.0', date: here ? since : null, title: 'Your pages and your apps, in one window.',
-    line: here ? 'Thirty-one themes, split view, and Mac apps where your pages go.' : 'This one isn’t out yet. It’s what this site shows, and what has gone in since the first release.',
-    link: here ? ['Full notes on GitHub', repo + '/releases/tag/v' + version] : null,
+    id: '0.2.1', name: '0.2.1', date: version === '0.2.1' ? since : null, title: 'Small things, put right.',
+    line: last ? 'If you have 0.2.0, this one comes by itself. It’s in place the next time Margin starts.' : 'This one isn’t out yet.',
+    link: last ? notes('0.2.1') : null,
+    lists: [
+      ['New', [
+        ['From the Chrome Web Store.', 'Chrome, Edge and Brave get Margin there as soon as the store has one that works with this version. The first steps say so. No folder, no Developer mode.'],
+        ['The extension keeps itself up to date.', 'A new one from the store goes in while you’re away from your Mac. Your pages stay open.'],
+        ['A smaller download.', 'The extension is 0.5 MB now. It was 16.'],
+      ]],
+      ['Put right', [
+        ['“Quit Margin?” out of nowhere.', 'It could happen when a new version went in just as your Mac was busy starting other apps, or Margin was simply gone. Now the new one comes up by itself, with your windows where they were.'],
+        ['Safari over an app', 'in your first Margin window, if you opened a second one in the first seconds after starting Margin.'],
+      ]],
+    ],
+  },
+  {
+    id: '0.2.0', name: '0.2.0', date: out ? '2027-01-01' : null, title: 'Your pages and your apps, in one window.',
+    line: out ? 'Thirty-one themes, split view, and Mac apps where your pages go.' : 'This one isn’t out yet. It’s what this site shows, and what has gone in since the first release.',
+    link: out ? notes('0.2.0') : null,
     shows: [
       { clip: 'themes', what: 'Margin going from space to space, each in another theme. In some of them an app stands beside the page or in its place.', title: 'Thirty-one themes, one for every space', text: 'Work can look nothing like the weekend. The space slides over in the theme you’re in, then the next one comes up around it. Your page stays.' },
       { clip: 'split', what: 'A book’s page and a notes app side by side, the line between them dragged, then a third page beside them.', title: 'Split view', text: 'Put pages and apps side by side or on top of each other, and drag the line between them. Drop a tab on the page to add it.' },
@@ -47,7 +65,7 @@ export const RELEASES = [
   {
     id: '0.1.0', name: '0.1.0', date: '2026-11-10', title: 'The first one.',
     line: 'Early and a bit rough, but it’s the whole idea: your browser, with a new interface drawn around it.',
-    link: ['Full notes on GitHub', repo + '/releases/tag/v0.1.0'],
+    link: notes('0.1.0'),
     lists: [
       ['What it came with', [
         ['Spaces.', 'Separate tabs, pins and folders for each part of your life. Switch with a click, a swipe or a key.'],

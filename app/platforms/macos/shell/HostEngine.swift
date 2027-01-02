@@ -240,6 +240,15 @@ final class HostEngine {
         while to == 0, desktopAway, still(), sys.processRuns(pid: app.pid) { await sys.sleep(0.05) }
         asksHere[app.pid] = sys.now()
     }
+    // A browser out of hiding: on this Desktop. Hidden since it was started on another one of Margin's, its windows came in there over the app
+    // in view, with no Margin in front there to come in under, and it had the keys as the person was back (2027-01-01).
+    func comesOutHere(_ app: HostApp, _ still: () -> Bool) async {
+        guard sys.isHidden(pid: app.pid) == true else { return }
+        await comesUpHere(app, still)
+        _ = sys.unhide(pid: app.pid)
+        let t = sys.now()
+        while sys.isHidden(pid: app.pid) == true, sys.now() - t < options.unhideWait { await sys.sleep(0.01) }
+    }
     // (The person went to another one just then, and it came up there: it can't be brought here alone.)
     func cameUpHere(_ window: Int) -> Bool {
         guard let all = ownDesktops?(), all.count > 1, let its = sys.spaces(window: window), !its.isEmpty, let here = all[desk], !its.contains(here) else { return true }

@@ -79,6 +79,7 @@ extension HostEngine {
                 if !there.isEmpty {
                     await untilShown(lives) // (Margin hidden, the browser with it)
                     guard lives() else { return }
+                    await comesUpHere(app, lives) // (`comesOutHere`)
                     _ = sys.unhide(pid: pid)
                     startWindows[pid] = Set(there)
                     restack?()
@@ -125,11 +126,7 @@ extension HostEngine {
             while startWindows[pid]?.isEmpty == true, sys.now() - t1 < options.windowWait { await sys.sleep(options.every) }
             // (A hidden app's new window is never drawn.)
             asleep.remove(pid)
-            if sys.isHidden(pid: pid) == true {
-                _ = sys.unhide(pid: pid)
-                let t = sys.now()
-                while sys.isHidden(pid: pid) == true, sys.now() - t < options.unhideWait { await sys.sleep(0.01) }
-            }
+            await comesOutHere(app) { !givenUp() }
             await comesUpHere(app) { !givenUp() }
             let there = Set((sys.serverWindows(pid: pid) ?? []).map(\.number))
             guard let made = await requestBrowserWindow?(profile, its.item, role, o.ahead && o.picks == 0) else {

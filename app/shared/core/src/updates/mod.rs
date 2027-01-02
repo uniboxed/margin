@@ -28,6 +28,11 @@ const AGAIN: f64 = 30.0 * MINUTE;
 /// The card in the sidebar, put away by the person: back this much later, if Margin wasn't quit meanwhile.
 pub const AWAY: f64 = 24.0 * 60.0 * MINUTE;
 
+/// The Chrome Web Store is offered to Chrome, Edge and Brave from the extension of this version on. The feed says which one it
+/// has, since Google's approval comes on a day of its own (docs/UPDATES.md "The Chrome Web Store"). 0.1.0, which was there
+/// first, can't show pages. To go up when an older extension won't do for this app.
+const STORE_FROM: &str = "0.2.0";
+
 /// Which versions a person gets.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Channel {
@@ -144,6 +149,8 @@ pub enum Event {
     /// The feed's newest for this channel. `guarded`: putting it in place takes an administrator's password.
     Found(Version, bool),
     Nothing,
+    /// The feed was read, and this is the extension's version it says the Chrome Web Store has.
+    Store(Option<Version>),
     /// Only ones this computer's system is too old for.
     TooNew,
     /// The person's Download.
@@ -227,6 +234,8 @@ pub struct Updates {
     behind: Vec<&'static Browser>,
     /// A look was asked for because of that, once a start.
     behind_looked: bool,
+    /// The extension the Chrome Web Store has, as the feed said last (kept).
+    store: Option<Version>,
 }
 
 impl Updates {
@@ -254,6 +263,7 @@ impl Updates {
             hidden: None,
             behind: vec![],
             behind_looked: false,
+            store: version("store"),
         }
     }
 
@@ -266,6 +276,9 @@ impl Updates {
         }
         if let Some(v) = self.said {
             out["said"] = json!(v.to_string());
+        }
+        if let Some(v) = self.store {
+            out["store"] = json!(v.to_string());
         }
         out
     }
@@ -300,6 +313,10 @@ impl Updates {
                     self.read(now);
                     self.state = if event == Event::Nothing { State::Newest } else { State::System };
                 }
+                vec![]
+            }
+            Event::Store(version) => {
+                self.store = version;
                 vec![]
             }
             Event::Fetch => match self.state {
@@ -373,7 +390,7 @@ impl Updates {
     }
 
     fn started(&mut self, now: f64) -> Vec<Do> {
-        let new = self.ran != Some(self.running);
+        let (new, first) = (self.ran != Some(self.running), self.ran.is_none());
         self.from = self.ran.filter(|ran| *ran < self.running);
         self.ran = Some(self.running);
         if self.fixed.is_none() {
@@ -381,7 +398,12 @@ impl Updates {
             let last = self.read_at.filter(|at| *at <= now);
             self.due = Some(last.map_or(now, |at| at + BETWEEN_STARTS).max(now + AFTER_START));
         }
-        if new { vec![Do::Updated] } else { vec![] }
+        let mut out = if new { vec![Do::Updated] } else { vec![] };
+        // (Margin's first start of all: at once, since the feed has a word for its first steps too, `store`.)
+        if first {
+            out.extend(self.look());
+        }
+        out
     }
 
     fn tick(&mut self, now: f64) -> Vec<Do> {
@@ -519,6 +541,15 @@ impl Updates {
         if let Some(at) = self.read_at {
             put("readAt", json!(at));
         }
+        // (A build of one's own can need more of the extension than the store's has: its folder fits it.)
+        if self.fixed.is_none()
+            && self.store.is_some_and(|its| Version::read(STORE_FROM).is_some_and(|from| its >= from))
+        {
+            put("store", json!(true));
+        }
+        if let Some(its) = self.store {
+            put("storeVersion", json!(its.to_string()));
+        }
         if !self.behind.is_empty() {
             put("behind", self.behind.iter().map(|b| json!({ "id": b.id, "name": b.name })).collect());
         }
@@ -571,6 +602,7 @@ impl Event {
                 version().map_or(Event::Unreadable, |v| Event::Found(v, json::boolean(o.get("password")) == Some(true)))
             }
             "nothing" => Event::Nothing,
+            "store" => Event::Store(version().filter(|v| !v.is_nightly())),
             "tooNew" => Event::TooNew,
             "fetch" => Event::Fetch,
             "progress" => Event::Progress(part()?),

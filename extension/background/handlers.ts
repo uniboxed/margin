@@ -4,7 +4,7 @@
 // The copy's own spaces, pins, folders, favorites, splits, tabs and archive are gone (DECISIONS.md 2026-12-02, the TS
 // copy's retirement, step f): Margin's library (margin-core) has them. What's left: its pages' own requests, Margin.app's
 // requests for the windows it hosts, the import of what the copy stored, the settings its pages read, and the themes.
-import { upgradeWhenIdle } from './upgrade.ts';
+import { storeUpdate, upgradeWhenIdle } from './upgrade.ts';
 import { askPage, type PageJob, type PageResult } from './ask-page.ts';
 import { chatExcerpt } from './chat-excerpt.ts';
 import { capabilities } from '../shared/capabilities.ts';
@@ -18,6 +18,15 @@ const upgrade = upgradeWhenIdle({
   query: async () => (privatePages.any() ? [{}] : gate.raw.tabs.query({})),
   listen: fn => { const { tabs } = gate.raw; tabs.onRemoved.addListener(fn); tabs.onCreated.addListener(fn); tabs.onUpdated.addListener(fn); },
   reload: () => api.runtime.reload?.(),
+});
+
+/** The browser's own update of this copy (upgrade.ts; background.ts has the events). */
+export const ownUpdate = storeUpdate({
+  inUse: async () => privatePages.any() || await quickWindows.any() || (await api.tabs.query({ audible: true })).length > 0,
+  tell: (version) => appLink.push(null, { type: 'extensionUpdate', version }),
+  alone: () => appLink.pageState() === 'off',
+  reload: () => api.runtime.reload?.(),
+  later: (fn, ms) => { setTimeout(fn, ms); },
 });
 
 // The settings a copy's pages read, which Margin.app tells it (margin-core session/page_settings.rs `PAGE_SETTINGS`).
@@ -572,6 +581,17 @@ export const handlers = {
   async hostUpgrade({ build }: { build: number }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app only');
     return upgrade(build);
+  },
+  // A version the browser has for this copy (upgrade.ts `storeUpdate`): taken in now, nobody being at the computer; and the
+  // browser asked to look in its store, as that has a newer one. (Chrome asks by itself every
+  // few hours, and answers `throttled` to one asked more often. Firefox has no such question, and asks once a day.)
+  async hostTakeUpdate(_message: object, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app only');
+    return ownUpdate.take();
+  },
+  async hostFindUpdate(_message: object, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app only');
+    return (await api.runtime.requestUpdateCheck?.())?.status ?? null;
   },
   async hostBrowserPage(message: { itemId?: string, page?: string, url?: string }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');

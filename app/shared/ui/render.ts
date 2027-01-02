@@ -1627,7 +1627,13 @@ export class View {
     parent.addEventListener('input', input);
     this.listeners.push(() => { parent.removeEventListener('click', click); parent.removeEventListener('input', input); });
     if (typeof ResizeObserver === 'function' && this.options.onLayout) {
-      const ro = new ResizeObserver(() => this.scheduleLayout());
+      const ro = new ResizeObserver(() => {
+        // (A size there for a frame only is gone again by the report, which would look like no change, while what was drawn in
+        // that frame was placed by it: the report after a new size is always made.)
+        const now = this.layout && this.measure();
+        if (now && !sameLayout(now, this.layout)) this.layout = null;
+        this.scheduleLayout();
+      });
       const host = this.container.nodeType === 9 ? this.doc.documentElement : (this.container as ShadowRoot).host;
       ro.observe(host);
       if (this.pageEl) ro.observe(this.pageEl);

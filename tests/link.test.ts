@@ -2,12 +2,11 @@
 // a fake app speaking docs/PROTOCOL.md over a real WebSocket on 127.0.0.1
 // (tests/fake-app.ts), with a fake browser API: getting linked (the native
 // port, wantLink and its nonce, the token, the app's key), hello, the
-// snapshot, the theme in pieces, the keys, ticks, requests run as the window's,
+// snapshot, the keys, ticks, requests run as the window's,
 // deltas, windows, a resync, a drop and its reconnect, the app gone, a goodbye. (The data set's messages went with
 // the link's data sync, step f2: an older app's data.* are left unanswered.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { startFakeApp } from './fake-app.ts';
 import { fakeBrowser, type FakeBrowserApi } from './fake-browser.ts';
 import type { Said } from '../extension/background/link.ts';
@@ -17,7 +16,7 @@ import { motion } from './support/motion.ts';
 type FakeApp = Awaited<ReturnType<typeof startFakeApp>>;
 
 globalThis.chrome = fakeBrowser({ runtime: { getURL: (p) => `safari-web-extension://test/${p}`, getManifest: () => ({ version: '2.0.0' }) } });
-const { createLink, keyBindings, themePieces, SESSION_KEY, LINK_META, STATE_KEYS, APP_REQUESTS, WINDOW_CALLS, windowCallRefusal } = await import('../extension/background/link.ts');
+const { createLink, keyBindings, SESSION_KEY, LINK_META, STATE_KEYS, APP_REQUESTS, WINDOW_CALLS, windowCallRefusal } = await import('../extension/background/link.ts');
 const { createPrivateGate } = await import('../extension/background/private-gate.ts');
 const { APP_LINK_KEY, appDraws, appHoldsKeys, drawsWindow, pageKeysAside } = await import('../extension/shared/app-link.ts');
 
@@ -78,7 +77,6 @@ function browser({ app = null, appOpen = null, launching = false, local = {}, pr
 }
 
 const STATE = { spaces: [{ id: 's1', name: 'One' }], pins: [], folders: [], archive: [], settings: { theme: 'arcadia' }, favicons: { 'https://a.example': { data: 'data:a', at: 1 } }, openTabs: { tabs: {}, tabSpace: {}, activeSpaceByWindow: {} }, owner: { origin: 'o', since: 1 }, uiTheme: { id: 'big' }, 'dataMeta:spaces': {} };
-const THEME = { id: 'arcadia', manifest: '{"id":"arcadia"}', html: '<div></div>', css: 'a{}'.repeat(300_000), files: { 'f.woff2': 'AAAA' } };
 const FAST = { ping: 50, dead: 400, check: 50, linkWait: 500, openWait: 500, keptWait: 300, reconnect: [20, 40, 80], ask: [100, 400], gone: 300, windows: 50, layoutWrite: 10, launchAsk: 30, launchAsks: 5 };
 
 type FakeApi = ReturnType<typeof browser>;
@@ -88,13 +86,13 @@ function makeLink(api: FakeApi, { route = async (m: Said, sender: unknown) => ({
   const link = createLink({
     api: fakeBrowser(api), isOwner: owner, copy: () => ({ origin: 'safari-web-extension://test/', since: 1 }), instanceId: 'i1',
     WebSocket: Socket, ...(now ? { now } : {}), ...(gate ? { gate } : {}), enabled: () => true, canSocket: () => true,
-    theme: async () => THEME, commandKeys: () => ({ nextTab: 'Ctrl+Meta+ArrowDown' }), log: () => {}, timing,
+    commandKeys: () => ({ nextTab: 'Ctrl+Meta+ArrowDown' }), log: () => {}, timing,
   });
   link.onPageState((s) => changed.push(s));
   return { link, changed, route };
 }
 
-test('link: helpers — the keys from Settings, the theme in checked pieces, what pages read', async () => {
+test('link: helpers — the keys from Settings, what pages read', async () => {
   const keys = keyBindings({ shortcuts: { nextTab: 'Alt+Meta+ArrowDown' }, sidebarShortcut: 'Alt+KeyK' }, { nextTab: 'Ctrl+Meta+ArrowDown' });
   assert.deepEqual(keys['next-tab'], ['Alt+Meta+ArrowDown', 'Ctrl+Meta+ArrowDown'], 'the Settings key and the command key');
   assert.deepEqual(keys.palette, ['Meta+KeyT']);
@@ -102,12 +100,6 @@ test('link: helpers — the keys from Settings, the theme in checked pieces, wha
   assert.ok(keys['prev-space'].length === 1, 'defaults for the rest');
   const off = keyBindings({ shortcuts: { nextTab: '' }, sidebarShortcut: '' });
   assert.deepEqual([off['next-tab'], off['toggle-sidebar'], off['prev-tab'].length], [[], [], 1], 'one turned off: named with none, or the app would hold its default');
-  const sha = async (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
-  const pieces = await themePieces(THEME, sha, 512 * 1024);
-  const whole = Buffer.concat(pieces.sort((a, b) => a.part - b.part).map((p) => Buffer.from(p.data, 'base64')));
-  assert.ok(pieces.length > 1 && pieces.every((p) => p.parts === pieces.length && p.size === whole.length && p.transfer === createHash('sha256').update(whole).digest('hex')));
-  assert.ok(pieces.every((p) => Buffer.from(p.data, 'base64').length <= 512 * 1024), 'no piece over 512 KB of bytes');
-  assert.deepEqual(JSON.parse(whole.toString('utf8')), THEME);
   assert.ok(appDraws({ state: 'linked' }) && appDraws({ state: 'reconnecting' }) && !appDraws({ state: 'off' }) && !appDraws(null));
   const undrawn = { state: 'linked', drawn: { 7: false, 8: true } };
   assert.ok(!drawsWindow(undrawn, 7) && drawsWindow(undrawn, 8) && drawsWindow(undrawn, 9) && drawsWindow(undrawn, null), 'drawn unless the app said not');
@@ -170,7 +162,7 @@ test('link: the link in the extension handler\'s answer (the app\'s note): linke
   }
 });
 
-test('link: linked — the port kept used, wantLink, the key checked, hello, snapshot, theme, keys; no data.hello', async () => {
+test('link: linked — the port kept used, wantLink, the key checked, hello, snapshot, keys; no data.hello', async () => {
   const app = await startFakeApp();
   const api = browser({ app, local: STATE });
   const { link, changed } = makeLink(api);
@@ -189,18 +181,13 @@ test('link: linked — the port kept used, wantLink, the key checked, hello, sna
     const snap = (await app.next('snapshot'))!;
     assert.equal(snap.epoch, hello.epoch);
     assert.equal(snap.seq, 1);
-    assert.deepEqual(Object.keys(snap.state).sort(), Object.keys(STATE).filter((k) => STATE_KEYS.includes(k)).sort(), 'the state as pages read it, no theme package or data times');
+    assert.deepEqual(Object.keys(snap.state).sort(), Object.keys(STATE).filter((k) => STATE_KEYS.includes(k)).sort(), 'the state as pages read it, no data times');
     assert.deepEqual(snap.windows, [{ windowId: 7, left: 0, top: 0, width: 1280, height: 800, state: 'fullscreen', focused: true }], 'no tab in front (no app reads it)');
-    assert.ok(await untilOr(() => app.received.filter((m) => m.k === 'theme').length >= 2, { timeout: 2000 }));
-    const pieces = app.received.filter((m) => m.k === 'theme');
-    const whole = Buffer.concat(pieces.sort((a, b) => a.part - b.part).map((p) => Buffer.from(p.data, 'base64')));
-    assert.equal(createHash('sha256').update(whole).digest('hex'), pieces[0].transfer);
-    assert.equal(JSON.parse(whole.toString()).id, 'arcadia');
     const keys = (await app.next('keys'))!;
     assert.deepEqual(keys.bindings['toggle-sidebar'], ['Alt+KeyK']);
     assert.deepEqual(keys.bindings['next-tab'], ['Alt+Meta+ArrowDown', 'Ctrl+Meta+ArrowDown'], 'Safari\'s Settings default and its command key');
     await elapse(60, 'a negative check: nothing happens within it');
-    assert.equal(app.received.some((m) => String(m.k).startsWith('data.')), false, 'nothing of the data set\'s sync (step f2)');
+    assert.equal(app.received.some((m) => String(m.k).startsWith('data.') || m.k === 'theme'), false, 'nothing of the data set\'s sync (step f2), and no theme: the app draws its own');
     assert.deepEqual(api.storage.session.data[SESSION_KEY], { port: app.port, token: app.token, key: app.key }, 'the link kept for a background starting again');
     assert.equal(api.storage.local.data[LINK_META].profile, hello.profile, 'the profile id kept');
     assert.ok(await untilOr(() => api.storage.local.data[APP_LINK_KEY]?.state === 'linked', { timeout: 2000 }), 'pages told');
@@ -589,7 +576,7 @@ test('link: ticks, requests as the window\'s, deltas, windows, resync', async ()
     // A push for one window's UI.
     assert.ok(link.push(7, { type: 'palette', newTab: true }));
     assert.deepEqual((await app.next('push', { from }))!.msg, { type: 'palette', newTab: true });
-    // Settings changed: the keys again; the theme changed: sent again.
+    // Settings changed: the keys again.
     link.onStorage({ settings: { newValue: { sidebarShortcut: 'Alt+KeyJ' } } });
     assert.deepEqual((await app.next('keys', { from }))!.bindings['toggle-sidebar'], ['Alt+KeyJ']);
   } finally {

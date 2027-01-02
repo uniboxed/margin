@@ -1,15 +1,18 @@
 // Margin's extension in the Chrome Web Store, by Google's own interface for it (docs/UPDATES.md "The Chrome Web Store").
 //   node scripts/chrome-store.mts zip <chromium-extension.zip> <out.zip>   a release's build as the store takes it
-//   node scripts/chrome-store.mts send <chromium-extension.zip>            there, and sent for Google's review. It never goes live by itself
-//   node scripts/chrome-store.mts live                                     the approved one goes live, if its release is public (`gh`)
+//   node scripts/chrome-store.mts next [<chromium-extension.zip>] [--now]  whatever is due: the approved one goes live once its release is
+//                                                                          public, and the newest (that zip, else the newest release's) goes
+//                                                                          to Google's review if its extension is another one. --now: a
+//                                                                          running review makes way for it
 //   node scripts/chrome-store.mts status                                   what's live, and what's with Google
+//   node scripts/chrome-store.mts version                                  what browsers get from the store now (`none`: nothing). No key needed
 // The key of the store's service account is read from CHROME_STORE_KEY (its JSON), the publisher's id from CHROME_STORE_PUBLISHER.
 // Without them nothing is done. The store's page (texts, pictures, answers on privacy) can only be changed by hand: docs/store-listing.md.
 import { execFileSync } from 'node:child_process';
 import { createHash, createSign } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { compareVersions, readVersion, REPO, type Release } from './updates.mts';
 
@@ -72,13 +75,8 @@ export const say = (s: Status) => [
   ...(s.takenDown ? ['the store has taken Margin down (its mail says why)'] : []), ...(s.warned ? ['the store has a warning for Margin (its mail says which)'] : []),
 ].join('; ');
 
-/** A version there and sent for review. Said twice, it's sent once. One still under review makes way for a newer one. */
-export async function send(store: Store, zip: Buffer, version: string, pause = 5000): Promise<string> {
-  const before = await store.status(), live = versionOf(before.publishedItemRevisionStatus), sent = before.submittedItemRevisionStatus, its = versionOf(sent);
-  if (live && compareVersions(version, live) <= 0) return `${version} isn’t newer than ${live}, which is live: left as it is`;
-  const open = sent && ['PENDING_REVIEW', 'STAGED'].includes(sent.state);
-  if (open && its && compareVersions(version, its) <= 0) return `${its} ${WITH_GOOGLE[sent.state]} already: left as it is`;
-  if (open) await store.cancel();
+/** A version there and sent for review, marked not to go live by that. Nothing may be with Google as this is called. */
+async function send(store: Store, zip: Buffer, version: string, pause: number): Promise<string> {
   let { uploadState: state, crxVersion } = await store.upload(zip);
   for (let i = 0; /IN_PROGRESS$/.test(state); i++) {
     if (i === 60) throw Error('The store hasn’t taken the file in yet. Once it has: send it again');
@@ -92,6 +90,11 @@ export async function send(store: Store, zip: Buffer, version: string, pause = 5
   return `${version} ${WITH_GOOGLE[now]}`;
 }
 
+/** The stable versions anybody can download, the newest first. */
+const stable = (releases: Release[]) => releases.filter((r) => !r.draft && !r.prerelease && r.published_at && r.tag_name[0] === 'v' && readVersion(r.tag_name.slice(1))?.length === 3)
+  .sort((a, b) => compareVersions(b.tag_name.slice(1), a.tag_name.slice(1)));
+const buildName = (version: string) => `margin-${version}-chromium-extension.zip`;
+
 /** The oldest app an extension says it works with, from its source (extension/shared/oldest-app.ts). */
 export function oldestApp(source: string): string | null {
   const its = source.match(/^export const OLDEST_APP: string \| null = (?:null|'([\d.]+)');/m);
@@ -101,32 +104,103 @@ export function oldestApp(source: string): string | null {
 /** Why an approved version has to wait. Null: it can go live. Never before its release is public; and where it needs an app that
  *  has only just come out, a week after that one, so that the Margins people have are new enough when their browser brings it. */
 export function waits(version: string, releases: Release[], needs: string | null, now = Date.now()): string | null {
-  const out = releases.filter((r) => !r.draft && !r.prerelease && r.published_at && r.tag_name[0] === 'v' && readVersion(r.tag_name.slice(1))?.length === 3);
+  const out = stable(releases);
   if (!out.some((r) => r.tag_name === `v${version}`)) return `${version} is approved. It goes live once its release is public`;
   if (!needs || out.some((r) => compareVersions(r.tag_name.slice(1), needs) >= 0 && now - Date.parse(r.published_at!) >= APP_FIRST)) return null;
   return `${version} is approved and needs Margin ${needs}, which hasn’t been out for a week: it goes live then`;
 }
-export async function live(store: Store, releases: () => Release[], needs: (version: string) => string | null, now = Date.now()): Promise<string> {
-  const before = await store.status(), its = before.submittedItemRevisionStatus, version = versionOf(its);
-  if (its?.state !== 'STAGED' || !version) return `Nothing to do: ${say(before)}`;
-  const why = waits(version, releases(), needs(version), now); if (why) return why;
-  const { state } = await store.publish('DEFAULT_PUBLISH');
-  if (!/^PUBLISHED/.test(state)) throw Error(`${version} was approved, but it isn’t live (${state})`);
-  return `${version} is live`;
+
+/** Every file of a build by what's in it, its manifest without the version and the key: two builds of one extension are the same here. */
+function filesOf(zip: string): Map<string, string> {
+  const work = mkdtempSync(join(tmpdir(), 'margin-store-'));
+  try {
+    execFileSync('unzip', ['-q', resolve(zip), '-d', work]);
+    const files = (readdirSync(work, { recursive: true }) as string[]).filter((f) => statSync(join(work, f)).isFile()).sort();
+    return new Map(files.map((f) => {
+      if (f !== 'manifest.json') return [f, createHash('sha256').update(readFileSync(join(work, f))).digest('hex')];
+      const { version, key, ...rest } = JSON.parse(readFileSync(join(work, f), 'utf8')); return [f, JSON.stringify(rest)];
+    }));
+  } finally { rmSync(work, { recursive: true, force: true }); }
+}
+export const sameExtension = (a: string, b: string) => { const x = filesOf(a), y = filesOf(b); return x.size === y.size && [...x].every(([f, its]) => y.get(f) === its); };
+
+/** What's on GitHub: its releases, the Chromium build of one anybody can download (a path; null: there is none), and the oldest app a
+ *  version works with. */
+export type GitHub = { releases(): Release[], build(version: string): string | null, needs(version: string): string | null };
+/** One look at the store, and whatever is due there: what was done, or is waited for. Google looks at one version at a time, and its
+ *  review is never stopped for a newer one, or versions every few days would never get through it. `now`, for an urgent fix: it is.
+ *  `ours`: the version to send, whose release isn't public yet; else it's the newest that is. */
+export async function next(store: Store, github: GitHub, { ours = null, now = false, at = Date.now(), pause = 5000 }: { ours?: string | null, now?: boolean, at?: number, pause?: number } = {}): Promise<string[]> {
+  const releases = github.releases(), out = stable(releases), said: string[] = [];
+  const newest = ours ?? out.find((r) => r.assets.some((a) => a.name === buildName(r.tag_name.slice(1))))?.tag_name.slice(1) ?? null;
+  const before = await store.status(), sent = before.submittedItemRevisionStatus, its = versionOf(sent), state = sent?.state ?? '';
+  let live = versionOf(before.publishedItemRevisionStatus), open = ['PENDING_REVIEW', 'STAGED'].includes(state);
+  const newer = (than: string | null) => !!newest && (!than || compareVersions(newest, than) > 0);
+  if ((open && !its) || (before.takenDown && !now)) return [say(before)]; // (Somebody has to look at that first.)
+
+  if (state === 'STAGED' && its) {
+    const why = waits(its, releases, github.needs(its), at);
+    if (!why) {
+      const went = (await store.publish('DEFAULT_PUBLISH')).state;
+      if (!/^PUBLISHED/.test(went)) throw Error(`${its} was approved, but it isn’t live (${went})`);
+      said.push(`${its} is live`); live = its; open = false;
+    // (Its release never came out, and there's a newer version: it makes way.)
+    } else if (!now && (out.some((r) => r.tag_name === `v${its}`) || !newer(its))) return [why];
+  }
+  if (!newer(live)) return said.length ? said : [say(before)];
+  if (state === 'PENDING_REVIEW' && newer(its) && !now) return [`${say(before)}; ${newest} goes after it`];
+  // (The one there already. Turned down or taken back, it's sent again only when somebody asks for it.)
+  if (its && its !== live && !newer(its) && !(now && !open && its === newest)) return [say(before)];
+
+  const build = github.build(newest!); if (!build) throw Error(`Margin ${newest} has no Chromium build`);
+  const same = (other: string | null) => { const theirs = other && github.build(other); return !!theirs && sameExtension(build, theirs); };
+  if (same(live)) return [...said, `${newest} has the same extension as ${live}, which is live: nothing to send`];
+  if (state === 'REJECTED' && !now && same(its)) return [`${say(before)}; ${newest} has the same extension: not sent`];
+  const work = mkdtempSync(join(tmpdir(), 'margin-store-'));
+  try {
+    const zip = join(work, 'margin.zip'), version = storeZip(build, zip);
+    if (version !== newest) throw Error(`The build of ${newest} says it’s ${version}`);
+    if (open) { await store.cancel(); said.push(`${its} makes way`); }
+    return [...said, await send(store, readFileSync(zip), version, pause)];
+  } finally { rmSync(work, { recursive: true, force: true }); }
+}
+
+/** What Chrome, Edge and Brave get from the store now, asked as they ask: Google's update address, for everybody. Null: nothing there. */
+export async function inStore(ask: typeof fetch = fetch): Promise<string | null> {
+  const r = await ask(`https://clients2.google.com/service/update2/crx?response=updatecheck&acceptformat=crx3&prodversion=150.0.0.0&x=id%3D${OURS}%26v%3D0.0.0%26uc`);
+  const text = await r.text(), app = new RegExp(`<app [^>]*appid="${OURS}"[^>]*>`).exec(text)?.[0];
+  const version = /<updatecheck [^>]*\bversion="([^"]*)"/.exec(text)?.[1];
+  if (r.ok && app?.includes('status="ok"') && readVersion(version)?.length === 3) return version!;
+  if (r.ok && app && (app.includes('status="error-unknownApplication"') || /<updatecheck [^>]*status="noupdate"/.test(text))) return null;
+  throw Error(`Google’s update address answered something else (${r.status})`);
 }
 
 async function main(what?: string, ...args: string[]) {
+  const now = args.includes('--now'), files = args.filter((a) => a !== '--now');
   if (what === 'zip' && args.length === 2) return console.log(`${args[1]}: version ${storeZip(args[0], args[1])}, as the store takes it`);
-  if (!['send', 'live', 'status'].includes(what ?? '') || (what === 'send') !== (args.length === 1)) throw Error('node scripts/chrome-store.mts zip <chromium.zip> <out.zip> | send <chromium.zip> | live | status');
+  if (what === 'version' && !args.length) return console.log(await inStore() ?? 'none');
+  if (!(what === 'next' && files.length <= 1) && !(what === 'status' && !args.length)) throw Error('node scripts/chrome-store.mts zip <chromium.zip> <out.zip> | next [<chromium.zip>] [--now] | status | version');
   const { CHROME_STORE_KEY: key, CHROME_STORE_PUBLISHER: publisher } = process.env;
   if (!key || !publisher) return console.log('::notice::The Chrome Web Store isn’t set up for this (docs/UPDATES.md “The Chrome Web Store”): nothing done.');
   let account; try { account = JSON.parse(key); } catch { throw Error('CHROME_STORE_KEY isn’t a service account’s JSON key'); } // (Not with the parser's own words: they have a piece of it.)
-  const store = await open(account, publisher), gh = (...a: string[]) => execFileSync('gh', a, { encoding: 'utf8', maxBuffer: 1 << 28 });
+  const store = await open(account, publisher);
   if (what === 'status') return console.log(say(await store.status()));
-  if (what === 'live') return console.log(await live(store, () => JSON.parse(gh('api', '--paginate', '--slurp', `repos/${REPO}/releases?per_page=100`)).flat(),
-    (version) => oldestApp(gh('api', '-H', 'Accept: application/vnd.github.raw+json', `repos/${REPO}/contents/extension/shared/oldest-app.ts?ref=v${version}`))));
-  const work = mkdtempSync(join(tmpdir(), 'margin-store-'));
-  try { const zip = join(work, 'margin.zip'), version = storeZip(args[0], zip); console.log(await send(store, readFileSync(zip), version)); } finally { rmSync(work, { recursive: true, force: true }); }
+  const gh = (...a: string[]) => execFileSync('gh', a, { encoding: 'utf8', maxBuffer: 1 << 28 }), work = mkdtempSync(join(tmpdir(), 'margin-builds-'));
+  try {
+    const ours = files[0] ? /^margin-([\d.]+)-chromium-extension\.zip$/.exec(basename(files[0]))?.[1] : null;
+    if (files[0] && !ours) throw Error(`${files[0]} isn’t named as a release’s Chromium build`);
+    let all: Release[] | undefined;
+    const releases = () => all ??= JSON.parse(gh('api', '--paginate', '--slurp', `repos/${REPO}/releases?per_page=100`)).flat() as Release[];
+    const build = (version: string) => {
+      if (version === ours) return files[0];
+      const name = buildName(version), to = join(work, name);
+      if (!releases().some((r) => !r.draft && r.tag_name === `v${version}` && r.assets.some((a) => a.name === name))) return null;
+      if (!existsSync(to)) gh('release', 'download', `v${version}`, '--repo', REPO, '--dir', work, '--pattern', name);
+      return to;
+    };
+    const needs = (version: string) => oldestApp(gh('api', '-H', 'Accept: application/vnd.github.raw+json', `repos/${REPO}/contents/extension/shared/oldest-app.ts?ref=v${version}`));
+    for (const line of await next(store, { releases, build, needs }, { ours, now })) console.log(line);
+  } finally { rmSync(work, { recursive: true, force: true }); }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try { await main(...process.argv.slice(2)); } catch (e) { console.error(`::error::${(e as Error).message}`); process.exit(1); }

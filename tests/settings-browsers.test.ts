@@ -61,6 +61,19 @@ test('Firefox’s add-on comes from this copy of Margin where it has the signed 
   assert.equal(fox({ way: 'absent' }).action, 'extensions');
 });
 
+test('Chrome, Edge and Brave get Margin from the Chrome Web Store where Margin.app says so, each by its own button, else from the folder', () => {
+  const step = (more: object) => stepsFor({ browsers: [{ id: 'edge', name: 'Microsoft Edge', short: 'Edge', installed: true, state: 'new', extension: 'missing', corner: 'left', press: 'Press Get, then Add extension.', ...more }] })
+    .find(s => s.id === 'extension')!;
+  const { title, button, how, action, done } = step({ way: 'store' });
+  assert.deepEqual([title, button, action, done], ['Add Margin to Edge', 'Open Chrome Web Store', 'extensions', false]);
+  assert.equal(how, 'Press Get, then Add extension. If Edge asks about your new tab page, keep Margin’s.');
+  assert.match(step({ way: 'store', state: 'silent' }).how, /^If Margin is in Edge’s extensions, turn it on there\. Otherwise, press Get, then/);
+  assert.match(step({ way: 'store', stage: 'waiting' }).how, /Waiting for Edge…$/);
+  assert.equal(step({ way: 'folder' }).button, 'Open Both');
+  assert.match(step({ way: 'folder' }).how, /^Turn on Developer mode at the left\./);
+  assert.doesNotMatch(step({ way: 'folder' }).how, /Press Get/);
+});
+
 test('Safari’s own settings that suit Margin are offered under it until they’re set', () => {
   const rows = (more: object) => browserRows({ browserSetup: { access: 'on', chosen: 'safari', browsers: [{ id: 'safari', name: 'Safari', installed: true, state: 'ready', tabbed: true, ...more }] } }, [], 'safari')
     .filter(r => /^browserFix:safari:(compact|newTabs)$/.test(r.id)).map(r => r.label);

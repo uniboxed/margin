@@ -19,7 +19,7 @@
 //     ones Safari replays, are left). Every copy hears every dispatch;
 //  4. ws://127.0.0.1:<port>/?t=<token>; the app's first message is
 //     welcome { key }: anything else closes the socket. Then hello, the
-//     snapshot, the theme in pieces and the keys.
+//     snapshot and the keys. (A copy before 0.2.1 sent its theme too.)
 // The link (port, token, key) is kept in storage.session: a background
 // starting again tries it first. `appUp` (the app started) asks again at once.
 //
@@ -123,7 +123,6 @@ export const STUCK_MS = 45_000;
 const DELTA_MS = 16;
 export const WINDOWS_MS = 1000;
 const LAYOUT_WRITE_MS = 120;
-export const CHUNK_BYTES = 512 * 1024;
 export const SESSION_KEY = 'appLinkKept';
 export const LINK_META = 'dataMeta:link'; // { profile } (an older copy's `acked` and `rev` are left unread)
 const OPENING_KEY = 'appLinkOpening';
@@ -142,8 +141,8 @@ export const HELD_NOTES = 20; // notes kept while the native port is down
 const PORT_NOTE_MS = 60_000; // the native port going and coming back: noted at most this often
 const FAST_CLOSE_MS = 100; // a kept link closed this soon: refused (nothing listens there now)
 // The stored values the app's UI draws from (as pages read them, before
-// shared/stored.ts fromStorage). Not the theme package (sent as `theme`), the
-// data set's times, this link's own key, page zoom or user themes.
+// shared/stored.ts fromStorage). Not the data set's times, this link's own
+// key, page zoom or user themes.
 export const STATE_KEYS = ['openTabs', 'spaces', 'pins', 'favorites', 'airTraffic', 'splits', 'folders', 'archive', 'settings', 'favicons', 'owner'];
 // What Margin.app may ask (margin-core's `Command::Ask` kinds: session/hosting.rs, navigate.rs, card.rs, requests.rs,
 // copy_set.rs, page_settings.rs, hosted_browser.rs; the Mac shell's ShellThemes.swift), and nothing else. The copy's
@@ -170,6 +169,8 @@ export const APP_REQUESTS = new Set([
   'hostShow', 'hostClose', 'hostMayClose', 'hostPicture', 'hostChatText', 'hostMute', 'hostNavigate', 'hostPromotePeek', 'hostAdoptTab',
   // …the browser's toolbar in an item's window for a moment (not Safari's), and its own page about its site (hosted.ts).
   'hostUpgrade', 'hostToolbar', 'hostBrowserPage', 'hostOrdinaryWindow',
+  // …the browser's own update of this copy, taken in or looked for (upgrade.ts `storeUpdate`).
+  'hostTakeUpdate', 'hostFindUpdate',
   // …and what's on a page held in its place while its window's toolbar comes or goes (hold.ts).
   'hostHold',
   // …and its windows found again after this copy's background started again, Safari's new ids for them (hosted.ts windows),
@@ -250,21 +251,6 @@ export function keyBindings(settings: any, commandKeys = {}) {
   return out;
 }
 
-/** UTF-8 bytes of a theme package, cut into `theme` pieces (docs/PROTOCOL.md Chunks). */
-export async function themePieces(pkg: any, sha256: (bytes: Uint8Array) => Promise<string>, chunkBytes = CHUNK_BYTES) {
-  const whole = new TextEncoder().encode(JSON.stringify(pkg));
-  const transfer = await sha256(whole);
-  const parts = Math.max(1, Math.ceil(whole.length / chunkBytes));
-  const out: { k: string; id: any; transfer: string; part: number; parts: number; size: number; data: string; }[] = [];
-  for (let part = 0; part < parts; part++) {
-    const piece = whole.subarray(part * chunkBytes, (part + 1) * chunkBytes);
-    let bin = '';
-    for (let i = 0; i < piece.length; i += 0x8000) bin += String.fromCharCode.apply(null, (piece.subarray(i, i + 0x8000) as any));
-    out.push({ k: 'theme', id: pkg.id, transfer, part, parts, size: whole.length, data: btoa(bin) });
-  }
-  return out;
-}
-const webSha256 = async (bytes: Uint8Array) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', (bytes as any)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 // A message as it came (JSON from Margin.app, or a page's): an object whose fields each use checks.
 export type Said = Record<string, any>;
@@ -285,10 +271,8 @@ export function createLink({
   canSocket = () => !!capabilities?.socketInWorker || (typeof globalThis.document === 'object' && typeof ((globalThis as any)).WorkerGlobalScope === 'undefined'),
   // The socket guard (Transport step 9): WebKit's alone.
   socketGuard = !!capabilities?.socketGuard,
-  theme = async () => null,
   commandKeys = () => ({}),
   log = (...args) => console.info('[margin] link:', ...args),
-  sha256 = webSha256,
   // A monotonic clock (ms) for how long the app's been quiet and whether a check ran late.
   now = () => performance.now(),
   timing = {},
@@ -303,10 +287,8 @@ export function createLink({
   enabled?: () => boolean,
   canSocket?: () => boolean,
   socketGuard?: boolean,
-  theme?: () => Promise<any>,
   commandKeys?: () => Record<string, string>,
   log?: (...args: any[]) => void,
-  sha256?: (bytes: Uint8Array) => Promise<string>,
   now?: () => number,
   timing?: Partial<{ ping: number, dead: number, check: number, linkWait: number, openWait: number, keptWait: number, reconnect: number[], ask: number[], gone: number, windows: number, layoutWrite: number, launchAsk: number, launchAsks: number, noLinkAsk: number, noLinkAsks: number, busyAsk: number, busyAsks: number, offFor: number, replyWait: number, stuck: number }>,
 }) {
@@ -398,7 +380,6 @@ export function createLink({
   let sentIcons: Map<string, string> | null = null;
   let lastWindows = '';
   let lastKeys = '';
-  let lastTheme = '';
   let snapshotting: Promise<void> | null = null;
   let appUp = false;
   // The socket guard, once read: { off: false } or { off: true, at, why, until (null: this Safari session) }.
@@ -967,7 +948,6 @@ export function createLink({
     busies = 0;
     lastWindows = '';
     lastKeys = '';
-    lastTheme = '';
     clearTimeout(goneTimer);
     goneTimer = null;
     void Promise.resolve(session()?.set({ [SESSION_KEY]: { port: at, token, key, ...(browserPid ? { pid: browserPid } : {}), ...(browserSaid ? { browser: browserSaid } : {}) } })).catch(() => {});
@@ -985,9 +965,7 @@ export function createLink({
     void (async () => {
       const at0 = epoch;
       await snapshot();
-      if (epoch !== at0) return;
-      await sendTheme();
-      sendKeys();
+      if (epoch === at0) sendKeys();
     })();
     seen = new Map();
     heldReqs = [];
@@ -1383,18 +1361,6 @@ export function createLink({
   }
   // The last list sent, for a change only this copy knows (a page's area: the docked inspector),
   // sent at once without asking Safari again; windowsNow follows with Safari's own.
-  async function sendTheme() {
-    if (!ws) return;
-    const at = epoch;
-    const pkg = await theme().catch(() => null);
-    if (!pkg || typeof pkg.id !== 'string' || !ws || epoch !== at) return;
-    const key = JSON.stringify([pkg.id, pkg.html.length, pkg.css.length, pkg.manifest]);
-    if (key === lastTheme) return;
-    const pieces = await themePieces(pkg, sha256);
-    if (!ws || epoch !== at) return;
-    lastTheme = key;
-    for (const piece of pieces) send({ ...piece, epoch });
-  }
   let settingsNow: Record<string, any> | null = null; // (the stored settings, as they came)
   function sendKeys(settings = settingsNow) {
     const bindings = keyBindings(settings, commandKeys());
@@ -1549,7 +1515,6 @@ export function createLink({
         settingsNow = changes.settings.newValue ?? null;
         sendKeys();
       }
-      if ('uiTheme' in changes) void sendTheme();
       if (!ws) {
         if ('openTabs' in changes) switchLog.delta(false); // (a switch's line ends at its stored state)
         return;

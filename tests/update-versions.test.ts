@@ -7,7 +7,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { APP, INFO, UPDATES, compareVersions, feedText, hardwareOf, infoPlist, isFeedSigned, isNightly, isSigned, nightlyVersion, pick, privateKey, publicHalf, readSig, readVersion, sigText, signArchive, signData, signFeed, type Release } from '../scripts/updates.mts';
+import { APP, INFO, UPDATES, compareVersions, feedText, hardwareOf, infoPlist, isFeedSigned, isNightly, isSigned, nightlyVersion, pick, privateKey, publicHalf, readSig, readVersion, sigText, signArchive, signData, signFeed, storeOf, type Release } from '../scripts/updates.mts';
 import { newsFor } from '../scripts/news.ts';
 
 const ORDER = ['0.1.0', '0.1.1', '0.2.0', '0.2.0.1', '0.2.0.2', '0.2.0.14', '0.2.0.140', '0.2.0.65535', '0.2.1', '0.2.1.3', '0.2.10', '0.3.0', '1.0.0'];
@@ -72,6 +72,15 @@ test('the feed: this app’s, each version with its own channel, signed as a who
   for (const other of [feed.replace('0.2.0.14', '9.9.9.14'), text, `${feed}`.replace(/length: \d+/, 'length: 3'), feed.replace(/edSignature: \S+/, 'edSignature: '), '']) assert.equal(isFeedSigned(other, publicHalf(k)), false);
   assert.equal(isFeedSigned(feed, publicHalf(key())), false, 'another key');
   assert.ok(isFeedSigned(signFeed(feedText([]), k), publicHalf(k)), 'one that offers nothing');
+});
+
+test('what the Chrome Web Store has is in each version of the feed, where Sparkle hands it on', () => {
+  const item = { version: '0.2.0', minimum: '27.0', hardware: 'arm64' as const, length: 12, signature: 'x', url: 'https://github.com/a', at: '2027-01-05T00:00:00Z' };
+  const text = feedText([{ ...item, version: '0.2.0.14' }, item], '0.2.0');
+  assert.equal(text.match(/^ {6}<margin:chromeStore>0\.2\.0<\/margin:chromeStore>$/gm)!.length, 2); assert.match(text, /<rss [^>]*xmlns:margin="/);
+  assert.equal(storeOf(signFeed(text, key())), '0.2.0');
+  for (const none of [feedText([item]), feedText([], '0.2.0'), '', text.replaceAll('>0.2.0</margin', '>0.2.0.4</margin')]) assert.equal(storeOf(none), null);
+  assert.ok(!feedText([item]).includes('margin:'), 'nothing in the store: the feed as ever');
 });
 
 test('an archive’s signature, as it lies beside it', () => {

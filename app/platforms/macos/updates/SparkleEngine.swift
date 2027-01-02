@@ -18,6 +18,7 @@ final class SparkleEngine: NSObject, UpdateEngine {
 
     var says: (UpdateWord) -> Void = { _ in }
     var nightlies = false
+    private(set) var takenForGone = false
 
     private let bundle: Bundle
     private lazy var updater = SPUUpdater(hostBundle: bundle, applicationBundle: bundle, userDriver: self, delegate: self)
@@ -192,6 +193,9 @@ extension SparkleEngine: SPUUserDriver {
     }
     func showInstallingUpdate(withApplicationTerminated applicationTerminated: Bool, retryTerminatingApplication: @escaping () -> Void) {
         again = applicationTerminated ? nil : retryTerminatingApplication
+        guard applicationTerminated, !takenForGone else { return }
+        takenForGone = true
+        Diagnostics.warn("updates: \(item?.versionString ?? "a version") is put in this Margin's place while it runs: macOS said it doesn't")
     }
     func showUpdateInstalledAndRelaunched(_ relaunched: Bool, acknowledgement: @escaping () -> Void) { acknowledgement() }
     func dismissUpdateInstallation() { forget() }
@@ -203,6 +207,11 @@ extension SparkleEngine: SPUUpdaterDelegate {
     func feedURLString(for updater: SPUUpdater) -> String? {
         guard failures >= 2, failures % 2 == 0 else { return nil } // (the Info.plist's)
         return bundle.object(forInfoDictionaryKey: "MarginUpdatesElsewhere") as? String
+    }
+    // What the feed says beside the versions (scripts/updates.mts `feedText`): only one that Margin signed.
+    func updater(_ updater: SPUUpdater, didFinishLoading appcast: SUAppcast) {
+        guard appcast.signingValidationStatus == .succeeded else { return }
+        says(.store(appcast.items.lazy.compactMap { $0.propertiesDictionary["margin:chromeStore"] as? String }.first))
     }
     func updater(_ updater: SPUUpdater, shouldDownloadReleaseNotesForUpdate updateItem: SUAppcastItem) -> Bool { false }
     func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {

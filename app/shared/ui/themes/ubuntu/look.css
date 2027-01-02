@@ -225,7 +225,8 @@
   .ui-tool { border-radius: 6px; background: none; color: var(--k-fg); }
   .ui-tool:enabled:is(:hover, [aria-expanded=true]):not(.ui-on) { background: var(--k-hover); }
   .ui-tool:enabled:active { background: var(--k-press); transform: none; }
-  .ui-link { color: var(--u-accent-fg); text-decoration: underline; text-underline-offset: 2px; }
+  /* (Lighter in the dark than other orange words: links stand on a card there.) */
+  .ui-link { color: light-dark(var(--u-accent-fg), oklch(from var(--accent) max(l, .745) c h)); text-decoration: underline; text-underline-offset: 2px; }
   /* A joined switch. */
   .ui-tabs { gap: 0; padding: 0; border-radius: 6px; background: var(--own-button); box-shadow: none; }
   .ui-tab { border-radius: 6px; background: none; color: var(--k-fg); font-weight: 600; box-shadow: none; }

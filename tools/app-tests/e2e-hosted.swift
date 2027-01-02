@@ -598,10 +598,14 @@ func hostedScenario() async {
   // ---- a theme with the system's materials (Liquid Glass): the page asks before it makes the theme's sheet, the web
   // view's system appearance goes on, and the sheet keeps `-apple-visual-effect`; a theme that doesn't ask turns it
   // off again and the same sheet draws its plain look (OverlayWebView.swift OverlaySystemAppearance) ----
-  let glassDir = URL(fileURLWithPath: env["MARGIN_APP_ROOT"]!).deletingLastPathComponent().appendingPathComponent("webkit/themes/liquid-glass")
-  if let manifest = try? String(contentsOf: glassDir.appendingPathComponent("theme.json"), encoding: .utf8),
-     let html = try? String(contentsOf: glassDir.appendingPathComponent("theme.html"), encoding: .utf8),
-     let css = try? String(contentsOf: glassDir.appendingPathComponent("theme.css"), encoding: .utf8) {
+  // (A built-in theme's package, as the app keeps it beside its page. Without its fonts and pictures: no check here is about those.)
+  func pkg(_ id: String) -> JSONObject? {
+    let file = URL(fileURLWithPath: env["MARGIN_APP_ROOT"]!).appendingPathComponent("theme.\(id).json")
+    guard let data = try? Data(contentsOf: file), var its = (try? JSONSerialization.jsonObject(with: data)) as? JSONObject else { return nil }
+    its["files"] = [String: String]()
+    return its
+  }
+  if let glass = pkg("liquid-glass"), let manifest = glass["manifest"] as? String, let html = glass["html"] as? String, let css = glass["css"] as? String {
     func draw(_ id: String, _ manifest: String) async {
       let message: JSONObject = ["type": "theme", "theme": ["id": id, "manifest": manifest, "html": html, "css": css, "files": [String: String]()] as JSONObject]
       _ = try? await c.webView.callAsyncJavaScript("marginApp.receive(m)", arguments: ["m": jsonString(message) ?? ""], in: nil, contentWorld: .page)
@@ -635,13 +639,6 @@ func hostedScenario() async {
     // `marginApp.setMotion(false)` here): at once when the hosted window covers its page area already; a bigger page area
     // (Arcadia's after Pixel's): the theme before held until the hosted window has taken it, at most 300 ms ----
     _ = await js(c.webView, "marginApp.setMotion(false); return true")
-    let themes = glassDir.deletingLastPathComponent()
-    func pkg(_ id: String) -> JSONObject? {
-      let d = themes.appendingPathComponent(id)
-      guard let m = try? String(contentsOf: d.appendingPathComponent("theme.json"), encoding: .utf8), let h = try? String(contentsOf: d.appendingPathComponent("theme.html"), encoding: .utf8),
-            let cs = try? String(contentsOf: d.appendingPathComponent("theme.css"), encoding: .utf8) else { return nil }
-      return ["id": id, "manifest": m, "html": h, "css": cs, "files": [String: String]()]
-    }
     func send(_ m: JSONObject) async { _ = try? await c.webView.callAsyncJavaScript("marginApp.receive(m)", arguments: ["m": jsonString(m) ?? ""], in: nil, contentWorld: .page) }
     func slot() async -> [Int] { (await js(c.webView, "const r = document.querySelector('m-page')?.getBoundingClientRect(); return r ? [r.left, r.top, r.width, r.height].map(Math.round) : null") as? [Any] ?? []).compactMap { ($0 as? NSNumber)?.intValue } }
     func swaps() async -> [[String: Any]] { (await js(c.webView, "return marginApp.stats().themeSwaps") as? [[String: Any]]) ?? [] }
@@ -792,7 +789,7 @@ func hostedScenario() async {
               after4.count == n4 + 1 && after4.last?["id"] as? String == "blocks" && after4.last?["picture"] as? String == "cover" && c.cover.shows == covers4 + 1 && gone,
               "\(after4.suffix(2)) covers \(c.cover.shows - covers4)")
       } else {
-        check("Mondrian's package beside the app's page (dist/webkit/themes/blocks)", false, themes.path)
+        check("Mondrian's package beside the app's page (dist/app/theme.blocks.json)", false)
       }
       // ---- a swipe begun while a theme is on its way (2026-12-09: swiping fast back and forth, it slowed down and
       // stopped between spaces): the theme gives way, its runtime (the swipe's) kept, drawn once the swipe has landed ----
@@ -1127,10 +1124,10 @@ func hostedScenario() async {
       if !wasHosted { await send(["type": "pageHosted", "on": false]) }
       _ = await js(c.webView, "marginApp.setMotion(true); return true")
     } else {
-      check("Arcadia's and Pixel's packages beside the app's page (dist/webkit/themes)", false, themes.path)
+      check("Arcadia's and Pixel's packages beside the app's page (dist/app)", false)
     }
   } else {
-    check("Liquid Glass's package beside the app's page (dist/webkit/themes/liquid-glass)", false, glassDir.path)
+    check("Liquid Glass's package beside the app's page (dist/app/theme.liquid-glass.json)", false)
   }
 
   // ---- the shell's source: the library (the stand-in only when its rules don't load) ----

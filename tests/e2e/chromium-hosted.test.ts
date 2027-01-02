@@ -88,9 +88,10 @@ test('Chrome hosted: a marked window, an item shown in it, its picture, full scr
       viewport: null,
       args: ['--headless=new', '--window-size=1280,800', `--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
     });
-    const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
-    const hello = await app.next('hello', { ms: 20_000 });
-    assert.ok(hello, 'linked');
+    let worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
+    const first = await app.next('hello', { ms: 20_000 });
+    assert.ok(first, 'linked');
+    let hello = first;
     assert.equal(hello.browser, 'chrome');
 
     // The app's requests and their replies.
@@ -334,6 +335,36 @@ test('Chrome hosted: a marked window, an item shown in it, its picture, full scr
     const newExcerpt = await ask('hostChatText', { itemId: 't-e2eitem', expected: next, page: true, job: { mode: 'outline' } });
     assert.equal(newExcerpt.text, 'Menu');
     assert.notEqual(newExcerpt.documentToken, links.documentToken);
+
+    // A version the store has for the copy: said to the app, and taken in as the app says. The copy starts again and links
+    // again; the window and the page in it are as they were, and the item is found in it again.
+    await item.evaluate(() => { (window as any).kept = 'kept'; document.body.insertAdjacentHTML('beforeend', '<textarea id="words"></textarea>'); });
+    await item.locator('#words').fill('Half a sentence');
+    // (Chromium starts a copy loaded from a folder again only with its developer mode on.)
+    const extensions = await context.newPage();
+    await extensions.goto('chrome://extensions');
+    await extensions.evaluate(() => (chrome as any).developerPrivate.updateProfileConfiguration({ inDeveloperMode: true }));
+    await extensions.close();
+    const waits = app.received.length;
+    await worker.evaluate(() => (chrome.runtime.onUpdateAvailable as any).dispatch({ version: '99.0.0' }));
+    const waiting = await app.next('push', { from: waits, ms: 8000, test: (m) => m.msg?.type === 'extensionUpdate' });
+    assert.deepEqual(waiting?.msg, { type: 'extensionUpdate', version: '99.0.0' });
+    await worker.evaluate(() => { (globalThis as any).before = true; });
+    assert.equal(await ask('hostTakeUpdate', {}), true);
+    const relinked = await app.next('hello', { from: waits, ms: 20_000 });
+    assert.ok(relinked, 'linked again, by itself');
+    hello = relinked;
+    worker = await until(async () => { for (const w of context.serviceWorkers()) if (!await w.evaluate(() => (globalThis as any).before).catch(() => true)) return w; }, { timeout: 10_000, interval: 50, what: 'its background started again' });
+    const there = (await ask('hostWindows', {})).windows.find((w: any) => w.windowId === back.windowId);
+    assert.deepEqual(there?.urls, [next], 'the same window, its page still there');
+    const tags = await ask('hostTags', { windows: [
+      { windowId: back.windowId, role: 'main', front: 't-e2eitem', items: [{ itemId: 't-e2eitem', url: next }] },
+      { windowId: win, role: 'main', front: 't-e2eitem2', items: [{ itemId: 't-e2eitem2', url: 'about:blank' }] },
+    ] });
+    assert.deepEqual(tags.tags.map((t: any) => [t.itemId, t.tabId]), [['t-e2eitem', shown.tabId], ['t-e2eitem2', second.tabId]], 'each item found in its window');
+    const after = await ask('hostShow', { windowId: back.windowId, itemId: 't-e2eitem', url: next });
+    assert.deepEqual({ tabId: after.tabId, created: after.created }, { tabId: shown.tabId, created: false }, 'shown as before, nothing opened');
+    assert.deepEqual(await item.evaluate(() => [(window as any).kept, (document.getElementById('words') as HTMLTextAreaElement).value]), ['kept', 'Half a sentence'], 'never loaded again, what was typed still in it');
 
     // Closed from Margin's sidebar, then the window let go.
     assert.deepEqual(await ask('hostClose', { itemId: 't-e2eitem2' }), { closed: true });

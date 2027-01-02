@@ -1,6 +1,6 @@
-# The Chrome Web Store's copy of the extension goes live: the version Google has approved, once its release is public
-# (docs/UPDATES.md "The Chrome Web Store"). It was sent there with the draft (release.yml), marked not to go live by itself.
-# Google takes days and tells nobody here when it's done, so this looks again every few hours. Nothing to do: nothing done.
+# The Chrome Web Store's copy of the extension (docs/UPDATES.md "The Chrome Web Store"): the version Google has approved goes live
+# once its release is public, and the newest is sent for review once nothing is with Google any more. Google takes days and tells
+# nobody here when it's done, so this looks again every few hours. Nothing due: nothing done.
 name: Chrome store
 
 on:
@@ -9,6 +9,11 @@ on:
   schedule:
     - cron: "23 */6 * * *"
   workflow_dispatch:
+    inputs:
+      now:
+        description: "An urgent fix: the newest version is sent at once, and a review that's running is given up for it"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -17,12 +22,14 @@ concurrency:
   group: chrome-store
 
 jobs:
-  live:
-    name: Live, if it may
+  next:
+    name: Whatever is due
     if: github.repository == 'uniboxed/margin' && (github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v'))
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     environment: updates # CHROME_STORE_KEY: main and version tags only
+    outputs:
+      changed: ${{ steps.feed.outputs.changed }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -32,4 +39,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CHROME_STORE_KEY: ${{ secrets.CHROME_STORE_KEY }}
           CHROME_STORE_PUBLISHER: ${{ vars.CHROME_STORE_PUBLISHER }}
-        run: node scripts/chrome-store.mts live
+        run: node scripts/chrome-store.mts next ${{ inputs.now && '--now' || '' }}
+      # (What the store has is read where browsers ask, without the key: it may have gone live by hand, too.)
+      - name: Whether the feed says what the store has
+        id: feed
+        if: ${{ !cancelled() }}
+        run: |
+          store=$(node scripts/chrome-store.mts version)
+          curl -fsS --max-time 20 -o mac.xml https://updates.margin.style/mac.xml
+          feed=$(node scripts/updates.mts store mac.xml)
+          echo "The store has $store, the feed says $feed."
+          [ "$store" = "$feed" ] || echo "changed=true" >> "$GITHUB_OUTPUT"
+
+  feed:
+    name: In the feed
+    needs: next
+    if: ${{ !cancelled() && needs.next.outputs.changed == 'true' }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/updates.yml
+    secrets: inherit

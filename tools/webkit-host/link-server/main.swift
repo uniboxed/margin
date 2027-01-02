@@ -6,7 +6,7 @@
 // part of the link and says on stdout, one JSON object a line, what it heard:
 //   { dispatch: name, info }  for the host to deliver into the extension's port
 //   { ev: ... }               what happened (logged by the host)
-// Once the linked copy's theme's pieces add up, it sends a request (`updateSettings`, the sidebar's shortcut to ⌥J)
+// Once the linked copy's first snapshot is there, it sends a request (`updateSettings`, the sidebar's shortcut to ⌥J)
 // whose effect a page can see. Stdin:
 // { wantLink: nonce } | { bye: true } | { refuse: Bool } (dispatches refused or passed on: the host's `appRefuse`) |
 // { req: { type, payload } } (a request from the app for the copy's first window, its reply said: the host's `appReq`
@@ -38,7 +38,6 @@ let dispatcher = StdoutDispatch()
 
 final class Harness: ExtensionLinkDelegate {
   let link: SocketLink
-  var asked = Set<String>()
   var firstWindow: [String: Int] = [:] // each copy's (epoch's) first window, as its first snapshot listed it
   var current: LinkConnection?
   // A `drawn` asked for while the copy was linked but its first snapshot hadn't come: sent with it.
@@ -73,30 +72,20 @@ final class Harness: ExtensionLinkDelegate {
           c.send(.drawn(epoch: c.epoch, windowId: id, on: on))
           say(["ev": "drawn sent", "windowId": id, "on": on])
         }
+        Task { @MainActor in
+          do {
+            let reply = try await c.request(type: "updateSettings", payload: ["patch": ["sidebarShortcut": "Alt+KeyJ"]], windowId: id)
+            say(["ev": "reply", "ok": reply["ok"] ?? NSNull(), "error": reply["error"] ?? NSNull()])
+          } catch {
+            say(["ev": "reply failed", "error": "\(error)"])
+          }
+        }
       case .delta:
         say(["ev": "delta", "seq": state.seq, "keys": state.keys.sorted()])
       case .windows:
         // Each window's id and focus.
         let each: [[String: Any]] = windows.map { w in ["windowId": w["windowId"] ?? NSNull(), "focused": w["focused"] ?? NSNull()] }
         say(["ev": "windows", "seq": state.seq, "count": windows.count, "list": each])
-      }
-    case .theme(let epoch, let theme):
-      // (Its pieces put together by the core, per link.)
-      switch theme {
-      case .complete(let id, let data):
-        say(["ev": "theme", "id": id, "bytes": data.count])
-        guard !asked.contains(epoch) else { return }
-        asked.insert(epoch)
-        let windowId = firstWindow[epoch]
-        Task { @MainActor in
-          do {
-            let reply = try await c.request(type: "updateSettings", payload: ["patch": ["sidebarShortcut": "Alt+KeyJ"]], windowId: windowId)
-            say(["ev": "reply", "ok": reply["ok"] ?? NSNull(), "error": reply["error"] ?? NSNull()])
-          } catch {
-            say(["ev": "reply failed", "error": "\(error)"])
-          }
-        }
-      case .refused(let why): say(["ev": "theme refused", "why": why])
       }
     case .keys(_, let bindings):
       say(["ev": "keys", "bindings": bindings])

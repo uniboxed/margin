@@ -55,7 +55,7 @@ const plist = (of: unknown): string => {
 
 // ---- a scenario ----
 
-type Line = { what: string, version: string, pid: number, at: string, view?: any, kind?: string, next?: string, line?: string, from?: string | null, to?: string, arguments?: string[] };
+type Line = { what: string, version: string, pid: number, at: string, view?: any, kind?: string, next?: string, line?: string, from?: string | null, to?: string, arguments?: string[], under?: boolean };
 type Say = (req: IncomingMessage, res: ServerResponse) => boolean | void;
 type Made = { version: string, helper?: boolean, extension?: boolean, by?: string, quit?: number, key?: KeyObject, tag?: string, claims?: string, bytes?: number };
 
@@ -70,6 +70,7 @@ class Scenario {
   heads: IncomingMessage['headers'][] = [];
   feed: () => string | Buffer = () => '';
   answers: Say = () => false; // what the server says instead, for a path
+  store: string | null = null; // the extension its feed says the Chrome Web Store has
   private files = new Map<string, Buffer>();
   private server = createServer((q, r) => this.serve(q, r));
   private outcome: string[] = [];
@@ -150,17 +151,15 @@ class Scenario {
     return { version: made.claims ?? made.version, minimum, hardware, length: made.bytes ?? data.length, signature: signData(data, made.key ?? ours), url: `http://127.0.0.1:${this.port}${path}`, at: '2026-12-31T00:00:00Z' };
   }
   offer(...items: Item[]) { this.feed = () => this.signed(items); }
-  signed(items: Item[], key = ours) { return signFeed(feedText(items).replace('com.unibox.margin<', `${this.id}<`), key); }
+  signed(items: Item[], key = ours) { return signFeed(feedText(items, this.store).replace('com.unibox.margin<', `${this.id}<`), key); }
   open(app = this.app, ...args: string[]) { execFileSync('/usr/bin/open', ['-g', '-n', app, ...(args.length ? ['--args', ...args] : [])]); }
   // (A file for each, there only once it's whole: with one for all, the app read it just made and still empty, and took it away.)
   tell(what: string) {
     const file = join(this.dir, `cmd-${String(++this.told).padStart(4, '0')}`);
     writeFileSync(`${file}~`, what);
     renameSync(`${file}~`, file);
-    if (['quit', 'restart', 'move'].includes(what)) this.ends++;
   }
   private told = 0;
-  private ends = 0; // told to end
   get log(): Line[] {
     const file = join(this.dir, 'log');
     return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } }) : [];
@@ -208,9 +207,16 @@ class Scenario {
    * It quit with nobody asking. Sparkle's Updater looks once whether the app it updates runs, and macOS 27 can
    * leave a running one out of that list for an instant while other apps start (Finder too: 22 of 1,257 looks with eight of these apps
    * starting at a time, none of 377 with the Mac at rest; 2027-01-01). It takes the app for gone then: the new version is put in place at
-   * once and the old one asked to quit. Nothing a scenario is about, so it's played once more.
+   * once and the old one asked to quit. It knows, and starts the new one (UpdateSwap.swift), which is looked at here. What the scenario
+   * is about is played once more.
    */
-  get takenForGone() { return this.log.filter((l) => l.what === 'quits').length > this.ends; }
+  get takenForGone() { return this.log.some((l) => l.what === 'quits' && l.under); }
+  private async cameBack() {
+    const came = await this.until('the new one', () => this.log.some((l) => l.what === 'started' && l.version !== '0.9.0') && this.running().length === 1 && !this.updater(), 10_000).then(() => true, () => false);
+    this.lost = !came || this.version() === '0.9.0' || !this.verifies();
+    return `${this.lost ? 'FAIL' : 'ok  '} ${this.name}: taken for gone while it ran: the new one in its place, started by the old one${this.lost ? ` ${this.version()} ${this.log.slice(-8).map((l) => `${l.version} ${l.what}`).join(' | ')}` : ''}`;
+  }
+  lost = false;
   async play(does: (s: Scenario) => Promise<void>) {
     const began = Date.now();
     try {
@@ -219,12 +225,13 @@ class Scenario {
       await does(this);
     } catch (e) { this.check((e as Error).message, false, this.log.slice(-12).map((l) => l.line ?? (l.view ? `${l.view.state}${l.view.why ? `/${l.view.why}` : ''}` : l.what)).join(' | ')); }
     if (this.outcome.some((o) => o.startsWith('FAIL'))) this.outcome.push(`     ${this.name}, what its app said: ${this.log.map((l) => `${l.version} ${l.line ?? (l.view ? l.view.state : l.what)}`).join(' | ')}`);
+    const gone = this.takenForGone ? await this.cameBack() : null;
     for (const pid of this.running()) try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ }
     this.server.closeAllConnections();
     this.server.close();
     const good = !this.outcome.some((o) => o.startsWith('FAIL')), again = !good && this.takenForGone;
-    console.log([...this.outcome.map((o) => again ? o.replace(/^FAIL/, '    ') : o), `     ${this.name}: ${((Date.now() - began) / 1000).toFixed(1)} s${again ? ', taken for gone while it ran: once more' : ''}`].join('\n'));
-    return good;
+    console.log([...this.outcome.map((o) => again ? o.replace(/^FAIL/, '    ') : o), ...(gone ? [gone] : []), `     ${this.name}: ${((Date.now() - began) / 1000).toFixed(1)} s${again && !this.lost ? ': once more' : ''}`].join('\n'));
+    return good && !this.lost;
   }
   clean() {
     try { execFileSync('/usr/bin/defaults', ['delete', this.id], { stdio: 'ignore' }); } catch { /* none kept */ }
@@ -238,11 +245,13 @@ const before: Record<string, Partial<Made>> = { busy: { quit: 3 }, helper: { hel
 const all: Record<string, (s: Scenario) => Promise<void>> = {
   // By itself while it's used, said once, in its place after a plain quit, and not started by that.
   async quit(s) {
+    s.store = '0.2.0';
     s.offer(await s.archive({ version: '0.9.1' }));
     s.open();
     await s.state('ready');
     const states = [...new Set(s.views().map((l) => l.view.state))];
     s.check('it came in by itself', ['looking', 'coming', 'ready'].every((x) => states.includes(x)), states);
+    s.check('the Chrome Web Store is offered, by the feed’s word', s.views().at(-1)!.view.store === true && !s.views()[0].view.store, s.views().at(-1)!.view);
     s.check('said once', s.log.filter((l) => l.what === 'say').map((l) => `${l.kind} ${l.next}`).join() === 'update-ready 0.9.1');
     s.check('the old one runs on meanwhile', s.version() === '0.9.0' && s.running().length === 1);
     s.check('a request says nothing of the Mac or the person', s.asked.every((u) => !u.includes('?')) && s.heads.every((h) => h['user-agent'] === 'Margin' && h['accept-language'] === 'en' && !h.cookie), s.heads);
@@ -252,7 +261,9 @@ const all: Record<string, (s: Scenario) => Promise<void>> = {
     s.check('and not started by it', s.running().length === 0);
     s.open();
     await s.until('its start', () => s.log.some((l) => l.what === 'updated' && l.version === '0.9.1'));
+    s.check('and still by the new one, before its first look', s.views().find((l) => l.version === '0.9.1')?.view.store === true);
     s.check('it knows what was before it', s.log.some((l) => l.what === 'updated' && l.from === '0.9.0'));
+    s.tell('look'); // (by itself not within an hour of the last one, whichever start that was in: 36 s by its fast clock)
     await s.state('newest');
     s.check('and has the newest version', s.views().at(-1)!.version === '0.9.1');
     await s.quits();
@@ -391,6 +402,7 @@ const all: Record<string, (s: Scenario) => Promise<void>> = {
     await s.refused('signature');
     s.offer();
     s.open();
+    s.tell('look'); // (as above)
     await s.state('newest');
     await s.quits();
     s.check('and it’s not put in place later either', s.version() === '0.9.0');
@@ -423,6 +435,7 @@ const all: Record<string, (s: Scenario) => Promise<void>> = {
   async newersystem(s) { s.offer({ ...(await s.archive({ version: '0.9.1' })), minimum: '99.0' }); s.open(); await s.state('system'); await s.quits(); s.check('one this Mac is too old for: said so', s.version() === '0.9.0' && !s.asked.includes('/0.9.1.zip')); },
   // The feed: gone, unsigned, signed by another, another app's, something else.
   async feeds(s) {
+    s.store = '0.2.0';
     const item = await s.archive({ version: '0.9.1' });
     s.open();
     await s.state('failed');
@@ -441,6 +454,7 @@ const all: Record<string, (s: Scenario) => Promise<void>> = {
     await looks('a web page', '<!doctype html><html><body>Please sign in to the Wi-Fi</body></html>');
     await looks('no version', signFeed(feedText([{ ...item, version: '9.9-evil' }]).replace('com.unibox.margin<', `${s.id}<`), ours));
     s.check('nothing downloaded from any', !s.asked.includes('/0.9.1.zip'));
+    s.check('nor believed of the Chrome Web Store', s.views().every((l) => !l.view.store));
     await s.quits();
     s.check('the old one still there', s.version() === '0.9.0');
   },
@@ -570,7 +584,7 @@ try {
   const left = [...scenarios];
   await Promise.all(Array.from({ length: 4 }, async () => { for (let s = left.shift(); s; s = left.shift()) {
     let fine = await s.play(all[s.kind]);
-    if (!fine && s.takenForGone && s.name === s.kind) {
+    if (!fine && s.takenForGone && !s.lost && s.name === s.kind) {
       scenarios.push(s = new Scenario(s.kind, '-again'));
       fine = await s.play(all[s.kind]);
     }

@@ -63,7 +63,7 @@ final class Shell: ExtensionLinkDelegate {
     final class Link {
         let connection: LinkConnection
         var mirror: StateMirror { connection.mirror } // (the core's, kept per link: a gap's resync is the core's too)
-        var theme: String? // the theme package's JSON (background/theme-package.ts ThemeMessage)
+        var theme: String? // the theme package's JSON, from a copy before 0.2.1 (docs/PROTOCOL.md `theme`)
         var themeId: String?
         init(_ connection: LinkConnection) { self.connection = connection }
     }
@@ -101,6 +101,7 @@ final class Shell: ExtensionLinkDelegate {
     var cardFixes: CardFixes? // what macOS has in the way of a page, from its card (CardFixes.swift)
     var browserStages = [String: String]()
     var browserSetupBegun = Set<String>()
+    var browserFolders = Set<String>() // whose folder was opened to drag over, in this run
     var browserWaiting: String?
     var browserMove: JSONObject?
     var openingSettings = [String: (token: UUID, profile: String?)]()
@@ -173,6 +174,15 @@ final class Shell: ExtensionLinkDelegate {
             for link in links.values { ownUpdates?.updates.met(link.connection.hello.browser, needs: link.connection.hello.needsApp) }
             for browser in newerCopies { ownUpdates?.updates.met(browser, newer: true) }
         }
+    }
+    // The browsers' own updates of the extension (updates/ExtensionTurn.swift).
+    lazy var extensionTurn: ExtensionTurn = {
+        var its = ExtensionTurn.Options()
+        its.unseen = { [weak self] in self?.apps.unseen == true }
+        return ExtensionTurn(options: its)
+    }()
+    private func asks(_ connection: LinkConnection) -> ExtensionTurn.Ask {
+        { [weak connection] in (try? await connection?.request(type: $0, payload: [:], windowId: nil))?["result"] }
     }
     private var newerCopies: Set<String> = [] // the browsers whose copy speaks a newer link than this app's
     var quitPrompt: QuitPrompt? // Margin's quit prompt, while it's up (ShellQuit.swift)
@@ -414,7 +424,10 @@ final class Shell: ExtensionLinkDelegate {
                     }
                 }
             }
+            if let b = Browsers.named(hello.browser), b.connector { extensionTurn.linked(connection.key, ext: hello.ext, fromStore: b.store != nil && hello.build == nil, ask: asks(connection)) }
             UserDefaults.standard.set(true, forKey: "setup.linked." + hello.browser)
+            // (Only the copy in Margin's folder has a build.)
+            if Browsers.named(hello.browser)?.store != nil { UserDefaults.standard.set(hello.build == nil ? "store" : "folder", forKey: "setup.from." + hello.browser) }
             if hello.browser == GeckoSetup.id { UserDefaults.standard.set(GeckoSetup.bundle, forKey: GeckoSetup.editionKey) }
             if browserStages[hello.browser] == "silent" || browserStages[hello.browser] == "waiting" { browserStages[hello.browser] = nil }
             if let folder = profilesOf(hello.browser).info[hello.profile]?.browserId, !folder.isEmpty {
@@ -464,6 +477,10 @@ final class Shell: ExtensionLinkDelegate {
             // answered at once, the copy giving up on one, the card's page, Esc and ⌘↩ in it: the session's own, never
             // passed to a page as they come); what its UI shows for that window (UIPush's types, checked and cut there)
             // to the Margin window it belongs in; any other: not the page's.
+            if push.type == "extensionUpdate" {
+                if !options.harness, let version = push["version"] as? String { extensionTurn.waits(connection.key, version, ask: asks(connection)) }
+                return
+            }
             if push.type == "quickKey", push["key"] as? String == "expand" { windowForQuick() }
             hosted?.copyMessage(browser: connection.hello.browser, profile: connection.hello.profile, windowId: windowId, text: push.text)
         case .keys:
@@ -479,6 +496,7 @@ final class Shell: ExtensionLinkDelegate {
     func linkDown(_ connection: LinkConnection, _ why: String) {
         guard links[connection.key]?.connection === connection else { return }
         links[connection.key] = nil
+        extensionTurn.down(connection.key)
         // (Every browser's: what a copy said of its private pages is known no more.)
         hosted?.linkChanged(profile: connection.hello.profile)
         if connection.hello.browser != "safari" { hostedSettings?.readBrowserSetup() }

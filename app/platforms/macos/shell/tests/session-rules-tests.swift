@@ -30,6 +30,10 @@ private func sharedListTests() {
     let ids = Browsers.all.map(\.id)
     check("the browsers read from the core's table, each with its app", ids == ["safari", "chrome", "edge", "brave", "firefox"] && Browsers.named("firefox")?.bundles.count == 3
           && Browsers.bundles.contains("org.mozilla.firefox") && Browsers.all.allSatisfy { !$0.app.isEmpty && !$0.name.isEmpty }, "\(ids)")
+    let way = { (facts: JSONObject) in SessionRules.call(facts.merging(["rule": "browserWay"]) { $1 })["way"] as? String }
+    check("who takes Margin from a folder takes it from the Chrome Web Store too, by a word of its own", Browsers.all.filter { $0.store != nil }.map(\.id) == ["chrome", "edge", "brave"]
+          && Browsers.all.allSatisfy { ($0.store == nil) == ($0.developerMode == nil) } && ChromiumSetup.store?.lastPathComponent == ChromiumSetup.extensionId)
+    check("the store where it has one, the folder for who has it", way(["store": true, "folder": true]) == "store" && way(["store": true, "folder": true, "linked": true]) == "folder" && way([:]) == "absent")
     check("every browser but the one with tabs of its own has a way to be started", Set(HostTarget.itemBrowsers.map(\.id)) == Set(Browsers.all.filter { !$0.tabbed }.map(\.id)))
 }
 

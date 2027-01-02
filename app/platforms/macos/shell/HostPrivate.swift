@@ -161,11 +161,7 @@ extension HostEngine {
             if stages { onEveryStage(pid); stagedHere = true }
             // (A hidden app's new window is never drawn.)
             asleep.remove(pid)
-            if startWindows[pid] == nil, sys.isHidden(pid: pid) == true {
-                _ = sys.unhide(pid: pid)
-                let t = sys.now()
-                while sys.isHidden(pid: pid) == true, sys.now() - t < options.unhideWait { await sys.sleep(0.01) }
-            }
+            if startWindows[pid] == nil { await comesOutHere(app) { !givenUp() || kept } }
             let t1 = sys.now()
             var number: Int?, address: String?, bare = false
             // The one it was asked for, told from the windows there were. One that came somewhere else: maybe a normal one (another
