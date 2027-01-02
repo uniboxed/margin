@@ -210,7 +210,7 @@ export const SCENARIOS: Record<string, Step[]> = {
   // The real extension linked to Margin.app's real end of the link (link-server: app/platforms/macos/shell's
   // ExtensionLink, LinkSocket, LinkMessage, Chunks), through the host's native messaging:
   // wantLink, the link dispatched into the copy's port, the WebSocket with its token and the
-  // app's key, hello, the snapshot, the theme in pieces, a request from the app run by the
+  // app's key, hello, the snapshot, a request from the app run by the
   // background. Then the app quitting (off at once), coming back (linked again), and crashing
   // (reconnecting, then off).
   'app-link': [
